@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 import { authClient } from "./auth-client";
 import { signinHref } from "./next-path";
 import { pruneDrafts, setDraftUser } from "./note-drafts";
+import { setSignedInUser } from "./signed-in";
 
 type SessionData = NonNullable<Awaited<ReturnType<typeof authClient.getSession>>["data"]>;
 
@@ -27,13 +28,17 @@ export async function requireAuth({
     | undefined;
   if (cached && known && !known.isPending && known.data?.session) return signedIn(known.data);
   const { data } = await authClient.getSession();
-  if (!data?.session) throw redirect(next ? signinHref(next) : "/signin");
+  if (!data?.session) {
+    setSignedInUser(null);
+    throw redirect(next ? signinHref(next) : "/signin");
+  }
   return signedIn(data);
 }
 
 /** Unsaved note drafts (lib/note-drafts) are this user's; old ones go. */
 function signedIn(data: SessionData): SessionData {
   setDraftUser(data.user.id);
+  setSignedInUser(data.user.id);
   pruneDrafts();
   return data;
 }
@@ -43,4 +48,5 @@ function signedIn(data: SessionData): SessionData {
 export async function redirectIfAuthed(next = "/") {
   const { data } = await authClient.getSession();
   if (data?.session) throw redirect(next);
+  setSignedInUser(null); // signed out: sign-out lands here
 }

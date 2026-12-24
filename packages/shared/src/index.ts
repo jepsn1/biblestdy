@@ -39,6 +39,36 @@ export {
   type NoteRefOrigin,
   type NewNote,
 } from './anchor.js'
+export { sameAbout, type NoteAbout } from './note-about.js'
+export {
+  PAPER_MAX_PAGES,
+  PAPER_MAX_BYTES,
+  PAPER_MAX_EDGE,
+  PAPER_MAX_TILES,
+  PAPER_TILE,
+  paperSizeFits,
+  type PaperStatus,
+  type PaperErrorCode,
+  type PaperRefusalReason,
+  type PaperRefusal,
+  type PaperTarget,
+  type PaperReadingStatus,
+  type PaperPageState,
+  type PaperPage,
+  type PaperResult,
+  type PaperReading,
+  type NewPaperReading,
+  type PaperPhoto,
+  type NotePaperSummary,
+  type PaperCheckKind,
+  type PaperCheck,
+  type PaperLeftOut,
+  type PaperDetails,
+} from './paper.js'
+// Types only: the functions need the versification data, so they live at
+// '@biblestdy/shared/reference-finder' and '@biblestdy/shared/note-place'.
+export type { FoundReference, FindOptions } from './reference-finder.js'
+export type { PlacedNote, ReadingChapter, NoteSection } from './note-place.js'
 export type { ChapterConnections } from './connections.js'
 export type { Tag } from './tags.js'
 export {
@@ -65,6 +95,8 @@ export {
   scriptureLinks,
   refsInMarkdown,
   scriptureLinkMarkdown,
+  WRITTEN_TITLE,
+  isWrittenTitle,
   parseMarkTitle,
   formatMarkTitle,
   refEndChapter,

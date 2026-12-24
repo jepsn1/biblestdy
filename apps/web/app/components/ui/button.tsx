@@ -22,6 +22,9 @@ const buttonVariants = cva(
         // under 4.5:1 once enabled
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        // "Photograph a page" and the paper sheet's main action
+        paper:
+          "bg-paper-accent text-paper-accent-foreground hover:bg-paper-accent/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -36,6 +39,13 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // Notes' sizes: floors in px on every pointer, growing with the text;
+        // labels wrap. h-auto also opts out of app.css's 44px touch floor,
+        // which would undercut them
+        touch:
+          "h-auto min-h-[48px] min-w-[48px] max-w-full shrink gap-2 px-4 py-2 text-phone whitespace-normal [&_svg:not([class*='size-'])]:size-5",
+        xl: "h-auto min-h-[56px] min-w-[56px] max-w-full shrink gap-2.5 px-5 py-3 text-reading whitespace-normal [&_svg:not([class*='size-'])]:size-6",
+        door: "h-auto min-h-[72px] w-full shrink justify-start gap-4 px-5 py-4 text-left text-reading whitespace-normal [&_svg:not([class*='size-'])]:size-7",
       },
     },
     defaultVariants: {

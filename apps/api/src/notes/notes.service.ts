@@ -228,6 +228,7 @@ export function toNote(
     id: row.id,
     title: row.title,
     body: row.body,
+    about: null,
     updatedAt: row.updatedAt.toISOString(),
     anchors: anchors.map((a) => ({
       id: a.id,

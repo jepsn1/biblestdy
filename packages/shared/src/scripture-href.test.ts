@@ -3,6 +3,7 @@ import { formatReference, parseReference } from './reference.js'
 import {
   formatMarkTitle,
   formatScriptureHref,
+  isWrittenTitle,
   parseMarkTitle,
   parseScriptureHref,
   refTouchesChapter,
@@ -182,5 +183,31 @@ describe('mark-tagged references (#216)', () => {
     expect(md).toBe(`[Joh 3,16](bible:JHN.3.16 "mark:pen:${id}")`)
     expect(scriptureLinks(md)[0]).toMatchObject({ href: 'bible:JHN.3.16', mark })
     expect(parseMarkTitle(null)).toBeNull()
+  })
+})
+
+describe('links shown as written', () => {
+  const lev = { book: 'LEV', chapter: 14, verse: 5 }
+
+  it('carries the words with the "written" title', () => {
+    const md = scriptureLinkMarkdown(lev, 'v. 5', { written: true })
+    expect(md).toBe('[v. 5](bible:LEV.14.5 "written")')
+    expect(scriptureLinks(`se ${md}`)).toMatchObject([{ ref: lev, text: 'v. 5', written: true }])
+    expect(refsInMarkdown(md!)).toEqual([lev])
+  })
+
+  it('escapes brackets in the words', () => {
+    const md = scriptureLinkMarkdown(lev, '[v. 5]', { written: true })
+    expect(scriptureLinks(md!)[0].text).toBe('[v. 5]')
+  })
+
+  it('a plain or marked link is not written', () => {
+    const mark = { kind: 'highlight' as const, id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }
+    expect(scriptureLinks(scriptureLinkMarkdown(lev, 'x')!)[0].written).toBeUndefined()
+    const marked = scriptureLinks(scriptureLinkMarkdown(lev, 'x', mark)!)[0]
+    expect(marked.mark).toEqual(mark)
+    expect(marked.written).toBeUndefined()
+    expect(isWrittenTitle('Written')).toBe(false)
+    expect(isWrittenTitle(null)).toBe(false)
   })
 })

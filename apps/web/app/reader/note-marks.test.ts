@@ -55,6 +55,7 @@ const note = (over: Partial<Note> = {}): Note => ({
   body: "",
   anchors: [],
   refs: [],
+  about: null,
   updatedAt: "2026-11-16T00:00:00Z",
   ...over,
 });

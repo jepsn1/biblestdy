@@ -1,3 +1,5 @@
+import type { NoteAbout } from './note-about.js'
+import type { NotePaperSummary } from './paper.js'
 import type { Reference } from './reference.js'
 import type { MarkLink, ScriptureRef } from './scripture-href.js'
 
@@ -160,10 +162,15 @@ export interface Note {
   /** Translation-agnostic references (#158), derived by the server from the
    * body's `[…](bible:…)` links on every save, in text order. */
   refs: NoteRef[]
+  /** The book (and chapter) the note is about; null = not chosen. */
+  about: NoteAbout | null
   /** Last edit (ISO time): the Notes page sorts by it. */
   updatedAt: string
   /** The note's topics — only on the all-notes list (GET /api/notes). */
   tags?: { id: string; name: string }[]
+  /** Its photos and open checks. Absent = this response doesn't say (keep
+   * what is known); a note without any says `{ photos: [], openChecks: 0 }`. */
+  paper?: NotePaperSummary
 }
 
 /** Create payload for a note: optional content, plus its first anchor when
@@ -171,6 +178,8 @@ export interface Note {
 export interface NewNote extends Partial<Anchor> {
   title?: string
   body?: string
+  /** Absent or null = not chosen. */
+  about?: NoteAbout | null
 }
 
 /** The verse range an anchor covers, as a displayable Reference. */

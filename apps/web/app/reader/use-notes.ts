@@ -1,11 +1,19 @@
-import type { Anchor, NewNote, Note } from "@biblestdy/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Anchor, NewNote, Note, NoteAbout } from "@biblestdy/shared";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { pruneDrafts } from "~/lib/note-drafts";
 import i18n from "~/lib/i18n";
 import { notifyError, removeWithUndo } from "~/lib/notify";
 import { api, updateList } from "~/lib/query";
 import { noteTouchesChapter } from "./note-marks";
+
+/** What a save may change; a field left out stays as it is. */
+export type NoteEdit = {
+  title?: string;
+  body?: string;
+  /** null = not chosen. */
+  about?: NoteAbout | null;
+};
 
 export type EditOptions = {
   /** The page is being hidden (screen off, app switch, #261): the request
@@ -18,7 +26,7 @@ export type EditOptions = {
 export const KEEPALIVE_MAX = 60_000;
 
 /** The PATCH request for a note save. */
-export function patchInit(patch: { title?: string; body?: string }, opts?: EditOptions): RequestInit {
+export function patchInit(patch: NoteEdit, opts?: EditOptions): RequestInit {
   const body = JSON.stringify(patch);
   return { method: "PATCH", body, ...(opts?.keepalive && body.length < KEEPALIVE_MAX && { keepalive: true }) };
 }
@@ -29,9 +37,32 @@ export function patchInit(patch: { title?: string; body?: string }, opts?: EditO
  * empty note. */
 export const freshNotes = new Set<string>();
 
+const ALL_KEY = ["notes", "all"];
+
+/** The server's copy over the cached one. Only some responses carry the
+ * topics and the paper summary: left out, what is known stays. */
+export function mergeNote(known: Note | undefined, next: Note): Note {
+  if (!known) return next;
+  const tags = next.tags ?? known.tags;
+  const paper = next.paper ?? known.paper;
+  return { ...next, ...(tags && { tags }), ...(paper && { paper }) };
+}
+
+/** A list with the note in its place, or added at `end` if it isn't there. */
+export function putNote(list: Note[], note: Note, end: "first" | "last"): Note[] {
+  if (list.some((x) => x.id === note.id)) return list.map((x) => (x.id === note.id ? mergeNote(x, note) : x));
+  return end === "first" ? [note, ...list] : [...list, note];
+}
+
+/** Writes a note through to the all-notes list: the Notes page and the
+ * reader's panel show it at once. */
+function putInAll(qc: QueryClient, note: Note) {
+  updateList<Note>(qc, ALL_KEY, (n) => putNote(n, note, "first"));
+}
+
 /** Silently removes an abandoned blank note (no Undo: nothing to lose).
  * Soft delete, never listed under Recently deleted (blank). */
-async function discardNote(qc: ReturnType<typeof useQueryClient>, id: string) {
+async function discardNote(qc: QueryClient, id: string) {
   freshNotes.delete(id);
   qc.setQueriesData<Note[]>({ queryKey: ["notes"] }, (list) => list?.filter((n) => n.id !== id));
   try {
@@ -59,7 +90,7 @@ export function useAllNotes(enabled: boolean) {
  * (the Notes page says so rather than showing an empty library). */
 export function useAllNotesQuery(enabled: boolean) {
   const { data: notes = [], isFetched, isFetching, isError, isSuccess, refetch } = useQuery({
-    queryKey: ["notes", "all"],
+    queryKey: ALL_KEY,
     queryFn: () => api<Note[]>("/api/notes"),
     enabled,
   });
@@ -102,27 +133,29 @@ export function useNotes(translationId: string, book: string, chapter: number) {
     void qc.invalidateQueries({ queryKey: ["trash"] }); // Recently deleted (#261)
   }
 
-  /** Creates an empty document on the anchor; returns it so the caller can
-   * open the editor. */
-  async function add(anchor: Anchor): Promise<Note | null> {
+  /** Creates an empty document on the anchor, or one that is only about the
+   * place read; returns it so the caller can open the editor. */
+  async function add(content: NewNote): Promise<Note | null> {
     const created = await api<Note>("/api/notes", {
       method: "POST",
-      body: JSON.stringify(anchor),
+      body: JSON.stringify(content),
     }).catch(failed);
     if (created) {
-      freshNotes.add(created.id);
-      updateList<Note>(qc, key, (n) => [...n, created]);
+      if (!created.title && !created.body) freshNotes.add(created.id);
+      if (inChapter(created)) updateList<Note>(qc, key, (n) => putNote(n, created, "last"));
+      putInAll(qc, { ...created, tags: created.tags ?? [] });
       invalidateAll();
     }
     return created;
   }
 
-  /** Saves title/body. Resolves to the server's copy — the note panel's
+  /** Saves title, body or About. Resolves to the server's copy — the note panel's
    * save state comes from this — and REJECTS on failure, so the panel can
    * show "Not saved · Retry" (#64). */
-  async function edit(id: string, patch: { title?: string; body?: string }, opts?: EditOptions): Promise<Note> {
+  async function edit(id: string, patch: NoteEdit, opts?: EditOptions): Promise<Note> {
     const updated = await api<Note>(`/api/notes/${id}`, patchInit(patch, opts));
-    updateList<Note>(qc, key, (n) => n.map((x) => (x.id === updated.id ? updated : x)));
+    updateList<Note>(qc, key, (n) => n.map((x) => (x.id === updated.id ? mergeNote(x, updated) : x)));
+    putInAll(qc, updated);
     invalidateAll();
     return updated;
   }
@@ -142,9 +175,15 @@ export function useNotes(translationId: string, book: string, chapter: number) {
    * soft-deletes). A failed delete puts the note back and says so. */
   async function remove(id: string) {
     const removed = qc.getQueryData<Note[]>(key)?.find((x) => x.id === id);
+    const listed = qc.getQueryData<Note[]>(ALL_KEY)?.find((x) => x.id === id);
     const deleted = await removeWithUndo({
-      hide: () => updateList<Note>(qc, key, (n) => n.filter((x) => x.id !== id)),
-      unhide: () => removed && updateList<Note>(qc, key, (n) => [...n, removed]),
+      hide: () => {
+        for (const k of [key, ALL_KEY]) updateList<Note>(qc, k, (n) => n.filter((x) => x.id !== id));
+      },
+      unhide: () => {
+        if (removed) updateList<Note>(qc, key, (n) => putNote(n, removed, "last"));
+        if (listed) putInAll(qc, listed);
+      },
       remove: () => api(`/api/notes/${id}`, { method: "DELETE" }),
       restore: () => restore(id),
       message: i18n.t("notice.noteDeleted"),
@@ -160,11 +199,8 @@ export function useNotes(translationId: string, book: string, chapter: number) {
       body: JSON.stringify(anchor),
     }).catch(failed);
     if (updated) {
-      updateList<Note>(qc, key, (n) =>
-        n.some((x) => x.id === updated.id)
-          ? n.map((x) => (x.id === updated.id ? updated : x))
-          : [...n, updated],
-      );
+      updateList<Note>(qc, key, (n) => putNote(n, updated, "last"));
+      putInAll(qc, updated);
       invalidateAll();
     }
     return updated;
@@ -181,9 +217,10 @@ export function useNotes(translationId: string, book: string, chapter: number) {
     if (updated) {
       updateList<Note>(qc, key, (n) =>
         n
-          .map((x) => (x.id === updated.id ? updated : x))
+          .map((x) => (x.id === updated.id ? mergeNote(x, updated) : x))
           .filter((x) => x.id !== updated.id || inChapter(updated)),
       );
+      putInAll(qc, updated);
       invalidateAll();
     }
     return updated;
@@ -200,22 +237,15 @@ export function useNotes(translationId: string, book: string, chapter: number) {
  */
 export function useNoteActions() {
   const qc = useQueryClient();
-  const allKey = ["notes", "all"];
-
-  function put(note: Note) {
-    updateList<Note>(qc, allKey, (n) =>
-      n.some((x) => x.id === note.id)
-        ? n.map((x) => (x.id === note.id ? { ...note, tags: note.tags ?? x.tags } : x))
-        : [note, ...n],
-    );
-  }
+  const put = (note: Note) => putInAll(qc, note);
   function invalidateAll() {
     void qc.invalidateQueries({ queryKey: ["notes"] });
     void qc.invalidateQueries({ queryKey: ["connections"] });
     void qc.invalidateQueries({ queryKey: ["trash"] }); // Recently deleted (#261)
   }
 
-  /** A note with no passage yet (or on `anchor`); null after a notice. */
+  /** A note with no passage yet (or on an anchor, or about a place); null
+   * after a notice. */
   async function create(content: NewNote = {}): Promise<Note | null> {
     const created = await api<Note>("/api/notes", {
       method: "POST",
@@ -229,8 +259,8 @@ export function useNoteActions() {
     return created;
   }
 
-  /** Saves title/body; rejects on failure (the editor's save state). */
-  async function edit(id: string, patch: { title?: string; body?: string }, opts?: EditOptions): Promise<Note> {
+  /** Saves title, body or About; rejects on failure (the editor's save state). */
+  async function edit(id: string, patch: NoteEdit, opts?: EditOptions): Promise<Note> {
     const updated = await api<Note>(`/api/notes/${id}`, patchInit(patch, opts));
     put(updated);
     invalidateAll();
@@ -246,10 +276,10 @@ export function useNoteActions() {
   /** Deletes at once, then "Note deleted · Undo" (soft delete, #64) — in
    * the list row's place when `inPlace` takes the undo (#257). */
   async function remove(id: string, inPlace?: (undo: () => Promise<unknown>) => void) {
-    const removed = qc.getQueryData<Note[]>(allKey)?.find((x) => x.id === id);
+    const removed = qc.getQueryData<Note[]>(ALL_KEY)?.find((x) => x.id === id);
     const deleted = await removeWithUndo({
-      hide: () => updateList<Note>(qc, allKey, (n) => n.filter((x) => x.id !== id)),
-      unhide: () => removed && updateList<Note>(qc, allKey, (n) => [removed, ...n]),
+      hide: () => updateList<Note>(qc, ALL_KEY, (n) => n.filter((x) => x.id !== id)),
+      unhide: () => removed && updateList<Note>(qc, ALL_KEY, (n) => [removed, ...n]),
       remove: () => api(`/api/notes/${id}`, { method: "DELETE" }),
       restore: () => restore(id),
       message: i18n.t("notice.noteDeleted"),

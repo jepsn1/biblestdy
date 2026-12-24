@@ -109,6 +109,18 @@ export function formatMarkTitle(mark: MarkLink): string {
   return `mark:${KIND_TAG[mark.kind]}:${mark.id}`
 }
 
+/**
+ * A link that shows its own text (`[v. 5](bible:LEV.14.5 "written")`): copied
+ * from paper, so UIs keep the words as written instead of generating a label.
+ * Readers that don't know the title still have a plain verse link.
+ */
+export const WRITTEN_TITLE = 'written'
+
+/** Whether a link's title says its text is to be shown as written. */
+export function isWrittenTitle(title: string | null | undefined): boolean {
+  return title?.trim() === WRITTEN_TITLE
+}
+
 /** A reference a body cites, with the mark it was tagged with, if any. */
 export type CitedRef = ScriptureRef & { mark?: MarkLink }
 
@@ -117,6 +129,8 @@ export interface ScriptureLink {
   ref: ScriptureRef
   /** The mark named by the link's title (#216); absent = a plain ref. */
   mark?: MarkLink
+  /** Its text is shown as written (isWrittenTitle); absent = generated. */
+  written?: true
   /** The canonical href (may differ in spelling from the source). */
   href: string
   /** The link text as written, markdown escapes removed — a fallback label. */
@@ -166,6 +180,7 @@ export function scriptureLinks(body: string): ScriptureLink[] {
       start: m.index,
       end: m.index + m[0].length,
       ...(mark && { mark }),
+      ...(isWrittenTitle(m[3]) && { written: true as const }),
     })
   }
   return out
@@ -189,13 +204,18 @@ export function refsInMarkdown(body: string): CitedRef[] {
 }
 
 /** The markdown of a link to a reference: `[label](bible:…)`, with the
- * mark as its title when tagged (#216). The label is escaped; null when the
- * reference can't be an href. */
-export function scriptureLinkMarkdown(ref: Reference, label: string, mark?: MarkLink | null): string | null {
+ * mark as its title when tagged (#216), or `{ written: true }` when the label
+ * is to be shown as written. The label is escaped; null when the reference
+ * can't be an href. */
+export function scriptureLinkMarkdown(
+  ref: Reference,
+  label: string,
+  title?: MarkLink | { written: true } | null,
+): string | null {
   const href = formatScriptureHref(ref)
   if (!href) return null
-  const title = mark ? ` "${formatMarkTitle(mark)}"` : ''
-  return `[${label.replace(/([\\[\]])/g, '\\$1')}](${href}${title})`
+  const named = title && ('written' in title ? WRITTEN_TITLE : formatMarkTitle(title))
+  return `[${label.replace(/([\\[\]])/g, '\\$1')}](${href}${named ? ` "${named}"` : ''})`
 }
 
 /** The last chapter a reference touches. */

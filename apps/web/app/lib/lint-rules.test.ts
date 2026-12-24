@@ -18,11 +18,12 @@ async function hits(className: string) {
 
 describe("design-system lint rules", () => {
   it("flags faded text tokens, not other opacity use", async () => {
-    expect(await hits("text-primary/80 placeholder:text-muted-foreground/60")).toEqual([
+    expect(await hits("text-primary/80 placeholder:text-muted-foreground/60 text-paper-accent/70")).toEqual([
+      "biblestdy/no-faded-text",
       "biblestdy/no-faded-text",
       "biblestdy/no-faded-text",
     ]);
-    expect(await hits("bg-primary/15 border-primary/50 ring-foreground/40 text-meta")).toEqual([]);
+    expect(await hits("bg-primary/15 border-primary/50 ring-foreground/40 bg-paper-accent/90 text-meta")).toEqual([]);
   });
 
   it("flags a faded focus ring, not the opaque token (WCAG 1.4.11)", async () => {
@@ -42,7 +43,7 @@ describe("design-system lint rules", () => {
       "biblestdy/type-scale",
     ]);
     expect(
-      await hits("text-meta text-list text-control text-phone text-reading text-title text-display text-[0.58em] text-left text-muted-foreground"),
+      await hits("text-meta text-list text-control text-phone text-reading text-lead text-title text-display text-hero text-[0.58em] text-left text-muted-foreground"),
     ).toEqual([]);
   });
 

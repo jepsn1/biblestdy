@@ -14,7 +14,8 @@
  *   meta 12 (refs, chips, footers, section labels — the floor: no text
  *   under 12px) · list 13 (lists, menus)
  *   control 14 (controls, panel body) · phone 16 (phone controls, inputs)
- *   reading 18 · title 24 (panel + dialog titles) · display 32 (chapter h1)
+ *   reading 18 · lead 20 (book rows, a note's h2) · title 24 (panel + dialog
+ *   titles) · display 32 (chapter h1) · hero 44
  * Inside the Scripture flow, sizes relative to the reading size stay em.
  */
 @theme {
@@ -39,11 +40,14 @@
   --text-phone--line-height: 1.5rem;
   --text-reading: 1.125rem;
   --text-reading--line-height: 1.75rem;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.75rem;
   --text-title: 1.5rem;
   --text-title--line-height: 2rem;
   --text-display: 2rem;
   --text-display--line-height: 2.5rem;
-  /* landing hero only — the one size above display */
+  /* the one size above display: the landing hero, and on desktop the Notes
+     page's title and empty heading */
   --text-hero: 2.75rem;
   --text-hero--line-height: 3.25rem;
 }
@@ -88,6 +92,8 @@
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-passage: var(--passage);
+  --color-paper-accent: var(--paper-accent);
+  --color-paper-accent-foreground: var(--paper-accent-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
@@ -139,6 +145,11 @@
      heads — muted brick, darker and lower-chroma than --destructive, not a
      highlight hue (washes) nor the pen's blue. 6.3:1 on --background */
   --passage: oklch(0.48 0.12 33);
+  /* "Photograph a page": the one filled colour in Notes. The gold here (on
+     charcoal too: it follows --primary); Clean's --primary is near black, so
+     it takes the rubric red. ≥ 4.5:1 with its text in all four looks */
+  --paper-accent: var(--primary);
+  --paper-accent-foreground: var(--primary-foreground);
   --accent: oklch(0.9 0.02 88);
   --accent-foreground: oklch(0.26 0.02 80);
   --destructive: oklch(0.55 0.19 25);
@@ -243,6 +254,8 @@
   --muted: oklch(0.967 0.001 286);
   --muted-foreground: oklch(0.53 0.014 286);
   --passage: oklch(0.5 0.15 32); /* rubric red on white, 6.5:1 */
+  --paper-accent: var(--passage);
+  --paper-accent-foreground: oklch(1 0 0);
   --accent: oklch(0.967 0.001 286);
   --accent-foreground: oklch(0.21 0.006 286);
   --destructive: oklch(0.577 0.245 27);
@@ -275,6 +288,7 @@
   --muted: oklch(0.21 0.006 286);
   --muted-foreground: oklch(0.705 0.015 286);
   --passage: oklch(0.75 0.12 38); /* 8.6:1 */
+  --paper-accent-foreground: oklch(0.2 0.02 40);
   --accent: oklch(0.27 0.006 286);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22);
