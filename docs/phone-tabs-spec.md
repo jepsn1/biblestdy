@@ -9,9 +9,9 @@ Decided 2026-12-25: a 14-voice panel voted, Marcus picked from three working moc
   - Right: a round **Search** button, 60 x 60, icon 24. A link to `/search`, not a dialog. The keyboard stays down.
   - On the Search page no tab in the capsule is current: three icons in equal slots. The round button is the marked one: a 52 round inner piece.
   - Every icon has its spoken name. The three tabs and Search are links in one navigation landmark, `aria-current="page"` on the current one.
-- **Material (A).** `bg-float` at 94%, no blur, `shadow-float`. Solid for reduced transparency / more contrast; a real 1px border in forced colours.
+- **Material (A).** Solid (`--glass`), and frosted on iPhones (84% + 16 blur): with sharp text at the edges 94% left letters readable through it. `shadow-float`. Solid for reduced transparency / more contrast; a real 1px border in forced colours.
 - **Tab you are on (A).** Inner capsule 52 high, corner 26, `--wash-down` in dark, `--wash-press` in light. Filled icon in `paper-accent` (gold on Paper, near-black/near-white on Clean), word in full foreground. Others: line icon, muted-foreground. When you change tab the inner piece fades and the word appears in 160ms; nothing slides sideways. Nothing moves with reduced motion.
-- **Top of Read (A).** Left: two separate 44-high capsules with 8 between: "John 3" + small chevron (Literata 17/500, 14 side padding), then "NIV" (Geist 14/500, muted-foreground, 14 side padding). Right: round 44 button with an ellipsis, spoken "This chapter". `bg-float` 94%, `shadow-control`.
+- **Top of Read (A).** Left: two separate 44-high capsules with 8 between: "John 3" + small chevron (Literata 17/500, 14 side padding), then "NIV" (Geist 14/500, muted-foreground, 14 side padding). Right: round 44 button with an ellipsis, spoken "This chapter". `--glass`, `shadow-control`.
 - **Text near the bars (B): no fade.** Text runs sharp to the bottom edge of the screen, visible beside and below the pieces, and sharp around the top capsules. Only the status bar has page colour behind it, fading out over 8 below the clock.
 - Capacitor's native fingerprint must not change (no new native plugin or config): installed apps would stop getting updates. Android's Back is done in web code as far as that reaches.
 - Desktop and wide screens stay as they are.

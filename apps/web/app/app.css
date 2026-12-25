@@ -2524,6 +2524,22 @@ main[data-kb] [data-notes-editor] > div {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* The floating pieces' material: text runs sharp beneath them, so none of it may
+   be readable through them. Solid; frosted on iPhones, where blur is cheap
+   (on Android it can stutter over scrolling text). */
+:root {
+  --glass: var(--surface-float);
+}
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --glass: color-mix(in oklch, var(--surface-float) 84%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --glass: var(--surface-float);
+  }
+}
 .tab-capsule {
   position: relative;
   display: flex;
@@ -2534,7 +2550,14 @@ main[data-kb] [data-notes-editor] > div {
 .tab-capsule,
 .tab-search {
   border-radius: 30px;
-  background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+  background-color: var(--glass);
+  @supports (-webkit-touch-callout: none) {
+    @media not all and (prefers-reduced-transparency: reduce) {
+      /* Written out: Safari before 18 ignores a variable here */
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
   box-shadow: var(--depth-float);
 }
 /* The inner piece is `::before`, 4 from the edge all round; a touch counts over
@@ -2790,7 +2813,14 @@ main[data-kb] [data-notes-editor] > div {
       padding: 0 16px 0 10px;
       border: 0;
       border-radius: 22px;
-      background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+      background-color: var(--glass);
+  @supports (-webkit-touch-callout: none) {
+    @media not all and (prefers-reduced-transparency: reduce) {
+      /* Written out: Safari before 18 ignores a variable here */
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
       box-shadow: var(--depth-control);
       font-size: min(1rem, 20px);
       color: var(--foreground);
@@ -2949,7 +2979,14 @@ main[data-kb] [data-notes-editor] > div {
   padding: 0 14px;
   border: 0;
   border-radius: 22px;
-  background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+  background-color: var(--glass);
+  @supports (-webkit-touch-callout: none) {
+    @media not all and (prefers-reduced-transparency: reduce) {
+      /* Written out: Safari before 18 ignores a variable here */
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
   box-shadow: var(--depth-control);
   white-space: nowrap;
   pointer-events: auto;
