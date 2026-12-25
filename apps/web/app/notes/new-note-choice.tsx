@@ -45,7 +45,7 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
         <Door title={t("notesHome.fromPaper")}>{t("notesHome.slab")}</Door>
       </Button>
       <Button
-        variant="outline"
+        variant="raised"
         size="door"
         onClick={() => {
           onOpenChange(false);

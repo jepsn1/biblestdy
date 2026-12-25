@@ -164,7 +164,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
                   onOpen={() => setViewing({ pageId: photos[0]!.id, asking: false })}
                 />
               )}
-              <Button ref={see} variant="outline" size="touch" className={cn(tight && "px-3")} aria-expanded={compare.open} onClick={() => (compare.open ? compare.hide() : compare.show())}>
+              <Button ref={see} variant="soft" size="touch" className={cn(tight && "px-3")} aria-expanded={compare.open} onClick={() => (compare.open ? compare.hide() : compare.show())}>
                 {t(compare.open ? "paper.note.hide" : "paper.note.see")}
               </Button>
             </>
@@ -172,10 +172,10 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
           {openChecks > 0 && !checks.open && (
             <Button
               ref={start}
-              variant="outline"
+              variant="soft"
               size="touch"
               data-check-start=""
-              className={cn("border-paper-accent/60 dark:border-paper-accent/60", tight && "px-3")}
+              className={cn("text-paper-accent", tight && "px-3")}
               aria-label={tight ? t("paper.check.start", { count: openChecks }) : undefined}
               onClick={startChecks}
             >
@@ -198,7 +198,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
       {insert.inserted && (
         <Strip text={t("paper.note.inserted")}>
           {insert.inserted.undo && (
-            <Button variant="outline" size="touch" onClick={insert.undo}>
+            <Button variant="soft" size="touch" onClick={insert.undo}>
               {t("paper.note.undo")}
             </Button>
           )}
@@ -211,7 +211,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
         <Strip text={t("paper.hard")}>
           {/* A note of its own: this one, and what was written in it, stays
               until the person says otherwise there */}
-          <Button variant="outline" size="touch" onClick={() => openPaper({ target: "new", replaces: note.id, ...(note.about && { place: note.about }) })}>
+          <Button variant="soft" size="touch" onClick={() => openPaper({ target: "new", replaces: note.id, ...(note.about && { place: note.about }) })}>
             {t("paper.takeAgain")}
           </Button>
           <Button
@@ -229,7 +229,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
       {first.note && (
         <Strip text={t("paper.replaces.said")}>
           <Button
-            variant="outline"
+            variant="soft"
             size="touch"
             onClick={() => {
               first.remove();
@@ -252,7 +252,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
       )}
 
       {checks.open && !viewed?.asking && (
-        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 rounded-lg border border-paper-accent/45 bg-card @min-[42rem]:basis-full">
+        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 rounded-field bg-raised shadow-rest @min-[42rem]:basis-full">
           {/* Never more than the text it asks about can spare (large text) */}
           <ScrollArea viewportRef={card} viewportClassName="max-h-[45dvh]">
             <div className="flex flex-col gap-1 px-3 pt-2 pb-1">
@@ -328,7 +328,7 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-md border border-border bg-muted", settle && "paper-settle", focusRing)}
+      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-chip bg-muted shadow-rest answers-depth hover:shadow-lift", settle && "paper-settle", focusRing)}
     >
       {url && <img src={url} alt="" draggable={false} className="size-full object-cover object-top" />}
       {count > 1 && (
@@ -343,7 +343,7 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
 /** A line about a page, with what can be done. */
 function Strip({ text, children }: { text: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 @min-[42rem]:basis-full rounded-lg border border-paper-accent/45 bg-card px-3 py-1.5">
+    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 @min-[42rem]:basis-full rounded-field bg-raised py-1.5 pr-1.5 pl-3 shadow-rest">
       <p className="min-w-0 flex-1 basis-28 text-phone font-medium">{text}</p>
       {children}
     </div>
@@ -356,7 +356,7 @@ function PendingPage({ reading }: { reading: PaperReading }) {
   const text = reading.status === "reading" ? "paper.note.adding" : reading.status === "attention" ? "paper.help" : "paper.note.waiting";
   return (
     <Strip text={t(text)}>
-      <Button variant="outline" size="touch" onClick={() => resumePaper(reading)}>
+      <Button variant="soft" size="touch" onClick={() => resumePaper(reading)}>
         {t("paper.see")}
       </Button>
     </Strip>

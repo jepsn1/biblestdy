@@ -43,7 +43,7 @@ export function AboutRow({
         onPointerDown={picker.preload}
         onClick={onOpen}
         className={cn(
-          "-mx-1.5 flex min-h-[48px] min-w-0 flex-wrap items-center gap-x-2.5 rounded-md px-1.5 py-1 text-left text-phone hover:bg-accent/60 pointer-fine:min-h-[40px]",
+          "-mx-1.5 flex min-h-[48px] min-w-0 flex-wrap items-center gap-x-2.5 rounded-control px-1.5 py-1 text-left text-phone answers hover:bg-wash active:bg-wash-press pointer-fine:min-h-[40px]",
           focusRing,
         )}
       >
@@ -66,7 +66,7 @@ export function AboutRow({
           )}
         >
           {/* Lower than what a finger may hit: it stands clear of its neighbours */}
-          <span className="flex min-h-[36px] items-center rounded-full border border-border px-3.5 py-1 text-phone font-medium group-hover:bg-accent">
+          <span className="flex min-h-[36px] items-center rounded-full bg-wash-fill px-3.5 py-1 text-phone font-medium answers group-hover:bg-wash-press">
             {t("notesHome.aboutGuess", { book: nameOf(offer) })}
           </span>
         </button>

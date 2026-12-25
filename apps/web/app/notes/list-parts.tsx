@@ -19,7 +19,7 @@ export function BackLink({ to, before, children }: { to: string; /** Read out be
     <Link
       to={to}
       className={cn(
-        "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-lg pr-3 pl-1 text-phone font-medium text-muted-foreground hover:text-foreground",
+        "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-1 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press",
         focusRing,
       )}
     >
@@ -68,7 +68,7 @@ export function SearchField({ value, onChange, className }: { value: string; onC
         }}
         placeholder={t("notesHome.search")}
         autoComplete="off"
-        className="h-[max(48px,3rem)] rounded-xl pr-12 pl-12 text-phone md:text-phone [&::-webkit-search-cancel-button]:hidden"
+        className="answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-12 pl-12 text-phone hover:bg-wash-current focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
@@ -78,7 +78,7 @@ export function SearchField({ value, onChange, className }: { value: string; onC
             onChange("");
             input.current?.focus();
           }}
-          className={cn("absolute inset-y-0 right-0 flex w-[48px] items-center justify-center rounded-xl text-muted-foreground hover:text-foreground", focusRing)}
+          className={cn("absolute inset-y-0 right-0 flex w-[48px] items-center justify-center rounded-field text-muted-foreground answers hover:text-foreground", focusRing)}
         >
           <X aria-hidden className="size-5" />
         </button>
@@ -123,7 +123,7 @@ export function Doors({
 
   const write = (
     <Button
-      variant={offered === false ? "paper" : "outline"}
+      variant={offered === false ? "paper" : "raised"}
       size={layout === "pane" ? "touch" : "xl"}
       data-tour="notes-new"
       className={cn(!wide && "w-full", layout === "pane" && "flex-1")}
@@ -166,7 +166,7 @@ export function Doors({
   else
     doors = (
       <div className="flex flex-col gap-3">
-        <PaperSlab variant={empty ? "empty" : "slab"} place={place} className={wide && !empty ? "min-h-[200px]" : undefined} />
+        <PaperSlab variant={empty ? "empty" : "slab"} place={place} className={wide && !empty ? "min-h-[180px]" : undefined} />
         {write}
       </div>
     );
@@ -185,7 +185,7 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
       data-door-bar=""
       inert={!shown}
       className={cn(
-        "absolute inset-x-0 bottom-0 z-30 border-t border-border bg-background px-5 pt-1 pb-(--corner-bottom) transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
+        "absolute inset-x-0 bottom-0 z-30 bg-page px-5 pt-1 pb-(--corner-bottom) shadow-dock transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
         !shown && "invisible translate-y-full",
       )}
     >
@@ -196,7 +196,7 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
             {t("notesHome.fromPaper")}
           </Button>
         )}
-        <Button variant={offered ? "outline" : "paper"} size="touch" className="flex-1" onClick={onWrite}>
+        <Button variant={offered ? "raised" : "paper"} size="touch" className="flex-1" onClick={onWrite}>
           <PenLine aria-hidden />
           {t("notesHome.writeShort")}
         </Button>

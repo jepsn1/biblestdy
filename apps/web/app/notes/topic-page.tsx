@@ -72,10 +72,10 @@ function TopicChapters({ name }: { name: string }) {
         {data.passages.map((p) => {
           const label = referenceLabel({ book: p.book, chapter: p.chapter }, nameOf, locale);
           return (
-            <li key={`${p.translationId}/${p.book}.${p.chapter}`} className="inline-flex max-w-full items-stretch rounded-full border border-border bg-card">
+            <li key={`${p.translationId}/${p.book}.${p.chapter}`} className="inline-flex max-w-full items-stretch rounded-full bg-wash-fill">
               <Link
                 to={`/read/${p.book}/${p.chapter}`}
-                className={cn("inline-flex min-h-12 min-w-0 items-center rounded-l-full pr-1 pl-4 text-phone font-medium break-words hover:underline", focusRing)}
+                className={cn("inline-flex min-h-12 min-w-0 items-center rounded-l-full pr-1 pl-4.5 text-phone font-medium break-words answers hover:bg-wash-fill active:bg-wash-press", focusRing)}
               >
                 {label}
               </Link>
@@ -83,7 +83,7 @@ function TopicChapters({ name }: { name: string }) {
                 type="button"
                 onClick={() => void untag(p)}
                 aria-label={t("notes.removeChapterTopic", { name, ref: label })}
-                className={cn("inline-flex w-12 shrink-0 items-center justify-center rounded-r-full text-muted-foreground hover:text-destructive", focusRing)}
+                className={cn("inline-flex w-12 shrink-0 items-center justify-center rounded-r-full text-muted-foreground answers hover:bg-wash-fill hover:text-destructive active:bg-wash-press", focusRing)}
               >
                 <X className="size-5" aria-hidden />
               </button>

@@ -9,27 +9,36 @@ import { useNoteList, type Ghost } from "./list-context";
 import { noteTitle } from "./note-list";
 import { NoteRow } from "./note-row";
 
-/** Rows of notes; two columns where there is room for them, one in a group
- * (its heading takes the other). */
+/** The sheet a list lies on; `narrow` and `wide`: only below or above the
+ * width where the index has two columns. */
+export const CARD = {
+  always: "rounded-card bg-raised shadow-rest",
+  narrow: "@max-[60rem]:rounded-card @max-[60rem]:bg-raised @max-[60rem]:shadow-rest",
+  wide: "@min-[60rem]:rounded-card @min-[60rem]:bg-raised @min-[60rem]:shadow-rest",
+};
+
+/** Rows of notes on one sheet, a hairline between them; flat beside an open
+ * note. */
 export function NoteRows({
   notes,
   labelledBy,
   within,
-  grouped = false,
   bookLabel,
 }: {
   notes: readonly Note[];
   /** The id of the heading that names the list. */
   labelledBy: string;
   within?: { book: string; chapter?: number };
-  grouped?: boolean;
   bookLabel?: (note: Note) => string | undefined;
 }) {
-  const { shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
+  const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
   return (
-    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("-mx-3 grid grid-cols-1 gap-x-10", !grouped && "@min-[60rem]:grid-cols-2")}>
+    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-3" : ["p-1.5 @min-[42rem]:p-2", CARD.always])}>
       {notes.map((note) => (
-        <li key={note.id} className="min-w-0 border-b border-border py-1">
+        <li
+          key={note.id}
+          className="@container/note relative min-w-0 not-first:mt-[9px] not-first:before:absolute not-first:before:inset-x-3 not-first:before:-top-[5px] not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']"
+        >
           {ghost?.note.id === note.id ? (
             <GhostLine ghost={ghost} />
           ) : (
@@ -66,12 +75,13 @@ export function GhostLine({ ghost }: { ghost: Ghost }) {
 }
 
 /** A group under its heading; on a wide page the heading stands in the margin,
- * as chapter numbers do. */
-export function NoteGroup({ title, children }: { title: string; children: (headingId: string) => ReactNode }) {
+ * as chapter numbers do, level with the first title (`chips`: with those). */
+export function NoteGroup({ title, chips = false, children }: { title: string; chips?: boolean; children: (headingId: string) => ReactNode }) {
+  const { layout } = useNoteList();
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid grid-cols-1 gap-x-10 gap-y-1 @min-[60rem]:grid-cols-[13rem_minmax(0,1fr)]">
-      <h2 id={id} className="font-serif text-lead font-medium text-passage @min-[60rem]:pt-3.5">
+    <section aria-labelledby={id} className="grid grid-cols-1 gap-x-8 gap-y-2.5 @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)]">
+      <h2 id={id} className={cn("font-serif text-reading font-medium text-muted-foreground", layout !== "pane" && "@min-[60rem]:pl-5", chips ? "@min-[60rem]:pt-2.5" : "@min-[60rem]:pt-5")}>
         {title}
       </h2>
       {children(id)}

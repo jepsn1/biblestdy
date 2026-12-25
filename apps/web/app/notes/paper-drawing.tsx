@@ -1,16 +1,39 @@
+import { useId } from "react";
 import { cn } from "~/lib/utils";
+import "./paper-drawing.css";
 
-/** A sheet of paper with one ink stroke on it, in the current colour. */
-export function PaperDrawing({ className }: { className?: string }) {
+/**
+ * Two sheets of paper, a line of ink on the top one: what a photo is taken
+ * of. Its foot is cut off by what it stands in. `className` gives the width
+ * as `[--w:…]`.
+ */
+export function PaperDrawing({ onAccent = false, className }: { /** On the filled button. */ onAccent?: boolean; className?: string }) {
+  const id = useId();
   return (
-    <svg aria-hidden viewBox="0 0 120 150" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className={cn("shrink-0", className)}>
-      {/* The page under it, then the page with its turned corner */}
-      <path d="M22 18 14 20.5l25 120 60-12.5" strokeWidth="1.5" opacity="0.55" />
-      <path d="M24 10h58l22 22v100H24z" strokeWidth="2" />
-      <path d="M82 10v22h22" strokeWidth="2" />
-      {/* Ruled lines waiting for words */}
-      <path d="M36 82h56M36 98h56M36 114h34" strokeWidth="1.25" opacity="0.5" />
-      <path d="M36 60c5-14 11-16 11-7s-6 14-1 12 8-13 13-13-1 13 4 12 7-11 11-11 0 10 4 10 8-5 14-7" strokeWidth="3.25" />
-    </svg>
+    <span aria-hidden data-on-accent={onAccent || undefined} className={cn("paper-sheets pointer-events-none relative", className)}>
+      <span className="paper-under" />
+      <svg viewBox="0 0 184 280" fill="none" className="paper-top">
+        <defs>
+          <linearGradient id={`${id}a`} x1="0" y1="0" x2="0.5" y2="1">
+            <stop style={{ stopColor: "var(--sheet)" }} />
+            <stop offset="1" style={{ stopColor: "var(--sheet-low)" }} />
+          </linearGradient>
+          <linearGradient id={`${id}f`} x1="0" y1="1" x2="1" y2="0">
+            <stop style={{ stopColor: "var(--sheet-fold)" }} />
+            <stop offset="0.6" style={{ stopColor: "var(--sheet-low)" }} />
+          </linearGradient>
+        </defs>
+        <path d="M5 .5h138L183.5 41v234a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5V5.5a5 5 0 0 1 5-5z" fill={`url(#${id}a)`} style={{ stroke: "var(--sheet-edge)" }} />
+        <path d="M143 .5V36a5 5 0 0 0 5 5h35.5z" fill={`url(#${id}f)`} style={{ stroke: "var(--sheet-edge)" }} strokeLinejoin="round" />
+        <path d="M24 114h136M24 142h136M24 170h136M24 198h136M24 226h136M24 254h136" style={{ stroke: "var(--sheet-rule)" }} strokeWidth="1.5" />
+        <path
+          d="M26 72c6-19 15-22 15-10s-8 20-2 17 11-19 18-19-1 19 6 17 9-15 15-15 0 13 6 13 9-10 14-11-1 11 4 11 12-6 20-8"
+          style={{ stroke: "var(--sheet-ink)" }}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }

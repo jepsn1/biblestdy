@@ -75,7 +75,7 @@ export function PendingReadings({
       <ul className="flex flex-col gap-2">
         {finished.map((noteId) => (
           <Row key={noteId} text={t("notesHome.ready")}>
-            <Button variant="outline" size="touch" onClick={() => navigate(noteHref(noteId))}>
+            <Button variant="soft" size="touch" onClick={() => navigate(noteHref(noteId))}>
               {t("notesHome.openNote")}
             </Button>
           </Row>
@@ -89,7 +89,7 @@ export function PendingReadings({
             case "waiting":
               return (
                 <Row key={r.id} text={t("notesHome.waiting", { count: r.pages.length })} detail={expires}>
-                  <Button variant="outline" size="touch" onClick={() => resumePaper(r)}>
+                  <Button variant="soft" size="touch" onClick={() => resumePaper(r)}>
                     {t("notesHome.goOn")}
                   </Button>
                 </Row>
@@ -97,7 +97,7 @@ export function PendingReadings({
             case "reading":
               return (
                 <Row key={r.id} text={t(r.pages.length > 1 ? "notesHome.readingMany" : "notesHome.reading")} working>
-                  <Button variant="outline" size="touch" onClick={() => resumePaper(r)}>
+                  <Button variant="soft" size="touch" onClick={() => resumePaper(r)}>
                     {t("notesHome.look")}
                   </Button>
                 </Row>
@@ -105,7 +105,7 @@ export function PendingReadings({
             case "attention":
               return (
                 <Row key={r.id} text={t("notesHome.attention")} detail={expires}>
-                  <Button variant="outline" size="touch" onClick={() => resumePaper(r)}>
+                  <Button variant="soft" size="touch" onClick={() => resumePaper(r)}>
                     {t("notesHome.look")}
                   </Button>
                 </Row>
@@ -113,7 +113,7 @@ export function PendingReadings({
             case "ready":
               return (
                 <Row key={r.id} text={t("notesHome.ready")} detail={expires}>
-                  <Button variant="outline" size="touch" onClick={() => r.noteId && navigate(noteHref(r.noteId))}>
+                  <Button variant="soft" size="touch" onClick={() => r.noteId && navigate(noteHref(r.noteId))}>
                     {t("notesHome.openNote")}
                   </Button>
                 </Row>
@@ -121,7 +121,7 @@ export function PendingReadings({
             case "deleted":
               return (
                 <Row key={r.id} text={t("notesHome.inDeleted")} detail={expires}>
-                  <Button variant="outline" size="touch" disabled={busy} onClick={() => r.noteId && void restore(r.noteId)}>
+                  <Button variant="soft" size="touch" disabled={busy} onClick={() => r.noteId && void restore(r.noteId)}>
                     {t("notesHome.restoreNote")}
                   </Button>
                 </Row>
@@ -160,7 +160,7 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
     >
       {asking ? (
         <>
-          <Button variant="outline" size="touch" disabled={busy} onClick={() => void remove()}>
+          <Button variant="soft" size="touch" disabled={busy} onClick={() => void remove()}>
             {t("notesHome.heldDelete")}
           </Button>
           <Button variant="ghost" size="touch" onClick={() => setAsking(false)}>
@@ -170,7 +170,7 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
       ) : (
         <>
           {available && (
-            <Button variant="outline" size="touch" disabled={busy} onClick={() => void goOn()}>
+            <Button variant="soft" size="touch" disabled={busy} onClick={() => void goOn()}>
               {t("notesHome.goOn")}
             </Button>
           )}
@@ -185,8 +185,8 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
 
 function Row({ text, detail, working = false, children }: { text: string; detail?: string; working?: boolean; children: ReactNode }) {
   return (
-    <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-paper-accent/45 bg-card px-4 py-2">
-      <FileText aria-hidden className={working ? "size-6 shrink-0 animate-pulse text-paper-accent motion-reduce:animate-none" : "size-6 shrink-0 text-paper-accent"} />
+    <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-raised py-2 pr-2 pl-5 shadow-rest">
+      <FileText aria-hidden className={working ? "size-5 shrink-0 animate-pulse text-paper-accent motion-reduce:animate-none" : "size-5 shrink-0 text-paper-accent"} />
       <span className="flex min-w-0 flex-1 basis-40 flex-col">
         <span className="text-phone font-medium">{text}</span>
         {detail && <span className="text-control text-muted-foreground">{detail}</span>}

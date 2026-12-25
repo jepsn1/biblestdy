@@ -235,7 +235,7 @@ function NotesPage({ params }: Route.ComponentProps) {
       <div role="alert" className="flex flex-col items-start gap-3">
         <p className="font-serif text-reading text-muted-foreground">{t("notes.loadError")}</p>
         <Button
-          variant="outline"
+          variant="raised"
           size="touch"
           onClick={() => {
             retryShelves();
@@ -282,20 +282,27 @@ function NotesPage({ params }: Route.ComponentProps) {
     );
 
   const search = searchable && !empty && <SearchField value={typed} onChange={setTyped} className={layout === "wide" ? "w-[22rem] max-w-full" : undefined} />;
+  const wide = layout === "wide";
+  /** Beside the title on a book's page, where there is room. */
+  const doorsUp = wide && !home;
+  // While searching the results get the room
+  const ways = !query && view.kind !== "topic" && (
+    <Doors ref={doors} page={home ? "home" : "book"} layout={layout} place={place} over={over} empty={empty} onWrite={() => void write()} />
+  );
   const listPane = (
     <section
       aria-label={t("notesHome.listLabel")}
       className={cn(
         "relative flex min-h-0 min-w-0 flex-col",
-        layout === "pane" ? "w-[24rem] shrink-0 border-r border-border" : "flex-1",
+        layout === "pane" ? "w-[24rem] shrink-0 border-r border-hair bg-pane" : "flex-1 bg-page",
         params.id && "max-md:hidden",
       )}
     >
       <ScrollArea viewportRef={viewport} className="min-h-0 flex-1">
         <div
           className={cn(
-            "@container mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-5 pt-2",
-            layout === "wide" && "gap-8 px-10 pt-4 pb-16",
+            "@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-5 pt-2",
+            wide && "px-10 pt-4 pb-16",
             layout === "pane" && "pb-8",
             // Room for the bar that comes when the doors have scrolled away
             layout === "phone" && "pb-[calc(56px+1.5rem+var(--corner-bottom))]",
@@ -307,25 +314,17 @@ function NotesPage({ params }: Route.ComponentProps) {
               <PageTitle grand={home && layout === "wide"} count={heading.count}>
                 {heading.title}
               </PageTitle>
-              {layout === "wide" && search}
+              {doorsUp ? ways : wide && search}
             </div>
           </div>
           {empty && <EmptyWords grand={layout === "wide"} />}
-          {/* While searching the results get the room */}
-          {!query && view.kind !== "topic" && (
-            <Doors
-              ref={doors}
-              page={home ? "home" : "book"}
-              layout={layout}
-              place={place}
-              over={over}
-              empty={empty}
-              onWrite={() => void write()}
-            />
-          )}
+          {!doorsUp && ways}
           {home && !query && <PendingReadings notes={notes} currentId={params.id} noteHref={noteHref} onRestore={actions.restore} />}
-          {layout !== "wide" && search}
-          {list && !empty ? <NoteListProvider value={list}>{body}</NoteListProvider> : !empty && body}
+          {/* The search stands close over what it searches */}
+          <div className="flex flex-col gap-3 empty:hidden">
+            {!(wide && home) && search}
+            {!empty && <div className="flex flex-col gap-8">{list ? <NoteListProvider value={list}>{body}</NoteListProvider> : body}</div>}
+          </div>
           {/* Where deleted things wait 30 days (#261): one quiet line, always
               there — an empty list is when someone comes looking */}
           {home && !query && loaded && !failed && (
@@ -333,7 +332,7 @@ function NotesPage({ params }: Route.ComponentProps) {
               to={`/notes/${TRASH_ID}`}
               data-trash-link=""
               className={cn(
-                "inline-flex min-h-12 items-center self-start rounded-sm text-phone text-muted-foreground underline underline-offset-4 hover:text-foreground",
+                "inline-flex min-h-12 items-center self-start rounded-sm text-phone text-muted-foreground underline underline-offset-4 answers hover:text-foreground",
                 focusRing,
               )}
             >
@@ -403,7 +402,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   return (
     // Safe areas (#251): the list and the note clear the status bar and a
     // landscape notch; both end above the home indicator
-    <main ref={setMainEl} className="flex h-dvh flex-col overflow-hidden bg-background pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
+    <main ref={setMainEl} className={cn("flex h-dvh flex-col overflow-hidden pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)", params.id ? "bg-background" : "bg-page")}>
       {/* The list with its heading is hidden behind a phone's open note */}
       {params.id && mobile && <h1 className="sr-only">{t("notes.title")}</h1>}
       {/* Errors and Undo for this page (#257): one line at its top */}

@@ -885,7 +885,7 @@ export function NotePanelBody({
 
       {/* The peek is the text above it and the references; the rest waits.
           Written in, a phone keeps the title's first line only */}
-      <div className={cn("shrink-0 border-b border-border px-3 pb-1", (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
+      <div className={cn("shrink-0 border-b border-hair px-3 pb-2", (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
         <TitleField
           ref={titleRef}
           value={title}
@@ -896,7 +896,7 @@ export function NotePanelBody({
           className={cn(page && !tight ? "text-display" : "text-title", checkingText && "hidden")}
         />
         {/* What it is about and its photo: one row where there is room */}
-        <div className="flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5">
+        <div className={cn("flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5", !tight && "@min-[42rem]:pt-2")}>
           {!tight && (
             <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
               {aboutRow}
@@ -1080,7 +1080,7 @@ export function NotePanelBody({
             <div
               data-tour="note-refs"
               className={cn(
-                "flex shrink-0 flex-col border-t border-border",
+                "flex shrink-0 flex-col border-t border-hair",
                 peek ? "min-h-0 flex-1" : tight && refsOpen ? "h-[70%]" : "max-h-[60%]",
                 // The text beside its photo gets the room
                 checkingText && !peek && "hidden",
@@ -1122,7 +1122,7 @@ export function NotePanelBody({
             {compare.open && !peek && (
               <div
                 className={cn(
-                  "h-[45%] min-h-0 shrink-0 border-b border-border",
+                  "h-[45%] min-h-0 shrink-0 border-b border-hair",
                   !mobile && "@min-[42rem]:h-auto @min-[42rem]:w-[45%] @min-[42rem]:border-r @min-[42rem]:border-b-0",
                 )}
               >
@@ -1138,7 +1138,7 @@ export function NotePanelBody({
       {!mobile && !footed && (
         <div
           data-kb-hide=""
-          className={cn("shrink-0 border-t border-border px-3 py-2", peek && "hidden")}
+          className={cn("shrink-0 border-t border-hair px-3 py-2", peek && "hidden")}
         >
           <NoteTagsRow noteId={note.id} />
         </div>
