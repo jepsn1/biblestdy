@@ -11,7 +11,7 @@ import {
 import type { MDXEditorMethods } from "@mdxeditor/editor";
 import { Camera, Ellipsis, Maximize2, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { announce } from "~/lib/announce";
 import { Button } from "~/components/ui/button";
 import { Hint, modKey } from "~/components/hint";
@@ -29,6 +29,7 @@ import { dismissNotice } from "~/lib/notices";
 import { InlineNotice } from "~/components/inline-notice";
 import { setOpenNote } from "~/lib/next-path";
 import { clearDraft, draftDecision, keepDraftThroughDelete, noteHasContent, type NoteDraft, readDraft, shouldKeepDraft, writeDraft } from "~/lib/note-drafts";
+import { NoteChanged, noteSync } from "./note-sync";
 import { freshNotes, type EditOptions, type NoteEdit } from "./use-notes";
 import { useIsDark } from "~/lib/theme";
 import { useViewportFits } from "~/lib/text-size";
@@ -107,25 +108,28 @@ function NoteTagsRow({ noteId }: { noteId: string }) {
 }
 
 /**
- * A newer unsaved draft on this device (#257 panel C4): one row above the
- * text, shown when the note opens, until chosen — "Use newer" puts it in
- * the editor, "Keep current" drops it. Ignored, it's offered next time
- * (nothing is lost). Real buttons, in the tab order before the editor.
+ * A newer text than the one in the editor: one row above it, until chosen —
+ * "Use newer" puts it in the editor, "Keep current" drops it. An unsaved
+ * draft on this device (#257 panel C4), shown when the note opens; or what
+ * another device saved while there were unsaved words here (`elsewhere`).
+ * Ignored, it's offered next time (nothing is lost). Real buttons, in the
+ * tab order before the editor.
  */
-function DraftOffer({ at, onUse, onKeep }: { at: number; onUse: () => void; onKeep: () => void }) {
+function DraftOffer({ at, elsewhere = false, onUse, onKeep }: { at: number; elsewhere?: boolean; onUse: () => void; onKeep: () => void }) {
   const { t, i18n } = useTranslation();
   const when = new Date(at);
   const today = when.toDateString() === new Date().toDateString();
   const time = new Intl.DateTimeFormat(i18n.language, today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" }).format(when);
+  const said = t(elsewhere ? "note.newerElsewhere" : "note.draftNewer", { time });
   // A row born with its text isn't read out: say it once
-  useEffect(() => announce(t("note.draftNewer", { time })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => announce(said), []); // eslint-disable-line react-hooks/exhaustive-deps
   const button = cn(
     "-my-1 inline-flex min-h-6 items-center rounded-md px-1 font-medium text-foreground underline underline-offset-4 hover:decoration-2 pointer-coarse:-my-3 pointer-coarse:min-h-[48px]",
     focusRing,
   );
   return (
     <p className="flex flex-wrap items-center gap-x-1 border-b border-border px-3 py-1.5 font-sans text-control text-muted-foreground">
-      <span>{t("note.draftNewer", { time })}</span>
+      <span>{said}</span>
       <span aria-hidden>·</span>
       <button type="button" className={button} onClick={onUse}>
         {t("note.draftUse")}
@@ -268,6 +272,13 @@ export function NotePanelBody({
       : { title: note.title, body: note.body, decision, draft };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note
   }, [note.id]);
+  // What the text here was written on: the note can change on another device
+  // while it stands open (`redraw`: it did, or a save landed)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note
+  const sync = useMemo(() => noteSync(note), [note.id]);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const base = sync.base();
+  const theirs = sync.theirs();
   const [title, setTitle] = useState(opened.title);
   const [body, setBody] = useState(opened.body);
   // Whose text the buffers hold: switching notes, they keep the previous
@@ -380,7 +391,7 @@ export function NotePanelBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note
   }, [mobile, note.id]);
 
-  const dirty = title !== note.title || body !== note.body;
+  const dirty = sync.unsaved({ title, body });
 
   // Latest buffers + save for the unmount flush and the Retry action
   const latest = useRef({ id: note.id, title, body, dirty });
@@ -397,7 +408,12 @@ export function NotePanelBody({
   const [saved, setSaved] = useState(false);
   /** Saves; rejects when it can't. */
   async function send(id: string, patch: { title: string; body: string }, opts?: EditOptions): Promise<Note> {
-    const note = await onEdit(id, patch, opts);
+    let note: Note;
+    try {
+      note = await sync.save(patch, (baseUpdatedAt) => onEdit(id, { ...patch, baseUpdatedAt }, opts), opts?.keepalive);
+    } finally {
+      redraw();
+    }
     if (saveNotice.current !== null) dismissNotice(saveNotice.current);
     saveNotice.current = null;
     setSaved(true);
@@ -410,6 +426,7 @@ export function NotePanelBody({
     try {
       await send(id, patch, opts);
     } catch (e) {
+      if (e instanceof NoteChanged) return; // asked in a row above the text
       saveNotice.current = notifyError(e, {
         place: "note",
         retry: () => {
@@ -438,12 +455,30 @@ export function NotePanelBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.id]);
 
+  /** Another device's text, in the editor. */
+  function load(text: { title: string; body: string }) {
+    setTitle(text.title);
+    setBody(text.body);
+    if (!offer) clearDraft(note.id); // else it waits for its answer
+    // The editor starts again: whoever was in it still is
+    focusOnReady.current = !!document.activeElement?.closest('[data-tour="note-editor"]');
+    setEditorKey((k) => k + 1);
+  }
+
+  // The note was heard of again (a list, a save): newer words from another
+  // device come into an editor with nothing unsaved; else they are offered
+  useEffect(() => {
+    if (owner !== note.id) return;
+    if (sync.arrived(note, { title, body }) === "load") load(note);
+    redraw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- note's fields listed
+  }, [owner, sync, note.title, note.body, note.updatedAt, dirty]);
+
   // While unsaved, keep the text on this device too (sync, every change):
   // a full-page trip to sign-in runs no unmount flush
   useEffect(() => {
-    if (shouldKeepDraft(owner, note, { title, body })) writeDraft(note.id, { title, body, base: note.updatedAt });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- note's fields listed
-  }, [owner, note.id, note.title, note.body, note.updatedAt, title, body]);
+    if (shouldKeepDraft(owner, { id: note.id, ...base }, { title, body })) writeDraft(note.id, { title, body, base: base.updatedAt });
+  }, [owner, note.id, base, title, body]);
 
   // An open reader note comes back after sign-in (?note=); the Notes page
   // has it in its path already
@@ -455,7 +490,7 @@ export function NotePanelBody({
 
   // Debounced autosave
   useEffect(() => {
-    if (!shouldKeepDraft(owner, note, { title, body })) return;
+    if (theirs || !shouldKeepDraft(owner, { id: note.id, ...base }, { title, body })) return;
     const timer = setTimeout(() => void save(note.id, { title, body }), 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -704,8 +739,8 @@ export function NotePanelBody({
       setTitle(nextTitle);
       // Saved or closed before the next render: with this text
       const l = latest.current;
-      latest.current = { ...l, title: nextTitle, body: next, dirty: nextTitle !== note.title || next !== note.body };
-      if (latest.current.dirty) writeDraft(note.id, { title: nextTitle, body: next, base: note.updatedAt });
+      latest.current = { ...l, title: nextTitle, body: next, dirty: sync.unsaved({ title: nextTitle, body: next }) };
+      if (latest.current.dirty) writeDraft(note.id, { title: nextTitle, body: next, base: sync.base().updatedAt });
     },
     save() {
       const l = latest.current;
@@ -865,7 +900,7 @@ export function NotePanelBody({
           )}
           {paperHere && (
             <div data-kb-hide="" className={folded ? "hidden" : "min-w-0 @min-[42rem]:contents"}>
-              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} onAsking={setAsking} />
+              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs} onAsking={setAsking} />
             </div>
           )}
         </div>
@@ -874,7 +909,23 @@ export function NotePanelBody({
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
           removed · Undo" — above the text, seen in the phone peek too */}
       <InlineNotice place="note" lineClassName="justify-start border-b border-border px-3 py-1.5 text-left" />
-      {offer && (
+      {theirs && (
+        <DraftOffer
+          key={theirs.updatedAt}
+          elsewhere
+          at={Date.parse(theirs.updatedAt)}
+          onUse={() => {
+            const newer = sync.takeTheirs();
+            if (newer) load(newer);
+          }}
+          onKeep={() => {
+            sync.keepOurs();
+            redraw();
+            void save(note.id, { title, body });
+          }}
+        />
+      )}
+      {offer && !theirs && (
         <DraftOffer
           at={offer.at}
           onUse={() => {

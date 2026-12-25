@@ -25,7 +25,7 @@ const NO_PHOTOS: NonNullable<Note["paper"]>["photos"] = [];
 
 /** Under the note's About row: its photos, "See the page" and the checks, and
  * a page on its way into it. Renders nothing for a note without paper. */
-export function NotePaper({ note, bridge, mobile, tight = false, compare, onAsking }: NotePaperProps) {
+export function NotePaper({ note, bridge, mobile, tight = false, compare, undecided, onAsking }: NotePaperProps) {
   const { t } = useTranslation();
   const photos = note.paper?.photos ?? NO_PHOTOS;
   const readings = useOpenReadings();
@@ -76,7 +76,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, onAski
     if (mobile) compare.hide(); // the question opens the photo itself
     checks.start();
   }
-  const insert = useInsert(note, bridge, readings);
+  const insert = useInsert(note, bridge, readings, undecided);
 
   /** The viewer: opened from a photo, or with a check's question under it. */
   const [viewing, setViewing] = useState<{ pageId: string; asking: boolean } | null>(null);

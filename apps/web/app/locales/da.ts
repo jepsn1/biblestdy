@@ -236,6 +236,7 @@ const da: typeof en = {
     keep: "Behold",
     draftRestored: "Ikke-gemte ændringer er gendannet",
     draftNewer: "Nyere ikke-gemt tekst fra {{time}} på denne enhed",
+    newerElsewhere: "Nyere tekst fra {{time}} på en anden enhed",
     draftUse: "Brug nyere",
     draftKeep: "Behold nuværende",
     topicsLoadFailed: "Notens emner kunne ikke hentes",

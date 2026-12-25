@@ -196,6 +196,7 @@ export default {
     draftRestored: "Unsaved changes restored",
     /** A newer unsaved draft on this device (#257 panel C4) */
     draftNewer: "Newer unsaved text from {{time}} on this device",
+    newerElsewhere: "Newer text from {{time}} on another device",
     draftUse: "Use newer",
     draftKeep: "Keep current",
     topicsLoadFailed: "Couldn\u2019t load this note\u2019s topics",

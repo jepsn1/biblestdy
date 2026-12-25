@@ -1,11 +1,12 @@
-import type { Anchor, NewNote, Note, NoteAbout } from "@biblestdy/shared";
+import type { Anchor, NewNote, Note, NoteAbout, NoteConflict } from "@biblestdy/shared";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { pruneDrafts } from "~/lib/note-drafts";
 import i18n from "~/lib/i18n";
 import { notifyError, removeWithUndo } from "~/lib/notify";
-import { api, updateList } from "~/lib/query";
+import { ApiError, api, updateList } from "~/lib/query";
 import { noteTouchesChapter } from "./note-marks";
+import { NoteChanged } from "./note-sync";
 
 /** What a save may change; a field left out stays as it is. */
 export type NoteEdit = {
@@ -13,6 +14,9 @@ export type NoteEdit = {
   body?: string;
   /** null = not chosen. */
   about?: NoteAbout | null;
+  /** With title or body: the version they were written on (its updatedAt).
+   * Rejects with NoteChanged if the note was saved elsewhere since. */
+  baseUpdatedAt?: string;
 };
 
 export type EditOptions = {
@@ -29,6 +33,20 @@ export const KEEPALIVE_MAX = 60_000;
 export function patchInit(patch: NoteEdit, opts?: EditOptions): RequestInit {
   const body = JSON.stringify(patch);
   return { method: "PATCH", body, ...(opts?.keepalive && body.length < KEEPALIVE_MAX && { keepalive: true }) };
+}
+
+/** Sends a save. `heard` gets the note as the server has it, saved or not. */
+export async function sendEdit(id: string, patch: NoteEdit, opts: EditOptions | undefined, heard: (note: Note) => void): Promise<Note> {
+  try {
+    const updated = await api<Note>(`/api/notes/${id}`, patchInit(patch, opts));
+    heard(updated);
+    return updated;
+  } catch (e) {
+    const now = e instanceof ApiError && e.status === 409 ? (e.body as Partial<NoteConflict> | null) : null;
+    if (now?.reason !== "changed" || !now.note) throw e;
+    heard(now.note);
+    throw new NoteChanged(now.note);
+  }
 }
 
 /** Notes made in this visit and not yet written in (#261): one closed
@@ -153,11 +171,11 @@ export function useNotes(translationId: string, book: string, chapter: number) {
    * save state comes from this — and REJECTS on failure, so the panel can
    * show "Not saved · Retry" (#64). */
   async function edit(id: string, patch: NoteEdit, opts?: EditOptions): Promise<Note> {
-    const updated = await api<Note>(`/api/notes/${id}`, patchInit(patch, opts));
-    updateList<Note>(qc, key, (n) => n.map((x) => (x.id === updated.id ? mergeNote(x, updated) : x)));
-    putInAll(qc, updated);
-    invalidateAll();
-    return updated;
+    return sendEdit(id, patch, opts, (note) => {
+      updateList<Note>(qc, key, (n) => n.map((x) => (x.id === note.id ? mergeNote(x, note) : x)));
+      putInAll(qc, note);
+      invalidateAll();
+    });
   }
 
   /** Brings a deleted note back with its anchors and tags (Undo). Throws if
@@ -261,10 +279,10 @@ export function useNoteActions() {
 
   /** Saves title, body or About; rejects on failure (the editor's save state). */
   async function edit(id: string, patch: NoteEdit, opts?: EditOptions): Promise<Note> {
-    const updated = await api<Note>(`/api/notes/${id}`, patchInit(patch, opts));
-    put(updated);
-    invalidateAll();
-    return updated;
+    return sendEdit(id, patch, opts, (note) => {
+      put(note);
+      invalidateAll();
+    });
   }
 
   async function restore(id: string): Promise<Note> {

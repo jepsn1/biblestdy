@@ -17,6 +17,8 @@ export interface PaperBridge {
   select(check: PaperCheck): boolean;
   /** Replaces a check's words; false = no longer there, nothing changed. */
   replace(check: PaperCheck, markdown: string): boolean;
+  /** What the open note says now, saved or not. */
+  text(): { title: string; body: string };
   /** Saves now; rejects when it can't. */
   save(): Promise<Note>;
   /** Saves what the note is about (the `book` check's answer). */
@@ -48,10 +50,13 @@ export interface NotePaperProps {
   /** A phone with large text: the photo's row stays one, sideways. */
   tight?: boolean;
   compare: PaperCompare;
+  /** The person is asked which of two texts to go on with: nothing goes into
+   * either until they have said. */
+  undecided: boolean;
   /** A check's question is on screen: the text it asks about needs room. */
   onAsking(asking: boolean): void;
 }
 
 /** `ComparePane` fills its parent, which the editor sizes: a pane beside the
  * text on desktop, about 45% of the height above it on a phone. */
-export type ComparePaneProps = Omit<NotePaperProps, "onAsking" | "tight">;
+export type ComparePaneProps = Omit<NotePaperProps, "onAsking" | "tight" | "undecided">;

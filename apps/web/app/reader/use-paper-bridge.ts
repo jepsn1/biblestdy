@@ -71,6 +71,7 @@ export function usePaperBridge(text: PaperTextHandle | null, plain: boolean, hos
       },
       select: hands.select,
       replace: (check, markdown) => put(hands.replace(check, markdown)) !== null,
+      text: () => ({ title: now.current.title(), body: now.current.body() }),
       save: () => now.current.save(),
       setAbout: (about) => now.current.setAbout(about),
       pickAbout: () => now.current.pickAbout(),

@@ -2,7 +2,7 @@ import type { Note, PaperReading } from "@biblestdy/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lightTap } from "~/lib/native-touch";
-import { draftDecision, readDraft, writeDraft } from "~/lib/note-drafts";
+import { draftDecision, readDraft } from "~/lib/note-drafts";
 import { insertExpected } from "./arrivals";
 import type { PaperBridge } from "./contracts";
 import { holdsPage, insertion } from "./insert-text";
@@ -21,9 +21,11 @@ type Step =
  * Puts a finished page into the open note, in the order that can't lose it:
  * into the text, onto this device, saved, and only when the saved note holds
  * it is the server told, which then lets go of its copy. A page asked for
- * while the note was open goes in by itself; any other is offered.
+ * while the note was open goes in by itself; any other is offered. Neither
+ * while the reader is `undecided` between two texts of the note: the page
+ * would be lost with the one they turn down.
  */
-export function useInsert(note: Note, bridge: PaperBridge | null, readings: readonly PaperReading[]) {
+export function useInsert(note: Note, bridge: PaperBridge | null, readings: readonly PaperReading[], undecided: boolean) {
   const qc = useQueryClient();
   const noteId = note.id;
   const ready = readings.find((r) => r.target === "insert" && r.noteId === noteId && r.status === "ready" && r.result);
@@ -54,26 +56,20 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
     [qc, noteId],
   );
 
-  const now = useRef(note);
-  now.current = note;
   const insert = useCallback(
     async (reading: PaperReading) => {
       const result = reading.result;
       if (!bridge || !result) return;
       const { id } = reading;
       await Promise.resolve(); // out of the effect: the editor draws its chips at once
-      const known = now.current;
-      const draft = readDraft(noteId);
-      const live = { title: draft?.title ?? known.title, body: draft?.body ?? known.body };
-      const { markdown, title } = insertion(result, live);
-      const body = bridge.insert(markdown, title);
-      if (body === null) {
+      const { markdown, title } = insertion(result, bridge.text());
+      // It is on this device from here on: the panel keeps what isn't saved
+      if (bridge.insert(markdown, title) === null) {
         setStep({ at: "offered", id, failed: true });
         return;
       }
       taken.current.add(id);
       undone.current.delete(id);
-      writeDraft(noteId, { title: title ?? live.title, body, base: known.updatedAt });
       setStep({ at: "inserted", id, pages: reading.pages.map((p) => p.id), undo: true });
       lightTap();
       try {
@@ -83,7 +79,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
         // The panel says it isn't saved, and tries again; so do we, below
       }
     },
-    [bridge, noteId, tell],
+    [bridge, tell],
   );
 
   // Unsaved words come first: whatever the reader decides about a draft may
@@ -95,6 +91,21 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
     if (clear) setSettled(clear);
   }, [clear]);
 
+  /** They chose the text without the page that had gone in: offered again. */
+  const wasUndecided = useRef(false);
+  useEffect(() => {
+    if (undecided) wasUndecided.current = true;
+    if (undecided || !wasUndecided.current || !bridge) return;
+    wasUndecided.current = false;
+    // Once the panel has the chosen text
+    const timer = window.setTimeout(() => {
+      if (!ready?.result || !taken.current.has(ready.id) || holdsPage(bridge.text(), ready.result)) return;
+      taken.current.delete(ready.id);
+      setStep({ at: "offered", id: ready.id });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [undecided, bridge, ready]);
+
   const started = useRef<string | null>(null);
   useEffect(() => {
     if (!ready?.result || !bridge || undone.current.has(ready.id)) return;
@@ -103,6 +114,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
       if (holdsPage(note, ready.result)) void tell(ready.id);
       return;
     }
+    if (undecided) return;
     if (insertExpected(ready.id) && started.current !== ready.id) {
       started.current = ready.id;
       void insert(ready);
@@ -111,7 +123,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
     if (settled !== ready.id || started.current === ready.id) return;
     if (holdsPage(note, ready.result)) void tell(ready.id);
     else setStep((s) => (s?.id === ready.id ? s : { at: "offered", id: ready.id }));
-  }, [ready, bridge, note, settled, insert, tell]);
+  }, [ready, bridge, note, settled, undecided, insert, tell]);
 
   // "The page is added · Undo" goes with the first word typed
   const inserted = step?.at === "inserted";
@@ -165,7 +177,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
 
   return {
     /** Shown while its reading is still there to insert. */
-    offered: step?.at === "offered" && ready?.id === step.id ? { failed: step.failed === true } : null,
+    offered: !undecided && step?.at === "offered" && ready?.id === step.id ? { failed: step.failed === true } : null,
     inserted: step?.at === "inserted" ? { undo: step.undo } : null,
     insert: () => ready && void insert(ready),
     undo: () => void undo(),
