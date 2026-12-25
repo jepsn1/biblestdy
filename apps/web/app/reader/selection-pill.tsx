@@ -1,9 +1,10 @@
+import type { Anchor } from "@biblestdy/shared";
 import { Ellipsis, FileText, Highlighter, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSafeInsets } from "~/lib/safe-area";
 import { cn, focusRing } from "~/lib/utils";
-import { PILL_ABOVE, PILL_EDGE, pillPlace } from "./held-selection";
+import { PILL_GAP, pillPlace } from "./held-selection";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 
@@ -16,14 +17,15 @@ const button = cn(
 /**
  * The phone's tap-selection pill (#206): Highlight · Note · More, each an
  * icon + word, then a gap and an icon-only × Close (#217) — set apart
- * so it never reads as a fourth action. Under the selection (above it when there's no room). Never takes focus,
+ * so it never reads as a fourth action. Above the selection, as iOS's own
+ * menu (below it when there's no room). Never takes focus,
  * never covers the selected words; a tap on its surface outside the
  * buttons lets the selection go. Fades in with a 4px rise (none with
  * reduced motion); remounted each time it shows.
  */
 export function SelectionPill({
-  start,
-  end,
+  ends,
+  anchor,
   label,
   range,
   color,
@@ -32,8 +34,10 @@ export function SelectionPill({
   onMore,
   onClose,
 }: {
-  start: Rect;
-  end: Rect;
+  /** The selection's first and last piece, read when the pill is placed. */
+  ends: () => { start: Rect; end: Rect } | null;
+  /** The pill is placed anew when it changes. */
+  anchor: Anchor;
   /** Accessible name — carries the reference. */
   label: string;
   /** The reference, shown when the selection spans verses. */
@@ -51,15 +55,18 @@ export function SelectionPill({
   const safe = useSafeInsets();
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    const at = ends();
+    // Only while some of the selection is on screen
+    if (!el || !at || at.start.top >= window.innerHeight || at.end.bottom <= 0) return setAt(null);
     // Above any open drawer (the note's Back-to-note bar included) and
     // the phone's chapter bar (#238)
     const drawerTops = [...document.querySelectorAll('[data-slot="drawer-popup"], [data-chapter-bar]')]
       .map((d) => d.getBoundingClientRect().top)
       .filter((top) => top > 0);
-    const bottom = Math.min(window.innerHeight - safe.bottom, ...drawerTops) - PILL_ABOVE;
-    setAt(pillPlace(start, end, { width: el.offsetWidth, height: el.offsetHeight }, window.innerWidth, bottom, safe));
-  }, [start, end, safe]);
+    const bottom = Math.min(window.innerHeight - safe.bottom, ...drawerTops) - PILL_GAP;
+    setAt(pillPlace(at.start, at.end, { width: el.offsetWidth, height: el.offsetHeight }, window.innerWidth, bottom, safe));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ends reads the anchor's words
+  }, [anchor, safe]);
   return (
     // A tap on the surface between buttons lets the selection go (as on the text)
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
@@ -113,19 +120,5 @@ export function SelectionPill({
         </button>
       </div>
     </div>
-  );
-}
-
-/** While a handle is held: the range, 56px above the fingertip, kept off
- * the screen's sides (a reference is never wider than ~150px at 12px). */
-export function DragRefTag({ x, y, text }: { x: number; y: number; text: string }) {
-  return (
-    <p
-      aria-hidden
-      className={cn(surface, "pointer-events-none -translate-x-1/2 px-2 py-0.5 text-meta tabular-nums whitespace-nowrap")}
-      style={{ left: Math.max(PILL_EDGE + 76, Math.min(x, window.innerWidth - PILL_EDGE - 76)), top: y - 56 }}
-    >
-      {text}
-    </p>
   );
 }

@@ -1,5 +1,7 @@
 # Phone selection: when does the menu open? (#206)
 
+> **Changed 2026-12-25 (owner: "exactly like iOS native text selection").** The handles are iOS's (stem + knob, the start's on top), live in the scrolled text (`selection-handles.tsx`), go to the nearest word edge and flip past each other; a loupe shows the text under the finger; a long press selects too, also on words with ink; the pill sits **above** the selection (C1 overruled), below only without room. Rules from WebKit's source, sizes from Flutter's Cupertino controls.
+
 **Date:** 2026-11-17. **Panel:** all 8 personas (owner's call). One findings round, then one ok/objection round on a decisions draft. No screenshots: the question was about behaviour, and the code was enough evidence.
 
 **Question:** on a phone, tapping a plain word will select it with drag handles and won't open the selection drawer. When should the drawer open: (a) when a handle drag ends, (b) on a second tap, (c) from a floating pill, or (d) something else?

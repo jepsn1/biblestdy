@@ -7,7 +7,7 @@ import {
   words,
 } from "@biblestdy/shared";
 import { BookCopy, Copy, Eraser, FileText, Link2, PenLine, X } from "lucide-react";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { authClient } from "~/lib/auth-client";
 import { bookLocale } from "~/lib/book-name";
@@ -30,19 +30,22 @@ import {
   ActionMenuMarks,
   ActionMenuSeparator,
   AnchoredPanel,
-  SELECTION_UI_ATTR,
   type VirtualAnchor,
 } from "./selection-menu";
 import { verseMarkers, verseNoteLabel, type NoteMark, type VerseMarker } from "./note-marks";
 import { coverInto, spanSize } from "./mark-coverage";
 import type { SpotRange } from "./spotlight";
-import { edgeScroll, inAnchor } from "./held-selection";
-import { DragRefTag, SelectionPill } from "./selection-pill";
+import { inAnchor } from "./held-selection";
+import { LONG_PRESS_MS } from "./selection-geometry";
+import type { SelectionHandlesApi } from "./selection-handles";
+import { SELECTION_UI_ATTR } from "./selection-ui";
+import { SelectionPill } from "./selection-pill";
 import { announce } from "~/lib/announce";
+import { lightTap } from "~/lib/native-touch";
 import { linkedHint as sayLinked } from "./linked-hint";
 import { anchorOf, eraseClick, notesAtWord, notesInStroke, wordClick, type NoteAtWord } from "./word-click";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
-import { TAP_MAX_MS, isTap, lastScroll, movePress, startPress, watchScroll, type Press } from "./tap-rule";
+import { TAP_MAX_MS, TAP_SLOP_PX, isTap, lastScroll, movePress, startPress, watchScroll, type Press } from "./tap-rule";
 import { NOTE_OPENER } from "./note-panel";
 import { noteEditor } from "./note-editor-loader";
 import { compareDialog } from "./compare-loader";
@@ -113,6 +116,9 @@ function groupByAnnotation(
 const plain = (r: DOMRect): Rect => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
 
 const EMPTY_RECT = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
+
+/** Handles and loupe: phones only, right after the first paint. */
+const SelectionHandles = lazy(async () => ({ default: (await import("./selection-handles")).SelectionHandles }));
 
 export function ChapterText({
   chapter,
@@ -314,60 +320,27 @@ export function ChapterText({
       document.removeEventListener("keydown", onKey);
     };
   }, [holding]);
-  /** A selection handle held (#206): which, and the fingertip. */
-  const [handleDrag, setHandleDrag] = useState<{ which: "start" | "end"; x: number; y: number } | null>(null);
-  const dragging = handleDrag !== null;
+  /** A handle (or a long press) is stretching the selection. */
+  const [dragging, setDragging] = useState(false);
+  const handles = useRef<SelectionHandlesApi>(null);
   /** The text scrolled lately: the pill waits until it settles. */
   const [scrolling, setScrolling] = useState(false);
-  /** Bumped on scroll: the handles (and pill) are re-measured. */
-  const [scrolled, setScrolled] = useState(0);
   const withHandles = !!mobile && !!touchSel;
   useEffect(() => {
     if (!withHandles) return;
-    let frame = 0;
     let settle = 0;
     const onScroll = () => {
       setScrolling(true);
       window.clearTimeout(settle);
       settle = window.setTimeout(() => setScrolling(false), 150);
-      if (!frame) frame = requestAnimationFrame(() => {
-        frame = 0;
-        setScrolled((n) => n + 1);
-      });
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
       document.removeEventListener("scroll", onScroll, { capture: true });
-      cancelAnimationFrame(frame);
       window.clearTimeout(settle);
       setScrolling(false);
     };
   }, [withHandles]);
-  // A handle held near the text's top or bottom edge scrolls it, the
-  // selection following (long passages). Our own scroll keeps the selection.
-  const dragAt = useRef(handleDrag);
-  dragAt.current = handleDrag;
-  /** Fingertip's height below the middle of its handle's word, at grab. */
-  const grabDy = useRef(0);
-  const dragHandleRef = useRef<(which: "start" | "end", x: number, y: number) => void>(() => {});
-  useEffect(() => {
-    if (!dragging) return;
-    const vp = rootRef.current?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
-    if (!vp) return;
-    let frame = requestAnimationFrame(function step() {
-      const d = dragAt.current;
-      if (d) {
-        const r = vp.getBoundingClientRect();
-        const by = edgeScroll(d.y, r.top, r.bottom);
-        if (by) {
-          vp.scrollBy(0, by);
-          dragHandleRef.current(d.which, d.x, Math.max(r.top + 4, Math.min(d.y, r.bottom - 4)));
-        }
-      }
-      frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [dragging]);
   // What the palette's / translation sheet's Compare acts on (#167)
   const compareKey = `${chapter.translationId}/${chapter.book}.${chapter.chapter}`;
   useEffect(() => {
@@ -406,21 +379,14 @@ export function ChapterText({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- passage is derived from chapter
   }, [compareKey, focusedVerse, verseIdx]);
 
-  // Handle positions, measured from the boundary words (fixed/viewport coords
-  // — getBoundingClientRect sees through the sheet's scale transform)
-  const [handleRects, setHandleRects] = useState<{ start: Rect; end: Rect } | null>(null);
-  useLayoutEffect(() => {
-    if (!selAnchor || !mobile || !rootRef.current) {
-      setHandleRects(null);
-      return;
-    }
-    // A word over two lines (#240): the start handle at its first piece, the end at its last
-    const start = wordEl(selAnchor.startVerse, selAnchor.startWord);
-    const end = wordEl(selAnchor.endVerse, selAnchor.endWord);
+  /** Where the selection starts and ends now (viewport px), for the pill. */
+  const selectionEnds = () => {
+    const start = selAnchor && wordEl(selAnchor.startVerse, selAnchor.startWord);
+    const end = selAnchor && wordEl(selAnchor.endVerse, selAnchor.endWord);
     const first = start && wordEnds(start)?.first;
     const last = end && wordEnds(end)?.last;
-    if (first && last) setHandleRects({ start: first, end: last });
-  }, [selAnchor, mobile, scrolled]);
+    return first && last ? { start: first, end: last } : null;
+  };
 
   // Whole touched verses stay lit (#210): never a muted tail inside one
   // ("should | not perish"); the bracket shows a selection's exact words
@@ -845,12 +811,45 @@ export function ChapterText({
     }
   }
 
+  /** Phone: a long press selects the word, whatever ink it carries, and the
+   * same finger goes on to select more (iOS). A scroll or a lift calls it off. */
+  const longPress = useRef(0);
+  useEffect(() => () => window.clearTimeout(longPress.current), []);
+  function armLongPress(event: React.PointerEvent) {
+    window.clearTimeout(longPress.current);
+    const pos = wordPosOf(event.target);
+    if (!pos || activeTool || !event.isPrimary || event.pointerType === "mouse" || press.current?.onMoving) return;
+    const { pointerId, clientX, clientY, timeStamp } = event;
+    longPress.current = window.setTimeout(() => {
+      if (lastScroll() > timeStamp) return;
+      lightTap();
+      nextMenu.current = null;
+      setMenu(null);
+      setTouchSel({ a: pos, b: pos });
+      setHeld(true);
+      handles.current?.press(pos, { pointerId, clientX, clientY });
+    }, LONG_PRESS_MS);
+  }
+  // While the finger selects, it doesn't scroll. Listening from the start:
+  // a browser that saw no such listener at touchstart never asks again.
+  const draggingNow = useRef(false);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!mobile || !root) return;
+    const hold = (e: TouchEvent) => {
+      if (draggingNow.current && e.cancelable) e.preventDefault();
+    };
+    root.addEventListener("touchmove", hold, { passive: false });
+    return () => root.removeEventListener("touchmove", hold);
+  }, [mobile]);
+
   /** Desktop drag-select: native selection is off everywhere (no half words
    * possible) — a mouse drag paints the same word-snapped wash the phone
    * handles do, and the release opens the menu. */
   function onPointerDown(event: React.PointerEvent) {
     press.current = { ...startPress(event.clientX, event.clientY, event.timeStamp, lastScroll()), mouse: event.pointerType === "mouse" };
-    if (mobile || event.button !== 0) return;
+    if (mobile) return armLongPress(event);
+    if (event.button !== 0) return;
     const pos = wordPosOf(event.target);
     if (!pos) return;
     dragSel.current = { start: pos, last: pos, moved: false, x: event.clientX, y: event.clientY };
@@ -861,6 +860,7 @@ export function ChapterText({
 
   function onPointerMove(event: React.PointerEvent) {
     if (press.current) press.current = { ...press.current, ...movePress(press.current, event.clientX, event.clientY) };
+    if (press.current && press.current.travel > TAP_SLOP_PX) window.clearTimeout(longPress.current);
     const drag = dragSel.current;
     if (!drag || event.buttons !== 1) return;
     const pos = wordPosOf(event.target);
@@ -883,6 +883,7 @@ export function ChapterText({
    * words are not controls — keyboard selection is #65's verse focus.
    * Touch and pen wait for the click instead (onTap, #195). */
   function onPointerUp(event: React.PointerEvent) {
+    window.clearTimeout(longPress.current);
     const drag = dragSel.current;
     dragSel.current = null;
     if (drag?.moved && activeTool) {
@@ -998,31 +999,6 @@ export function ChapterText({
     setMenu(null);
     setHeld(true);
     setSaid(t("menu.selected", { ref: anchorReferenceLabel(anchor, locale) }));
-  }
-
-  /** Drag one end of the tap-selection: the word under the pointer becomes
-   * that end; anchor + menu follow live. Ends may cross — the pair is
-   * re-normalized so the handles never swap roles mid-drag. */
-  dragHandleRef.current = dragHandle;
-  function dragHandle(which: "start" | "end", clientX: number, clientY: number) {
-    // The word level with where the knob was grabbed (the finger sits below
-    // it), seen past the handles themselves
-    const hit = document
-      .elementsFromPoint(clientX, clientY - grabDy.current)
-      .find((el) => !el.closest(`[${SELECTION_UI_ATTR}]`))
-      ?.closest<HTMLElement>("[data-verse][data-word]");
-    if (!hit || !rootRef.current?.contains(hit)) return;
-    const pos = { verse: Number(hit.dataset.verse), word: Number(hit.dataset.word) };
-    setTouchSel((sel) => {
-      if (!sel) return sel;
-      const before = (x: WordPos, y: WordPos) =>
-        x.verse < y.verse || (x.verse === y.verse && x.word <= y.word);
-      const [start, end] = before(sel.a, sel.b) ? [sel.a, sel.b] : [sel.b, sel.a];
-      const next = which === "start" ? { a: pos, b: end } : { a: start, b: pos };
-      const anchor = buildAnchor(passage, next.a, next.b);
-      setMenu((m) => (m?.kind === "selection" ? { ...m, anchor } : m));
-      return next;
-    });
   }
 
   /** The pill's Highlight (#206): the last-used colour at once. The mark is
@@ -1207,6 +1183,7 @@ export function ChapterText({
       onPointerUp={onPointerUp}
       onClick={onTap}
       onPointerCancel={() => {
+        window.clearTimeout(longPress.current);
         press.current = null;
         // The browser took the pointer (pan, palm): no half-made selection left behind
         if (!dragSel.current) return;
@@ -1489,72 +1466,45 @@ export function ChapterText({
         </Fragment>
       ))}
 
-      {/* Native-style selection handles: lollipops under the boundary words;
-          drag stretches the span, the menu follows the end word */}
-      {mobile &&
-        handleRects &&
-        (menu?.kind === "selection" || holding) &&
+      {/* The handles scroll with the words; the pill floats over the page */}
+      {mobile && (
+        <Suspense>
+          <SelectionHandles
+            ref={handles}
+            rootRef={rootRef}
+            anchor={selAnchor}
+            shown={menu?.kind === "selection" || holding}
+            label={selAnchor && selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
+            onSpan={(a, b) => {
+              setTouchSel({ a, b });
+              setMenu((m) => (m?.kind === "selection" ? { ...m, anchor: buildAnchor(passage, a, b) } : m));
+            }}
+            onDragging={(on) => {
+              draggingNow.current = on;
+              setDragging(on);
+            }}
+          />
+        </Suspense>
+      )}
+      {holding &&
+        selAnchor &&
+        !dragging &&
+        !scrolling &&
         createPortal(
-          <>
-            {(["start", "end"] as const).map((which) => {
-              const r = handleRects[which];
-              return (
-                <div
-                  key={which}
-                  {...{ [SELECTION_UI_ATTR]: "" }}
-                  className="fixed z-50 -translate-x-1/2 touch-none"
-                  style={{
-                    left: which === "start" ? r.left : r.right,
-                    top: r.bottom - 2,
-                  }}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    setHandleDrag({ which, x: e.clientX, y: e.clientY });
-                    grabDy.current = e.clientY - (r.top + r.bottom) / 2;
-                  }}
-                  onPointerMove={(e) => {
-                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                    setHandleDrag({ which, x: e.clientX, y: e.clientY });
-                    dragHandle(which, e.clientX, e.clientY);
-                  }}
-                  onPointerUp={() => setHandleDrag(null)}
-                  onPointerCancel={() => setHandleDrag(null)}
-                >
-                  {/* Fat invisible hit area (44px), small visible lollipop */}
-                  <div className="flex size-11 items-start justify-center">
-                    <div className="h-4 w-4 rounded-full border-2 border-primary bg-primary/30 shadow-sm" />
-                  </div>
-                </div>
-              );
-            })}
-            {holding && selAnchor && handleDrag && (
-              <DragRefTag x={handleDrag.x} y={handleDrag.y} text={anchorReferenceLabel(selAnchor, locale)} />
-            )}
-            {holding &&
-              selAnchor &&
-              !handleDrag &&
-              !scrolling &&
-              // Only while some of it is on screen
-              handleRects.start.top < window.innerHeight &&
-              handleRects.end.bottom > 0 && (
-                <SelectionPill
-                  start={handleRects.start}
-                  end={handleRects.end}
-                  label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
-                  range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
-                  color={HIGHLIGHT_SWATCH[defaultColor]}
-                  onHighlight={() => void highlightNow(selAnchor)}
-                  onNote={() => {
-                    setTouchSel(null);
-                    onAddNote(selAnchor);
-                  }}
-                  onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
-                  onClose={() => setTouchSel(null)}
-                />
-              )}
-          </>,
+          <SelectionPill
+            ends={selectionEnds}
+            anchor={selAnchor}
+            label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
+            range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
+            color={HIGHLIGHT_SWATCH[defaultColor]}
+            onHighlight={() => void highlightNow(selAnchor)}
+            onNote={() => {
+              setTouchSel(null);
+              onAddNote(selAnchor);
+            }}
+            onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
+            onClose={() => setTouchSel(null)}
+          />,
           document.body,
         )}
       <p aria-live="polite" className="sr-only">

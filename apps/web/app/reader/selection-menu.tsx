@@ -20,6 +20,7 @@ import { useColorName } from "~/lib/highlight-labels";
 import { useLiveShortcut } from "~/lib/shortcuts";
 import { cn, focusRing } from "~/lib/utils";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
+import { SELECTION_UI_ATTR } from "./selection-ui";
 
 /**
  * Items never close the menu themselves: the shell does (Base UI on item
@@ -42,9 +43,6 @@ import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 
 /** Anything with a live rect — re-read on every reposition. */
 export type VirtualAnchor = { getBoundingClientRect: () => DOMRect };
-
-/** Phone drawer elements: the reader keeps them from closing the selection. */
-export const SELECTION_UI_ATTR = "data-selection-ui";
 
 type Ctx = { mobile: boolean; close: (keyboard?: boolean) => void };
 const MenuCtx = createContext<Ctx>({ mobile: false, close: () => {} });
