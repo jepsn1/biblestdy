@@ -236,13 +236,9 @@ export function ActionMenuItem({
   );
 }
 
-export function ActionMenuSeparator() {
-  const { mobile } = useContext(MenuCtx);
-  return mobile ? (
-    <div role="separator" className="mx-[12px] my-1 h-px bg-hair" />
-  ) : (
-    <DropdownMenuSeparator />
-  );
+/** Between groups: 8px of nothing; before a removal (`line`) a hairline. */
+export function ActionMenuSeparator({ line = false }: { line?: boolean }) {
+  return line ? <DropdownMenuSeparator /> : <div role="separator" className="h-[8px]" />;
 }
 
 /** Highlight colours as one row of swatches. `value` = the highlight's
@@ -298,7 +294,7 @@ export function ActionMenuColors({
     <MenuPrimitive.RadioGroup
       value={value}
       aria-label={t("menu.colour")}
-      className="flex items-center justify-between gap-0.5 px-1 py-0.5"
+      className="flex items-center justify-between px-[6px] py-0.5"
     >
       {HIGHLIGHT_COLORS.map((c) => (
         <MenuPrimitive.RadioItem

@@ -20,7 +20,7 @@ import { cn, focusField, focusRing } from "~/lib/utils";
 import { AnnotationEditor } from "./annotation-editor";
 import { anchorReferenceLabel, canCopy, formatCopy } from "./copy-attribution";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE, NOTE_INK_WASH } from "./highlight-colors";
-import { inFlowInkKey, lineOf, type Rect } from "./ink-geometry";
+import { inFlowInkKey, lineOf, menuTop, type Rect } from "./ink-geometry";
 import { useReflow } from "./use-measure";
 import {
   ActionMenu,
@@ -713,8 +713,10 @@ export function ChapterText({
             : { verse: anchor.endVerse, word: anchor.endWord };
         const el = wordEl(at.verse, at.word);
         if (!el) return DOMRect.fromRect(EMPTY_RECT);
-        const line = lineOf(anchorRects(anchor), wordEnds(el)?.last ?? plain(el.getBoundingClientRect()));
-        return new DOMRect(line.left, line.top, line.right - line.left, line.bottom - line.top);
+        const rects = anchorRects(anchor);
+        const line = lineOf(rects, wordEnds(el)?.last ?? plain(el.getBoundingClientRect()));
+        const top = menuTop(rects, line, window.innerHeight);
+        return new DOMRect(line.left, top, line.right - line.left, line.bottom - top);
       },
     }),
     [],
@@ -1180,12 +1182,12 @@ export function ChapterText({
   /** Copy + Compare translations: one group, Compare right after Copy
    * (#167). On phones it sits right after the colours, so it shows without
    * scrolling at 150% text. */
-  const copyGroup = (anchor: Anchor, icons = true) => (
+  const copyGroup = (anchor: Anchor) => (
     <>
-      <ActionMenuItem hint={t("menu.copyHint")} icon={icons ? <Copy aria-hidden /> : undefined} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
+      <ActionMenuItem hint={t("menu.copyHint")} icon={<Copy aria-hidden />} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
         {t("menu.copy")}
       </ActionMenuItem>
-      <ActionMenuItem hint={t("menu.compareHint")} icon={icons ? <BookCopy aria-hidden /> : undefined} shortcut="p" onSelect={() => startCompare(anchor)}>
+      <ActionMenuItem hint={t("menu.compareHint")} icon={<BookCopy aria-hidden />} shortcut="p" onSelect={() => startCompare(anchor)}>
         {t("menu.compare")}
       </ActionMenuItem>
     </>
@@ -1585,9 +1587,9 @@ export function ChapterText({
       >
         {menu?.kind === "attach" &&
           allNotes.map((n) => (
-            <ActionMenuItem key={n.id} onSelect={() => onAttachNote(n.id, menu.anchor)}>
+            <ActionMenuItem key={n.id} icon={<FileText aria-hidden />} onSelect={() => onAttachNote(n.id, menu.anchor)}>
               <span className="min-w-0 flex-1 truncate font-serif">{n.title || t("note.untitled")}</span>
-              <span className="shrink-0 font-mono text-meta text-muted-foreground">
+              <span className="shrink-0 text-control text-muted-foreground">
                 {n.anchors.length > 0 && anchorReferenceLabel(n.anchors[0], locale)}
                 {n.anchors.length > 1 && ` +${n.anchors.length - 1}`}
               </span>
@@ -1671,7 +1673,7 @@ export function ChapterText({
             </ActionMenuItem>
             {addToNote(menu.annotation)}
             {copyGroup(menu.annotation)}
-            <ActionMenuSeparator />
+            <ActionMenuSeparator line />
             <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveAnnotation(menu.annotation.id)}>
               {t("marks.remove")}
             </ActionMenuItem>
@@ -1690,7 +1692,7 @@ export function ChapterText({
             <ActionMenuSeparator />
             {mobile && (
               <>
-                {copyGroup(menu.highlight, false)}
+                {copyGroup(menu.highlight)}
                 <ActionMenuSeparator />
               </>
             )}
@@ -1698,9 +1700,9 @@ export function ChapterText({
               {t("menu.createNote")}
             </ActionMenuItem>
             {addToNote(menu.highlight)}
-            {!mobile && copyGroup(menu.highlight, false)}
-            <ActionMenuSeparator />
-            <ActionMenuItem destructive onSelect={() => onRemoveHighlight(menu.highlight.id)}>
+            {!mobile && copyGroup(menu.highlight)}
+            <ActionMenuSeparator line />
+            <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveHighlight(menu.highlight.id)}>
               {t("menu.removeHighlight")}
             </ActionMenuItem>
           </>

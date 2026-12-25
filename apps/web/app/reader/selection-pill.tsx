@@ -9,13 +9,13 @@ type Rect = { left: number; right: number; top: number; bottom: number };
 
 const surface = "surface-float fixed z-50 rounded-field";
 const button = cn(
-  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 text-list font-medium hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 font-medium answers hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
   focusRing,
 );
 
 /**
  * The phone's tap-selection pill (#206): Highlight · Note · More, each an
- * icon + word, then a divider and an icon-only × Close (#217) — set apart
+ * icon + word, then a gap and an icon-only × Close (#217) — set apart
  * so it never reads as a fourth action. Under the selection (above it when there's no room). Never takes focus,
  * never covers the selected words; a tap on its surface outside the
  * buttons lets the selection go. Fades in with a 4px rise (none with
@@ -102,12 +102,11 @@ export function SelectionPill({
             {t("menu.pillMore")}
           </button>
         </div>
-        <span aria-hidden className="mx-0.5 my-2 w-px self-stretch bg-hair" />
         <button
           type="button"
           aria-label={t("menu.pillClose")}
           title={t("menu.pillClose")}
-          className={cn(button, "w-11 shrink-0 justify-center px-0 text-muted-foreground hover:text-foreground [&_svg]:size-5")}
+          className={cn(button, "ml-[8px] w-11 shrink-0 justify-center px-0 text-muted-foreground hover:text-foreground [&_svg]:size-5")}
           onClick={onClose}
         >
           <X aria-hidden />
@@ -123,7 +122,7 @@ export function DragRefTag({ x, y, text }: { x: number; y: number; text: string 
   return (
     <p
       aria-hidden
-      className={cn(surface, "pointer-events-none -translate-x-1/2 px-2 py-0.5 text-meta whitespace-nowrap")}
+      className={cn(surface, "pointer-events-none -translate-x-1/2 px-2 py-0.5 text-meta tabular-nums whitespace-nowrap")}
       style={{ left: Math.max(PILL_EDGE + 76, Math.min(x, window.innerWidth - PILL_EDGE - 76)), top: y - 56 }}
     >
       {text}

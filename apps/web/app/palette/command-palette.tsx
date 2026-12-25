@@ -1,23 +1,7 @@
 import type { Tag, Translation } from "@biblestdy/shared";
 import { TEXT_SIZES, translationInfo } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BookOpen,
-  BookText,
-  Check,
-  ChevronRight,
-  CircleX,
-  CornerDownLeft,
-  Hash,
-  Highlighter,
-  History,
-  Sprout,
-  NotebookText,
-  PenLine,
-  Search,
-  SlidersHorizontal,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, ChevronRight, CornerDownLeft, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -26,6 +10,7 @@ import { UndoInPlace } from "~/components/undo-in-place";
 import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
+import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { setHighlightFilter } from "~/lib/highlight-filter";
@@ -38,7 +23,7 @@ import { saveReaderStyle, useReaderStyle } from "~/lib/reader-style";
 import { setThemePref, THEME_PREFS, useThemePref } from "~/lib/theme";
 import { saveTextSize, useTextSize } from "~/lib/text-size";
 import { keyboardUp } from "~/lib/safe-area";
-import { cn, focusTitle } from "~/lib/utils";
+import { cn, focusRing } from "~/lib/utils";
 import { INSERT_VERSE, openCompare, OPEN_SHORTCUTS, useNoteEditorOpen, type CompareAnchor } from "../reader/dialog-events";
 import { referenceLabel } from "~/lib/reference-label";
 // Its Compare rows' words (shared with the Compare chunk, #167)
@@ -300,21 +285,9 @@ const GROUP_LABEL: Record<GroupId, string> = {
   hint: "",
 };
 
-/** Each kind of row has its icon: on the group heading, and on every row
- * (a highlight's own colour dot stands in), so a mixed list reads at a glance. */
-const GROUP_ICON: Record<GroupId, LucideIcon | null> = {
-  recent: History,
-  start: Sprout,
-  passage: BookOpen,
-  books: BookText,
-  actions: SlidersHorizontal,
-  notes: NotebookText,
-  annotations: PenLine,
-  highlights: Highlighter,
-  colors: Highlighter,
-  topics: Hash,
-  hint: null,
-};
+/** Rows that name something of the Bible's or the reader's own: in the reading
+ * face. Commands and topics are the app talking. */
+const CONTENT = new Set<GroupId>(["recent", "start", "passage", "books", "notes", "annotations", "highlights"]);
 
 /** Bold where the typed words hit (visual only: a plain <b>, so screen
  * readers read the row's name in one piece, without "highlighted" noise). */
@@ -505,16 +478,6 @@ export function CommandPalette({
     ro.observe(el);
     return () => ro.disconnect();
   }, [open, isMobile, column, t]);
-  // The hairline under the bar: only once the list has scrolled
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const vp = viewportRef.current;
-    if (!open || !isMobile || !vp) return setScrolled(false);
-    const onScroll = () => setScrolled(vp.scrollTop > 0);
-    vp.addEventListener("scroll", onScroll, { passive: true });
-    return () => vp.removeEventListener("scroll", onScroll);
-  }, [open, isMobile, column]);
-
   const { notes } = useAllNotesQuery(open);
   const annotations = useAllAnnotationsQuery(open);
   const highlights = useAllHighlightsQuery(open);
@@ -707,62 +670,32 @@ export function CommandPalette({
         onClick={(e) => run(item, e.metaKey || e.ctrlKey)}
         onAuxClick={(e) => e.button === 1 && run(item, true)}
         onMouseMove={() => !item.disabled && active !== i && setActive(i)}
-        className={cn(
-          // scroll-mt: scrolled to while moving up, a row clears its group's sticky heading
-          "flex min-h-10 scroll-mt-10 items-center gap-3 rounded-md px-3 py-2 max-sm:min-h-12",
-          item.disabled ? "text-list text-muted-foreground" : "cursor-pointer",
-          i === active && "bg-accent text-accent-foreground",
-        )}
+        className={cn("palette-row", !item.disabled && "cursor-pointer", item.group === "hint" && "font-serif text-reading")}
       >
-        {item.color ? (
-          <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: HIGHLIGHT_SWATCH[item.color] }} />
-          </span>
-        ) : (
-          GROUP_ICON[item.group] &&
-          (() => {
-            const Icon = GROUP_ICON[item.group]!;
-            return (
-              <Icon
-                className={cn("size-4 shrink-0 text-muted-foreground", i === active && "text-accent-foreground")}
-                aria-hidden
-              />
-            );
-          })()
+        {item.color && (
+          <span className="size-3 shrink-0 rounded-full ring-1 ring-foreground/15" style={{ backgroundColor: HIGHLIGHT_SWATCH[item.color] }} aria-hidden />
         )}
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-control max-sm:text-phone", item.group === "books" && "font-serif")}>
+          <span className={cn("block break-words", CONTENT.has(item.group) && !item.disabled && "font-serif")}>
             <Marked text={item.label} match={item.match} />
             {item.color && !item.filterColor && !colorLabel(item.color) && (
               <span className="sr-only">{` (${colorNameOf(item.color)})`}</span>
             )}
           </span>
           {item.detail && (
-            <span
-              className={cn(
-                "block text-meta text-muted-foreground",
-                !item.disabled && "truncate",
-                // Muted grey on the selected row's tint is under 4.5:1
-                i === active && "text-accent-foreground",
-              )}
-            >
+            <span data-quiet="" className={cn("block font-sans text-control", !item.disabled && "truncate")}>
               <Marked text={item.detail} match={item.match} />
             </span>
           )}
         </span>
         {item.kind && (
-          <span
-            className={cn(
-              "shrink-0 rounded border border-border px-1.5 text-meta leading-5 text-muted-foreground",
-              i === active && "text-accent-foreground",
-            )}
-          >
+          <span data-quiet="" className="shrink-0 text-control">
             <Marked text={item.kind} match={item.match} />
           </span>
         )}
-        {item.checked && <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />}
+        {item.checked && <Check className="size-4 shrink-0" aria-hidden />}
         {item.shortcut && (
-          <kbd className="shrink-0 font-sans text-meta text-muted-foreground pointer-coarse:hidden">
+          <kbd data-quiet="" className="shrink-0 font-sans text-control pointer-coarse:hidden">
             {item.shortcut}
           </kbd>
         )}
@@ -784,7 +717,7 @@ export function CommandPalette({
   }
 
   const input = (
-    <input
+    <Input
       ref={inputRef}
       role="combobox"
       aria-expanded
@@ -815,20 +748,8 @@ export function CommandPalette({
         setQuery(e.target.value);
       }}
       onKeyDown={onKeyDown}
-      className={
-        isMobile
-          ? cn(
-              // A filled field: no underline; a 1px edge and, focused, a 2px ring (≥3:1).
-            // px, not rem: large text keeps the field's room for the words
-              "min-h-[44px] w-full min-w-0 rounded-[10px] bg-muted py-1 pl-[40px] text-phone ring-1 ring-muted-foreground/80 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
-              // Room for ⓧ only once there's text to clear
-              query ? "pr-[44px]" : "pr-[12px]",
-            )
-          : cn(
-              "h-12 min-w-0 flex-1 bg-transparent text-control placeholder:text-muted-foreground max-sm:h-14 max-sm:text-phone",
-              focusTitle,
-            )
-      }
+      // A floor in px on phones: large text keeps the list's room
+      className={cn("pl-[calc(1.25rem+24px)]", isMobile && "h-auto min-h-[48px] py-1", isMobile && query ? "pr-[48px]" : "pr-[10px]")}
     />
   );
 
@@ -837,27 +758,18 @@ export function CommandPalette({
   const recentAbove = isMobile && empty && groups[0]?.group === "recent";
 
   const list = (
-    <ul id={listId} role="listbox" aria-label={t("palette.title")} className="px-1.5 pb-1.5">
+    <ul id={listId} role="listbox" aria-label={t("palette.title")} className={isMobile ? "palette-cards" : "palette-list"}>
       {groups.map(({ group, rows }, g) => {
         const heading = GROUP_LABEL[group];
         if (!heading) return rows.map(({ item, i }) => row(item, i));
         const hid = `${listId}-g-${group}`;
-        const Icon = GROUP_ICON[group];
         return (
-          // A section: a rule above it (not the first), its heading in
-          // full ink with its icon, staying put while its rows scroll
-          <li key={`${group}-${g}`} role="presentation" className={cn(g > 0 && "mt-1.5 border-t border-border")}>
+          // A section: space above it, its name staying put while its rows
+          // scroll; on a phone its rows lie on a card, as on Notes
+          <li key={`${group}-${g}`} role="presentation" >
             {!(recentAbove && g === 0) && (
-              <div
-                className={cn(
-                  "sticky top-0 z-10 -mx-1.5 flex items-center gap-2 px-4.5 pt-3 pb-1.5 text-meta font-semibold text-foreground",
-                  isMobile ? "bg-background" : "bg-float",
-                )}
-                aria-hidden
-              >
-                {Icon && <Icon className="size-3.5 shrink-0 text-primary" strokeWidth={2.25} />}
-                <span id={hid}>{t(heading)}</span>
-                <span className="ml-auto font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+              <div id={hid} className="label" aria-hidden>
+                {t(heading)}
               </div>
             )}
             <ul role="group" aria-labelledby={hid}>
@@ -869,22 +781,42 @@ export function CommandPalette({
     </ul>
   );
 
-  // How to search: folded, and only before typing or when nothing's found
+  const glass = <Search className="pointer-events-none absolute top-1/2 left-[14px] z-10 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />;
+
+  // How to search: the last thing in the scroller, folded, and only before typing or when nothing's found
   // (outside the listbox: a listbox holds only options)
   const showTips = !query.trim() || count === 0;
   const tipsList = tipsOpen && (
-    <dl id={`${listId}-tips`} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-1.5 pt-1 pb-2 text-meta">
+    <dl id={`${listId}-tips`} className="palette-tips">
       {TIPS.map((k) => (
-        <div key={k} className="contents">
-          <dt className="font-mono text-foreground">{t(`palette.tip.${k}`)}</dt>
-          <dd className="text-muted-foreground">{t(`palette.tip.${k}Says`)}</dd>
+        <div key={k}>
+          <dt>{t(`palette.tip.${k}`)}</dt>
+          <dd>{t(`palette.tip.${k}Says`)}</dd>
         </div>
       ))}
-      <div className="contents pointer-coarse:hidden">
-        <dt className="font-mono text-foreground">↑ ↓ ↵</dt>
-        <dd className="text-muted-foreground">{t("palette.tip.keysSays", { mod: modKey() })}</dd>
+      <div>
+        <dt>↑ ↓ ↵</dt>
+        <dd>{t("palette.tip.keysSays", { mod: modKey() })}</dd>
       </div>
     </dl>
+  );
+  const tips = showTips && (
+    <div className={isMobile ? "px-[20px] pt-[24px] pb-[20px]" : "px-[20px] pb-[8px]"}>
+      <Button
+        variant="ghost"
+        size="compact"
+        aria-expanded={tipsOpen}
+        aria-controls={`${listId}-tips`}
+        // A click keeps typing in the field (↑/↓ still work); Tab reaches it too
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setTipsOpen((o) => !o)}
+        className="-ml-[10px] text-muted-foreground aria-expanded:bg-transparent"
+      >
+        <ChevronRight className={cn("transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
+        {t("palette.tips")}
+      </Button>
+      {tipsList}
+    </div>
   );
 
   return (
@@ -926,7 +858,7 @@ export function CommandPalette({
             return (isMobile && document.getElementById("chapter-text")) || true;
           }}
           className={
-            isMobile ? undefined : cn("top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
+            isMobile ? "bg-page" : "top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl"
           }
         >
           <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
@@ -939,14 +871,11 @@ export function CommandPalette({
               style={{ height: "var(--vv-h, 100%)", transform: "translate3d(0, var(--vv-top, 0px), 0)" }}
             >
               <div
-                className={cn(
-                  "flex shrink-0 items-center gap-[8px] border-b px-[16px] pt-[var(--safe-top)] transition-[border-color] duration-[120ms] motion-reduce:transition-none",
-                  scrolled ? "border-border" : "border-transparent",
-                )}
+                className="flex shrink-0 items-center gap-[4px] border-b border-transparent pt-[calc(var(--safe-top)+4px)] pr-[8px] pb-[4px] pl-[20px] has-[~[data-overflow-y-start]]:border-hair"
               >
                 {/* The field comes first: at least 60% of the bar at any text size */}
-                <div className="relative flex min-h-[56px] min-w-[60%] flex-1 items-center">
-                  <Search className="pointer-events-none absolute left-[12px] size-[18px] text-muted-foreground" aria-hidden />
+                <div className="relative min-w-[60%] flex-1">
+                  {glass}
                   {input}
                   {query && (
                     <button
@@ -959,9 +888,9 @@ export function CommandPalette({
                         setQuery("");
                         inputRef.current?.focus();
                       }}
-                      className="absolute right-0 flex size-[44px] items-center justify-center rounded-[10px] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className={cn("absolute inset-y-0 right-0 flex w-[48px] items-center justify-center rounded-field text-muted-foreground answers active:text-foreground", focusRing)}
                     >
-                      <CircleX className="size-[18px]" aria-hidden />
+                      <X className="size-5" aria-hidden />
                     </button>
                   )}
                 </div>
@@ -971,7 +900,7 @@ export function CommandPalette({
                   onClick={closeVia}
                   // Grows with large text to 24px (#262 D4: at 200% it was the
                   // smallest word on the screen); the field gives way
-                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md px-1 text-[clamp(16px,1rem,24px)] leading-tight font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="row-answers flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-control px-[12px] text-[clamp(16px,1rem,24px)] leading-tight font-medium"
                 >
                   {t("palette.cancel")}
                 </button>
@@ -986,25 +915,25 @@ export function CommandPalette({
                 viewportClassName="overscroll-contain pb-[var(--vv-safe-bottom,var(--corner-bottom))]"
               >
                 {recentAbove && (
-                  <div className="flex items-center gap-2 px-4.5 pt-3 pb-1.5 text-meta font-semibold text-foreground">
-                    <History className="size-3.5 shrink-0 text-primary" strokeWidth={2.25} aria-hidden />
-                    <span id={`${listId}-g-recent`} aria-hidden>
+                  <div className="flex items-center justify-between gap-[8px] pt-[8px] pr-[20px] pl-[40px]">
+                    <span id={`${listId}-g-recent`} aria-hidden className="label">
                       {t(GROUP_LABEL.recent)}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="touch"
                       aria-label={t("palette.clearRecentName")}
                       onPointerDown={(e) => e.preventDefault()}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={clearRecents}
-                      className="-my-3 -mr-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end rounded-md px-2.5 text-list font-normal text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="px-[20px] text-control text-muted-foreground"
                     >
                       {t("palette.clearRecent")}
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {cleared && isMobile && empty && !recentAbove && (
-                  <div className="flex min-h-11 items-center px-4.5 pt-1.5 text-list">
+                  <div className="flex min-h-[48px] items-center px-[40px] pt-[8px] text-control">
                     <UndoInPlace
                       label={t("palette.recentCleared")}
                       ms={Infinity}
@@ -1022,7 +951,7 @@ export function CommandPalette({
                 {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
                 {quotesShown && (
                   <ScriptureCredit
-                    className="px-4 pt-5 text-list"
+                    className="px-[40px] pt-[20px]"
                     replace={entryOnTop()}
                     onFollow={() => {
                       entry.current = null;
@@ -1030,32 +959,18 @@ export function CommandPalette({
                     }}
                   />
                 )}
-                {/* Søgetips: the last thing in the list, not a pinned footer */}
-                {showTips && (
-                  <div className="px-2.5 pt-5 pb-4">
-                    <button
-                      type="button"
-                      aria-expanded={tipsOpen}
-                      aria-controls={`${listId}-tips`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setTipsOpen((o) => !o)}
-                      className="flex min-h-11 items-center gap-1 rounded-md px-1.5 text-list text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <ChevronRight className={cn("size-3.5 transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
-                      {t("palette.tips")}
-                    </button>
-                    {tipsList}
-                  </div>
-                )}
+                {tips}
               </ScrollArea>
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2 border-b border-border px-3">
-                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                {input}
+              <div className="flex shrink-0 items-center gap-[8px] border-b border-transparent p-[12px] has-[~[data-overflow-y-start]]:border-hair">
+                <div className="relative min-w-0 flex-1">
+                  {glass}
+                  {input}
+                </div>
                 {/* A worded way out on every screen (an iPad without keyboard too) */}
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenChange(false)}>
+                <Button variant="ghost" size="touch" className="shrink-0" onClick={() => onOpenChange(false)}>
                   <span className="pointer-coarse:hidden">{t("palette.close")}</span>
                   <span className="hidden pointer-coarse:inline">{t("palette.backTo", { ref: here })}</span>
                 </Button>
@@ -1063,29 +978,13 @@ export function CommandPalette({
               <div role="status" className="sr-only">
                 {status}
               </div>
-              <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(60dvh,28rem)]">
+              <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(60dvh,32rem)]">
                 {list}
+                {tips}
               </ScrollArea>
               {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
               {quotesShown && (
-                <ScriptureCredit className="border-t border-border px-4.5 py-2" onFollow={() => onOpenChange(false)} />
-              )}
-              {showTips && (
-                <div className="border-t border-border px-1.5 py-1">
-                  <button
-                    type="button"
-                    aria-expanded={tipsOpen}
-                    aria-controls={`${listId}-tips`}
-                    // A click keeps typing in the field (↑/↓ still work); Tab reaches it too
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setTipsOpen((o) => !o)}
-                    className="flex min-h-8 items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:min-h-11"
-                  >
-                    <ChevronRight className={cn("size-3.5 transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
-                    {t("palette.tips")}
-                  </button>
-                  {tipsList}
-                </div>
+                <ScriptureCredit className="shrink-0 border-t border-transparent px-[20px] py-[8px] [[data-overflow-y-end]~&]:border-hair" onFollow={() => onOpenChange(false)} />
               )}
             </>
           )}

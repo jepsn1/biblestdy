@@ -864,6 +864,177 @@
   @apply flex h-7 items-center gap-2 rounded-chip px-2 text-left row-answers hover:text-foreground active:text-foreground;
 }
 
+/* ---- What opens over the text: a note in the margin, the book and
+   translation pickers, search (packages 12-14) ---- */
+
+/* The note in the margin, being edited: the margin is narrow, so the choices
+   wrap and Save takes what is left of its line */
+@utility annotation-editor {
+  @apply flex flex-col gap-[8px] p-[8px] text-left font-sans text-list;
+  & > textarea {
+    @apply h-20 w-full resize-none rounded-[8px] border border-transparent bg-wash px-[10px] py-[8px] font-serif text-control answers focus-visible:bg-transparent;
+    @media (pointer: coarse) {
+      @apply text-phone;
+    }
+  }
+  & > div {
+    @apply flex flex-wrap items-center gap-[2px];
+  }
+  & > div > .label {
+    @apply w-full px-[6px] pb-[2px];
+  }
+  & > div > button:not([data-slot]) {
+    @apply rounded-chip px-[6px];
+    min-height: 32px;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+    &[aria-checked="true"] {
+      @apply bg-wash-current font-medium;
+    }
+    &[data-danger] {
+      color: var(--destructive);
+    }
+  }
+}
+
+/* The book picker: a line of its columns, a book or a group's label. All one
+   height, so the columns stand level */
+@utility place-row {
+  @apply flex break-inside-avoid items-center pr-[4px] pl-[12px];
+  min-height: var(--line);
+  &.label {
+    @apply items-end pb-[2px] break-after-avoid;
+  }
+}
+/* As many columns as names fit in, four at most; one at 200% on a phone */
+@utility place-columns {
+  --line: max(32px, 2rem);
+  columns: 4 9rem;
+  column-gap: 4px;
+  @media (pointer: coarse) {
+    --line: max(48px, 2.5rem);
+  }
+  & > [data-single]:not(:first-child) {
+    margin-top: var(--line);
+  }
+}
+@utility place-chapters {
+  --cell: max(40px, 2rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
+  gap: 2px;
+  @media (pointer: coarse) {
+    --cell: max(48px, 2.25rem);
+  }
+  & a {
+    @apply flex items-center justify-center rounded-control text-control tabular-nums;
+    min-height: var(--cell);
+    @media (pointer: coarse) {
+      @apply text-phone;
+    }
+  }
+}
+/* A translation: its name, what it is, its rights. The chosen one is tinted and
+   all in full ink */
+@utility translation-row {
+  @apply flex w-full items-center gap-[12px] rounded-control px-[12px] py-[8px] text-left text-phone;
+  min-height: 48px;
+  & [data-detail] {
+    @apply block text-pretty text-muted-foreground;
+    &:not(.text-meta) {
+      @apply text-control;
+    }
+  }
+  &[aria-current="true"] {
+    background-color: var(--wash-current);
+  }
+  &[aria-current="true"] [data-detail],
+  &:active [data-detail] {
+    color: var(--foreground);
+  }
+}
+
+/* Search. A group is its name and its rows, 24 apart. Its name stays put while
+   its rows scroll under it */
+@utility palette-list {
+  padding: 0 8px 12px;
+  & > li + li:has(> ul) {
+    margin-top: 24px;
+  }
+  & .label {
+    @apply sticky top-0 z-10 bg-float px-[12px] pt-[4px] pb-[4px];
+  }
+}
+/* On a phone the groups lie on cards, their names on the page */
+@utility palette-cards {
+  padding: 0 20px;
+  & > li:first-child:has(> .label) {
+    margin-top: 12px;
+  }
+  & > li + li:has(> ul) {
+    margin-top: 28px;
+  }
+  /* A sentence alone (nothing found) stands on the page */
+  & > [role="option"] {
+    margin-inline: -12px;
+  }
+  & .label {
+    @apply px-[20px] pb-[10px];
+  }
+  & > li > ul {
+    @apply surface-card p-[8px];
+  }
+}
+/* The row Enter takes: "this one", and nothing on it muted */
+@utility palette-row {
+  @apply flex items-center gap-[12px] rounded-control px-[12px] py-[8px] text-phone;
+  /* Moving up, it clears its group's name */
+  scroll-margin-top: 2.5rem;
+  min-height: 40px;
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+  & [data-quiet],
+  &[aria-disabled="true"] {
+    color: var(--muted-foreground);
+  }
+  &[aria-selected="true"] {
+    background-color: var(--wash-current);
+    & [data-quiet],
+    & svg {
+      color: var(--foreground);
+    }
+  }
+  &:active:not([aria-disabled="true"]) {
+    background-color: var(--wash-press);
+  }
+}
+/* What to type | what it finds; one under the other where it is narrow */
+@utility palette-tips {
+  @apply @container flex flex-col gap-[8px] pt-[4px] pb-[8px] text-control;
+  & > div {
+    @apply flex flex-col @min-[30rem]:grid @min-[30rem]:grid-cols-[10rem_1fr] @min-[30rem]:gap-x-[16px];
+  }
+  & > div:last-child {
+    @apply pointer-coarse:hidden;
+  }
+  & dt {
+    @apply font-medium;
+  }
+  & dd {
+    @apply text-muted-foreground;
+  }
+}
+
+/* The marked row where tints are gone */
+@media (forced-colors: active) {
+  :is(.palette-row, .place-row)[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* Reference spotlight (#210, one look for every path): the words outside
    the reference's whole verses step down to the muted ink, its verses stay
    in full ink over --link-wash-strong (HighlightMarks); the reader's own
@@ -1995,16 +2166,6 @@ main[data-kb] [data-notes-editor] > div {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
-  /* The chosen translation: a trailing ✓ only, like an iOS list (Mads F5);
-     the word "Selected" stays for screen readers */
-  li > button[aria-current="true"] > span.shrink-0 {
-    font-size: 0;
-    gap: 0;
-  }
-  li > button[aria-current="true"] > span.shrink-0 > svg {
-    width: 20px;
-    height: 20px;
-  }
 }
 
 /* The phone top bar's icon chips (#262 D3): 44px round, faint fill (6% ink,
@@ -2095,7 +2256,7 @@ main[data-kb] [data-notes-editor] > div {
 [role="group"][data-selection-ui] button {
   min-height: 44px;
   padding-inline: 10px;
-  font-size: min(0.8125rem, 17px);
+  font-size: min(0.875rem, 17px);
   line-height: 1.2;
 }
 [role="group"][data-selection-ui] > div > button {

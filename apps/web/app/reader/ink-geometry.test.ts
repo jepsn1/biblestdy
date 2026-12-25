@@ -10,6 +10,7 @@ import {
   intersects,
   lineOf,
   lineRuns,
+  menuTop,
   pageOfColumn,
   placeRailChips,
   sideOfSpan,
@@ -64,6 +65,19 @@ describe("lineOf", () => {
   it("never spans into the other column of a spread", () => {
     const words = [r(100, 10, 150, 30), r(600, 10, 650, 30)];
     expect(lineOf(words, words[1])).toEqual(r(600, 10, 650, 30));
+  });
+});
+
+describe("menuTop", () => {
+  const words = [r(400, 300, 520, 330), r(100, 340, 180, 370)];
+  it("clears every selected line, not only the last", () => {
+    expect(menuTop(words, words[1], 900)).toBe(300);
+  });
+  it("leaves the column before out", () => {
+    expect(menuTop([r(20, 200, 90, 230), r(20, 800, 90, 830), ...words], words[1], 900)).toBe(300);
+  });
+  it("gives up when neither side has room for the menu", () => {
+    expect(menuTop([r(100, 100, 220, 130), r(100, 700, 180, 730)], r(100, 700, 180, 730), 900)).toBe(700);
   });
 });
 
