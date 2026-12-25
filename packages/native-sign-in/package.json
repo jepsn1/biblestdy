@@ -1,0 +1,17 @@
+{
+  "name": "@biblestdy/native-sign-in",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The phone app's own Capacitor plugin: Continue with Google, Sign in with Apple, passkeys (docs/MOBILE.md)",
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  }
+}

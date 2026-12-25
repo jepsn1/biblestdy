@@ -9,6 +9,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Continue with Google (docs/MOBILE.md): the Google WEB client id, from
+        // the environment or -PGOOGLE_WEB_CLIENT_ID. Without it the app simply
+        // doesn't offer Google.
+        resValue "string", "google_web_client_id", (findProperty("GOOGLE_WEB_CLIENT_ID") ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: "")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

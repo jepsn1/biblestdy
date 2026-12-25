@@ -122,6 +122,9 @@ importers:
       '@aparajita/capacitor-secure-storage':
         specifier: 8.0.1
         version: 8.0.1
+      '@biblestdy/native-sign-in':
+        specifier: workspace:*
+        version: link:../../packages/native-sign-in
       '@capacitor/android':
         specifier: ^8.5.1
         version: 8.5.1(@capacitor/core@8.5.1)
@@ -286,6 +289,12 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)(tsx@4.23.0)
+
+  packages/native-sign-in:
+    dependencies:
+      '@capacitor/core':
+        specifier: ^8.0.0
+        version: 8.5.1
 
   packages/shared:
     devDependencies:
