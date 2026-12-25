@@ -212,14 +212,14 @@ export function ShareRows({ rowClassName, onShared }: { rowClassName: string; on
   const [open, setOpen] = useState(false);
   const links = shareLinks(target);
   const hint = target.place ? t("share.hintChapter", { place: target.place }) : t("share.hintHome");
-  const sub = cn(rowClassName, "min-h-11 py-2 pl-11 text-control");
+  const sub = cn(rowClassName, "pl-11");
   return (
     <div>
       <button
         type="button"
         aria-expanded={native ? undefined : open}
         aria-controls={native ? undefined : "more-share-options"}
-        className={cn(rowClassName, open && "bg-muted")}
+        className={cn(rowClassName, open && "bg-wash-current")}
         onClick={() => {
           if (!native) return setOpen((o) => !o);
           void nativeShare(target).then((ok) => (ok ? onShared() : void copy()));
@@ -227,8 +227,8 @@ export function ShareRows({ rowClassName, onShared }: { rowClassName: string; on
       >
         <Share2 />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-control font-medium">{t("share.friend")}</span>
-          <span className="text-meta text-muted-foreground">{hint}</span>
+          <span className="text-phone">{t("share.friend")}</span>
+          <span className="text-control text-muted-foreground">{hint}</span>
         </span>
       </button>
       {!native && open && <ShareChoices id="more-share-options" copy={copy} copied={copied} links={links} itemClassName={sub} />}

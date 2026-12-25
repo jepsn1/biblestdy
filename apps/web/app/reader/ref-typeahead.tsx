@@ -37,7 +37,7 @@ import { useMarkKind, usePageMarks } from "./use-page-marks";
 type Option = { kind: "mark"; mark: PageMark } | VerseOption;
 
 /** A group's visible name ("In this chapter", "All verses"). */
-const groupHead = "px-2 pt-1 pb-0.5 font-sans text-control font-medium text-muted-foreground";
+const groupHead = "label px-[10px] pt-1 pb-1 font-sans pointer-coarse:px-[12px]";
 
 /** The `@` being typed: where it sits and what follows it. */
 type Match = { query: string; start: number; nodeKey: NodeKey; id: string };
@@ -408,7 +408,7 @@ export function RefTypeahead() {
                 </div>
               </ScrollArea>
             ) : (
-              <p aria-hidden className="px-2 py-1.5 text-control text-muted-foreground">
+              <p aria-hidden className="px-[10px] py-[6px] text-control text-muted-foreground">
                 {announce}
               </p>
             )}

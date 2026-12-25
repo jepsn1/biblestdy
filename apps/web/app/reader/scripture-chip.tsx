@@ -10,7 +10,8 @@ import { noteView } from "~/lib/fums";
 import { hideKeyboard } from "~/lib/native-touch";
 import { ApiError, api } from "~/lib/query";
 import { chipLabel, referenceLabel } from "~/lib/reference-label";
-import { cn, focusRing } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { useReadingTranslationId } from "../notes/add-reference";
 import { focusEditor } from "./lexical-util";
 import { ScriptureRefContext, type EditorKit } from "./ref-context";
@@ -476,11 +477,12 @@ function RefPreview({
   const named = mobile ? referenceLabel(shown, nameOf, locale) : label;
   const title = (
     <>
-      {/* One unit, never broken at its dash (#281 panel) */}
-      <span className="font-medium whitespace-nowrap text-foreground">{named}</span>
-      {abbr && !where && <span className="text-muted-foreground"> · {abbr}</span>}
+      {/* Never broken at its dash (#281 panel); large text breaks after the
+          book's name */}
+      <span>{named.replace("–", "\u2060–\u2060")}</span>
+      {abbr && !where && <span className="font-sans text-control font-normal text-muted-foreground"> · {abbr}</span>}
       {abbr && where && (
-        <span className="text-muted-foreground">
+        <span className="font-sans text-control font-normal text-muted-foreground">
           {" "}
           · {t("note.refIn", { abbr, ref: where })}
         </span>
@@ -517,7 +519,6 @@ function RefPreview({
 
   if (mobile) return <RefDrawer {...{ open, onClosed, kit, title, ariaLabel: spoken, closeName: named, markState, status, verseText, readRef, onClose, onRemove }} read={notHere ? (elsewhere ? readElsewhere : null) : read} readLabel={notHere && elsewhere ? t("note.readIn", { abbr: elsewhere.abbreviation }) : t("note.readHere")} />;
 
-  const actionClass = cn("inline-flex min-h-7 items-center gap-1 rounded-sm px-1.5 text-control font-medium", focusRing);
   return (
     <Popover open onOpenChange={(o, details) => !o && onClose(details.reason !== "outside-press")}>
       <PopoverContent
@@ -527,9 +528,9 @@ function RefPreview({
         initialFocus={readRef}
         finalFocus={false}
         aria-label={ariaLabel}
-        className="w-max max-w-[min(22rem,calc(100vw-2rem))] gap-2 px-[16px] py-[14px] motion-reduce:animate-none"
+        className="w-max max-w-[min(22rem,calc(100vw-2rem))] gap-[4px] p-[20px] motion-reduce:animate-none"
       >
-        <p className="text-control">{title}</p>
+        <p className="font-serif text-reading font-semibold">{title}</p>
         {markState && <MarkStateLine state={markState} />}
         {status ?? (
           <p
@@ -542,25 +543,16 @@ function RefPreview({
             {verseText}
           </p>
         )}
-        <div className="-mx-1.5 flex items-center justify-between gap-3">
-          {notHere ? (
-            elsewhere ? (
-              <button ref={readRef} type="button" className={cn(actionClass, "text-(--note-ink-text)")} onClick={readElsewhere}>
-                {t("note.readIn", { abbr: elsewhere.abbreviation })}
-                <ArrowRight className="size-3.5" aria-hidden />
-              </button>
-            ) : (
-              <span />
-            )
-          ) : (
-            <button ref={readRef} type="button" className={cn(actionClass, "text-(--note-ink-text)")} onClick={read}>
-              {t("note.readHere")}
-              <ArrowRight className="size-3.5" aria-hidden />
-            </button>
+        <div className="mt-[12px] flex flex-wrap items-center gap-[8px]">
+          {(!notHere || elsewhere) && (
+            <Button ref={readRef} variant="soft" size="compact" onClick={notHere ? readElsewhere : read}>
+              {notHere ? t("note.readIn", { abbr: elsewhere!.abbreviation }) : t("note.readHere")}
+              <ArrowRight aria-hidden />
+            </Button>
           )}
-          <button type="button" className={cn(actionClass, "text-muted-foreground hover:text-foreground")} onClick={onRemove}>
+          <Button variant="ghost" size="compact" className="text-muted-foreground" onClick={onRemove}>
             {t("note.removeRef")}
-          </button>
+          </Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -612,7 +604,6 @@ function RefDrawer({
 }) {
   const { t } = useTranslation();
   const { Drawer, DrawerContent, DrawerTitle, ScrollArea } = kit;
-  const pressable = "touch-manipulation transition-colors duration-100 motion-reduce:transition-none";
   return (
     // Opens and closes like every drawer (#283): mounted until it's gone
     <Drawer open={open} onOpenChange={(o) => !o && onClose(true)} onOpenChangeComplete={(o) => !o && onClosed()} showSwipeHandle>
@@ -627,60 +618,41 @@ function RefDrawer({
         // lifted edge every drawer has (drawer.tsx, #283)
         className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]"
       >
-        <header className="flex min-h-[52px] shrink-0 items-center gap-2 pt-1 pr-2 pl-4">
-          <DrawerTitle className="min-w-0 flex-1 font-sans text-phone">{title}</DrawerTitle>
-          <button
-            type="button"
+        <header className="flex min-h-[52px] shrink-0 items-center gap-[8px] pt-1 pr-[8px] pl-[20px]">
+          <DrawerTitle className="min-w-0 flex-1 text-lead">{title}</DrawerTitle>
+          <Button
+            variant="ghost"
+            size="touch"
             aria-label={t("note.refClose", { ref: closeName.replace(/\u00a0/g, " ") })}
             onClick={() => onClose(true)}
-            className={cn("inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-md px-2.5 text-control font-medium text-foreground hover:bg-accent active:bg-accent", pressable, focusRing)}
+            className="px-[12px]"
           >
-            <X aria-hidden className="size-[1.125rem]" />
+            <X aria-hidden />
             <span>{t("note.closeShort")}</span>
-          </button>
+          </Button>
         </header>
         {markState && (
-          <div className="shrink-0 px-4 pb-1">
+          <div className="shrink-0 px-[20px] pb-1">
             <MarkStateLine state={markState} />
           </div>
         )}
         {status ? (
-          <div className="shrink-0 px-4 py-2">{status}</div>
+          <div className="shrink-0 px-[20px] py-2">{status}</div>
         ) : (
           <ScrollArea className="min-h-0" viewportClassName="max-h-[min(45dvh,20rem)] overscroll-contain">
-            <p className="px-4 pt-1 pb-3 font-serif text-reading leading-[1.6] text-foreground select-text">{verseText}</p>
+            <p className="px-[20px] pt-1 pb-1 font-serif text-reading leading-[1.6] text-foreground select-text">{verseText}</p>
           </ScrollArea>
         )}
-        {/* Large text on a narrow phone: Remove wraps under the primary,
-            from the left (#281 panel, Mads) */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 pt-2.5 pb-2.5">
+        <div className="flex shrink-0 flex-col gap-[4px] px-[20px] pt-[20px] pb-[12px]">
           {read && (
-            <button
-              ref={readRef}
-              type="button"
-              onClick={read}
-              className={cn(
-                "inline-flex min-h-[48px] min-w-0 py-1.5 flex-[1_1_10rem] items-center justify-center gap-1.5 rounded-lg bg-(--link-wash) px-4 text-phone whitespace-nowrap font-medium text-(--note-ink-text) active:bg-(--link-wash-strong)",
-                pressable,
-                focusRing,
-              )}
-            >
+            <Button ref={readRef} variant="paper" size="touch" onClick={read}>
               {readLabel}
-              <ArrowRight className="size-4" aria-hidden />
-            </button>
+              <ArrowRight aria-hidden />
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={onRemove}
-            className={cn(
-              "-mr-2 inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-lg px-2.5 py-1.5 text-phone font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground",
-              !read && "flex-1",
-              pressable,
-              focusRing,
-            )}
-          >
+          <Button variant="ghost" size="touch" className="text-muted-foreground" onClick={onRemove}>
             {t("note.removeRef")}
-          </button>
+          </Button>
         </div>
       </DrawerContent>
     </Drawer>

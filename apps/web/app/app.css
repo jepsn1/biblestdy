@@ -672,6 +672,40 @@
   @apply text-control font-semibold text-muted-foreground;
 }
 
+/* ---- What opens over the text: a note in the margin, the book and
+   translation pickers, search (packages 12-14) ---- */
+
+/* The note in the margin, being edited: the margin is narrow, so the choices
+   wrap and Save takes what is left of its line */
+@utility annotation-editor {
+  @apply flex flex-col gap-[8px] p-[8px] text-left font-sans text-list;
+  & > textarea {
+    @apply h-20 w-full resize-none rounded-[8px] border border-transparent bg-wash px-[10px] py-[8px] font-serif text-control answers focus-visible:bg-transparent;
+    @media (pointer: coarse) {
+      @apply text-phone;
+    }
+  }
+  & > div {
+    @apply flex flex-wrap items-center gap-[2px];
+  }
+  & > div > .label {
+    @apply w-full px-[6px] pb-[2px];
+  }
+  & > div > button:not([data-slot]) {
+    @apply rounded-chip px-[6px];
+    min-height: 32px;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+    &[aria-checked="true"] {
+      @apply bg-wash-current font-medium;
+    }
+    &[data-danger] {
+      color: var(--destructive);
+    }
+  }
+}
+
 /* Reference spotlight (#210, one look for every path): the words outside
    the reference's whole verses step down to the muted ink, its verses stay
    in full ink over --link-wash-strong (HighlightMarks); the reader's own
@@ -1813,7 +1847,7 @@ main[data-kb] [data-notes-editor] > div {
 [role="group"][data-selection-ui] button {
   min-height: 44px;
   padding-inline: 10px;
-  font-size: min(0.8125rem, 17px);
+  font-size: min(0.875rem, 17px);
   line-height: 1.2;
 }
 [role="group"][data-selection-ui] > div > button {

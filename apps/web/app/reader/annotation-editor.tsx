@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { AnnotationMark } from "@biblestdy/shared";
 import { useTranslation } from "react-i18next";
-import { cn, focusField, focusRing } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
+import { cn, focusField } from "~/lib/utils";
 
 /** Pen styles in menu/editor order. */
 export const MARK_STYLES = ["contour", "underline", "circle", "bracket"] as const;
@@ -42,10 +43,7 @@ export function AnnotationEditor({
   return (
     <div
       data-annotation-editing
-      className={cn(
-        "flex flex-col gap-1 surface-float rounded-field p-2 text-left font-sans",
-        className,
-      )}
+      className={cn("annotation-editor surface-float rounded-field", className)}
     >
       <textarea
         ref={ref}
@@ -59,57 +57,31 @@ export function AnnotationEditor({
           }
         }}
         aria-label={t("menu.annotationPlaceholder")}
-        className={cn(
-          "h-16 w-full resize-none rounded border border-primary/50 bg-background/80 p-1.5 font-serif text-control",
-          focusField,
-        )}
+        className={focusField}
       />
       {mark && onMark && (
-        <div role="radiogroup" aria-label={t("marks.style")} className="flex flex-wrap items-center gap-0.5 text-meta">
-          <span className="w-full text-muted-foreground">{t("marks.style")}</span>
+        <div role="radiogroup" aria-label={t("marks.style")}>
+          <span className="label">{t("marks.style")}</span>
           {MARK_STYLES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mark === m}
-              onClick={() => onMark(m)}
-              className={cn(
-                "min-h-6 rounded px-1.5 hover:bg-muted",
-                mark === m && "bg-primary text-primary-foreground hover:bg-primary",
-                focusRing,
-              )}
-            >
+            <button key={m} type="button" role="radio" aria-checked={mark === m} onClick={() => onMark(m)} className="row-answers">
               {t(`marks.${m}`)}
             </button>
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-1 text-meta">
-        <button
-          type="button"
-          className={cn("min-h-6 rounded px-1 text-muted-foreground hover:text-destructive", focusRing)}
-          onClick={onRemove}
-        >
+      <div>
+        <button type="button" data-danger="" className="row-answers" onClick={onRemove}>
           {t("note.delete")}
         </button>
         {onRemoveText && (
-          <button
-            type="button"
-            className={cn("min-h-6 rounded px-1 text-muted-foreground hover:text-foreground", focusRing)}
-            onClick={onRemoveText}
-          >
+          <button type="button" className="row-answers" onClick={onRemoveText}>
             {t("marks.removeText")}
           </button>
         )}
-        {!mark && <span className="text-muted-foreground pointer-coarse:hidden">{t("note.escCancel")}</span>}
-        <button
-          type="button"
-          className={cn("min-h-6 rounded px-1 text-primary hover:opacity-80", focusRing)}
-          onClick={save}
-        >
+        {!mark && <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("note.escCancel")}</span>}
+        <Button variant="paper" size="compact" className="grow" onClick={save}>
           {t("note.save")}
-        </button>
+        </Button>
       </div>
     </div>
   );
