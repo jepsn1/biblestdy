@@ -175,7 +175,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
               variant="soft"
               size="touch"
               data-check-start=""
-              className={cn("text-paper-accent", tight && "px-3")}
+              className={cn("text-paper-accent hover:text-foreground", tight && "px-3")}
               aria-label={tight ? t("paper.check.start", { count: openChecks }) : undefined}
               onClick={startChecks}
             >
