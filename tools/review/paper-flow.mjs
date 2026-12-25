@@ -211,7 +211,7 @@ const flows = {
       await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
       await choosePages(p, PAGES[0]);
       await button(sheet(p), "Read and add").click();
-      await p.getByText("The page is added").waitFor({ timeout: 20_000 });
+      await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
     await add();
     await button(p, "Undo").click();
@@ -241,7 +241,7 @@ const flows = {
       await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
       await choosePages(p, PAGES[0]);
       await button(sheet(p), "Read and add").click();
-      await p.getByText("The page is added").waitFor({ timeout: 20_000 });
+      await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
     await add();
     const given = await until(() => title.inputValue(), "the note has the page's title");
@@ -379,13 +379,17 @@ const flows = {
   async killed() {
     const { id, body } = await newNote("Paper flow: killed", "The only line.");
     const ctx = await contextFor({ fixture: "no-verses" });
+    // A killed tab gets no last word: its save on the way out (keepalive) can slip past the route below
+    await ctx.addInitScript(() => {
+      for (const leaving of ["pagehide", "visibilitychange"]) window.addEventListener(leaving, (e) => e.stopImmediatePropagation(), true);
+    });
     const p = await openNote(ctx, id);
     const save = `**/api/notes/${id}`;
     await ctx.route(save, (r) => (r.request().method() === "PATCH" ? r.abort() : r.fallback()));
     await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
     await choosePages(p, PAGES[0]);
     await button(sheet(p), "Read and add").click();
-    await p.getByText("The page is added").waitFor({ timeout: 20_000 });
+    await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     const text = (await editor(p).innerText()).trim();
     await p.close();
     must((await noteOf(id)).body.trim() === body, "it was saved after all");
@@ -664,6 +668,7 @@ const flows = {
       await p.goto(`${BASE}/notes`);
       await p.locator('[data-tour="notes-new"]').first().waitFor();
       const whole = async () => {
+        await p.evaluate(() => document.fonts.ready.then(() => {})); // the stand-in font is wider
         const spills = await p.evaluate(() => [...document.querySelectorAll("[data-slot=button]")].filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.slice(0, 40)));
         must(!spills.length, `${viewport.width}: runs out of its button: ${spills}`);
       };
