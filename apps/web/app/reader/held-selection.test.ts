@@ -1,6 +1,6 @@
 import type { Anchor } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { EDGE_ZONE, edgeScroll, inAnchor, PILL_CLEAR, PILL_EDGE, PILL_GAP, pillPlace } from "./held-selection";
+import { EDGE_ZONE, edgeScroll, inAnchor, PILL_CLEAR, PILL_EDGE, PILL_GAP, pillLeft, pillSide, pillTop } from "./held-selection";
 
 describe("held tap-selection (#206)", () => {
   const a = { startVerse: 3, startWord: 4, endVerse: 5, endWord: 1 } as Anchor;
@@ -20,36 +20,43 @@ describe("held tap-selection (#206)", () => {
 
 describe("pill place (#206)", () => {
   const box = (left: number, top: number, w = 40, h = 24) => ({ left, right: left + w, top, bottom: top + h });
-  const pill = { width: 260, height: 48 };
+  const view = { left: 0, right: 390, top: 50, bottom: 800 };
+  const H = 48;
+  const side = (now: Parameters<typeof pillSide>[0], top: number, bottom = top, settled = false) =>
+    pillSide(now, box(100, top), box(170, bottom), H, view, settled);
 
-  it("goes over the first line, clear of the start handle, centred on the selection", () => {
-    const p = pillPlace(box(100, 300), box(170, 300), pill, 390, 844);
-    expect(p.top).toBe(300 - PILL_CLEAR - 48);
-    expect(p.left).toBe(155 - 130);
+  it("starts above the first line, clear of the start handle", () => {
+    expect(side(null, 300)).toBe("above");
+    expect(pillTop("above", box(100, 300), box(170, 300), H, view)).toBe(300 - PILL_CLEAR - H);
   });
-
-  it("is kept 16px from the screen's sides", () => {
-    expect(pillPlace(box(10, 300), box(10, 300), pill, 390, 844).left).toBe(PILL_EDGE);
-    expect(pillPlace(box(350, 300), box(350, 300), pill, 390, 844).left).toBe(390 - PILL_EDGE - 260);
+  it("starts below when there is no room above", () => {
+    expect(side(null, 100)).toBe("below");
+    expect(pillTop("below", box(100, 100), box(170, 100), H, view)).toBe(124 + PILL_CLEAR);
   });
-
-  it("keeps clear of the status bar and a landscape notch (#251)", () => {
-    const safe = { top: 59, left: 59, right: 59 };
-    expect(pillPlace(box(10, 300), box(10, 300), pill, 852, 393, safe).left).toBe(PILL_EDGE + 59);
-    expect(pillPlace(box(800, 300), box(800, 300), pill, 852, 393, safe).left).toBe(852 - PILL_EDGE - 59 - 260);
-    // No room below, and above would run under the status bar: the bottom edge instead
-    const p = pillPlace(box(100, 90), box(170, 790), pill, 393, 800, safe);
-    expect(p.top).toBe(800 - 48 - PILL_GAP);
+  it("scrolled, it stays on its side while it is in view", () => {
+    expect(side("above", 140)).toBe("above");
+    expect(side("below", 600)).toBe("below");
   });
-
-  it("flips under the last line when there is no room above", () => {
-    const p = pillPlace(box(100, 60), box(170, 90), pill, 390, 844);
-    expect(p.top).toBe(114 + PILL_CLEAR);
+  it("crossing the edge, it goes to the other side at once", () => {
+    expect(side("above", 130)).toBe("below");
+    expect(side("below", 720)).toBe("above");
   });
-
-  it("a selection taller than the screen: at the bottom edge", () => {
-    const p = pillPlace(box(100, 20), box(170, 800), pill, 390, 844);
-    expect(p.top).toBe(844 - 48 - PILL_GAP);
+  it("no room on either side: left alone while scrolling, then at the bottom edge", () => {
+    expect(side("above", 20, 760)).toBeNull();
+    expect(side("above", 20, 760, true)).toBe("edge");
+    expect(pillTop("edge", box(100, 20), box(170, 760), H, view)).toBe(800 - PILL_GAP - H);
+  });
+  it("from the bottom edge it goes back to a side as soon as there is room", () => {
+    expect(side("edge", 200, 780)).toBe("above");
+  });
+  it("the selection out of sight: it goes with it", () => {
+    expect(side("below", 10, 10, true)).toBeNull();
+    expect(side("above", 810, 810, true)).toBeNull();
+  });
+  it("is centred on the selection, 16px from the sides at least", () => {
+    expect(pillLeft(box(100, 0), box(170, 0), 200, view)).toBe(155 - 100);
+    expect(pillLeft(box(10, 0), box(10, 0), 260, view)).toBe(PILL_EDGE);
+    expect(pillLeft(box(350, 0), box(350, 0), 260, view)).toBe(390 - PILL_EDGE - 260);
   });
 });
 

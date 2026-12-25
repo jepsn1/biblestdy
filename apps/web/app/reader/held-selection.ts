@@ -18,33 +18,53 @@ type Box = { left: number; right: number; top: number; bottom: number };
 
 /** Clear of a handle's knob, over the first line or under the last. */
 export const PILL_CLEAR = 28;
-/** Kept from the screen's (or a drawer's) edge. */
+/** Kept from the text area's top and bottom. */
 export const PILL_GAP = 8;
-/** Kept from the screen's sides. */
+/** Kept from its sides. */
 export const PILL_EDGE = 16;
 
+/** Which side of the selection the pill is on; "edge" = the selection fills
+ * the screen, so the pill lies on it, at the bottom. */
+export type PillSide = "above" | "below" | "edge";
+
 /**
- * Where the pill goes (viewport px), as iOS places its own menu: over the
- * first line, centred on the selection; under the last line when there is
- * no room above. A selection filling the screen: the bottom edge, over the
- * words. Never off the sides, nor under the status bar, a landscape notch
- * (`safe` insets, #251) or whatever starts at `bottom`.
+ * The pill's side (all in viewport px; `view` = the text's visible part).
+ * It belongs to the text and scrolls with it, so it stays where it is for as
+ * long as it is wholly in view; crossing the edge it goes to the other side,
+ * if there is room. Above comes first, as iOS's own menu. null = nowhere
+ * better: leave it (while scrolling, or with the selection out of sight).
  */
-export function pillPlace(
+export function pillSide(
+  now: PillSide | null,
   start: Box,
   end: Box,
-  pill: { width: number; height: number },
-  screenWidth: number,
-  bottom: number,
-  safe: { top: number; left: number; right: number } = { top: 0, left: 0, right: 0 },
-): { left: number; top: number } {
-  const centre = (Math.min(start.left, end.left) + Math.max(start.right, end.right)) / 2 - pill.width / 2;
-  const left = Math.max(PILL_EDGE + safe.left, Math.min(centre, screenWidth - PILL_EDGE - safe.right - pill.width));
-  const above = start.top - PILL_CLEAR - pill.height;
-  if (above >= safe.top + PILL_GAP && above + pill.height <= bottom) return { left, top: above };
-  const below = end.bottom + PILL_CLEAR;
-  if (below + pill.height <= bottom && below >= safe.top + PILL_GAP) return { left, top: below };
-  return { left, top: bottom - pill.height - PILL_GAP };
+  height: number,
+  view: Box,
+  settled: boolean,
+): PillSide | null {
+  const seen = start.top < view.bottom && end.bottom > view.top;
+  if (!seen) return null;
+  const fits = (side: PillSide) => {
+    if (side === "edge") return false;
+    const top = pillTop(side, start, end, height, view);
+    return top >= view.top + PILL_GAP && top + height <= view.bottom - PILL_GAP;
+  };
+  if (now && fits(now)) return now;
+  if (fits("above")) return "above";
+  if (fits("below")) return "below";
+  return settled ? "edge" : null;
+}
+
+export function pillTop(side: PillSide, start: Box, end: Box, height: number, view: Box): number {
+  if (side === "above") return start.top - PILL_CLEAR - height;
+  if (side === "below") return end.bottom + PILL_CLEAR;
+  return view.bottom - PILL_GAP - height;
+}
+
+/** Centred on the selection, never off the sides. */
+export function pillLeft(start: Box, end: Box, width: number, view: Box): number {
+  const centre = (Math.min(start.left, end.left) + Math.max(start.right, end.right)) / 2 - width / 2;
+  return Math.max(view.left + PILL_EDGE, Math.min(centre, view.right - PILL_EDGE - width));
 }
 
 /** Within this far (px) of the text's top or bottom edge, a handle drag scrolls. */

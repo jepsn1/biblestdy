@@ -1,14 +1,15 @@
 import type { Anchor } from "@biblestdy/shared";
 import { Ellipsis, FileText, Highlighter, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSafeInsets } from "~/lib/safe-area";
 import { cn, focusRing } from "~/lib/utils";
-import { PILL_GAP, pillPlace } from "./held-selection";
+import { pillLeft, pillSide, pillTop, type PillSide } from "./held-selection";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 
-const surface = "surface-float fixed z-50 rounded-field";
+const surface = "surface-float absolute z-30 rounded-field";
 const button = cn(
   "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 font-medium answers hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
   focusRing,
@@ -18,12 +19,14 @@ const button = cn(
  * The phone's tap-selection pill (#206): Highlight · Note · More, each an
  * icon + word, then a gap and an icon-only × Close (#217) — set apart
  * so it never reads as a fourth action. Above the selection, as iOS's own
- * menu (below it when there's no room). Never takes focus,
+ * menu, or below it: it lies in the scrolled text (`host`) and moves with
+ * the words, changing sides when it would leave the screen. Never takes focus,
  * never covers the selected words; a tap on its surface outside the
  * buttons lets the selection go. Fades in with a 4px rise (none with
  * reduced motion); remounted each time it shows.
  */
 export function SelectionPill({
+  host,
   ends,
   anchor,
   label,
@@ -34,6 +37,8 @@ export function SelectionPill({
   onMore,
   onClose,
 }: {
+  /** The scrolled box the pill lies in. */
+  host: HTMLElement;
   /** The selection's first and last piece, read when the pill is placed. */
   ends: () => { start: Rect; end: Rect } | null;
   /** The pill is placed anew when it changes. */
@@ -51,23 +56,54 @@ export function SelectionPill({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [at, setAt] = useState<{ side: PillSide; left: number; top: number } | null>(null);
+  const side = useRef<PillSide | null>(null);
   const safe = useSafeInsets();
-  useLayoutEffect(() => {
+  const place = (settled: boolean) => {
     const el = ref.current;
-    const at = ends();
-    // Only while some of the selection is on screen
-    if (!el || !at || at.start.top >= window.innerHeight || at.end.bottom <= 0) return setAt(null);
+    const sel = ends();
+    const vp = host.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+    if (!el || !sel || !vp) return;
     // Above any open drawer (the note's Back-to-note bar included) and
     // the phone's chapter bar (#238)
-    const drawerTops = [...document.querySelectorAll('[data-slot="drawer-popup"], [data-chapter-bar]')]
+    const tops = [...document.querySelectorAll('[data-slot="drawer-popup"], [data-chapter-bar]')]
       .map((d) => d.getBoundingClientRect().top)
       .filter((top) => top > 0);
-    const bottom = Math.min(window.innerHeight - safe.bottom, ...drawerTops) - PILL_GAP;
-    setAt(pillPlace(at.start, at.end, { width: el.offsetWidth, height: el.offsetHeight }, window.innerWidth, bottom, safe));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- ends reads the anchor's words
+    const view = { left: vp.left, right: vp.right, top: vp.top, bottom: Math.min(vp.bottom, window.innerHeight - safe.bottom, ...tops) };
+    const next = pillSide(side.current, sel.start, sel.end, el.offsetHeight, view, settled);
+    if (!next || (next === side.current && next !== "edge")) return;
+    if (side.current) el.animate({ opacity: [0, 1] }, 120);
+    side.current = next;
+    // In the text's own space: from here on it scrolls by itself
+    const o = host.getBoundingClientRect();
+    setAt({
+      side: next,
+      left: pillLeft(sel.start, sel.end, el.offsetWidth, view) - o.left,
+      top: pillTop(next, sel.start, sel.end, el.offsetHeight, view) - o.top,
+    });
+  };
+  const latest = useRef(place);
+  useLayoutEffect(() => {
+    latest.current = place;
+  });
+  useLayoutEffect(() => {
+    side.current = null;
+    latest.current(true);
   }, [anchor, safe]);
-  return (
+  useEffect(() => {
+    let settle = 0;
+    const onScroll = () => {
+      latest.current(false);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => latest.current(true), 150);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      window.clearTimeout(settle);
+    };
+  }, []);
+  return createPortal(
     // A tap on the surface between buttons lets the selection go (as on the text)
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <div
@@ -75,8 +111,8 @@ export function SelectionPill({
       data-selection-ui=""
       role="group"
       aria-label={label}
-      className={cn(surface, "max-w-[calc(100vw-2rem)] p-0.5 duration-120 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none")}
-      style={at ?? { left: 0, top: 0, visibility: "hidden" }}
+      className={cn(surface, "max-w-[calc(100vw-2rem)] p-0.5 transition-none duration-120 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none")}
+      style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: "hidden" }}
       onClick={(e) => {
         if (!(e.target as Element).closest("button")) onClose();
       }}
@@ -119,6 +155,7 @@ export function SelectionPill({
           <X aria-hidden />
         </button>
       </div>
-    </div>
+    </div>,
+    host,
   );
 }
