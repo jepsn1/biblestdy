@@ -703,6 +703,61 @@
   @apply inline-flex min-h-[48px] items-center rounded-control text-control text-muted-foreground answers outline-none hover:text-foreground active:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
 }
 
+/* "Continue with Apple / Google" (components/provider-button): the two
+   companies' own colours, light and dark. The only raw colours outside the
+   tokens, because they aren't ours to choose */
+@utility provider-button {
+  @apply flex min-h-[48px] w-full items-center justify-center gap-[10px] rounded-control border border-transparent px-[12px] py-2 text-phone font-medium answers-depth outline-none select-none aria-disabled:opacity-50;
+  & > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+  }
+}
+@utility provider-apple {
+  background: #000;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-sans);
+  @variant hover {
+    background: #1f1f1f;
+  }
+  @variant active {
+    background: #333;
+  }
+  @variant dark {
+    background: #fff;
+    color: #000;
+    @variant hover {
+      background: #ececec;
+    }
+    @variant active {
+      background: #d9d9d9;
+    }
+  }
+}
+@utility provider-google {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+  @variant hover {
+    background: #f4f5f6;
+  }
+  @variant active {
+    background: #e8eaed;
+  }
+  @variant dark {
+    background: #131314;
+    color: #e3e3e3;
+    border-color: #8e918f;
+    @variant hover {
+      background: #1f2022;
+    }
+    @variant active {
+      background: #2b2c2f;
+    }
+  }
+}
+
 /* Settings, More and the small dialogs (packages 8 and 9) */
 
 /* A row of a panel that is a small page (Settings, More), on a Card: what it
