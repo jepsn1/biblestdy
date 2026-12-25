@@ -51,6 +51,8 @@ export function PanelHeader({
             className={cn(
               "shrink-0 gap-1 px-2.5 font-medium text-foreground",
               back ? "h-auto min-h-[48px] pr-3 pl-0 text-phone" : "tab-label h-11 md:h-10",
+              // Its × on the line the title and the text start at
+              closeFirst && !back && "md:pl-1",
             )}
           >
             {back ? <ChevronLeft aria-hidden className="size-5" /> : <X aria-hidden className="size-[1.125rem]" />}
