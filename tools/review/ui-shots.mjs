@@ -68,11 +68,11 @@ async function shot(name, opts, path, steps = async () => {}, audit = false) {
 }
 const click = (label) => async (p) => { await p.getByRole("button", { name: label }).first().click(); await p.waitForTimeout(800); };
 const R = "/read/JHN/3";
-// #62: "Connections" is now "Notes & topics"; on phones it and the margin-notes
+// The panel is headed by its book ("Notes on John"); on phones it and the margin-notes
 // toggle live in the labelled "More" sheet.
-const PANEL = /^(Notes & topics|Noter og emner)$/;
+const PANEL = /^(Notes on|Noter til) /;
 const more = (row) => async (p) => { await p.getByRole("button", { name: /^(More|Mere)$/ }).first().click(); await p.waitForTimeout(700); await p.getByRole("button", { name: row }).first().click(); await p.waitForTimeout(800); };
-const phonePanel = more(/^(Notes & topics|Noter og emner)/);
+const phonePanel = more(/^(Notes|Noter)/);
 const phoneBoxes = async (p) => { await more(/^(Margin notes|Annoteringer)/)(p); await p.keyboard.press("Escape"); await p.waitForTimeout(600); };
 await shot("01-signin-desktop", { auth: false }, "/signin", undefined, true);
 await shot("02-signin-phone", { auth: false, w: 390, h: 844 }, "/signin");
@@ -293,7 +293,7 @@ await shot("K17-shortcuts-dialog", {}, R, async (p) => { await p.locator("body")
 await shot("K17b-shortcuts-dialog-da", { lang: "da", theme: "dark" }, R, async (p) => { await p.locator("body").press("?"); await p.waitForTimeout(600); must((await p.getByRole("dialog", { name: /Tastaturgenveje/ }).count()) === 1, "? did not open the list"); });
 await shot("K18-panel-keys", {}, R, async (p) => {
   if ((await p.locator("aside").count()) > 0) { await p.keyboard.press("Control+."); await p.waitForTimeout(600); }
-  await toVerse(p, 2); await p.keyboard.press("Control+."); await p.waitForTimeout(900); must((await p.locator("aside h2", { hasText: PANEL }).count()) === 1, "Ctrl+. did not open Notes & topics");
+  await toVerse(p, 2); await p.keyboard.press("Control+."); await p.waitForTimeout(900); must((await p.locator("aside h2", { hasText: PANEL }).count()) === 1, "Ctrl+. did not open the book's notes");
   await p.keyboard.press("F6"); await p.waitForTimeout(300); must((await active(p)).inPanel, "F6 did not move into the panel");
   await p.keyboard.press("F6"); await p.waitForTimeout(300); must((await verseNow(p)) === "2", `F6 did not come back to the verse: ${JSON.stringify(await active(p))}`);
   await p.keyboard.press("Control+."); await p.waitForTimeout(600); must((await p.locator("aside h2", { hasText: PANEL }).count()) === 0, "Ctrl+. did not close");
