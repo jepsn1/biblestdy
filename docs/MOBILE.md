@@ -117,9 +117,12 @@ membership.
 ## Make a TestFlight build
 
 1. Actions → **iOS** → Run workflow on `main`, with `signing: appstore`,
-   `upload: true`, `version: 1.0.0` and `channel: dev` (see
+   `upload: true`, `version: 1.1.0` and `channel: dev` (see
    [Over-the-air updates](#over-the-air-updates-19)). Later builds of the
-   same version can keep `1.0.0`. Once a version is live in the App Store,
+   same version can keep `1.1.0`. **Never go below 1.1.0**: that is the first
+   build with the camera permission text, and the web code opens the camera
+   only from that version up (iOS kills an app that opens it without the
+   text). Older builds still get every OTA update, without the camera. Once a version is live in the App Store,
    bump it.
 2. Approve the run when GitHub asks for it (because of the `appstore`
    environment).

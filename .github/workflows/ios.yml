@@ -27,7 +27,7 @@ on:
       version:
         description: 'Marketing version (CFBundleShortVersionString). Must exceed the live App Store version'
         type: string
-        default: '1.0.0'
+        default: '1.1.0'
       channel:
         description: 'OTA channel: dev = every deploy (TestFlight), stable = promoted bundles only (App Store)'
         type: choice
@@ -54,7 +54,7 @@ jobs:
     env:
       SIGNING: ${{ inputs.signing || 'none' }}
       UPLOAD: ${{ inputs.upload || false }}
-      VERSION: ${{ inputs.version || '1.0.0' }}
+      VERSION: ${{ inputs.version || '1.1.0' }}
       # Baked into the app's own web build (apps/web/app/lib/ota-native.ts)
       VITE_OTA_CHANNEL: ${{ inputs.channel || 'dev' }}
       BUILD_NUMBER: ${{ github.run_number }}
@@ -126,6 +126,14 @@ jobs:
           test -f public/ota-build.json || { echo "::error::no ota-build.json in the bundled web app"; exit 1; }
           echo "OTA channel $VITE_OTA_CHANNEL, bundle $(node -p 'require("./public/ota-build.json").version'), native $(node -p 'require("./public/ota-build.json").native')"
           echo "bundled $(find public -type f | wc -l | tr -d ' ') files, $(du -sh public | cut -f1)"
+
+      # From 1.1.0 the app may open the camera (photo of a paper note). The web
+      # code goes by this version, and iOS kills an app that opens the camera
+      # without the permission text, so the two must never drift apart.
+      - name: Camera permission text matches the version
+        run: |
+          grep -q '<key>NSCameraUsageDescription</key>' apps/mobile/ios/App/App/Info.plist || { echo "::error::no NSCameraUsageDescription in Info.plist"; exit 1; }
+          [ "$(printf '%s\n' 1.1.0 "$VERSION" | sort -V | head -1)" = 1.1.0 ] || { echo "::error::version must be 1.1.0 or higher, got $VERSION"; exit 1; }
 
       # The committed project must already match what cap sync produces —
       # otherwise someone added a plugin without committing the sync.
