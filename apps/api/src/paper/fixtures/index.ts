@@ -7,6 +7,7 @@ export type Fixture =
   { pages: PageResult[]; slowBy?: number } | { fails: PaperErrorCode };
 
 const page = (p: Partial<PageResult>): PageResult => ({
+  shows: 'notes',
   legibility: 'good',
   language: 'da',
   heading: null,
@@ -143,6 +144,7 @@ export const FIXTURES: Readonly<Record<string, Fixture | undefined>> = {
   hard: { pages: [hard] },
   blank: { pages: [page({ legibility: 'blank' })] },
   unreadable: { pages: [page({ legibility: 'unreadable' })] },
+  'not-notes': { pages: [page({ shows: 'other', legibility: 'blank' })] },
   refused: { fails: 'refused' },
   'too-long': { fails: 'too_long' },
   service: { fails: 'service' },

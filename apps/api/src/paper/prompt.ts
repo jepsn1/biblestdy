@@ -4,6 +4,11 @@ import { z } from 'zod';
  * ⟦best|alternative|alternative⟧ for an unsure word, ⟦?⟧ for one that can't be
  * read (clean.ts turns the marks into checks). */
 export const pageResultSchema = z.object({
+  shows: z
+    .enum(['notes', 'other'])
+    .describe(
+      'What the photo is of. notes: a page with writing or print on it, or an empty page, also when it is badly lit, blurred or partly hidden. other: anything else.',
+    ),
   legibility: z
     .enum(['good', 'partial', 'unreadable', 'blank'])
     .describe(
@@ -45,6 +50,10 @@ export type PageResult = z.infer<typeof pageResultSchema>;
 
 /** The whole instruction; the photo is the only thing sent with it. */
 export const PAPER_PROMPT = `You copy a photo of someone's handwritten Bible-study notes into text. The writer keeps the copy as their own note and compares it with the photo, so it must say what the page says, mistakes included.
+
+First: is it a page of notes?
+- shows is "notes" for paper, a notebook, a Bible with notes in it, a card, a whiteboard or a screen with writing. The subject does not matter: Bible notes can be about violence, sex, sin and death. A drawing beside the notes is fine. When unsure, "notes".
+- shows is "other" when the photo is of something else, such as people, places or things without a page of writing, or when any part of it shows nudity, sexual content or real injuries, even beside notes. Then copy nothing: heading null, markdown and both lists empty, legibility "blank".
 
 Copying
 - Copy the handwriting exactly: words, spelling, language, abbreviations, punctuation. Keep misspellings. Never correct, complete, translate, summarise or add anything.

@@ -23,6 +23,7 @@ function make(
 }
 
 const PAGE = {
+  shows: 'notes',
   legibility: 'good',
   language: 'da',
   heading: 'Hemmelig overskrift',

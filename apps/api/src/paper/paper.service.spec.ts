@@ -37,6 +37,7 @@ const text = (
   ok: true,
   usage: USAGE,
   page: {
+    shows: 'notes',
     legibility: 'good',
     language: 'da',
     heading: null,
@@ -47,7 +48,7 @@ const text = (
   },
 });
 const failure = (
-  code: 'service' | 'unreadable',
+  code: 'service' | 'unreadable' | 'not_notes' | 'refused',
   more: object = {},
 ): ReadOutcome => ({
   ok: false,
@@ -352,6 +353,58 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
     expect(t.read).toHaveBeenCalledTimes(3);
     expect((await t.note(id))?.body).toContain('Et');
     expect((await t.note(id))?.body).toContain('To');
+  });
+
+  it.each(['not_notes', 'refused'] as const)(
+    'wipes a photo that was turned away: %s',
+    async (code) => {
+      const t = await make({
+        answers: [() => text('Et'), () => failure(code), () => text('To')],
+      });
+      const { id } = await t.started(2);
+      await t.worker.idle();
+      const stopped = await t.service.get(t.user, id);
+      const failed = stopped.pages.find((p) => p.state === 'failed')!;
+      expect(failed.errorCode).toBe(code);
+      for (const size of ['full', 'thumb'] as const) {
+        await expect(
+          t.service.photo(t.user, failed.id, size),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      }
+      // Nothing there to send again
+      await expect(t.service.retry(t.user, id, failed.id)).rejects.toEqual(
+        refused('busy'),
+      );
+
+      // Left out: the note has only the other photo
+      await t.service.skip(t.user, id, failed.id);
+      await expect(t.service.retry(t.user, id, failed.id)).rejects.toEqual(
+        refused('busy'),
+      );
+      expect((await t.note(id))?.body).toBe('Et');
+      const paper = (await t.h.store.forNotes([id])).get(id);
+      expect(paper?.photos.map((p) => p.id)).toEqual(
+        stopped.pages.filter((p) => p.state === 'read').map((p) => p.id),
+      );
+      expect((await t.service.details(t.user, id)).photos).toHaveLength(1);
+
+      // Another photo in its place is read
+      const next = await t.started(1);
+      await t.worker.idle();
+      expect((await t.service.get(t.user, next.id)).status).toBe('done');
+      expect(await t.service.photo(t.user, next.pages[0])).not.toHaveLength(0);
+    },
+  );
+
+  it('reads another photo put in place of one turned away', async () => {
+    const t = await make({ answers: [() => failure('not_notes')] });
+    const { id, pages } = await t.started(1);
+    await t.worker.idle();
+    await t.add(id, 0, pages[0]);
+    await t.service.retry(t.user, id, pages[0]);
+    await t.worker.idle();
+    expect((await t.service.get(t.user, id)).status).toBe('done');
+    expect((await t.h.store.forNotes([id])).get(id)?.photos).toHaveLength(1);
   });
 
   it('goes on without a failed page, but not without any', async () => {

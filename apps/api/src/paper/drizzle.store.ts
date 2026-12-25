@@ -36,6 +36,7 @@ import {
   type UserPaper,
 } from './paper.store';
 import type { PageResult } from './prompt';
+import { isTurnedAway } from './reader';
 
 type Tx = Parameters<Parameters<typeof appDb.transaction>[0]>[0];
 type Db = typeof appDb;
@@ -54,6 +55,7 @@ const pageColumns = {
   errorCode: paperPage.errorCode,
   width: paperPage.width,
   height: paperPage.height,
+  wiped: sql<boolean>`${paperPage.byteSize} = 0`,
 };
 const pageOrder = [
   asc(paperPage.position),
@@ -161,7 +163,14 @@ export class DrizzlePaperStore implements PaperStore {
         heartbeatAt: null,
         ...(outcome.state === 'read'
           ? { raw: outcome.page, errorCode: null }
-          : { errorCode: outcome.errorCode }),
+          : {
+              errorCode: outcome.errorCode,
+              ...(isTurnedAway(outcome.errorCode) && {
+                data: Buffer.alloc(0),
+                thumb: null,
+                byteSize: 0,
+              }),
+            }),
       })
       .where(
         and(
@@ -273,7 +282,7 @@ export class DrizzlePaperStore implements PaperStore {
       checks.set(id, [...(checks.get(id) ?? []), ...r.checks]);
       photos.set(id, [
         ...(photos.get(id) ?? []),
-        ...pages.filter((p) => p.readingId === r.id),
+        ...pages.filter((p) => p.readingId === r.id && !p.wiped),
       ]);
     }
     for (const [id, list] of checks) {

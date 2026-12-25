@@ -41,6 +41,10 @@ export type ReadOutcome =
       usage?: Usage;
     };
 
+/** Photos the reader turned away: they are not kept. */
+export const isTurnedAway = (code: PaperErrorCode) =>
+  code === 'not_notes' || code === 'refused';
+
 /** A page as read: one without any text is a failure, not an empty note. */
 export function outcomeOf(page: PageResult, usage: Usage): ReadOutcome {
   const failed = (code: PaperErrorCode): ReadOutcome => ({
@@ -49,6 +53,7 @@ export function outcomeOf(page: PageResult, usage: Usage): ReadOutcome {
     retryable: false,
     usage,
   });
+  if (page.shows === 'other') return failed('not_notes');
   if (page.legibility === 'unreadable') return failed('unreadable');
   if (
     page.legibility === 'blank' ||

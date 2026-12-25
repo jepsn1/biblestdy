@@ -58,6 +58,7 @@ export const COUNTED_OUTCOMES = [
   'blank',
   'too_long',
   'refused',
+  'not_notes',
   'aborted',
 ] as const;
 

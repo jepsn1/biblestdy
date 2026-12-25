@@ -75,6 +75,7 @@ describe('FakeReader', () => {
     expect(await heading('blank')).toBe('blank');
     expect(await heading('unreadable')).toBe('unreadable');
     expect(await heading('refused')).toBe('refused');
+    expect(await heading('not-notes')).toBe('not_notes');
     expect(await heading('too-long')).toBe('too_long');
     expect(await heading('service')).toBe('service');
   });
@@ -84,7 +85,7 @@ describe('FakeReader', () => {
     const reading = new FakeReader('slow', 1000).read({ jpeg }, stop.signal);
     stop.abort();
     expect((await reading).ok).toBe(false);
-    expect(Object.keys(FIXTURES)).toHaveLength(13);
+    expect(Object.keys(FIXTURES)).toHaveLength(14);
   });
 });
 

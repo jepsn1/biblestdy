@@ -13,6 +13,7 @@ import {
   type UserPaper,
 } from './paper.store';
 import type { PageResult } from './prompt';
+import { isTurnedAway } from './reader';
 
 type Page = PageRow & {
   userId: string;
@@ -157,7 +158,13 @@ export class InMemoryPaperStore implements PaperStore {
           return done(false);
         }
         this.stored = this.stored.filter((x) => x !== old);
-        this.stored.push({ ...p, userId, state: 'uploaded', errorCode: null });
+        this.stored.push({
+          ...p,
+          userId,
+          state: 'uploaded',
+          errorCode: null,
+          wiped: false,
+        });
         return done(true);
       },
       setPages: (ids, state, errorCode) => {
@@ -258,7 +265,13 @@ export class InMemoryPaperStore implements PaperStore {
     if (!page) return Promise.resolve(false);
     page.state = outcome.state;
     if (outcome.state === 'read') page.result = outcome.page;
-    else page.errorCode = outcome.errorCode;
+    else {
+      page.errorCode = outcome.errorCode;
+      if (isTurnedAway(outcome.errorCode)) {
+        Object.assign(page, { data: Buffer.alloc(0), wiped: true });
+        delete page.thumb;
+      }
+    }
     delete page.workerId;
     return Promise.resolve(true);
   }
@@ -328,7 +341,7 @@ export class InMemoryPaperStore implements PaperStore {
       out.set(
         id,
         summaryOf(
-          readings.flatMap((r) => this.inOrder([r.id])),
+          readings.flatMap((r) => this.inOrder([r.id]).filter((p) => !p.wiped)),
           readings.flatMap((r) => r.checks),
         ),
       );

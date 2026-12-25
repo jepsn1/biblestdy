@@ -43,6 +43,8 @@ export interface PageRow {
   errorCode: PaperErrorCode | null;
   width: number;
   height: number;
+  /** Its photo was turned away and is gone from here. */
+  wiped: boolean;
 }
 
 export type NewReading = Pick<
@@ -171,7 +173,8 @@ export interface PaperStore {
   /** Marks these pages as still being read; returns those that are the
    * worker's. One it let go of by accident goes silent, and is failed. */
   heartbeat(workerId: string, pageIds: string[], at: Date): Promise<string[]>;
-  /** Stores a page's outcome. False when it is no longer the worker's. */
+  /** Stores a page's outcome; a photo the reader turned away is wiped with
+   * it (`isTurnedAway`). False when it is no longer the worker's. */
   settle(
     workerId: string,
     pageId: string,
