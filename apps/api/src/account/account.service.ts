@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { NoteStore } from '../notes/notes.store';
+import type { PaperStore } from '../paper/paper.store';
 import type { TagStore } from '../tags/tags.store';
 import type { AccountStore } from './account.store';
 
 /**
  * Account deletion (issue #17, App Store 5.1.1(v)): wipes EVERYTHING the user
  * owns — notes (+ anchors + tag links), own tags (+ passage links), highlights,
- * annotations, preferences, Better Auth sessions, then the user row. The cascade is explicit
+ * annotations, preferences, paper photos, Better Auth sessions, then the user
+ * row. The cascade is explicit
  * through the store seams (not left to FK cascade) so in-memory and Drizzle
  * behave identically and tag orphan-cleanup matches TagsService semantics.
  */
@@ -16,12 +18,17 @@ export class AccountService {
     private readonly accounts: AccountStore,
     private readonly notes: NoteStore,
     private readonly tags: TagStore,
+    private readonly paper: Pick<PaperStore, 'deleteAllFor'>,
   ) {}
 
   /** Deletes the user and all their data. False = no such user (e.g. already
    * deleted) — nothing touched. */
   async deleteAccount(userId: string): Promise<boolean> {
     if (!(await this.accounts.userExists(userId))) return false;
+
+    // Photos of paper notes, unfinished readings included. What reading them
+    // cost stays in the spending limits, without the user's name.
+    await this.paper.deleteAllFor(userId);
 
     // Notes: drop tag links first (remembering which tags may orphan), then
     // the notes themselves — anchors go with the note. Soft-deleted notes

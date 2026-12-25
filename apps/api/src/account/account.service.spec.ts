@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Anchor } from '@biblestdy/shared';
 import { InMemoryNoteStore } from '../notes/in-memory-store';
 import { NotesService } from '../notes/notes.service';
+import { InMemoryPaperStore } from '../paper/in-memory-store';
 import { InMemoryTagStore } from '../tags/in-memory-store';
 import { TagsService } from '../tags/tags.service';
 import { AccountService } from './account.service';
@@ -22,13 +23,15 @@ function make() {
   const noteStore = new InMemoryNoteStore();
   const tagStore = new InMemoryTagStore();
   const accountStore = new InMemoryAccountStore();
+  const paperStore = new InMemoryPaperStore();
   return {
+    paperStore,
     noteStore,
     tagStore,
     accountStore,
     notes: new NotesService(noteStore),
     tags: new TagsService(tagStore, noteStore),
-    account: new AccountService(accountStore, noteStore, tagStore),
+    account: new AccountService(accountStore, noteStore, tagStore, paperStore),
   };
 }
 
@@ -74,6 +77,63 @@ describe('AccountService (cascade account deletion, issue #17)', () => {
     expect(await ctx.noteStore.allNoteIds('u1')).toEqual([]);
     expect(await ctx.noteStore.anchorsFor([note.id])).toEqual([]);
     expect(await ctx.tags.listTags('u1')).toEqual([]);
+  });
+
+  it('wipes paper photos, readings and consent, but not what they cost', async () => {
+    const ctx = make();
+    const at = new Date();
+    const reading = '0b7c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d';
+    const upload = async (userId: string, id: string) => {
+      await seedUser(ctx, userId);
+      await ctx.paperStore.forUser(userId, async (paper) => {
+        await paper.setConsent(1, at);
+        await paper.insertReading(
+          {
+            id,
+            noteId: null,
+            target: 'new',
+            readerKind: 'claude',
+            place: null,
+            translationId: 'WEB',
+            locale: 'da',
+          },
+          at,
+        );
+        await paper.putPage(
+          {
+            id: `${id}-page`,
+            readingId: id,
+            position: 0,
+            width: 1,
+            height: 1,
+            data: Buffer.from('x'),
+          },
+          at,
+        );
+      });
+    };
+    await upload('u1', reading);
+    await upload('u2', 'other');
+    const budget = {
+      dayStart: new Date(0),
+      monthStart: new Date(0),
+      dayMicros: 100,
+      monthMicros: 100,
+    };
+    await ctx.paperStore.reserve('u1', 60, budget, at);
+
+    await ctx.account.deleteAccount('u1');
+
+    const left = (userId: string) =>
+      ctx.paperStore.view(userId, async (paper) => ({
+        consent: await paper.consent(),
+        readings: (await paper.openReadings()).length,
+        photos: (await paper.storage()).photos,
+      }));
+    expect(await left('u1')).toEqual({ consent: null, readings: 0, photos: 0 });
+    expect(await left('u2')).toEqual({ consent: 1, readings: 1, photos: 1 });
+    expect(ctx.paperStore.usage.map((u) => u.userId)).toEqual([null]);
+    expect(await ctx.paperStore.fits(60, budget)).toBe(false);
   });
 
   it('removes note-tag and passage-tag links, not just the tag rows', async () => {

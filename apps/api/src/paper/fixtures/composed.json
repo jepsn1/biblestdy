@@ -1,0 +1,197 @@
+{
+  "leviticus": {
+    "title": "3 Mos 14: Den udsatte får lov at komme hjem",
+    "markdown": "[3 Mos 14](bible:LEV.14 \"written\")\n\nPræsten går **ud til ham**, uden for lejren, [v. 3](bible:LEV.14.3 \"written\"). Jf. [Luk 17,14](bible:LUK.17.14 \"written\").\n\n* To levende fugle → renselse, se [14,3](bible:LEV.14.3 \"written\").[5](bible:LEV.14.5 \"written\")\n  * den ene slagtes over rindende vand, [v. 5](bible:LEV.14.5 \"written\")\n  * den anden slippes fri\n* Olie på øret, hånden og foden, [v. 17](bible:LEV.14.17 \"written\")\n\n> NB: <u>rindende</u> vand \\= \"levende\" vand!\n\nHvorfor venter han \\[ulæseligt] dage uden for teltet? Se v. 8",
+    "about": {
+      "book": "LEV",
+      "chapter": 14,
+      "scheme": "org"
+    },
+    "checks": [
+      {
+        "id": "p1-1",
+        "kind": "word",
+        "pageId": "p1",
+        "quote": "slippes",
+        "before": "den anden ",
+        "after": " fri",
+        "alternatives": [
+          "slipper"
+        ],
+        "done": false
+      },
+      {
+        "id": "p1-2",
+        "kind": "unreadable",
+        "pageId": "p1",
+        "quote": "[ulæseligt]",
+        "before": "Hvorfor venter han ",
+        "after": " dage uden for teltet? S",
+        "alternatives": [],
+        "done": false
+      },
+      {
+        "id": "p1-3",
+        "kind": "verse",
+        "pageId": "p1",
+        "quote": "v. 8",
+        "before": "age uden for teltet? Se ",
+        "after": "",
+        "alternatives": [],
+        "suggestion": {
+          "href": "bible:LEV.14.8",
+          "label": "3 Mosebog 14,8"
+        },
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 7,
+    "renumbered": false
+  },
+  "danish-numbers": {
+    "title": "Herrens dag",
+    "markdown": "1. [Joel 4,14](bible:JOL.3.14 \"written\"): skarer i Afgørelsens Dal\n2. [Mal 3,23](bible:MAL.4.5 \"written\"): Elias kommer først\n3. [Sl 51,3](bible:PSA.51.1 \"written\"): vær mig nådig\n\nAlle tre venter på <u>den samme dag</u>.",
+    "about": null,
+    "checks": [
+      {
+        "id": "p1-book",
+        "kind": "book",
+        "pageId": "p1",
+        "quote": "",
+        "before": "",
+        "after": "",
+        "alternatives": [],
+        "books": [
+          "JOL"
+        ],
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 3,
+    "renumbered": true
+  },
+  "english": {
+    "title": "Romans 8, Tuesday group",
+    "markdown": "[Romans 8](bible:ROM.8 \"written\")\n\n## What the Spirit does\n\n* helps us in our weakness ([v. 26](bible:ROM.8.26 \"written\"))\n* prays with *groans*, cf. [Gal 4:6](bible:GAL.4.6 \"written\")\n\nEverything works together, [v. 28](bible:ROM.8.28 \"written\"). **Not** everything is good!\n\n| said by | about                                  |\n| ------- | -------------------------------------- |\n| Joseph  | [Gen 50:20](bible:GEN.50.20 \"written\") |\n| Paul    | v. 28                                  |\n\nAsk Hannah about verse 30",
+    "about": {
+      "book": "ROM",
+      "chapter": 8,
+      "scheme": "eng"
+    },
+    "checks": [
+      {
+        "id": "p1-1",
+        "kind": "verse",
+        "pageId": "p1",
+        "quote": "v. 28",
+        "before": "",
+        "after": "",
+        "alternatives": [],
+        "done": false
+      },
+      {
+        "id": "p1-2",
+        "kind": "word",
+        "pageId": "p1",
+        "quote": "Hannah",
+        "before": "Ask ",
+        "after": " about verse 30",
+        "alternatives": [
+          "Hanna"
+        ],
+        "done": false
+      },
+      {
+        "id": "p1-3",
+        "kind": "verse",
+        "pageId": "p1",
+        "quote": "verse 30",
+        "before": "Ask Hannah about ",
+        "after": "",
+        "alternatives": [],
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 5,
+    "renumbered": false
+  },
+  "two-pages": {
+    "title": "Johannes 15",
+    "markdown": "[Johannes 15](bible:JHN.15 \"written\")\n\nVintræet og grenene, [v. 5](bible:JHN.15.5 \"written\")\n\n1. bliv i mig\n2. bær frugt\n3. uden mig kan I <u>intet</u>\n\n## Fortsat\n\nVenner, ikke tjenere, v. 15.\n\nDet vender alt på hovedet.\n\n[Sl 80,9](bible:PSA.80.8 \"written\"): vintræet fra Egypten",
+    "about": {
+      "book": "JHN",
+      "chapter": 15,
+      "scheme": "org"
+    },
+    "checks": [
+      {
+        "id": "p2-1",
+        "kind": "verse",
+        "pageId": "p2",
+        "quote": "v. 15",
+        "before": "Venner, ikke tjenere, ",
+        "after": ".",
+        "alternatives": [],
+        "suggestion": {
+          "href": "bible:JHN.15.15",
+          "label": "Johannes 15,15"
+        },
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 3,
+    "renumbered": true
+  },
+  "no-verses": {
+    "title": "Søndag",
+    "markdown": "Prædiken om at vente.\n\n* tålmodighed er ikke det samme som at give op\n* hvem venter på *mig*?\n\nRing til Karen",
+    "about": null,
+    "checks": [
+      {
+        "id": "p1-book",
+        "kind": "book",
+        "pageId": "p1",
+        "quote": "",
+        "before": "",
+        "after": "",
+        "alternatives": [],
+        "books": [],
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 0,
+    "renumbered": false
+  },
+  "printed": {
+    "title": "",
+    "markdown": "Hyrden går foran, ikke bagved.\n\n[Sl 23,4](bible:PSA.23.4 \"written\"): <u>med mig</u>, ikke \"for mig\"",
+    "about": null,
+    "checks": [
+      {
+        "id": "p1-book",
+        "kind": "book",
+        "pageId": "p1",
+        "quote": "",
+        "before": "",
+        "after": "",
+        "alternatives": [],
+        "books": [
+          "PSA"
+        ],
+        "done": false
+      }
+    ],
+    "leftOut": [
+      "printed_text",
+      "crossed_out",
+      "drawing"
+    ],
+    "linked": 1,
+    "renumbered": false
+  }
+}

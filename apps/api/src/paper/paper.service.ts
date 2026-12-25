@@ -1,0 +1,529 @@
+import { NotFoundException } from '@nestjs/common';
+import {
+  PAPER_MAX_BYTES,
+  PAPER_MAX_PAGES,
+  paperSizeFits,
+  type NewPaperReading,
+  type PaperDetails,
+  type PaperReading,
+  type PaperStatus,
+} from '@biblestdy/shared';
+import { msUntilCopenhagenMidnight } from '../reading-quota/policy';
+import type { PaperFinisher } from './finisher';
+import { cleanJpeg } from './jpeg';
+import { dayStart, UNFINISHED_MS, type PaperLimits } from './limits';
+import type { PageRow, PaperStore, ReadingRow, UserPaper } from './paper.store';
+import type { PaperReader } from './reader';
+import { PaperRefused } from './refusal';
+import { budgetAt, type PaperWorker } from './worker';
+
+/** The consent wording asked for now: raise it when that text changes in a
+ * way people must agree to again. */
+export const CONSENT_VERSION = 1;
+
+interface Logger {
+  warn(message: string): void;
+}
+
+export interface PaperServiceDeps {
+  store: PaperStore;
+  /** null = paper is off: nothing new, but what is saved stays reachable. */
+  reader: PaperReader | null;
+  worker: Pick<PaperWorker, 'kick' | 'abort'>;
+  finisher: PaperFinisher;
+  limits: PaperLimits;
+  now?: () => number;
+  log: Logger;
+}
+
+/**
+ * Photos of handwritten pages, from upload to the note they became. A reading
+ * collects 1–6 pages, is started once, and ends as a saved note or as text the
+ * client inserts; the photos and open questions stay with the note.
+ */
+export class PaperService {
+  constructor(private readonly deps: PaperServiceDeps) {}
+
+  private get store() {
+    return this.deps.store;
+  }
+
+  private now() {
+    return this.deps.now?.() ?? Date.now();
+  }
+
+  // ---- status and consent ------------------------------------------------
+
+  status(userId: string): Promise<PaperStatus> {
+    const { reader } = this.deps;
+    return this.store.view(userId, async (paper) => ({
+      available: reader !== null,
+      sample: reader?.kind === 'fake',
+      consentVersion: CONSENT_VERSION,
+      consented: (await paper.consent()) === CONSENT_VERSION,
+      pagesLeft: await this.pagesLeft(paper),
+    }));
+  }
+
+  /** `version` = the wording the person saw. An older one is no consent. */
+  async consent(userId: string, version = CONSENT_VERSION) {
+    if (version !== CONSENT_VERSION) throw new PaperRefused('consent_required');
+    await this.store.forUser(userId, (paper) =>
+      paper.setConsent(version, new Date(this.now())),
+    );
+    return this.status(userId);
+  }
+
+  /** Nothing more is sent: running calls stop and waiting pages go back to
+   * being just uploaded. Saved photos stay. */
+  async withdrawConsent(userId: string): Promise<PaperStatus> {
+    const stopped = await this.store.forUser(userId, async (paper) => {
+      await paper.setConsent(null, new Date(this.now()));
+      const ids: string[] = [];
+      for (const r of await paper.openReadings()) {
+        if (r.status !== 'reading') continue;
+        ids.push(...(await paper.pages([r.id])).filter(inWork).map(idOf));
+        await this.touch(paper, r.id, { status: 'collecting' });
+      }
+      await paper.setPages(ids, 'uploaded');
+      return ids;
+    });
+    this.deps.worker.abort(stopped);
+    return this.status(userId);
+  }
+
+  /** Whether a photo may be uploaded at all, asked before its bytes are
+   * read. */
+  async mayUpload(userId: string): Promise<void> {
+    await this.store.view(userId, (paper) => this.ready(paper));
+  }
+
+  // ---- readings ------------------------------------------------------------
+
+  /** Repeating it returns the reading that is there. */
+  async create(userId: string, data: NewPaperReading): Promise<PaperReading> {
+    const noteId = data.target === 'insert' ? (data.noteId ?? null) : null;
+    return this.store.forUser(userId, async (paper) => {
+      const existing = await paper.reading(data.id);
+      if (existing) return this.wire(paper, existing);
+      const reader = await this.ready(paper);
+      if (
+        data.target === 'insert' &&
+        (!noteId || (await paper.noteState(noteId)) !== 'live')
+      ) {
+        throw new NotFoundException();
+      }
+      const open = await paper.openReadings();
+      if (open.length >= this.deps.limits.openReadings) {
+        throw new PaperRefused('busy');
+      }
+      const made = await paper.insertReading(
+        {
+          id: data.id,
+          noteId,
+          target: data.target,
+          readerKind: reader.kind,
+          place: data.place ?? null,
+          translationId: data.translationId,
+          locale: data.locale,
+        },
+        new Date(this.now()),
+      );
+      if (!made) throw new NotFoundException();
+      return this.reload(paper, data.id);
+    });
+  }
+
+  list(userId: string): Promise<PaperReading[]> {
+    return this.store.view(userId, async (paper) => {
+      const out: PaperReading[] = [];
+      for (const r of await paper.openReadings()) {
+        out.push(await this.wire(paper, r));
+      }
+      return out;
+    });
+  }
+
+  get(userId: string, id: string): Promise<PaperReading> {
+    return this.store.view(userId, (paper) => this.reload(paper, id));
+  }
+
+  /** Cancels or discards one, photos included. A saved note's stays. */
+  async discard(userId: string, id: string): Promise<void> {
+    const pages = await this.store.forUser(userId, async (paper) => {
+      const r = await this.found(paper, id);
+      if (r.status === 'done') throw new PaperRefused('busy');
+      const ids = (await paper.pages([id])).map(idOf);
+      await paper.deleteReading(id);
+      return ids;
+    });
+    this.deps.worker.abort(pages);
+  }
+
+  /** The text is in the saved note: its photos and checks belong to that note
+   * now, and our copy of the text goes. */
+  applied(userId: string, id: string): Promise<PaperReading> {
+    return this.store.forUser(userId, async (paper) => {
+      const r = await this.found(paper, id);
+      if (r.status === 'done') return this.wire(paper, r);
+      if (r.status !== 'ready' || !r.result) throw new PaperRefused('busy');
+      await this.touch(paper, id, {
+        status: 'done',
+        checks: r.result.checks,
+        result: null,
+      });
+      await paper.forgetResults(id);
+      return this.reload(paper, id);
+    });
+  }
+
+  // ---- pages -----------------------------------------------------------------
+
+  /** Adds a photo, or replaces one that isn't being read or read already. */
+  async putPage(
+    userId: string,
+    readingId: string,
+    photo: { id: string; position: number; bytes: Buffer; fixture?: string },
+  ): Promise<PaperReading> {
+    if (photo.bytes.length > PAPER_MAX_BYTES) throw new PaperRefused('too_big');
+    const jpeg = cleanJpeg(photo.bytes);
+    if (!jpeg) throw new PaperRefused('not_jpeg');
+    if (!paperSizeFits(jpeg.width, jpeg.height)) {
+      throw new PaperRefused('too_big');
+    }
+    const { limits, log } = this.deps;
+    return this.store.forUser(userId, async (paper) => {
+      const reader = await this.ready(paper);
+      const r = await this.found(paper, readingId);
+      if (!isOpen(r)) throw new PaperRefused('busy');
+      const pages = await paper.pages([readingId]);
+      const old = pages.find((p) => p.id === photo.id);
+      if (old ? isTaken(old) : pages.length >= PAPER_MAX_PAGES) {
+        throw new PaperRefused('busy');
+      }
+      const used = await paper.storage();
+      if (
+        (!old && used.photos >= limits.photosPerUser) ||
+        used.bytes + jpeg.data.length > limits.storageBytes
+      ) {
+        log.warn(
+          used.bytes + jpeg.data.length > limits.storageBytes
+            ? 'storage is full: a photo was refused'
+            : 'a user has the most photos allowed: a photo was refused',
+        );
+        throw new PaperRefused('storage');
+      }
+      const put = await paper.putPage(
+        {
+          id: photo.id,
+          readingId,
+          position: photo.position,
+          ...jpeg,
+          ...(reader.kind === 'fake' &&
+            photo.fixture && { fixture: photo.fixture }),
+        },
+        new Date(this.now()),
+      );
+      if (!put) throw new NotFoundException();
+      await this.touch(paper, readingId);
+      return this.reload(paper, readingId);
+    });
+  }
+
+  async removePage(
+    userId: string,
+    readingId: string,
+    pageId: string,
+  ): Promise<PaperReading> {
+    return this.settlePage(
+      userId,
+      readingId,
+      async (paper, r, page) => {
+        // Gone already: a repeated request
+        if (!page) return;
+        if (!isOpen(r) || inWork(page)) throw new PaperRefused('busy');
+        await paper.deletePage(page.id);
+      },
+      pageId,
+    );
+  }
+
+  /** Goes on without a page that couldn't be read. */
+  async skip(
+    userId: string,
+    readingId: string,
+    pageId: string,
+  ): Promise<PaperReading> {
+    return this.settlePage(
+      userId,
+      readingId,
+      async (paper, r, page) => {
+        if (!page) throw new NotFoundException();
+        if (page.state === 'skipped') return;
+        if (
+          (r.status !== 'attention' && r.status !== 'reading') ||
+          isTaken(page)
+        ) {
+          throw new PaperRefused('busy');
+        }
+        await paper.setPages([page.id], 'skipped');
+      },
+      pageId,
+    );
+  }
+
+  /** Changes one page, then sees whether the reading can be finished. */
+  private async settlePage(
+    userId: string,
+    readingId: string,
+    change: (
+      paper: UserPaper,
+      reading: ReadingRow,
+      page: PageRow | undefined,
+    ) => Promise<void>,
+    pageId: string,
+  ): Promise<PaperReading> {
+    await this.store.forUser(userId, async (paper) => {
+      const r = await this.found(paper, readingId);
+      const pages = await paper.pages([readingId]);
+      await change(
+        paper,
+        r,
+        pages.find((p) => p.id === pageId),
+      );
+      await this.touch(paper, readingId);
+    });
+    await this.deps.finisher.finish(userId, readingId);
+    return this.get(userId, readingId);
+  }
+
+  // ---- reading them ------------------------------------------------------------
+
+  /** Reads every uploaded page. Repeating it changes nothing. */
+  async start(userId: string, id: string): Promise<PaperReading> {
+    return this.queue(userId, id, (r, pages) => {
+      if (!isOpen(r)) return [];
+      const waiting = pages.filter((p) => p.state === 'uploaded');
+      if (waiting.length === 0 && r.status === 'collecting') {
+        // All read before consent was withdrawn: only the finish is missing
+        if (!pages.some((p) => p.state === 'read')) {
+          throw new PaperRefused('busy');
+        }
+      }
+      return waiting;
+    });
+  }
+
+  /** Reads one page again: it failed, was retaken, or was skipped. */
+  async retry(
+    userId: string,
+    id: string,
+    pageId: string,
+  ): Promise<PaperReading> {
+    return this.queue(userId, id, (r, pages) => {
+      const page = pages.find((p) => p.id === pageId);
+      if (!page) throw new NotFoundException();
+      if (inWork(page)) return [];
+      if (
+        page.state === 'read' ||
+        (r.status !== 'attention' && r.status !== 'reading')
+      ) {
+        throw new PaperRefused('busy');
+      }
+      return [page];
+    });
+  }
+
+  private async queue(
+    userId: string,
+    id: string,
+    pick: (r: ReadingRow, pages: PageRow[]) => PageRow[],
+  ): Promise<PaperReading> {
+    const room = await this.store.fits(
+      this.deps.reader?.reserveMicros ?? 0,
+      budgetAt(this.now(), this.deps.limits),
+    );
+    const queued = await this.store.forUser(userId, async (paper) => {
+      const r = await this.found(paper, id);
+      const pages = await paper.pages([id]);
+      const chosen = pick(r, pages);
+      const finishes = chosen.length === 0 && r.status === 'collecting';
+      if (chosen.length === 0 && !finishes) return false;
+      const reader = await this.ready(paper);
+      const others = await paper.openReadings();
+      if (others.some((o) => o.id !== id && o.status === 'reading')) {
+        throw new PaperRefused('busy');
+      }
+      // Pages read by the other kind of reader can't be mixed in
+      if (
+        r.readerKind !== reader.kind &&
+        pages.some((p) => p.state === 'read' || inWork(p))
+      ) {
+        throw new PaperRefused('unavailable');
+      }
+      if (chosen.length > (await this.pagesLeft(paper))) {
+        throw new PaperRefused(
+          'user',
+          Math.ceil(msUntilCopenhagenMidnight(this.now()) / 1000),
+        );
+      }
+      if (chosen.length > 0 && !room) {
+        this.deps.log.warn('budget reached: a reading was not started');
+        throw new PaperRefused('budget');
+      }
+      await paper.setPages(chosen.map(idOf), 'queued');
+      await this.touch(paper, id, {
+        status: 'reading',
+        readerKind: reader.kind,
+      });
+      return !finishes;
+    });
+    if (queued) this.deps.worker.kick();
+    else await this.deps.finisher.finish(userId, id);
+    return this.get(userId, id);
+  }
+
+  // ---- a note's paper ------------------------------------------------------------
+
+  async details(userId: string, noteId: string): Promise<PaperDetails> {
+    return this.store.view(userId, (paper) => this.detailsOf(paper, noteId));
+  }
+
+  /** Answers a check. */
+  setCheck(
+    userId: string,
+    noteId: string,
+    checkId: string,
+    done: boolean,
+  ): Promise<PaperDetails> {
+    return this.store.forUser(userId, async (paper) => {
+      const r = (await paper.readingsOfNote(noteId)).find((x) =>
+        x.checks.some((c) => c.id === checkId),
+      );
+      if (!r) throw new NotFoundException();
+      await paper.updateReading(r.id, {
+        checks: r.checks.map((c) => (c.id === checkId ? { ...c, done } : c)),
+      });
+      return this.detailsOf(paper, noteId);
+    });
+  }
+
+  private async detailsOf(
+    paper: UserPaper,
+    noteId: string,
+  ): Promise<PaperDetails> {
+    if (!(await paper.noteState(noteId))) throw new NotFoundException();
+    const readings = await paper.readingsOfNote(noteId);
+    const pages = await paper.pages(readings.map(idOf));
+    return {
+      photos: readings.flatMap((r) =>
+        pages
+          .filter((p) => p.readingId === r.id)
+          .map(({ id, width, height }) => ({ id, width, height })),
+      ),
+      checks: readings.flatMap((r) => r.checks),
+      leftOut: [...new Set(readings.flatMap((r) => r.leftOut))],
+      linked: readings.reduce((n, r) => n + r.linked, 0),
+      renumbered: readings.some((r) => r.renumbered),
+    };
+  }
+
+  async photo(userId: string, pageId: string): Promise<Buffer> {
+    const data = await this.store.view(userId, (p) => p.photo(pageId));
+    if (!data) throw new NotFoundException();
+    return data;
+  }
+
+  /** Deletes a note's photo at once. The text and its checks stay. */
+  async removePhoto(userId: string, pageId: string): Promise<void> {
+    await this.store.forUser(userId, async (paper) => {
+      const page = await paper.page(pageId);
+      if (!page) throw new NotFoundException();
+      const r = await paper.reading(page.readingId);
+      if (r?.status !== 'done') throw new PaperRefused('busy');
+      await paper.deletePage(pageId);
+    });
+  }
+
+  // ---- shared by them ----------------------------------------------------------------
+
+  /** Paper is on and the person agreed to it; the reader, or a refusal. */
+  private async ready(paper: UserPaper): Promise<PaperReader> {
+    const { reader } = this.deps;
+    if (!reader) throw new PaperRefused('unavailable');
+    if ((await paper.consent()) !== CONSENT_VERSION) {
+      throw new PaperRefused('consent_required');
+    }
+    return reader;
+  }
+
+  /** Pages waiting or being read have no outcome yet, and count. */
+  private async pagesLeft(paper: UserPaper): Promise<number> {
+    const open = await paper.openReadings();
+    const waiting = (await paper.pages(open.map(idOf))).filter(inWork).length;
+    const used = await paper.attemptsSince(new Date(dayStart(this.now())));
+    return Math.max(0, this.deps.limits.pagesPerDay - used - waiting);
+  }
+
+  private async found(paper: UserPaper, id: string): Promise<ReadingRow> {
+    const r = await paper.reading(id);
+    if (!r) throw new NotFoundException();
+    return r;
+  }
+
+  private touch(
+    paper: UserPaper,
+    id: string,
+    patch: Parameters<UserPaper['updateReading']>[1] = {},
+  ): Promise<void> {
+    return paper.updateReading(id, {
+      ...patch,
+      updatedAt: new Date(this.now()),
+    });
+  }
+
+  private async reload(paper: UserPaper, id: string): Promise<PaperReading> {
+    return this.wire(paper, await this.found(paper, id));
+  }
+
+  private async wire(paper: UserPaper, r: ReadingRow): Promise<PaperReading> {
+    const pages = await paper.pages([r.id]);
+    const deleted =
+      r.noteId !== null && (await paper.noteState(r.noteId)) === 'deleted';
+    return {
+      id: r.id,
+      target: r.target,
+      noteId: r.noteId,
+      noteDeleted: deleted,
+      status: r.status,
+      sample: r.readerKind === 'fake',
+      place: r.place,
+      pages: pages.map(({ id, position, state, width, height, errorCode }) => ({
+        id,
+        position,
+        state,
+        width,
+        height,
+        errorCode,
+      })),
+      result:
+        r.status === 'ready' && r.result
+          ? { title: r.result.title, markdown: r.result.markdown }
+          : null,
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      expiresAt: new Date(r.updatedAt.getTime() + UNFINISHED_MS).toISOString(),
+    };
+  }
+}
+
+const idOf = (x: { id: string }) => x.id;
+
+const inWork = (p: PageRow) => p.state === 'queued' || p.state === 'reading';
+
+/** In work or read: not to be replaced or paid for twice. */
+const isTaken = (p: PageRow) => inWork(p) || p.state === 'read';
+
+/** Its pages can still be added, changed or taken away. */
+const isOpen = (r: ReadingRow) =>
+  r.status === 'collecting' || r.status === 'attention';
