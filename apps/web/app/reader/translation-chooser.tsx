@@ -130,7 +130,7 @@ export function TranslationChooser({
         </Button>
         <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
           <DrawerContent className="[--drawer-content-max-height:92dvh]">
-            <PanelHeader onClose={() => setOpen(false)} closeLabel={t("translations.close")}>
+            <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("translations.close")}>
               <DrawerTitle className={titleClass}>{t("translations.title")}</DrawerTitle>
             </PanelHeader>
             <ScrollArea className="min-h-0 flex-1">
@@ -148,7 +148,7 @@ export function TranslationChooser({
         <PopoverTrigger render={<Button ref={triggerRef} variant="ghost" size="sm" className={triggerClass} aria-label={label} onPointerDown={snapshotCompareTarget} />}>{trigger}</PopoverTrigger>
       </Hint>
       <PopoverContent align="start" className="w-90 max-w-[calc(100vw-2rem)] gap-0 p-0">
-        <PanelHeader onClose={() => setOpen(false)} closeLabel={t("translations.close")}>
+        <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("translations.close")}>
           <PopoverTitle className={titleClass}>{t("translations.title")}</PopoverTitle>
         </PanelHeader>
         <ScrollArea viewportClassName="max-h-[70dvh]">

@@ -162,7 +162,7 @@ export function ReaderNav({
               </PopoverTrigger>
             </Hint>
             <PopoverContent className="w-72" align="end">
-              <p className="mb-2 font-serif text-control font-medium">{t("nav.installIosTitle")}</p>
+              <p className="font-serif text-reading font-medium">{t("nav.installIosTitle")}</p>
               <ol className="flex flex-col gap-1.5 text-meta text-muted-foreground">
                 <li className="flex items-center gap-2">
                   <Share className="size-4 shrink-0 text-primary" />
@@ -173,7 +173,7 @@ export function ReaderNav({
                   {t("nav.installIosStep2")}
                 </li>
               </ol>
-              <p className="mt-2 text-meta text-muted-foreground">
+              <p className="text-meta text-muted-foreground">
                 {t("nav.installIosWhy")}
               </p>
             </PopoverContent>

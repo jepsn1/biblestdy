@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { cleanLabels, saveHighlightLabels, upFirst, useHighlightLabels } from "~/lib/highlight-labels";
 import { notifyError } from "~/lib/notify";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
@@ -38,7 +37,6 @@ export function ColorNamesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={() => (returnTo.current?.isConnected ? returnTo.current : true)}
-        className="sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>{t("colorNames.title")}</DialogTitle>
@@ -72,11 +70,10 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
-      <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[55dvh]">
-        <ul className="flex flex-col gap-2 p-0.5">
+    <form onSubmit={submit} className="flex min-h-0 flex-col gap-6">
+        <ul className="flex flex-col gap-2">
           {HIGHLIGHT_COLORS.map((c) => (
-            <li key={c} className="flex items-center gap-3">
+            <li key={c} className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span
                 aria-hidden
                 className="size-5 shrink-0 rounded-full ring-1 ring-foreground/15"
@@ -94,20 +91,20 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
                 autoComplete="off"
                 aria-describedby={`${ids}-hint`}
                 onChange={(e) => setDraft((d) => ({ ...d, [c]: e.target.value }))}
-                className="h-9 max-sm:h-11"
+                // Large text on a phone: under its colour, not squeezed beside it
+                className="flex-[1_1_9rem]"
               />
             </li>
           ))}
         </ul>
-      </ScrollArea>
       <p id={`${ids}-hint`} className="text-meta text-muted-foreground">
         {t("colorNames.hint", { max: HIGHLIGHT_LABEL_MAX })}
       </p>
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" size="touch" onClick={onDone}>
           {t("colorNames.cancel")}
         </Button>
-        <Button type="submit">{t("colorNames.save")}</Button>
+        <Button type="submit" variant="paper" size="touch">{t("colorNames.save")}</Button>
       </DialogFooter>
     </form>
   );

@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Chip } from "~/components/chip";
 import { bookLocale } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 import "../locales/notes-home";
@@ -82,7 +83,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
   ].filter(Boolean);
 
   const open = cn(
-    "min-w-0 rounded-sm text-left font-serif text-reading font-semibold outline-none hyphens-auto break-words",
+    "min-w-0 rounded-sm text-left font-serif text-reading font-semibold outline-none break-words",
     // The whole row, and the focus ring round it
     "after:absolute after:inset-0 after:rounded-control after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
     "line-clamp-2",
@@ -92,24 +93,24 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
     <div
       data-note-row={note.id}
       className={cn(
-        "group/row answers relative flex flex-col gap-1 rounded-control p-3",
+        "group/row relative flex flex-col gap-1 rounded-control",
         // With room for it the date stands at the end of the title's line
         list
-          ? "min-h-[76px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
-          : "min-h-[56px] justify-center",
-        current ? "bg-wash-current" : "hover:bg-wash has-[>:is(a,button):active]:bg-wash-press",
+          ? "min-h-[76px] p-[12px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
+          : "min-h-[56px] justify-center p-3",
+        current ? "answers bg-wash-current" : "row-answers",
       )}
     >
       {to !== undefined ? (
-        <Link to={to} aria-current={current ? "page" : undefined} className={open}>
+        <Link to={to} data-no-press="" aria-current={current ? "page" : undefined} className={open}>
           {title}
         </Link>
       ) : (
-        <button type="button" onClick={onOpen} aria-current={current || undefined} className={open}>
+        <button type="button" onClick={onOpen} data-no-press="" aria-current={current || undefined} className={open}>
           {title}
         </button>
       )}
-      {preview && <p className={cn("line-clamp-2 max-w-[68ch] font-serif text-phone break-words @min-[40rem]/note:col-span-2", quiet)}>{preview}</p>}
+      {preview && <p className={cn("line-clamp-2 max-w-[40rem] font-serif text-phone break-words @min-[40rem]/note:col-span-2", quiet)}>{preview}</p>}
       {(list || bookLabel || !!writtenIn?.length) && (
         <p className={cn(
             "flex flex-wrap items-center gap-x-2 text-control",
@@ -145,17 +146,9 @@ function Verse({ verse, onVerse, className }: { verse: RowVerse; onVerse?: (vers
   const { t } = useTranslation();
   if (!onVerse) return <span className={cn("text-muted-foreground tabular-nums", className)}>{verse.label}</span>;
   return (
-    // 32px to the eye, 48px to the finger
-    <button
-      type="button"
-      onClick={() => onVerse(verse.verse)}
-      className={cn(
-        "relative z-10 inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip bg-wash-fill px-2.5 font-medium text-foreground tabular-nums outline-none answers after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] hover:bg-wash-press active:bg-wash-down focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
-    >
+    <Chip kind="verse" onClick={() => onVerse(verse.verse)} className={cn("z-10", className)}>
       <span className="sr-only">{t("notesHome.readVerse")} </span>
       {verse.label}
-    </button>
+    </Chip>
   );
 }

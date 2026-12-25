@@ -108,7 +108,7 @@ export function PaperBand({
       data-tour="notes-paper"
       data-paper-over={over || undefined}
       className={cn(
-        "answers-depth relative flex items-center rounded-card px-6 py-8 @min-[36rem]:pr-[13.5rem] @min-[60rem]:pr-[20rem] @min-[60rem]:pl-10",
+        "answers-depth relative flex items-center rounded-card px-[24px] py-8 @min-[36rem]:pr-[13.5rem] @min-[60rem]:pr-[20rem] @min-[60rem]:pl-[40px]",
         large ? "min-h-[clamp(300px,40dvh,380px)]" : "min-h-[216px]",
         over
           ? "bg-over shadow-lift ring-2 ring-paper-accent"

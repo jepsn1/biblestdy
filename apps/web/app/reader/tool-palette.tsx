@@ -243,8 +243,8 @@ function CompactColors({ tool, onChange }: { tool: ReaderTool; onChange: (tool: 
             <Swatch color={tool.color} on={on} />
           </PopoverTrigger>
         </Hint>
-        <PopoverContent side="right" align="end" sideOffset={8} className="max-h-(--available-height) w-auto min-w-48 gap-0 p-0">
-          <PopoverTitle className="px-3 pt-2.5 pb-1 text-meta font-normal text-muted-foreground">{t("tools.highlight")}</PopoverTitle>
+        <PopoverContent side="right" align="end" sideOffset={8} className="max-h-(--available-height) w-auto min-w-[208px] gap-0 rounded-field p-0">
+          <PopoverTitle className="px-[16px] pt-3 pb-1 font-sans text-control font-semibold text-muted-foreground">{t("tools.highlight")}</PopoverTitle>
           <ScrollArea viewportClassName="max-h-[calc(var(--available-height)-2.5rem)]">
             <RadioGroup
               // Checked only while the highlighter is the tool
@@ -252,7 +252,7 @@ function CompactColors({ tool, onChange }: { tool: ReaderTool; onChange: (tool: 
               // Arrows move and pick at once (a radio group); the tool goes on
               onValueChange={(c) => pick(c as HighlightColor)}
               aria-label={t("menu.colour")}
-              className="flex flex-col gap-0.5 p-1"
+              className="flex flex-col p-[6px] pt-0"
             >
               {HIGHLIGHT_COLORS.map((c, i) => (
                 <Radio.Root
@@ -264,15 +264,12 @@ function CompactColors({ tool, onChange }: { tool: ReaderTool; onChange: (tool: 
                     pick(c);
                     setOpen(false);
                   }}
-                  className={cn(
-                    "flex min-h-9 items-center gap-2.5 rounded-lg px-2 text-left text-control hover:bg-muted data-checked:bg-muted",
-                    focusRing,
-                  )}
+                  className="menu-row data-checked:bg-wash-current"
                 >
                   <Swatch color={c} on={on && tool.color === c} />
                   <span className="flex-1">{title(c)}</span>
                   {live(String(i + 1)) && (
-                    <kbd aria-hidden className="font-mono text-meta text-muted-foreground">
+                    <kbd aria-hidden className="font-sans text-muted-foreground">
                       {i + 1}
                     </kbd>
                   )}

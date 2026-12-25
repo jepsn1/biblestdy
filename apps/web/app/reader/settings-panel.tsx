@@ -15,9 +15,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { API_BIBLE_URL, appChannel, appVersion } from "~/lib/app-info";
 import { authClient } from "~/lib/auth-client";
 import { clearAllDrafts } from "~/lib/note-drafts";
@@ -29,6 +27,8 @@ import { setThemePref, THEME_PREFS, useThemePref } from "~/lib/theme";
 import { notifyError } from "~/lib/notify";
 import i18n from "~/lib/i18n";
 import { InlineNotice } from "~/components/inline-notice";
+import { Segmented } from "~/components/segmented";
+import { TextField } from "~/components/text-field";
 import { cn, focusRing } from "~/lib/utils";
 import { api } from "~/lib/query";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
@@ -58,51 +58,11 @@ function SettingRow({
 }) {
   return (
     <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-1 max-sm:min-h-12">
-      <span id={labelId} className="text-control">
+      <span id={labelId} className="grow-[999] text-control">
         {label}
       </span>
       {children}
     </div>
-  );
-}
-
-/** Single-choice segmented control on shadcn ToggleGroup: arrow keys move,
- * Space/Enter picks; pressing the active item never clears the choice. */
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  labelledBy,
-}: {
-  value: T;
-  options: { value: T; label: string; icon?: React.ReactNode }[];
-  onChange: (value: T) => void;
-  labelledBy: string;
-}) {
-  return (
-    <ToggleGroup
-      value={[value]}
-      onValueChange={(next) => {
-        const picked = next[0] as T | undefined;
-        if (picked && picked !== value) onChange(picked);
-      }}
-      aria-labelledby={labelledBy}
-      spacing={1}
-      // Wraps instead of overflowing at 200% on a phone
-      className="max-w-full flex-wrap rounded-lg bg-muted p-0.5"
-    >
-      {options.map((o) => (
-        <ToggleGroupItem
-          key={o.value}
-          value={o.value}
-          size="sm"
-          className="h-7 gap-1.5 rounded-md px-2.5 text-meta font-normal text-muted-foreground hover:bg-background/60 hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm max-sm:h-9"
-        >
-          {o.icon}
-          {o.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   );
 }
 
@@ -161,9 +121,8 @@ function PaperConsentRow() {
         <>
           <SettingRow label={t("trust.setting.label")} labelId={`${id}-label`}>
             <Button
-              variant="outline"
-              size="sm"
-              className="h-7 max-sm:h-9"
+              variant="soft"
+              size="compact"
               aria-describedby={`${id}-label ${id}-hint`}
               aria-disabled={state === "stopping"}
               onClick={() => state !== "stopping" && void stop()}
@@ -215,7 +174,7 @@ export function SettingsContent({
   const themeIcon = { light: <Sun />, dark: <Moon />, system: <Monitor /> };
 
   return (
-    <div className="flex flex-col text-control">
+    <div className="@container flex flex-col text-control">
       {/* A setting that didn't save says so here (#257), naming what's in effect */}
       <InlineNotice place="settings" lineClassName="justify-start py-1 text-left" />
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
@@ -223,7 +182,7 @@ export function SettingsContent({
           <p className="text-meta text-muted-foreground">{t("settings.signedInAs")}</p>
           <p className="truncate">{email}</p>
         </div>
-        <Button variant="outline" size="sm" className="shrink-0 gap-1.5 [--btn-h-fine:2rem]" aria-haspopup="dialog" onClick={onSignOut}>
+        <Button variant="soft" size="compact" aria-haspopup="dialog" onClick={onSignOut}>
           <LogOut aria-hidden />
           {t("settings.signOut")}
         </Button>
@@ -279,9 +238,8 @@ export function SettingsContent({
       {/* Highlight colours: the reader's own names ("blue = God speaking") */}
       <SettingRow label={t("colorNames.setting")} labelId={`${ids}-colors`}>
         <Button
-          variant="outline"
-          size="sm"
-          className="h-7 gap-1.5 max-sm:h-9"
+          variant="soft"
+          size="compact"
           aria-describedby={`${ids}-colors`}
           aria-haspopup="dialog"
           onClick={onColorNames}
@@ -290,7 +248,7 @@ export function SettingsContent({
             {HIGHLIGHT_COLORS.map((c) => (
               <span
                 key={c}
-                className="size-3 rounded-full ring-1 ring-popover"
+                className="size-3 rounded-full ring-1 ring-float"
                 style={{ background: HIGHLIGHT_SWATCH[c] }}
               />
             ))}
@@ -315,7 +273,7 @@ export function SettingsContent({
         <Button variant="ghost" className="h-10 justify-between px-0 hover:bg-transparent hover:underline" onClick={onShortcuts}>
           {t("nav.shortcuts")}
           {helpKey && (
-            <kbd data-slot="kbd" className="rounded border border-border bg-muted px-1.5 font-mono text-meta leading-5">
+            <kbd data-slot="kbd" className="font-sans font-normal text-muted-foreground">
               {helpKey}
             </kbd>
           )}
@@ -387,7 +345,6 @@ export function DeleteAccountDialog({
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const inputId = useId();
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -428,32 +385,25 @@ export function DeleteAccountDialog({
           <AlertDialogDescription>{t("settings.deleteWarning")}</AlertDialogDescription>
         </AlertDialogHeader>
         <form
-          className="flex flex-col gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !busy) void deleteAccount();
           }}
         >
-          <label htmlFor={inputId} className="text-meta text-muted-foreground">
-            {t("settings.deleteTypeToConfirm", { word: confirmWord })}
-          </label>
-          <Input
-            id={inputId}
+          <TextField
+            label={t("settings.deleteTypeToConfirm", { word: confirmWord })}
+            error={error && t("settings.deleteError")}
             autoComplete="off"
             placeholder={confirmWord}
             value={word}
             onChange={(e) => setWord(e.target.value)}
           />
-          {error && (
-            <p role="alert" className="text-meta text-destructive">
-              {t("settings.deleteError")}
-            </p>
-          )}
         </form>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t("settings.deleteCancel")}</AlertDialogCancel>
           <Button
             variant="destructive"
+            size="touch"
             disabled={!armed || busy}
             onClick={() => void deleteAccount()}
           >

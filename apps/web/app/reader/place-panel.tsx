@@ -231,7 +231,7 @@ export function PlacePanel({
                 const tid = `${ids}-${testament}`;
                 return (
                   <div key={testament} role="presentation">
-                    <div id={tid} className="eyebrow sticky top-0 z-10 bg-popover px-2 pt-3 pb-1">
+                    <div id={tid} className="eyebrow sticky top-0 z-10 bg-float px-2 pt-3 pb-1">
                       {t(testament === "old" ? "place.oldTestament" : "place.newTestament")}
                     </div>
                     {/* Columns read downwards like a contents page, and ↑/↓

@@ -5,7 +5,6 @@ import { Plus } from "lucide-react";
 import { useId, useState, type Ref } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { cn } from "~/lib/utils";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
 import { loadMarkedTranslationId } from "~/lib/preferences";
@@ -51,7 +50,6 @@ export function VerseField({
   previewKey,
   submitLabel,
   inputRef,
-  mobile = false,
   onTextChange,
   onArrowDown,
 }: {
@@ -62,7 +60,6 @@ export function VerseField({
   previewKey: string;
   submitLabel: string;
   inputRef?: Ref<HTMLInputElement>;
-  mobile?: boolean;
   /** Each change of the typed text (the dialog filters its page marks, #191). */
   onTextChange?: (text: string) => void;
   /** ↓ in the field: on to what's listed below it. */
@@ -116,7 +113,7 @@ export function VerseField({
       </label>
       {/* Too narrow for both (large text, #196): the button goes under the
           field, full width, and the field keeps its room */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           ref={inputRef}
           id={inputId}
@@ -146,14 +143,14 @@ export function VerseField({
           data-lpignore="true"
           aria-describedby={statusId}
           aria-invalid={problem ? true : undefined}
-          className={cn("min-w-0 flex-[999_1_12rem]", mobile ? "h-11" : "h-8")}
+          className="flex-[999_1_12rem]"
         />
-        <Button type="submit" variant="outline" size={mobile ? "default" : "sm"} disabled={busy || !text.trim()} className={cn("flex-[1_0_auto]", mobile && "h-11")}>
+        <Button type="submit" variant="soft" size="touch" disabled={busy || !text.trim()} className="flex-[1_0_auto]">
           <Plus aria-hidden />
           {submitLabel}
         </Button>
       </div>
-      <p id={statusId} aria-live="polite" className={`min-h-4 px-0.5 text-meta ${problem ? "text-destructive" : "text-muted-foreground"}`}>
+      <p id={statusId} aria-live="polite" className={`px-0.5 text-meta empty:-mt-1 ${problem ? "text-destructive" : "text-muted-foreground"}`}>
         {problem ?? (preview ? t(previewKey, { ref: preview }) : "")}
       </p>
     </form>

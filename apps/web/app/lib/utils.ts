@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge"
 export const TYPE_SCALE = ["meta", "list", "control", "phone", "reading", "lead", "title", "display", "hero"]
 
 /** …and the depth tokens (app.css "Depth"), for the same reason. */
-const SHADOWS = ["rest", "control", "lift", "press", "dock", "accent", "accent-lift"]
+const SHADOWS = ["rest", "control", "lift", "press", "dock", "float", "accent", "accent-lift", "danger"]
 const RADII = ["chip", "control", "field", "card"]
 
 const twMerge = extendTailwindMerge({ extend: { theme: { text: TYPE_SCALE, shadow: SHADOWS, radius: RADII } } })

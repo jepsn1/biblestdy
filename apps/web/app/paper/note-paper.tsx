@@ -252,7 +252,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
       )}
 
       {checks.open && !viewed?.asking && (
-        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 rounded-field bg-raised shadow-rest @min-[42rem]:basis-full">
+        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 surface-card rounded-field @min-[42rem]:basis-full">
           {/* Never more than the text it asks about can spare (large text) */}
           <ScrollArea viewportRef={card} viewportClassName="max-h-[45dvh]">
             <div className="flex flex-col gap-1 px-3 pt-2 pb-1">
@@ -343,7 +343,7 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
 /** A line about a page, with what can be done. */
 function Strip({ text, children }: { text: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 @min-[42rem]:basis-full rounded-field bg-raised py-1.5 pr-1.5 pl-3 shadow-rest">
+    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 surface-card rounded-field py-1.5 pr-1.5 pl-3 @min-[42rem]:basis-full">
       <p className="min-w-0 flex-1 basis-28 text-phone font-medium">{text}</p>
       {children}
     </div>

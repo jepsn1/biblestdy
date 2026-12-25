@@ -228,7 +228,7 @@ export function PaperSheet({
       <Dialog open={open} onOpenChange={(o) => !o && requestClose()} onOpenChangeComplete={(o) => !o && onClosed()}>
         <DialogContent
           ref={box}
-          variant={mobile ? "screen" : "card"}
+          variant={mobile ? "screen" : "frame"}
           showCloseButton={false}
           aria-describedby={undefined}
           initialFocus={() => box.current?.querySelector<HTMLElement>("[data-sheet-title]") ?? true}
@@ -238,7 +238,7 @@ export function PaperSheet({
             "flex flex-col gap-0 overflow-hidden",
             mobile
               ? "pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)"
-              : "h-[min(46rem,calc(100dvh-3rem))] rounded-2xl bg-background p-0 text-foreground sm:max-w-[min(60rem,calc(100%-3rem))]",
+              : "h-[min(46rem,calc(100dvh-3rem))] sm:max-w-[min(60rem,calc(100%-3rem))]",
             over && "ring-4 ring-paper-accent",
           )}
           onDragOver={(e) => {

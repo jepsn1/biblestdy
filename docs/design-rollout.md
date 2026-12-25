@@ -8,11 +8,11 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 
 | # | Package | Size | Needs | You will see |
 |---|---|---|---|---|
-| 1 | Foundation: names, muted text, shared parts | M | – | almost nothing (that is the test) |
-| 2 | Everything that opens on top: the shells | M | 1 | menus and dialogs across the app stop being flat |
-| 3 | Base controls: field, switch, segments, small button | M | 1 | forms and settings look made on purpose |
-| 4 | Landing bugs | S | – | four visible faults gone |
-| 5 | Recently deleted | S | 1 | first whole page outside the reference |
+| 1 | Foundation: names, muted text, shared parts. **Done 2026-12-25** | M | – | almost nothing (that is the test) |
+| 2 | Everything that opens on top: the shells. **Done 2026-12-25** | M | 1 | menus and dialogs across the app stop being flat |
+| 3 | Base controls: field, switch, segments, small button. **Done 2026-12-25** | M | 1 | forms and settings look made on purpose |
+| 4 | Landing bugs. **Done 2026-12-25** | S | – | four visible faults gone |
+| 5 | Recently deleted. **Done 2026-12-25** | S | 1 | first whole page outside the reference |
 | 6 | Sign-in and error pages | S | 1, 3 | the front door |
 | 7 | Privacy and copyright | S | 1 | readable legal pages |
 | 8 | Settings, More, account dialogs | M | 2, 3 | grouped cards instead of one long list |
@@ -82,6 +82,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 
 **Files.** `components/ui/{input,switch,toggle-group,toggle,checkbox,button}.tsx`, `components/hint.tsx`, `reader/settings-panel.tsx` (segments), `reader/more-sheet.tsx` and `app.css` (`.tgl`).
 **What changes.** `TextField` as in DESIGN.md section 6 (label, field, error), 48 high; `Input` loses its border and its `dark:` colours. `ghost` answers with washes and gets corner 10, `destructive` corner 10. Segments on `bg-track`. One switch; `.tgl` goes. Checkbox 18, corner 6. Key hints without a box. New button size `compact`. Give `button.tsx`'s base `answers-depth` instead of `transition-all`.
+**Done besides.** `ui/toggle.tsx` and `ui/toggle-group.tsx` are gone; the segments are `components/segmented.tsx`. The settings' small buttons are `soft compact` and the desktop panel is 26rem wide (package 8 keeps both). All fields are 48 except the colour key's (package 11).
 **Must not change.** The 44 floor on touch; 16px text in fields on phones (iOS zooms otherwise); "off" visible at 3:1.
 **Check.** `lib/utils.test.ts`; keyboard through all segments and switches.
 
@@ -93,12 +94,15 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 - The glow behind the headline is cut off hard under the header.
 - At 200% text the phone page is 581 wide in 390.
 
+**Done besides.** The landing's columns are container queries (`@min-[40rem]:`, not `sm:`) and its side padding is in px: package 20 keeps both. The pen strokes are dashed only while they are drawn; at rest the dashes left gaps in them.
+
 ## 5. Recently deleted (S)
 
 **Files.** `notes/trash-view.tsx`.
 **What changes.** `BackLink`, `PageTitle`, the 72rem column, one card per kind under a label, details in 14 muted (references no longer gold), Restore as `soft touch`, one serif sentence when empty.
 **Must not change.** 30-day wording, restore and its notice, dropping a photo on the page.
 **Check.** Beside the Notes home the title stands in the same place.
+**Done besides.** The notice for a failed restore is the first one built by the rule in DESIGN.md section 11; the Notes pages still have theirs with a bottom border. Left: after a restore by keyboard, focus is lost with the button (it was before too).
 
 ## 6. Sign-in and error pages (S)
 
@@ -118,7 +122,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 ## 8. Settings, More, account dialogs (M)
 
 **Files.** `reader/{settings-panel,account-settings,more-sheet,support-links,panel-header}.tsx`.
-**What changes.** DESIGN.md section 11, "Settings and More" and "Settings row", on phone and desktop. Cards by group: Account, Reading, Notes, Help, Support, and Delete account alone at the end. Group names are new words: show them to the owner. No `Separator`. On desktop the panel must not flip to the other side of its button or cover the header (it does now). Lucide icons instead of the cup and the arrow in `support-links.tsx`. Log out and Delete account: serif title, no footer band, `touch` buttons.
+**What changes.** DESIGN.md section 11, "Settings and More" and "Settings row", on phone and desktop. Cards by group: Account, Reading, Notes, Help, Support, and Delete account alone at the end. Group names are new words: show them to the owner. No `Separator`. On desktop the panel already hangs under the header, 16 from the right edge, and never flips (done after the review of packages 1 to 5): keep that. Lucide icons instead of the cup and the arrow in `support-links.tsx`. Log out and Delete account: serif title, no footer band, `touch` buttons.
 **Must not change.** Typing "delete" to confirm, focus going back, the coffee link as plain muted text (`docs/LICENSING.md`), that a failed save says so.
 **Check.** 200% text on a phone; `PanelHeader` is shared with the Notes panel and the note: look at those too.
 

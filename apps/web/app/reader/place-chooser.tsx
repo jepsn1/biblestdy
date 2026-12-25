@@ -184,7 +184,7 @@ export function PlaceChooser({
       {isMobile && (
         <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
           <DrawerContent className="[--drawer-content-max-height:92dvh]">
-            <PanelHeader onClose={() => setOpen(false)} closeLabel={t("place.close")}>
+            <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("place.close")}>
               <DrawerTitle className={panelTitleClass}>{t("place.choose")}</DrawerTitle>
             </PanelHeader>
             {panel}

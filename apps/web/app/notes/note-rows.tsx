@@ -1,6 +1,7 @@
 import type { Note } from "@biblestdy/shared";
-import { useId, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { TitledGroup } from "~/components/titled-group";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { useBookName } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
@@ -8,14 +9,6 @@ import "../locales/notes-home";
 import { useNoteList, type Ghost } from "./list-context";
 import { noteTitle } from "./note-list";
 import { NoteRow } from "./note-row";
-
-/** The sheet a list lies on; `narrow` and `wide`: only below or above the
- * width where the index has two columns. */
-export const CARD = {
-  always: "rounded-card bg-raised shadow-rest forced-colors:border",
-  narrow: "@max-[60rem]:rounded-card @max-[60rem]:bg-raised @max-[60rem]:shadow-rest @max-[60rem]:forced-colors:border",
-  wide: "@min-[60rem]:rounded-card @min-[60rem]:bg-raised @min-[60rem]:shadow-rest @min-[60rem]:forced-colors:border",
-};
 
 /** Rows of notes on one sheet, a hairline between them; flat beside an open
  * note. */
@@ -33,11 +26,11 @@ export function NoteRows({
 }) {
   const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
   return (
-    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-3" : ["p-2", CARD.always])}>
+    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-[12px]" : "surface-card p-[8px]")}>
       {notes.map((note) => (
         <li
           key={note.id}
-          className="@container/note relative min-w-0 not-first:mt-[9px] not-first:before:absolute not-first:before:inset-x-3 not-first:before:-top-[5px] not-first:before:h-px not-first:before:bg-hair not-first:before:content-[''] has-[[aria-current]]:before:hidden [&:has([aria-current])+li]:before:hidden"
+          className="@container/note row-hairline min-w-0"
         >
           {ghost?.note.id === note.id ? (
             <GhostLine ghost={ghost} />
@@ -63,7 +56,7 @@ export function NoteRows({
 export function GhostLine({ ghost }: { ghost: Ghost }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-14 items-center px-3 py-2 text-phone">
+    <div className="flex min-h-14 items-center px-[12px] py-2 text-phone">
       <UndoInPlace
         label={t("notes.deleted", { title: noteTitle(ghost.note, t("note.untitled")) })}
         focus={ghost.focus}
@@ -74,19 +67,10 @@ export function GhostLine({ ghost }: { ghost: Ghost }) {
   );
 }
 
-/** A group under its heading; on a wide page the heading stands in the margin,
- * as chapter numbers do, level with the first title (`chips`: with those). */
-export function NoteGroup({ title, chips = false, children }: { title: string; chips?: boolean; children: (headingId: string) => ReactNode }) {
+/** A group of notes under its heading. */
+export function NoteGroup(props: Omit<ComponentProps<typeof TitledGroup>, "flat">) {
   const { layout } = useNoteList();
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={cn("grid grid-cols-1 gap-x-8 @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)]", layout === "pane" && !chips ? "gap-y-0" : "gap-y-2.5")}>
-      <h2 id={id} className={cn("font-serif text-reading font-medium text-muted-foreground", chips ? "@min-[60rem]:pt-2.5" : "@min-[60rem]:pt-5")}>
-        {title}
-      </h2>
-      {children(id)}
-    </section>
-  );
+  return <TitledGroup {...props} flat={layout === "pane" && !props.chips} />;
 }
 
 /** The book a note stands under, for lists that mix books. */

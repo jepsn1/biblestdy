@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { Switch } from "~/components/ui/switch";
 import { notifyError } from "~/lib/notify";
 import i18n from "~/lib/i18n";
@@ -32,7 +31,7 @@ function Keys({ keys }: { keys: string[][] }) {
             <kbd
               key={k}
               data-slot="kbd"
-              className="min-w-6 rounded border border-border bg-muted px-1.5 text-center font-mono text-meta leading-5"
+              className="min-w-6 rounded-chip bg-wash-fill px-1.5 py-0.5 text-center font-sans text-meta"
             >
               {k === "mod" ? mod : k}
             </kbd>
@@ -75,8 +74,7 @@ export function SingleKeysSwitch({ className }: { className?: string }) {
         onCheckedChange={save}
         aria-labelledby={`${ids}-label`}
         aria-describedby={`${ids}-desc`}
-        // Off reads by its grey track (WCAG 1.4.11); bigger on a phone
-        className="mt-0.5 origin-right max-sm:mt-1.5 max-sm:scale-125"
+        className="mt-0.5"
       />
     </div>
   );
@@ -165,8 +163,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle>{t("shortcuts.title")}</DialogTitle>
           <DialogDescription>{t(singleKeys ? "shortcuts.intro" : "shortcuts.offIntro")}</DialogDescription>
         </DialogHeader>
-        <SingleKeysSwitch className="rounded-lg bg-muted px-3" />
-        <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[70dvh]">
+        <SingleKeysSwitch className="rounded-control bg-wash px-3" />
         <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {groups.map((g) => (
             <section key={g.title} className={g.rows.length > 6 ? "sm:row-span-2" : undefined}>
@@ -186,7 +183,6 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
             </section>
           ))}
         </div>
-        </ScrollArea>
       </DialogContent>
     </Dialog>
   );

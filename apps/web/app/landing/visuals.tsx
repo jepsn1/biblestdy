@@ -1,6 +1,6 @@
 import { HIGHLIGHT_COLORS, type HighlightColor } from "@biblestdy/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HIGHLIGHT_BG, HIGHLIGHT_SWATCH, NOTE_INK, NOTE_INK_TEXT } from "~/reader/highlight-colors";
 import { bracketPath, scribblePath } from "~/reader/scribble";
@@ -20,30 +20,48 @@ const wash = (c: HighlightColor) => ({
 /** Paper's reading face, pinned — the visitor's stored style must not leak in. */
 const PAPER_FONT = "[--font-reading:'Literata_Variable',ui-serif,Georgia,serif]";
 
-/** A hand-drawn pen underline beneath its children; inks itself on load. */
+/** A hand-drawn pen underline beneath its children, one stroke under each line
+ * they take; inks itself on load. */
 export function InkUnderline({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
+  const [lines, setLines] = useState<{ x: number; y: number; width: number }[]>([]);
+  useEffect(() => {
+    // Also runs when the font lands, the language or the text size changes:
+    // each gives the box another size
+    const observer = new ResizeObserver(() => {
+      const at = box.current!.getBoundingClientRect();
+      const rects = [...words.current!.getClientRects()];
+      setLines(rects.map((r, i) => ({ x: r.left - at.left, y: (at.height / rects.length) * (i + 1), width: r.width })));
+    });
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <span className="relative inline-block">
-      {children}
-      <svg
-        aria-hidden
-        viewBox="0 0 200 12"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute -bottom-2 left-1/2 h-3 w-[92%] -translate-x-1/2 overflow-visible"
-      >
-        <path
-          d="M 3 8 Q 40 3.5 82 6.5 T 160 5.5 Q 182 5 197 3"
-          pathLength={1}
-          className="landing-ink"
-          fill="none"
-          stroke="var(--primary)"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
+    <span ref={box} className="relative inline-block">
+      <span ref={words}>{children}</span>
+      <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
+        {lines.map(({ x, y, width }, i) => (
+          <path
+            key={i}
+            d={penLine(x + width * 0.04, y, width * 0.92)}
+            pathLength={1}
+            className="landing-ink"
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+          />
+        ))}
       </svg>
     </span>
   );
+}
+
+/** One stroke of the pen, a little uneven and rising at its end. */
+function penLine(x: number, y: number, width: number): string {
+  const at = (part: number, dy: number) => `${(x + width * part).toFixed(1)} ${(y + dy).toFixed(1)}`;
+  return `M ${at(0, 4)} Q ${at(0.2, -0.5)} ${at(0.41, 2.5)} T ${at(0.8, 1.5)} Q ${at(0.91, 1)} ${at(1, -1)}`;
 }
 
 /** Card art: a verse with a wash you can recolour (the one interactive toy). */
@@ -185,7 +203,7 @@ export function ConnectionsDiagram() {
   return (
     <figure className="mx-auto max-w-4xl">
       <div aria-hidden>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 @min-[40rem]:grid-cols-3">
           {PASSAGES.map((p) => (
             <div key={p.ref} className="rounded-lg border border-border bg-background p-4">
               <p className="font-mono text-meta text-muted-foreground">{p.ref}</p>
@@ -201,7 +219,7 @@ export function ConnectionsDiagram() {
         <svg
           viewBox="0 0 300 60"
           preserveAspectRatio="none"
-          className="hidden h-16 w-full overflow-visible sm:block"
+          className="hidden h-16 w-full overflow-visible @min-[40rem]:block"
         >
           {[
             "M 50 2 C 52 30, 120 28, 146 58",
@@ -220,7 +238,7 @@ export function ConnectionsDiagram() {
             />
           ))}
         </svg>
-        <div className="mx-auto mt-3 max-w-sm rounded-lg border border-primary/40 bg-card p-5 shadow-[0_18px_40px_-28px_oklch(0.3_0.02_80/45%)] sm:mt-0">
+        <div className="mx-auto mt-3 max-w-sm rounded-lg border border-primary/40 bg-card p-5 shadow-[0_18px_40px_-28px_oklch(0.3_0.02_80/45%)] @min-[40rem]:mt-0">
           <p className="eyebrow">{t("landing.mock.noteLabel")}</p>
           <p className="mt-1 font-serif text-reading font-medium">{t("landing.mock.noteTitle")}</p>
           <p className="mt-1 text-control leading-relaxed text-muted-foreground">
@@ -255,7 +273,7 @@ export function LooksRow() {
     { cls: "dark style-clean", style: t("readerStyle.clean"), theme: t("theme.dark") },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 @min-[20rem]:grid-cols-2">
       {looks.map((l) => (
         <figure key={l.cls} className="m-0">
           <div
@@ -290,7 +308,7 @@ export function PhoneMock() {
     <figure className="m-0 flex flex-col items-center">
       <div
         aria-hidden
-        className="w-56 rounded-[2.25rem] border-[6px] border-foreground/85 bg-background p-1 shadow-[0_24px_50px_-30px_oklch(0.3_0.02_80/50%)]"
+        className="w-56 max-w-full rounded-[2.25rem] border-[6px] border-foreground/85 bg-background p-1 shadow-[0_24px_50px_-30px_oklch(0.3_0.02_80/50%)]"
       >
         <div className="mx-auto mt-1 h-1.5 w-14 rounded-full bg-foreground/20" />
         <div className="px-4 pt-4 pb-3">

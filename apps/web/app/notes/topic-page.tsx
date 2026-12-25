@@ -2,11 +2,10 @@ import type { Note, Tag } from "@biblestdy/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { SplitChip } from "~/components/chip";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { notifyError, notifyUndo } from "~/lib/notify";
 import { api } from "~/lib/query";
-import { cn, focusRing } from "~/lib/utils";
 import "../locales/notes-home";
 import { useNoteList } from "./list-context";
 import { referenceLabel } from "./note-list";
@@ -72,21 +71,13 @@ function TopicChapters({ name }: { name: string }) {
         {data.passages.map((p) => {
           const label = referenceLabel({ book: p.book, chapter: p.chapter }, nameOf, locale);
           return (
-            <li key={`${p.translationId}/${p.book}.${p.chapter}`} className="inline-flex max-w-full items-stretch rounded-full bg-wash-fill">
-              <Link
+            <li key={`${p.translationId}/${p.book}.${p.chapter}`} className="flex max-w-full">
+              <SplitChip
                 to={`/read/${p.book}/${p.chapter}`}
-                className={cn("inline-flex min-h-12 min-w-0 items-center rounded-l-full pr-1 pl-4.5 text-phone font-medium break-words answers hover:bg-wash-fill active:bg-wash-press", focusRing)}
+                cut={{ onClick: () => void untag(p), "aria-label": t("notes.removeChapterTopic", { name, ref: label }), children: <X className="size-5" aria-hidden /> }}
               >
                 {label}
-              </Link>
-              <button
-                type="button"
-                onClick={() => void untag(p)}
-                aria-label={t("notes.removeChapterTopic", { name, ref: label })}
-                className={cn("inline-flex w-12 shrink-0 items-center justify-center rounded-r-full text-muted-foreground answers hover:bg-wash-fill hover:text-destructive active:bg-wash-press", focusRing)}
-              >
-                <X className="size-5" aria-hidden />
-              </button>
+              </SplitChip>
             </li>
           );
         })}

@@ -38,7 +38,7 @@ export function Hint({
         {live && (
           <kbd
             data-slot="kbd"
-            className="rounded-sm bg-background/20 px-1 font-mono text-meta leading-4"
+            className="font-sans text-background/70"
           >
             {live.replace("mod+", modKey())}
           </kbd>

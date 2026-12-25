@@ -120,19 +120,23 @@
   --color-raised: var(--surface-raised);
   --color-over: var(--surface-over);
   --color-door: var(--surface-door);
+  --color-float: var(--surface-float);
   --color-button: var(--surface-button);
   --color-wash: var(--wash);
   --color-wash-fill: var(--wash-fill);
   --color-wash-current: var(--wash-current);
   --color-wash-press: var(--wash-press);
   --color-wash-down: var(--wash-down);
+  --color-track: var(--track);
   --color-hair: var(--hair);
   --shadow-rest: var(--depth-rest);
   --shadow-control: var(--depth-control);
   --shadow-lift: var(--depth-lift);
   --shadow-press: var(--depth-press);
   --shadow-dock: var(--depth-dock);
+  --shadow-float: var(--depth-float);
   --shadow-accent: var(--depth-accent);
+  --shadow-danger: var(--depth-danger);
   --shadow-accent-lift: var(--depth-accent-lift);
   --radius-chip: 0.375rem;
   --radius-control: 0.625rem;
@@ -168,6 +172,7 @@
   --secondary-foreground: oklch(0.26 0.02 80);
   --muted: oklch(0.925 0.012 88);
   --muted-foreground: oklch(0.5 0.02 82);
+  --switch-off: oklch(0.6 0.02 82);
   /* Passage (section) headings: rubric red, like a printed Bible's section
      heads — muted brick, darker and lower-chroma than --destructive, not a
      highlight hue (washes) nor the pen's blue. 6.3:1 on --background */
@@ -179,12 +184,13 @@
   --paper-accent-foreground: var(--primary-foreground);
   --accent: oklch(0.9 0.02 88);
   --accent-foreground: oklch(0.26 0.02 80);
-  --destructive: oklch(0.55 0.19 25);
+  /* Red text: ≥ 4.5:1 on page, pane, card and float, also hovered */
+  --destructive: oklch(0.53 0.18 25);
   /* Text on a solid --destructive fill (≥ 4.5:1) */
   --destructive-foreground: oklch(0.98 0.008 90);
   --border: oklch(0.3 0.02 80 / 15%);
   --input: oklch(0.3 0.02 80 / 18%);
-  /* Focus ring: opaque, ≥ 3:1 on --background and --popover (WCAG 1.4.11).
+  /* Focus ring: opaque, ≥ 3:1 on --background and --surface-float (WCAG 1.4.11).
      Used at full strength — never with an alpha modifier */
   --ring: oklch(0.5 0.11 80);
   --chart-1: oklch(0.5 0.11 80);
@@ -227,12 +233,13 @@
   --secondary: oklch(0.26 0.012 80);
   --secondary-foreground: oklch(0.92 0.015 90);
   --muted: oklch(0.25 0.01 80);
-  --muted-foreground: oklch(0.64 0.02 85);
+  /* ≥ 4.5:1 on every surface up to a chip's fill, not only on the page */
+  --muted-foreground: oklch(0.7 0.02 85);
+  --switch-off: oklch(0.56 0.02 85);
   --passage: oklch(0.75 0.1 40); /* warm terracotta rubric, 8.3:1 */
   --accent: oklch(0.28 0.02 85);
   --accent-foreground: oklch(0.92 0.015 90);
-  /* 4.5:1 as text on its own 20% wash (destructive buttons) */
-  --destructive: oklch(0.65 0.19 25);
+  --destructive: oklch(0.7 0.17 25);
   --destructive-foreground: oklch(0.17 0.01 80);
   --border: oklch(0.95 0.02 90 / 12%);
   --input: oklch(0.95 0.02 90 / 14%);
@@ -279,13 +286,14 @@
   --secondary: oklch(0.967 0.001 286);
   --secondary-foreground: oklch(0.21 0.006 286);
   --muted: oklch(0.967 0.001 286);
-  --muted-foreground: oklch(0.53 0.014 286);
+  --muted-foreground: oklch(0.505 0.014 286);
+  --switch-off: oklch(0.62 0.012 286);
   --passage: oklch(0.5 0.15 32); /* rubric red on white, 6.5:1 */
   --paper-accent: var(--passage);
   --paper-accent-foreground: oklch(1 0 0);
   --accent: oklch(0.967 0.001 286);
   --accent-foreground: oklch(0.21 0.006 286);
-  --destructive: oklch(0.577 0.245 27);
+  --destructive: oklch(0.54 0.2 26);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.92 0.004 286);
   --input: oklch(0.92 0.004 286);
@@ -314,6 +322,7 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.21 0.006 286);
   --muted-foreground: oklch(0.705 0.015 286);
+  --switch-off: oklch(0.56 0.012 286);
   --passage: oklch(0.75 0.12 38); /* 8.6:1 */
   --paper-accent-foreground: oklch(0.2 0.02 40);
   --accent: oklch(0.27 0.006 286);
@@ -347,12 +356,14 @@
 :root,
 .style-paper,
 .force-light,
-.style-clean {
+.style-clean,
+.dark .force-light.style-clean {
   --surface-page: var(--background);
   --surface-pane: var(--card);
   --surface-raised: oklch(0.988 0.007 90);
   --surface-door: oklch(0.982 0.017 88); /* where a photo goes in: a breath of the accent */
   --surface-button: var(--surface-raised);
+  --surface-float: var(--surface-raised); /* menus, dialogs, drawers: over everything */
   /* A grey wash looks like dirt on cream: Paper's is a warm brown */
   --surface-over: oklch(0.962 0.032 88); /* a file held over it */
   --wash-ink: oklch(0.42 0.075 78);
@@ -363,6 +374,8 @@
   --wash-current: color-mix(in oklch, var(--wash-ink) 9%, transparent);
   --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
   --wash-down: color-mix(in oklch, var(--wash-ink) 18%, transparent);
+  /* The groove of a segmented control: its chosen part is always lighter */
+  --track: color-mix(in oklch, var(--wash-ink) 8%, transparent);
   --depth-rest:
     inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 1px 2px oklch(var(--shade) / 5%), 0 4px 8px -2px oklch(var(--shade) / 4%),
     0 14px 28px -8px oklch(var(--shade) / 4%);
@@ -374,14 +387,21 @@
     0 18px 36px -8px oklch(var(--shade) / 10%);
   --depth-press: inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
   --depth-dock: 0 -1px 0 var(--hair), 0 -2px 6px oklch(var(--shade) / 3%), 0 -12px 28px oklch(var(--shade) / 7%);
+  --depth-float:
+    inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 2px 4px oklch(var(--shade) / 6%), 0 8px 20px -4px oklch(var(--shade) / 10%),
+    0 24px 56px -12px oklch(var(--shade) / 18%);
   --depth-accent:
     inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 2px oklch(var(--shade) / 20%),
     0 4px 10px -2px color-mix(in oklch, var(--paper-accent) 28%, transparent);
+  --depth-danger:
+    inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--destructive), black 12%), 0 1px 2px oklch(var(--shade) / 20%),
+    0 4px 10px -2px color-mix(in oklch, var(--destructive) 28%, transparent);
   --depth-accent-lift:
     inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 3px oklch(var(--shade) / 24%),
     0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 40%, transparent);
 }
-.style-clean {
+.style-clean,
+.dark .force-light.style-clean {
   /* White cards need a page that isn't: a breath of grey under them */
   --surface-page: oklch(0.973 0.001 286);
   --surface-pane: oklch(0.964 0.001 286);
@@ -393,15 +413,18 @@
   --shade: 0.21 0.006 286;
 }
 .dark,
-.dark .style-paper {
+.dark .style-paper,
+.dark .style-clean {
   --surface-page: var(--background);
   --surface-pane: oklch(0.195 0.011 80);
   --surface-raised: oklch(0.225 0.012 78);
   --surface-door: oklch(0.24 0.019 80);
   --surface-button: oklch(0.285 0.014 78);
   --surface-over: oklch(0.285 0.032 80);
+  --surface-float: oklch(0.25 0.013 78);
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
+  --track: rgb(0 0 0 / 25%);
   --shade: 0 0 0;
   --hair: color-mix(in oklch, var(--foreground) 10%, transparent);
   --depth-rest:
@@ -413,29 +436,28 @@
     inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px var(--hair), 0 2px 4px rgb(0 0 0 / 35%), 0 6px 14px -2px rgb(0 0 0 / 30%),
     0 18px 36px -8px rgb(0 0 0 / 45%);
   --depth-dock: 0 -1px 0 var(--hair), 0 -2px 6px rgb(0 0 0 / 20%), 0 -12px 28px rgb(0 0 0 / 30%);
+  --depth-float:
+    inset 0 1px 0 rgb(255 255 255 / 5%), 0 0 0 1px var(--hair), 0 2px 4px rgb(0 0 0 / 35%), 0 8px 20px -4px rgb(0 0 0 / 40%),
+    0 24px 56px -12px rgb(0 0 0 / 60%);
   --depth-accent:
     inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 2px rgb(0 0 0 / 40%),
+    0 4px 10px -2px rgb(0 0 0 / 35%);
+  --depth-danger:
+    inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--destructive), black 10%), 0 1px 2px rgb(0 0 0 / 40%),
     0 4px 10px -2px rgb(0 0 0 / 35%);
   --depth-accent-lift:
     inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 3px rgb(0 0 0 / 45%),
     0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 26%, transparent);
 }
-.dark.style-clean {
+.dark.style-clean,
+.dark .style-clean {
   --surface-pane: oklch(0.175 0.005 286);
   --surface-raised: oklch(0.215 0.006 286);
   --surface-door: oklch(0.228 0.01 32);
   --surface-button: oklch(0.275 0.006 286);
   --surface-over: oklch(0.27 0.028 35);
+  --surface-float: oklch(0.245 0.006 286);
   --wash-ink: var(--foreground);
-}
-
-/* The Notes page's quiet text: two lines of small grey serif on a dark card
-   tire the eye at 4.5:1, and Clean's page is a step darker than its white */
-.dark:not(.style-clean) [data-notes-page] {
-  --muted-foreground: oklch(0.7 0.02 85);
-}
-.style-clean:not(.dark) [data-notes-page] {
-  --muted-foreground: oklch(0.505 0.014 286);
 }
 
 /* Windows' high contrast drops shadows and fills: focus and edges need lines
@@ -462,6 +484,172 @@
   @media (prefers-reduced-motion: reduce) {
     transition: background-color 120ms ease-out, color 120ms ease-out;
   }
+}
+
+/* The sheet a group lies on: one per group, never a card in a card. Another
+   corner, surface or shadow after it wins (`surface-card rounded-field`) */
+@utility surface-card {
+  @apply rounded-card bg-raised shadow-rest forced-colors:border;
+}
+/* What opens over the page: menu, popover, dialog. Another corner after it wins
+   (`surface-float rounded-field` for a menu) */
+@utility surface-float {
+  @apply rounded-card bg-float text-foreground shadow-float outline-none forced-colors:border;
+}
+/* A row in a menu, whatever it is made of: a menu item, a button, a link. The
+   same tint under the pointer and for the arrow keys; 36 high with a mouse, 48
+   under a finger. `data-variant="destructive"`: red, also under the pointer */
+@utility menu-row {
+  @apply flex w-full cursor-default items-center gap-[10px] rounded-chip px-[10px] py-[6px] text-left text-control answers outline-none select-none;
+  min-height: 36px;
+  & :where(svg) {
+    flex-shrink: 0;
+    pointer-events: none;
+    color: var(--muted-foreground);
+  }
+  & :where(svg:not([class*="size-"])) {
+    width: 1rem;
+    height: 1rem;
+  }
+  &[data-variant="destructive"],
+  &[data-variant="destructive"] :where(svg) {
+    color: var(--destructive);
+  }
+  @media (pointer: coarse) {
+    @apply px-[12px] text-phone;
+    min-height: 48px;
+    & :where(svg:not([class*="size-"])) {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--wash);
+    }
+  }
+  &[data-highlighted],
+  &[data-popup-open] {
+    background-color: var(--wash);
+  }
+  /* The chosen one stays the strongest, also under the pointer */
+  &[data-checked],
+  &[aria-selected="true"] {
+    background-color: var(--wash-current);
+  }
+  &:active {
+    background-color: var(--wash-press);
+    color: var(--foreground);
+  }
+  &:not([role^="menuitem"]):focus-visible {
+    @apply ring-2 ring-ring ring-inset;
+  }
+  &[data-disabled] {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+}
+/* A row or a flat button that answers: a tint under the pointer, a stronger
+   one while pressed, the focus ring inside its edge. On a row that is itself
+   the link or button, or round one that covers it (a press on another button
+   in the row isn't the row's) */
+@utility row-answers {
+  @apply answers outline-none;
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--wash);
+    }
+  }
+  &:where(a, button):active,
+  &:has(> :where(a, button):active) {
+    background-color: var(--wash-press);
+  }
+  &:focus-visible {
+    @apply ring-2 ring-ring ring-inset;
+  }
+}
+/* Between rows of more than one line: 9px apart, a hairline in the middle,
+   inset to the text; none round the row you are on. On the <li> */
+@utility row-hairline {
+  position: relative;
+  &:not(:first-child) {
+    margin-top: 9px;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -5px 12px auto;
+      height: 1px;
+      background-color: var(--hair);
+    }
+  }
+  &:has([aria-current])::before,
+  :has([aria-current]) + &::before {
+    display: none;
+  }
+}
+/* A switch: 36 by 20, growing with the text up to half as big again. On is
+   `data-checked`. `ui/switch.tsx`, or a mark in a row that is itself the
+   toggle button (More), so no control stands inside another */
+@utility switch-look {
+  --switch: min(1.25rem, 30px);
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--switch) * 1.8);
+  height: var(--switch);
+  border-radius: 9999px;
+  background-color: var(--switch-off);
+  transition: background-color 120ms ease-out;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(var(--switch) - 4px);
+    height: calc(var(--switch) - 4px);
+    border-radius: 9999px;
+    background-color: var(--background);
+    box-shadow: 0 1px 2px oklch(var(--shade) / 25%);
+    transition: translate 180ms var(--ease-settle);
+  }
+  &[data-checked] {
+    background-color: var(--primary);
+    &::before {
+      translate: calc(var(--switch) * 0.8) 0;
+    }
+  }
+  &[data-disabled] {
+    opacity: 0.5;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background-color: Canvas;
+    &::before {
+      top: 1px;
+      left: 1px;
+      background-color: ButtonText;
+    }
+    &[data-checked] {
+      background-color: Highlight;
+      &::before {
+        background-color: HighlightText;
+      }
+    }
+  }
+}
+/* The small name over a column, a field or a group of settings */
+@utility label {
+  @apply text-control font-semibold text-muted-foreground;
 }
 
 /* Reference spotlight (#210, one look for every path): the words outside
@@ -513,7 +701,7 @@
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled] :is([data-button], [data-close-button]):focus-visible {
   box-shadow:
-    0 0 0 2px var(--popover),
+    0 0 0 2px var(--surface-float),
     0 0 0 4px var(--ring);
 }
 
@@ -536,8 +724,8 @@
   --baseText: var(--foreground);
   --baseTextContrast: var(--foreground);
   --baseBorder: var(--border);
-  --basePageBg: var(--popover);
-  --baseBase: var(--popover);
+  --basePageBg: var(--surface-float);
+  --baseBase: var(--surface-float);
   font-family: inherit;
   color: var(--foreground);
 }
@@ -971,8 +1159,120 @@
 }
 /* Popups (block-type select, link dialog) portal outside the panel's stacking
    context — without a z-index they end up behind the editor content */
-.mdxeditor-popup-container {
+.mdxeditor-popup-container.mdxeditor-popup-container {
+  /* twice: the editor's own sheet says 2, under a list's scrollbar */
   z-index: 100;
+}
+/* …and look like ours: the block types as a menu, the link's form as a small
+   panel (hashed classes, by their stems) */
+.mdxeditor-popup-container :is([class*="_selectContainer_"], [class*="_linkDialogPopoverContent_"], [class*="_tableColumnEditorPopoverContent_"]) {
+  filter: none;
+  border: 0;
+  border-radius: var(--radius-field);
+  background-color: var(--surface-float);
+  box-shadow: var(--depth-float);
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+.mdxeditor-popup-container [class*="_selectContainer_"] {
+  width: auto;
+  min-width: 208px;
+  margin-top: 4px;
+  padding: 6px;
+}
+.mdxeditor-popup-container [class*="_selectItem_"][class] {
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-chip);
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  &[data-state="checked"] {
+    background-color: var(--wash-current);
+  }
+  &[data-highlighted]:not([data-state="checked"]) {
+    background-color: var(--wash);
+  }
+  @media (pointer: coarse) {
+    min-height: 48px;
+    padding-inline: 12px;
+    font-size: var(--text-phone);
+  }
+}
+.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"] {
+  padding: 8px;
+}
+.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"]:has(form) {
+  padding: 16px;
+}
+.mdxeditor-popup-container [class*="_linkDialogEditForm_"] {
+  gap: 12px;
+}
+.mdxeditor-popup-container [class*="_formField_"] {
+  gap: 8px;
+  & label {
+    font-size: var(--text-control);
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+}
+.mdxeditor-popup-container [class*="_textInput_"][class] {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-field);
+  background-color: var(--wash);
+  font-size: var(--text-phone);
+  &:focus-visible {
+    outline: none;
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+  @media (forced-colors: active) {
+    border: 1px solid;
+    &:focus-visible {
+      outline: 2px solid;
+    }
+  }
+}
+.mdxeditor-popup-container :is([class*="_primaryButton_"], [class*="_secondaryButton_"])[class] {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-control);
+  padding-inline: 14px;
+  font-size: var(--text-control);
+  font-weight: 500;
+  background-color: var(--wash-fill);
+  color: var(--foreground);
+  &:hover {
+    background-color: var(--wash-press);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+}
+.mdxeditor-popup-container [class*="_primaryButton_"][class] {
+  background-color: var(--paper-accent);
+  color: var(--paper-accent-foreground);
+  box-shadow: var(--depth-accent);
+  &:hover {
+    background-color: color-mix(in oklch, var(--paper-accent), black 9%);
+  }
+}
+/* Asked for less motion, what opens fades where it stands */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot$="-content"] {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-translate-x: 0 !important;
+  }
 }
 
 @layer base {
@@ -1195,14 +1495,21 @@
     background-size: 0% 100%;
   }
 }
+/* Dashed only while it is drawn: a stretched stroke (non-scaling-stroke) counts
+   its dashes in screen px, so at rest they would leave gaps in it */
 .landing-ink {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: landing-ink 800ms ease-out 1500ms both;
+  animation: landing-ink 800ms ease-out 1500ms backwards;
 }
 @keyframes landing-ink {
+  /* gap longer than the line, start just before it: else the round pen end
+     shows as a dot while the stroke waits */
   from {
-    stroke-dashoffset: 1;
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1.02;
+  }
+  to {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 0;
   }
 }
 .landing-late {
@@ -1335,34 +1642,45 @@ main[data-kb] [data-notes-editor] > div {
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
-    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press]) {
+    /* Not where it has a pressed step of its own: one darkening */
+    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press], [class*=" active:bg-"], .row-answers, .menu-row) {
       background-image: linear-gradient(var(--press), var(--press));
     }
   }
 }
 
-/* Touch floor (#262 D1): on a coarse pointer every Button, input and
-   select trigger is at least 44px (a Button is .group/button: a Hint or
+/* Touch floor (#262 D1): on a coarse pointer every Button and
+   input is at least 44px (a Button is .group/button: a Hint or
    popover trigger replaces its data-slot) (px: 200% text doesn't double it). In CSS,
    not class strings (the /read first-paint JS budget is full), and unlayered
    so it holds over the components' own heights. A link-styled Button set
    inside a line (h-auto) keeps its line (Jonas). */
 @media (pointer: coarse) {
   .group\/button:not(.h-auto),
-  [data-slot="input"],
-  [data-slot="select-trigger"] {
+  [data-slot="input"] {
     min-height: 44px;
   }
   .group\/button:not(.h-auto) {
     min-width: 44px;
   }
+  /* A finger's press only darkens; the 1px nudge is the mouse's */
+  .group\/button:active {
+    translate: none;
+  }
 }
 
-/* Settings' segmented choices on touch (#262 D7): 44px, 14px words */
+/* Segmented choices on touch: 44px (#262 D7), taller with large text */
 @media (pointer: coarse) {
   [data-slot="toggle-group-item"] {
-    min-height: 44px;
-    font-size: var(--text-control);
+    min-height: clamp(44px, 2.75rem, 56px);
+  }
+}
+/* …and the chosen one where shadows and tints are gone */
+@media (forced-colors: active) {
+  [data-slot="toggle-group-item"][aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 @media (width < 48rem) {
@@ -1498,41 +1816,6 @@ main[data-kb] [data-notes-editor] > div {
 [data-slot="drawer-popup"] [role="group"] > button.size-11 > span {
   width: 32px;
   height: 32px;
-}
-/* More's on/off rows (#262 C6): the Switch's look (Settings' Single-key
-   shortcuts at phone size), drawn by the row itself — the row is the
-   toggle button (aria-pressed), so no control nests inside another */
-.tgl {
-  position: relative;
-  display: block;
-  width: 40px;
-  height: 23px;
-  border-radius: 9999px;
-  background: var(--muted-foreground);
-  transition: background-color 150ms;
-}
-.tgl::after {
-  content: "";
-  position: absolute;
-  top: 1.5px;
-  left: 1.5px;
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  background: var(--background);
-  transition: translate 150ms;
-}
-.tgl[data-on="true"] {
-  background: var(--primary);
-}
-.tgl[data-on="true"]::after {
-  translate: 17px 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tgl,
-  .tgl::after {
-    transition: none;
-  }
 }
 /* Licence credits stay quiet 12px lines (#262 D9), but on touch each link
    gets an invisible 44px-tall hit band — never wider than its words, so

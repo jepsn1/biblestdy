@@ -762,7 +762,7 @@ export function CommandPalette({
         )}
         {item.checked && <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />}
         {item.shortcut && (
-          <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 font-mono text-meta leading-5 text-muted-foreground pointer-coarse:hidden">
+          <kbd className="shrink-0 font-sans text-meta text-muted-foreground pointer-coarse:hidden">
             {item.shortcut}
           </kbd>
         )}
@@ -851,7 +851,7 @@ export function CommandPalette({
               <div
                 className={cn(
                   "sticky top-0 z-10 -mx-1.5 flex items-center gap-2 px-4.5 pt-3 pb-1.5 text-meta font-semibold text-foreground",
-                  isMobile ? "bg-background" : "bg-popover",
+                  isMobile ? "bg-background" : "bg-float",
                 )}
                 aria-hidden
               >
@@ -915,7 +915,7 @@ export function CommandPalette({
       >
         <DialogContent
           showCloseButton={false}
-          variant={isMobile ? "screen" : "card"}
+          variant={isMobile ? "screen" : "frame"}
           initialFocus={inputRef}
           finalFocus={() => {
             if (nextFocus.current === "none") return false;
@@ -926,7 +926,7 @@ export function CommandPalette({
             return (isMobile && document.getElementById("chapter-text")) || true;
           }}
           className={
-            isMobile ? undefined : cn("flex flex-col gap-0 overflow-hidden p-0", "top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
+            isMobile ? undefined : cn("top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
           }
         >
           <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>

@@ -968,7 +968,7 @@ export function AnnotationMarks({
                 >
                   {tab}
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align={chip.side === "left" ? "end" : "start"} className="w-auto max-w-72">
+                <DropdownMenuContent align={chip.side === "left" ? "end" : "start"} className="max-w-72">
                   {notes.map((x) => (
                     <DropdownMenuItem
                       key={x.noteId}

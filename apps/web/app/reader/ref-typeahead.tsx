@@ -338,9 +338,9 @@ export function RefTypeahead() {
         onClick={() => choose(o)}
         onMouseMove={() => i !== active && setActive(i)}
         className={cn(
-          "flex min-h-10 cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-control pointer-coarse:min-h-[48px]",
+          "menu-row cursor-pointer",
           mobile && "min-h-[48px]",
-          i === active && "bg-accent text-accent-foreground",
+          i === active && "bg-wash-current",
         )}
       >
         {o.kind === "mark" ? (
@@ -349,7 +349,7 @@ export function RefTypeahead() {
           <>
             <span className="font-sans font-medium whitespace-nowrap">{chipLabel(o.ref, locale)}</span>
             {/* On the active row's tint the muted grey falls short of 4.5:1 (#196) */}
-            {words && <span className={cn("min-w-0 truncate font-serif text-control", i === active ? "text-accent-foreground" : "text-muted-foreground")}>{words}</span>}
+            {words && <span className={cn("min-w-0 truncate font-serif text-control", i === active ? "text-foreground" : "text-muted-foreground")}>{words}</span>}
           </>
         ) : (
           <span className="font-sans">{o.name}</span>
@@ -371,7 +371,7 @@ export function RefTypeahead() {
             ref={menuRef}
             // Keep the caret in the note (the scrollbar too)
             onMouseDown={(e) => e.preventDefault()}
-            className="absolute z-50 max-w-[min(24rem,calc(100%-0.5rem))] min-w-[min(18rem,calc(100%-0.5rem))] rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+            className="absolute z-50 max-w-[min(24rem,calc(100%-0.5rem))] min-w-[min(18rem,calc(100%-0.5rem))] surface-float rounded-field p-[6px]"
             style={{ top: pos.top, left: pos.left, "--menu-max": `${pos.maxH}px` } as React.CSSProperties}
           >
             {shown ? (
@@ -390,7 +390,7 @@ export function RefTypeahead() {
                       role="group"
                       aria-labelledby={marked.length ? `${listId}-all` : undefined}
                       aria-label={marked.length ? undefined : t("note.typeaheadPassages")}
-                      className={marked.length ? "mt-1 border-t border-border pt-1" : undefined}
+                      className={marked.length ? "mt-2" : undefined}
                     >
                       {marked.length > 0 && (
                         <div id={`${listId}-all`} role="presentation" className={groupHead}>
@@ -401,7 +401,7 @@ export function RefTypeahead() {
                     </div>
                   )}
                   {books.length > 0 && (
-                    <div role="group" aria-label={t("note.typeaheadBooks")} className={refs.length || marked.length ? "mt-1 border-t border-border pt-1" : undefined}>
+                    <div role="group" aria-label={t("note.typeaheadBooks")} className={refs.length || marked.length ? "mt-2" : undefined}>
                       {books.map(({ o, i }) => row(o, i))}
                     </div>
                   )}

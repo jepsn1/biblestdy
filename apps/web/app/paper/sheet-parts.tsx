@@ -108,8 +108,8 @@ export function ProblemNote({
   );
 }
 
-/** A question before something is lost: the choices as worded buttons, one
- * below the other. Esc is the last one. */
+/** A question before something is lost: the choices as worded buttons, the main
+ * one first. Esc is the last one. */
 export function Ask({
   open,
   title,
@@ -127,14 +127,15 @@ export function Ask({
   useBackCloses(open && mobile, onClose);
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <AlertDialogContent className="p-5 data-[size=default]:max-w-[min(26rem,calc(100%-2rem))] data-[size=default]:sm:max-w-[26rem]">
-        <div className="flex flex-col gap-2">
-          <AlertDialogTitle className="font-serif text-balance">{title}</AlertDialogTitle>
-          {body && <AlertDialogDescription className="text-phone">{body}</AlertDialogDescription>}
+      <AlertDialogContent>
+        <div className="flex flex-col gap-1">
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {body && <AlertDialogDescription>{body}</AlertDialogDescription>}
         </div>
-        <div className="flex flex-col gap-2">
+        {/* The first is the main one: on top, or last at the right */}
+        <div className="flex flex-col gap-3 sm:flex-row-reverse sm:flex-wrap">
           {choices.map((c) => (
-            <Button key={c.label} variant={c.variant ?? "outline"} size="touch" onClick={c.onChoose}>
+            <Button key={c.label} variant={c.variant ?? "ghost"} size="touch" onClick={c.onChoose}>
               {c.label}
             </Button>
           ))}

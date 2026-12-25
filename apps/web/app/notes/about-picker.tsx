@@ -46,19 +46,19 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()} showSwipeHandle>
       <DrawerContent ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
-        <DrawerHeader className="pb-3">
+        <DrawerHeader className="pt-[12px] pb-4">
           <DrawerTitle>{title}</DrawerTitle>
-          <DrawerDescription className="text-phone">{help}</DrawerDescription>
+          <DrawerDescription>{help}</DrawerDescription>
         </DrawerHeader>
         {body}
       </DrawerContent>
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-3 p-0 pt-4 sm:max-w-xl">
-        <DialogHeader className="shrink-0 px-4 pr-12">
+      <DialogContent variant="frame" className="max-h-[min(44rem,calc(100dvh-32px))] gap-4 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl">
+        <DialogHeader className="shrink-0 px-[24px]">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-phone">{help}</DialogDescription>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         {body}
       </DialogContent>
@@ -93,13 +93,13 @@ function Choices({
   return (
     <>
       <ScrollArea key={book ?? ""} className="min-h-0 flex-1" viewportClassName="max-h-[min(30rem,55dvh)]">
-        <div ref={top} className="px-4 pb-4">
+        <div ref={top} className="px-[20px] pb-5 md:px-[24px]">
           {book ? <OneBook book={book} about={about} place={place} onPick={onPick} /> : <Books onBook={go} />}
         </div>
       </ScrollArea>
-      <div className="flex shrink-0 flex-wrap gap-2 border-t border-border p-4">
+      <div className="flex shrink-0 flex-wrap gap-2 px-[20px] pt-2 pb-[20px] md:px-[24px]">
         {book && (
-          <Button variant="outline" size="touch" onClick={() => go(null)}>
+          <Button variant="soft" size="touch" onClick={() => go(null)}>
             {t("notesHome.anotherBook")}
           </Button>
         )}
@@ -184,7 +184,7 @@ function Books({ onBook }: { onBook: (id: string) => void }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-[14px] size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           value={query}
@@ -197,7 +197,7 @@ function Books({ onBook }: { onBook: (id: string) => void }) {
           aria-label={t("noteEditor.filter")}
           placeholder={t("noteEditor.filter")}
           autoComplete="off"
-          className="h-auto min-h-[48px] pl-10 text-phone"
+          className="pl-[calc(1.25rem+24px)]"
         />
       </div>
       {groups.length === 0 && (

@@ -3,13 +3,18 @@ import { Input as InputPrimitive } from "@base-ui/react/input"
 
 import { cn } from "~/lib/utils"
 
+/** A text field: a tint and no line; with focus, its edge. 48 high, 16px text
+ * on every screen (iOS zooms into anything smaller). With its label and its
+ * error: `TextField`. */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <InputPrimitive
       type={type}
       data-slot="input"
       className={cn(
-        "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-phone transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-control file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:inset-ring-1 focus-visible:inset-ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-control dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        // The transparent border: the inner half of the focus edge, and a line
+        // in forced colours
+        "answers h-[max(48px,3rem)] w-full min-w-0 rounded-field border border-transparent bg-wash px-[14px] text-phone text-ellipsis outline-none placeholder:text-muted-foreground placeholder:text-ellipsis hover:bg-wash-current hover:placeholder:text-foreground focus-visible:border-ring focus-visible:bg-transparent focus-visible:inset-ring-1 focus-visible:inset-ring-ring disabled:pointer-events-none disabled:opacity-50",
         className
       )}
       {...props}
