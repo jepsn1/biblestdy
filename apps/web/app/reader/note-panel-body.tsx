@@ -18,6 +18,7 @@ import { Hint, modKey } from "~/components/hint";
 import { spotlightsChip } from "~/lib/shortcuts";
 import { Popover, PopoverContent } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { TextField } from "~/components/text-field";
 import { Drawer, DrawerContent, DrawerTitle, preloadDrawer } from "~/components/lazy-drawer";
 import type { EditorKit, PagePlace, ReadRef } from "./ref-context";
 import type { VersePickerProps } from "./verse-picker";
@@ -89,7 +90,7 @@ function ComparePane(props: ComparePaneProps) {
 const roomyFits = (heightRem: number) => heightRem >= 40;
 
 /** What the editor chunk borrows from here (ref-context.ts: EditorKit). */
-const EDITOR_KIT: EditorKit = { Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
+const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
 /** The note's tags (issue #10) — own component so the query mounts per note. */
 function NoteTagsRow({ noteId }: { noteId: string }) {
   const { t } = useTranslation();

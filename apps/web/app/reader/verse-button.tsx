@@ -7,7 +7,6 @@ import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { bookLocale } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
-import { cn, focusRing } from "~/lib/utils";
 import { INSERT_VERSE, noteEditorMounted } from "./dialog-events";
 import { focusEditor } from "./lexical-util";
 import { ScriptureRefContext } from "./ref-context";
@@ -178,16 +177,9 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
             start();
             if (keep) saved.current = keep;
           }}
-          className={cn(
-            "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground row-answers pointer-coarse:h-11",
-            // Phones: unboxed and toolbar-high like the icons beside it; the
-            // touch target stays 44px tall (an invisible hit area above and
-            // below)
-            mobile &&
-              "h-7 rounded-md bg-transparent px-1.5 text-list hover:bg-transparent active:bg-accent pointer-coarse:h-7 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2",
-          )}
+          className="note-tool row-answers"
         >
-          <Plus className="size-3.5 !text-muted-foreground" aria-hidden />
+          <Plus aria-hidden />
           {t("note.verseButton")}
         </button>
       </Hint>

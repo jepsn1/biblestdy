@@ -6,7 +6,6 @@ import {
   InsertThematicBreak,
   ListsToggle,
   MDXEditor,
-  Separator,
   toolbarPlugin,
   UndoRedo,
   type MDXEditorMethods,
@@ -222,22 +221,24 @@ export function NoteEditor({
               <>
                 <UndoRedo />
                 <VerseButton />
-                <Separator />
                 <BoldItalicUnderlineToggles />
                 <ListsToggle />
               </>
             ) : (
               <>
                 <UndoRedo />
-                <VerseButton />
-                <FromPaperTool />
-                <Separator />
+                <div>
+                  <VerseButton />
+                  <FromPaperTool />
+                </div>
                 <BoldItalicUnderlineToggles />
                 <BlockTypeSelect />
                 <ListsToggle />
-                <CreateLink />
-                <InsertTable />
-                <InsertThematicBreak />
+                <div>
+                  <CreateLink />
+                  <InsertTable />
+                  <InsertThematicBreak />
+                </div>
               </>
             ),
         }),
