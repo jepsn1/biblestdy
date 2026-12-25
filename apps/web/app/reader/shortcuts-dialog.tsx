@@ -59,22 +59,21 @@ export function SingleKeysSwitch({ className }: { className?: string }) {
   const ids = useId();
   const on = useSingleKeys();
   return (
-    <div className={cn("flex items-start justify-between gap-4 py-2", className)}>
-      <div className="min-w-0">
-        <label htmlFor={`${ids}-switch`} id={`${ids}-label`} className="text-control">
+    <div className={cn("panel-row", className)}>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <label htmlFor={`${ids}-switch`} id={`${ids}-label`}>
           {t("shortcuts.singleKeys")}
         </label>
-        <p id={`${ids}-desc`} className="text-meta text-muted-foreground">
+        <span id={`${ids}-desc`} className="text-control text-muted-foreground">
           {t(on ? "shortcuts.singleKeysOn" : "shortcuts.singleKeysOff")}
-        </p>
-      </div>
+        </span>
+      </span>
       <Switch
         id={`${ids}-switch`}
         checked={on}
         onCheckedChange={save}
         aria-labelledby={`${ids}-label`}
         aria-describedby={`${ids}-desc`}
-        className="mt-0.5"
       />
     </div>
   );

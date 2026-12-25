@@ -452,6 +452,7 @@ const da: typeof en = {
     signOutTitle: "Log ud?",
     signOutWarning: "For at logge ind igen skal du bruge en ny kode fra din e-mail.",
     signOutCancel: "Bliv logget ind",
+    groups: { account: "Konto", reading: "Læsning", notes: "Noter", help: "Hjælp" },
     theme: "Tema",
     style: "Stil",
     textSize: "Tekststørrelse",
