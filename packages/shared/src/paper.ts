@@ -63,6 +63,7 @@ export type PaperRefusalReason =
   | 'too_big' // 413
   | 'not_jpeg' // 415
   | 'busy' // 409
+  | 'photos_full' // 409: the user has the most photos allowed, and can remove some
   | 'user' // 429: the user's pages for today are used
   | 'unavailable' // 503
   | 'budget' // 503

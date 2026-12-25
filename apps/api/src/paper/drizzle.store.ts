@@ -129,12 +129,20 @@ export class DrizzlePaperStore implements PaperStore {
     });
   }
 
-  async heartbeat(workerId: string, at: Date): Promise<string[]> {
+  async heartbeat(
+    workerId: string,
+    pageIds: string[],
+    at: Date,
+  ): Promise<string[]> {
     const rows = await this.db
       .update(paperPage)
       .set({ heartbeatAt: at })
       .where(
-        and(eq(paperPage.workerId, workerId), eq(paperPage.state, 'reading')),
+        and(
+          inArray(paperPage.id, pageIds),
+          eq(paperPage.workerId, workerId),
+          eq(paperPage.state, 'reading'),
+        ),
       )
       .returning({ id: paperPage.id });
     return rows.map((r) => r.id);

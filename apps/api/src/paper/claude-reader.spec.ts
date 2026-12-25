@@ -262,6 +262,33 @@ describe('ClaudeReader', () => {
     expect(await dropped.read()).toEqual(outcome);
   });
 
+  it.each(['ECONNREFUSED', 'ENOTFOUND', 'UND_ERR_CONNECT_TIMEOUT'])(
+    'costs nothing when no connection was made: %s',
+    async (code) => {
+      const t = make(() =>
+        Promise.reject(
+          new TypeError('fetch failed', {
+            cause: Object.assign(new Error('connect'), { code }),
+          }),
+        ),
+      );
+      expect(await t.read()).toEqual({
+        ok: false,
+        code: 'service',
+        retryable: true,
+        usage: { tokensIn: 0, tokensOut: 0 },
+      });
+    },
+  );
+
+  it('does not know what a dropped connection cost', async () => {
+    const reset = Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+    const t = make(() =>
+      Promise.reject(new TypeError('fetch failed', { cause: reset })),
+    );
+    expect(await t.read()).not.toHaveProperty('usage');
+  });
+
   it('stops when cancelled or past the deadline, and does not retry', async () => {
     const never = (signal: AbortSignal) =>
       new Promise<Response>((_, reject) =>

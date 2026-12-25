@@ -113,6 +113,11 @@ function takeMarks(inline: Inline, unreadable: string): Doubt[] {
 export const withoutMarks = (text: string): string =>
   text.replace(MARK, (_, inner: string) => inner.split('|')[0].trim());
 
+/** Text cut at any length, without the half of a character (an emoji) left at
+ * the cut: Postgres can't store one. */
+export const wholeCharacters = (text: string): string =>
+  text.replace(/\p{Surrogate}/gu, '');
+
 /** The words at a position and the text beside them, as a check keeps them. */
 export function quoteAt(
   inline: Inline,
@@ -122,7 +127,7 @@ export function quoteAt(
   const { text } = inline;
   return {
     quote: text.slice(start, end),
-    before: text.slice(Math.max(0, start - BESIDE), start),
-    after: text.slice(end, end + BESIDE),
+    before: wholeCharacters(text.slice(Math.max(0, start - BESIDE), start)),
+    after: wholeCharacters(text.slice(end, end + BESIDE)),
   };
 }

@@ -233,9 +233,12 @@ export class InMemoryPaperStore implements PaperStore {
     return Promise.resolve(null);
   }
 
-  heartbeat(workerId: string, at: Date): Promise<string[]> {
+  heartbeat(workerId: string, pageIds: string[], at: Date): Promise<string[]> {
     const held = this.stored.filter(
-      (p) => p.workerId === workerId && p.state === 'reading',
+      (p) =>
+        pageIds.includes(p.id) &&
+        p.workerId === workerId &&
+        p.state === 'reading',
     );
     held.forEach((p) => (p.heartbeatAt = at));
     return Promise.resolve(held.map((p) => p.id));

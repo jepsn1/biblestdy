@@ -156,6 +156,16 @@ describe('PaperController', () => {
     expect((await t.call('GET', `photos/${page}`)).status).toBe(404);
   });
 
+  it('needs to know which wording was agreed to', async () => {
+    const t = await make();
+    expect((await t.call('PUT', 'consent', {})).status).toBe(400);
+    const old = await t.call('PUT', 'consent', { version: 0 });
+    expect(old.status).toBe(403);
+    expect(await t.json<PaperStatus>(t.call('GET', 'status'))).toMatchObject({
+      consented: false,
+    });
+  });
+
   it('refuses a photo without consent', async () => {
     const t = await make();
     const res = await t.call(
@@ -169,7 +179,7 @@ describe('PaperController', () => {
 
   it('says what is wrong with an upload', async () => {
     const t = await make();
-    await t.call('PUT', 'consent', {});
+    await t.call('PUT', 'consent', { version: 1 });
     const { id } = await t.open();
     const path = `readings/${id}/pages/${randomUUID()}`;
     const answer = async (body: FormData) => {
@@ -195,7 +205,7 @@ describe('PaperController', () => {
 
   it('says when a limit ends', async () => {
     const t = await make({ pagesPerDay: 0 });
-    await t.call('PUT', 'consent', {});
+    await t.call('PUT', 'consent', { version: 1 });
     const { id } = await t.open();
     await t.call('PUT', `readings/${id}/pages/${randomUUID()}`, form());
     const res = await t.call('POST', `readings/${id}/start`);
@@ -210,7 +220,7 @@ describe('PaperController', () => {
 
   it('checks what a reading is opened with', async () => {
     const t = await make();
-    await t.call('PUT', 'consent', {});
+    await t.call('PUT', 'consent', { version: 1 });
     const good = {
       id: randomUUID(),
       target: 'new',

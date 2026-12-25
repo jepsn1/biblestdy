@@ -4,6 +4,7 @@ import type { PaperRefusal, PaperRefusalReason } from '@biblestdy/shared';
 const STATUS: Record<PaperRefusalReason, number> = {
   consent_required: 403,
   busy: 409,
+  photos_full: 409,
   too_big: 413,
   not_jpeg: 415,
   user: 429,

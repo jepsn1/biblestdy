@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { errorCode } from '../http/describe-error';
+import { wholeCharacters } from './clean';
 import { RESERVE_MICROS } from './limits';
 import { PAPER_PROMPT, pageResultSchema } from './prompt';
 import {
@@ -133,7 +135,8 @@ export class ClaudeReader implements PaperReader {
       return this.refusedByApi(err as Anthropic.APIError<number, Headers>);
     }
     // An error event inside the stream names its kind; anything else is a
-    // connection that failed or dropped. What it used is unknown.
+    // connection that failed or dropped. What it used is unknown, unless
+    // there never was one.
     const kind = err instanceof Anthropic.APIError ? err.type : null;
     this.log.warn(`stream failed: ${kind ?? 'connection'}`);
     return {
@@ -144,6 +147,7 @@ export class ClaudeReader implements PaperReader {
         kind === 'overloaded_error' ||
         kind === 'rate_limit_error' ||
         kind === 'api_error',
+      ...(neverSent(err) && { usage: UNBILLED }),
     };
   }
 
@@ -173,10 +177,26 @@ export class ClaudeReader implements PaperReader {
   }
 }
 
+const NO_CONNECTION: ReadonlySet<string> = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+/** Whether no connection was ever made, so nothing can have been billed. */
+function neverSent(err: unknown): boolean {
+  return NO_CONNECTION.has(errorCode(err) ?? '');
+}
+
 function parseJson(text: string): unknown {
   try {
-    // Postgres can't store a null character
-    return JSON.parse(text.replaceAll('\\u0000', ''));
+    // Postgres can't store a null character, or half of one
+    return JSON.parse(text.replaceAll('\\u0000', ''), (_, value: unknown) =>
+      typeof value === 'string' ? wholeCharacters(value) : value,
+    );
   } catch {
     return undefined;
   }

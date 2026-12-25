@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { describeError } from '../http/describe-error';
 import type { PaperFinisher } from './finisher';
 import { costMicros, dayStart, monthStart, type PaperLimits } from './limits';
 import type { Budget, ClaimedPage, PaperStore } from './paper.store';
@@ -59,7 +60,7 @@ export class PaperWorker {
   start(): void {
     const every = (ms: number, job: () => Promise<void>) => {
       const run = () =>
-        void job().catch((err) => this.deps.log.error(describe(err)));
+        void job().catch((err) => this.deps.log.error(describeError(err)));
       this.timers.push(setInterval(run, ms).unref());
     };
     every(LOOK_MS, async () => {
@@ -82,7 +83,7 @@ export class PaperWorker {
     this.asked = true;
     while (this.deps.reader && !this.stopped && this.lanes.size < LANES) {
       const lane: Promise<void> = this.lane(this.deps.reader)
-        .catch((err) => this.deps.log.error(describe(err)))
+        .catch((err) => this.deps.log.error(describeError(err)))
         .finally(() => this.lanes.delete(lane));
       this.lanes.add(lane);
     }
@@ -103,7 +104,11 @@ export class PaperWorker {
   async beat(): Promise<void> {
     const held = [...this.running.keys()];
     if (held.length === 0) return;
-    const ours = await this.deps.store.heartbeat(this.id, new Date(this.now()));
+    const ours = await this.deps.store.heartbeat(
+      this.id,
+      held,
+      new Date(this.now()),
+    );
     this.abort(held.filter((id) => !ours.includes(id)));
   }
 
@@ -111,7 +116,10 @@ export class PaperWorker {
   async sweep(): Promise<void> {
     const left = await this.deps.store.sweep(new Date(this.now() - SILENT_MS));
     for (const { userId, readingId } of left) {
-      await this.deps.finisher.finish(userId, readingId);
+      // One that can't be finished doesn't hold up the rest
+      await this.deps.finisher
+        .finish(userId, readingId)
+        .catch((err) => this.deps.log.error(describeError(err)));
     }
   }
 
@@ -151,7 +159,7 @@ export class PaperWorker {
       if (settled) await finisher.finish(page.userId, page.readingId);
     } catch (err) {
       // Left as it is: without a heartbeat it is failed within a minute
-      log.error(describe(err));
+      log.error(describeError(err));
     } finally {
       this.running.delete(page.id);
     }
@@ -203,12 +211,15 @@ export class PaperWorker {
         signal,
       )
       .catch((err): ReadOutcome => {
-        log.error(describe(err));
+        log.error(describeError(err));
         return { ok: false, code: 'service', retryable: false };
       });
     const { usage } = outcome;
+    // Stopped by us (a deploy) isn't the user's page
     const result = signal.aborted
-      ? 'aborted'
+      ? this.stopped
+        ? 'interrupted'
+        : 'aborted'
       : outcome.ok
         ? 'read'
         : outcome.code;
@@ -234,14 +245,6 @@ export const budgetAt = (now: number, limits: PaperLimits): Budget => ({
   dayMicros: limits.dayMicros,
   monthMicros: limits.monthMicros,
 });
-
-/** An error's kind and code only: its message can quote what was written. */
-function describe(err: unknown): string {
-  if (!(err instanceof Error)) return 'unknown error';
-  const cause = err.cause as { code?: string } | undefined;
-  const code = (err as { code?: string }).code ?? cause?.code;
-  return code ? `${err.name} ${code}` : err.name;
-}
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {

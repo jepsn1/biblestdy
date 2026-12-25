@@ -164,8 +164,9 @@ export interface PaperStore {
     kind: ReaderKind,
     at: Date,
   ): Promise<ClaimedPage | null>;
-  /** Marks the worker alive; returns the pages it still holds. */
-  heartbeat(workerId: string, at: Date): Promise<string[]>;
+  /** Marks these pages as still being read; returns those that are the
+   * worker's. One it let go of by accident goes silent, and is failed. */
+  heartbeat(workerId: string, pageIds: string[], at: Date): Promise<string[]>;
   /** Stores a page's outcome. False when it is no longer the worker's. */
   settle(
     workerId: string,

@@ -66,7 +66,7 @@ export class PaperService {
   }
 
   /** `version` = the wording the person saw. An older one is no consent. */
-  async consent(userId: string, version = CONSENT_VERSION) {
+  async consent(userId: string, version: number) {
     if (version !== CONSENT_VERSION) throw new PaperRefused('consent_required');
     await this.store.forUser(userId, (paper) =>
       paper.setConsent(version, new Date(this.now())),
@@ -202,16 +202,13 @@ export class PaperService {
         throw new PaperRefused('busy');
       }
       const used = await paper.storage();
-      if (
-        (!old && used.photos >= limits.photosPerUser) ||
-        used.bytes + jpeg.data.length > limits.storageBytes
-      ) {
-        log.warn(
-          used.bytes + jpeg.data.length > limits.storageBytes
-            ? 'storage is full: a photo was refused'
-            : 'a user has the most photos allowed: a photo was refused',
-        );
+      if (used.bytes + jpeg.data.length > limits.storageBytes) {
+        log.warn('storage is full: a photo was refused');
         throw new PaperRefused('storage');
+      }
+      if (!old && used.photos >= limits.photosPerUser) {
+        log.warn('a user has the most photos allowed: a photo was refused');
+        throw new PaperRefused('photos_full');
       }
       const put = await paper.putPage(
         {

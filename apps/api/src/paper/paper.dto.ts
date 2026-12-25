@@ -15,10 +15,9 @@ import {
 import { IsNoteAbout } from '../notes/about';
 
 export class ConsentDto {
-  /** The wording the person saw. */
-  @IsOptional()
+  /** The wording the person saw, as the app that showed it knows it. */
   @IsInt()
-  version?: number;
+  version!: number;
 }
 
 export class NewReadingDto {

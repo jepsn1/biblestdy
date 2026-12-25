@@ -5,7 +5,7 @@ import type { NoteAbout, PaperReading } from '@biblestdy/shared';
 import { purgePaper } from '../trash/purge';
 import { PaperFinisher } from './finisher';
 import { RESERVE_MICROS, UNFINISHED_MS, type PaperLimits } from './limits';
-import { PaperService } from './paper.service';
+import { CONSENT_VERSION, PaperService } from './paper.service';
 import type { PaperStore } from './paper.store';
 import type { PageResult } from './prompt';
 import type { PageToRead, PaperReader, ReadOutcome } from './reader';
@@ -135,7 +135,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       return { worker, service };
     };
     const { worker, service } = process(o.off ? null : reader);
-    if (!o.off) await service.consent(user);
+    if (!o.off) await service.consent(user, CONSENT_VERSION);
 
     const open = (
       more: { target?: 'insert'; noteId?: string; place?: NoteAbout } = {},
@@ -513,7 +513,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       refused('consent_required'),
     );
 
-    await t.service.consent(t.user);
+    await t.service.consent(t.user, CONSENT_VERSION);
     await t.service.start(t.user, id);
     await t.worker.idle();
     expect((await t.service.get(t.user, id)).status).toBe('done');
@@ -580,6 +580,11 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       status: 'attention',
       pages: [{ state: 'failed', errorCode: 'interrupted' }],
     });
+    // A deploy isn't the user's page, though it may have cost something
+    expect((await t.service.status(t.user)).pagesLeft).toBe(30);
+    expect(await t.usage()).toEqual([
+      expect.objectContaining({ outcome: 'interrupted', costMicros: null }),
+    ]);
   });
 
   it('finishes a reading whose process died before it could', async () => {
@@ -596,6 +601,95 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       await t.store.settle('gone', page, { state: 'read', page: outcome.page });
     await t.worker.sweep();
     expect((await t.note(id))?.body).toBe('Et');
+  });
+
+  it('fails a page it lost while saving, though it still reads others', async () => {
+    const t = await make({ answers: [() => text('Et'), hang] });
+    const settle = vi
+      .spyOn(t.store, 'settle')
+      .mockRejectedValueOnce(new Error('gone'));
+    const { id } = await t.started(2);
+    await vi.waitFor(() => expect(settle).toHaveBeenCalled());
+    await vi.waitFor(() => expect(t.read).toHaveBeenCalledTimes(2));
+    for (let i = 0; i < 7; i++) {
+      t.clock.now += 10_000;
+      await t.worker.beat();
+    }
+    await t.worker.sweep();
+    expect(t.states(await t.service.get(t.user, id)).sort()).toEqual([
+      'failed',
+      'reading',
+    ]);
+    await t.worker.stop();
+  });
+
+  it('keeps half an emoji out of a check', async () => {
+    const t = await make({
+      answers: [
+        () => text(`🙂${'a'.repeat(23)}⟦en|et⟧${'b'.repeat(23)}🙂 slut`),
+      ],
+    });
+    const { id } = await t.started();
+    await t.worker.idle();
+    expect((await t.service.get(t.user, id)).status).toBe('done');
+    const { checks } = await t.service.details(t.user, id);
+    expect(checks[1]).toMatchObject({
+      before: 'a'.repeat(23),
+      after: 'b'.repeat(23),
+    });
+  });
+
+  it('gives a choice when the database takes no text, and finishes the others', async () => {
+    const t = await make();
+    await t.service.consent(t.other, CONSENT_VERSION);
+    const left = async (who: typeof t.user) => {
+      const { id } = await t.open({}, who);
+      const page = randomUUID();
+      await t.service.putPage(who, id, {
+        id: page,
+        position: 0,
+        bytes: jpegOf(),
+      });
+      await t.store.forUser(who, async (paper) => {
+        await paper.setPages([page], 'queued');
+        await paper.updateReading(id, { status: 'reading' });
+      });
+      await t.store.claim('gone', 'claude', new Date(t.clock.now));
+      const outcome = text('Et');
+      if (outcome.ok) {
+        const { page: result } = outcome;
+        await t.store.settle('gone', page, { state: 'read', page: result });
+      }
+      return id;
+    };
+    const bad = await left(t.user);
+    const good = await left(t.other);
+    const forUser = t.store.forUser.bind(t.store) as PaperStore['forUser'];
+    const refuse = (err: Error) => {
+      let refused = false;
+      vi.spyOn(t.store, 'forUser').mockImplementation((who, fn) => {
+        if (who !== t.user || refused) return forUser(who, fn);
+        refused = true;
+        return Promise.reject(err);
+      });
+    };
+
+    // Down for a moment: left for the next look
+    refuse(new Error('connection lost'));
+    await t.worker.sweep();
+    expect((await t.service.get(t.user, bad)).status).toBe('reading');
+    expect((await t.service.get(t.other, good)).status).toBe('done');
+
+    refuse(
+      new Error('Failed query', {
+        cause: Object.assign(new Error('json'), { code: '22P02' }),
+      }),
+    );
+    await t.worker.sweep();
+    expect(await t.service.get(t.user, bad)).toMatchObject({
+      status: 'attention',
+      pages: [{ state: 'failed', errorCode: 'service' }],
+    });
   });
 
   it('leaves pages to a process with the right reader', async () => {
@@ -626,7 +720,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
 
   it("does not find other people's readings, pages, photos or notes", async () => {
     const t = await make();
-    await t.service.consent(t.other);
+    await t.service.consent(t.other, CONSENT_VERSION);
     const { id, pages } = await t.started();
     await t.worker.idle();
     const open = await t.open();
@@ -787,7 +881,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
     const few = await make({ limits: { photosPerUser: 1 } });
     const r = await few.open();
     await few.add(r.id, 0);
-    await expect(few.add(r.id, 1)).rejects.toEqual(refused('storage'));
+    await expect(few.add(r.id, 1)).rejects.toEqual(refused('photos_full'));
   });
 
   it('is off without a reader, but gives back and deletes what is saved', async () => {
