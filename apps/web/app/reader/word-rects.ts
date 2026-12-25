@@ -29,3 +29,11 @@ export function wordEnds(el: Pick<Element, "getClientRects">): { first: Rect; la
   const rects = wordRects(el);
   return rects.length ? { first: rects[0], last: rects[rects.length - 1] } : null;
 }
+
+/** A word's own letters, without the space after it. */
+export function letterRects(el: HTMLElement): Rect[] {
+  const range = document.createRange();
+  range.selectNodeContents(el.firstChild ?? el);
+  const rects = wordRects(range);
+  return rects.length ? rects : wordRects(el);
+}

@@ -50,7 +50,7 @@ for (const ua of (process.env.UAS ?? "ios,android").split(",")) {
     await p.waitForTimeout(700);
   }
   const selected = () => p.evaluate(() => ({
-    handles: document.querySelectorAll("body > [data-selection-ui].fixed.-translate-x-1\\/2").length,
+    handles: document.querySelectorAll("[data-selection-handle]").length,
     pill: !!document.querySelector("[role=group][data-selection-ui]"),
   }));
   const letGo = async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); };

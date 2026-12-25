@@ -1,6 +1,6 @@
 import type { Anchor } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { EDGE_ZONE, edgeScroll, inAnchor, PILL_ABOVE, PILL_BELOW, PILL_EDGE, pillPlace } from "./held-selection";
+import { EDGE_ZONE, edgeScroll, inAnchor, PILL_CLEAR, PILL_EDGE, PILL_GAP, pillPlace } from "./held-selection";
 
 describe("held tap-selection (#206)", () => {
   const a = { startVerse: 3, startWord: 4, endVerse: 5, endWord: 1 } as Anchor;
@@ -22,10 +22,10 @@ describe("pill place (#206)", () => {
   const box = (left: number, top: number, w = 40, h = 24) => ({ left, right: left + w, top, bottom: top + h });
   const pill = { width: 260, height: 48 };
 
-  it("goes under the last line, clear of the end handle, centred on the end word", () => {
+  it("goes over the first line, clear of the start handle, centred on the selection", () => {
     const p = pillPlace(box(100, 300), box(170, 300), pill, 390, 844);
-    expect(p.top).toBe(324 + PILL_BELOW);
-    expect(p.left).toBe(190 - 130);
+    expect(p.top).toBe(300 - PILL_CLEAR - 48);
+    expect(p.left).toBe(155 - 130);
   });
 
   it("is kept 16px from the screen's sides", () => {
@@ -39,17 +39,17 @@ describe("pill place (#206)", () => {
     expect(pillPlace(box(800, 300), box(800, 300), pill, 852, 393, safe).left).toBe(852 - PILL_EDGE - 59 - 260);
     // No room below, and above would run under the status bar: the bottom edge instead
     const p = pillPlace(box(100, 90), box(170, 790), pill, 393, 800, safe);
-    expect(p.top).toBe(800 - 48 - PILL_ABOVE);
+    expect(p.top).toBe(800 - 48 - PILL_GAP);
   });
 
-  it("flips above the first line when there is no room below (screen or drawer)", () => {
-    const p = pillPlace(box(100, 300), box(170, 700), pill, 390, 760);
-    expect(p.top).toBe(300 - PILL_ABOVE - 48);
+  it("flips under the last line when there is no room above", () => {
+    const p = pillPlace(box(100, 60), box(170, 90), pill, 390, 844);
+    expect(p.top).toBe(114 + PILL_CLEAR);
   });
 
   it("a selection taller than the screen: at the bottom edge", () => {
     const p = pillPlace(box(100, 20), box(170, 800), pill, 390, 844);
-    expect(p.top).toBe(844 - 48 - PILL_ABOVE);
+    expect(p.top).toBe(844 - 48 - PILL_GAP);
   });
 });
 

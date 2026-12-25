@@ -3,7 +3,7 @@ import { useState, type RefObject } from "react";
 import { isShown, type HighlightFilter } from "~/lib/highlight-filter";
 import { HIGHLIGHT_BG } from "./highlight-colors";
 import { mergeRanges } from "./note-marks";
-import { wordRects } from "./word-rects";
+import { letterRects, wordRects } from "./word-rects";
 import { hoveredLinks, SPOT_FADE, touchesSpot, type SpotRange } from "./spotlight";
 import { clampToColumn, lineRuns, type ColumnFlow, type Rect } from "./ink-geometry";
 import { sameData, useMeasure } from "./use-measure";
@@ -113,7 +113,8 @@ export function HighlightMarks({
           dim = false,
           skip,
           link,
-        }: { faint?: boolean; dim?: boolean; skip?: (v: number, w: number) => boolean; link?: { start: number; end: number } } = {},
+          letters = false,
+        }: { letters?: boolean; faint?: boolean; dim?: boolean; skip?: (v: number, w: number) => boolean; link?: { start: number; end: number } } = {},
       ) => {
         // Measure straight from the word spans — overlapping highlights all
         // render, independent of any per-word ownership. A skipped word
@@ -130,7 +131,8 @@ export function HighlightMarks({
               if (runs.at(-1)!.length) runs.push([]);
               continue;
             }
-            const rects = wordRects(el);
+            // The selection ends at its last letter, where its handle stands
+            const rects = letters && v === a.endVerse && w === a.endWord ? letterRects(el) : wordRects(el);
             if (!rects.length) continue;
             lineH = parseFloat(getComputedStyle(el).lineHeight) || 36;
             for (const vr of rects)
@@ -147,7 +149,8 @@ export function HighlightMarks({
           // Expand the glyph box to the full line box, plus a little extra so
           // adjacent lines OVERLAP slightly — the faint darker band at the
           // join is how stacked marker passes look on paper
-          const pad = Math.max(0, (lineH - (run.bottom - run.top)) / 2) + 1.5;
+          // (the selection is one flat surface, as the system's own)
+          const pad = Math.max(0, (lineH - (run.bottom - run.top)) / 2) + (letters ? 0 : 1.5);
           out.push({
             key: `${key}:${i}`,
             x: run.left,
@@ -194,7 +197,7 @@ export function HighlightMarks({
           paint(verses(r.start, r.end), `link:${r.start}-${r.end}`, "var(--link-wash)", { skip: under, link: r });
       for (const hl of sorted)
         paint(hl, hl.id, HIGHLIGHT_BG[hl.color], { faint: faint(hl), dim: !!spot && !touchesSpot(spot, hl) });
-      if (selection) paint(selection, "selection", "var(--selection)");
+      if (selection) paint(selection, "selection", "var(--selection)", { letters: true });
       setRects((prev) => (sameData(prev, out) ? prev : out));
     },
     [highlights, selection, layoutKey, boxRef, flowRef, scopeRef, shown, spot?.start, spot?.end, JSON.stringify(open)],
@@ -216,7 +219,8 @@ export function HighlightMarks({
           y={r.y}
           width={r.w}
           height={r.h}
-          rx={RADIUS}
+          rx={r.key.startsWith("selection") ? 0 : RADIUS}
+          shapeRendering={r.key.startsWith("selection") ? "crispEdges" : undefined}
           fill={r.color}
           fillOpacity={(r.faint ? FAINT : 1) * (r.dim ? SPOT_FADE : 1)}
           data-spot-dim={r.dim || undefined}
