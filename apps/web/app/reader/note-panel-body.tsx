@@ -62,6 +62,8 @@ function VersePicker(props: VersePickerProps) {
   return value ? <value.VersePicker {...props} /> : null;
 }
 
+const MENU_KIT = { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger };
+
 /** The references overview (#161), a chunk of its own; until it arrives a
  * blank heading-high strip holds its place. */
 function ReferencesOverview(props: ReferencesOverviewProps) {
@@ -987,6 +989,7 @@ export function NotePanelBody({
         );
         const references = (
           <ReferencesOverview
+            menuKit={MENU_KIT}
             note={note}
             body={liveBody}
             onReadRef={onReadRef}

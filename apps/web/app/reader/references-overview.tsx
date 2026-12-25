@@ -5,7 +5,7 @@ import { Ellipsis, LocateFixed, Plus, TextQuote, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { Button } from "~/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
+import type { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { noteView } from "~/lib/fums";
@@ -77,6 +77,15 @@ const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
  * Beside the reader each row says where it is: "denne side", "s. 3",
  * "Rom 8" (ref-location.ts).
  */
+/** The app's menu, handed over by the note's panel: this lazy chunk importing
+ * it re-splits the reader's first paint (+2 KB gz measured). */
+export type MenuKit = {
+  DropdownMenu: typeof DropdownMenu;
+  DropdownMenuContent: typeof DropdownMenuContent;
+  DropdownMenuItem: typeof DropdownMenuItem;
+  DropdownMenuTrigger: typeof DropdownMenuTrigger;
+};
+
 export type ReferencesOverviewProps = Parameters<typeof ReferencesOverview>[0];
 
 export function ReferencesOverview({
@@ -96,6 +105,7 @@ export function ReferencesOverview({
   onNaturalHeight,
   mobile = false,
   page,
+  menuKit: { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger },
 }: {
   note: Note;
   /** The live body (ahead of the save). */
@@ -128,6 +138,7 @@ export function ReferencesOverview({
   mobile?: boolean;
   /** The chapter open beside it: a tagged ref's mark is looked up there (#216). */
   page?: PagePlace;
+  menuKit: MenuKit;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
