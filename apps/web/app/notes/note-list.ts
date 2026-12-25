@@ -186,15 +186,31 @@ export function noteRefLabels(
   return overviewRows(note.body, note.anchors).map((r) => referenceLabel(localPlace(r, localizer), bookName, locale));
 }
 
-/** The note's first lines under its title: its text, without the line that
- * stands in for a missing title. */
-export function notePreview(note: Pick<Note, "title" | "body">, max = 220): string {
-  let lines = note.body.split("\n");
-  if (!note.title.trim()) {
-    const at = lines.findIndex((l) => plainText(l) !== "");
-    lines = at < 0 ? [] : lines.slice(at + 1);
+const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** The lines after those that only say the title again, whole or part by
+ * part ("3 Mos 14" and "Rent og urent" under "3 Mos 14: Rent og urent"). */
+function afterTitle(title: string, lines: string[]): string[] {
+  let left = wordsOf(title);
+  let at = 0;
+  while (at < lines.length && left.length) {
+    const said = wordsOf(lines[at]!);
+    if (!said.length || said.some((w, i) => w !== left[i])) break;
+    left = left.slice(said.length);
+    at++;
   }
-  const text = plainText(lines.join("\n"));
+  return lines.slice(at);
+}
+
+/** The note's first lines under its title: its text, line by line, without
+ * what the title says already (or the line that stands in for a missing one). */
+export function notePreview(note: Pick<Note, "title" | "body">, max = 220): string {
+  const lines = note.body
+    .replace(/```[\s\S]*?```/g, "\n")
+    .split("\n")
+    .map(plainText)
+    .filter(Boolean);
+  const text = (note.title.trim() ? afterTitle(note.title, lines) : lines.slice(1)).join(" · ");
   return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
 }
 

@@ -137,7 +137,20 @@ describe("searchNotes", () => {
 
 describe("notePreview", () => {
   it("is the text, markdown stripped", () => {
-    expect(notePreview({ title: "Birds", body: "* one <u>dead</u>\n* one **alive**" })).toBe("one dead one alive");
+    expect(notePreview({ title: "Birds", body: "* one <u>dead</u>\n* one **alive**" })).toBe("one dead · one alive");
+  });
+  it("keeps lines apart, so a verse and a list number don't run together", () => {
+    expect(notePreview({ title: "x", body: "The vine, [v. 5](bible:JHN.15.5 \"written\")\n\n1. abide\n2. bear fruit" })).toBe("The vine, v. 5 · 1. abide · 2. bear fruit");
+    expect(notePreview({ title: "x", body: "before\n\n```\ncode\n\nmore\n```\n\nafter" })).toBe("before · after");
+  });
+  it("doesn't say the title again", () => {
+    expect(notePreview({ title: "John 15", body: "[John 15](bible:JHN.15)\n\nThe vine" })).toBe("The vine");
+    expect(notePreview({ title: "Lev 14: Clean and unclean", body: "# Lev 14\n\nClean and unclean\n\nTwo birds" })).toBe("Two birds");
+    expect(notePreview({ title: "Grace", body: "**Grace.**" })).toBe("");
+  });
+  it("keeps a line that only begins like the title", () => {
+    expect(notePreview({ title: "God", body: "God is love" })).toBe("God is love");
+    expect(notePreview({ title: "Grace and peace", body: "Gracious words" })).toBe("Gracious words");
   });
   it("leaves out the line that stands in for a title", () => {
     expect(notePreview({ title: " ", body: "\n# Two birds\nOne is set free" })).toBe("One is set free");
