@@ -2789,7 +2789,7 @@ main[data-kb] [data-notes-editor] > div {
   [data-kb] .note-docked:focus-within > .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
     padding-bottom: 20px;
     scroll-padding-bottom: 20px;
-    mask-image: linear-gradient(to top, transparent, #000 20px);
+    mask-image: linear-gradient(to top, transparent, #000 min(20px, 12%));
   }
   [data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
     margin-top: 0;

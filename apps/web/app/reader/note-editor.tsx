@@ -77,8 +77,11 @@ function revealCaret(box: HTMLElement | null) {
   const line = node instanceof Element ? node : node?.parentElement;
   const r = rects.length ? rects[rects.length - 1] : line && line !== box ? line.getBoundingClientRect() : null;
   if (!r) return;
-  // Clear of the fade over a phone's tools (app.css: the box's scroll padding)
-  const d = caretDelta(r, box.getBoundingClientRect(), parseFloat(getComputedStyle(box).scrollPaddingBottom) || undefined);
+  // Clear of the fade over a phone's tools (app.css: the box's scroll padding,
+  // less where large text leaves the box a line or two)
+  const area = box.getBoundingClientRect();
+  const fade = parseFloat(getComputedStyle(box).scrollPaddingBottom) || 0;
+  const d = caretDelta(r, area, Math.max(8, Math.min(fade, area.height * 0.12)));
   if (d) box.scrollTop += d;
 }
 
