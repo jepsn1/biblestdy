@@ -1,10 +1,10 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about a minute and reads about 13 pages of the user's 30 a day.
+// Takes about a minute and reads about 14 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
-// Env: ORIGIN (as for seed.sh), ONLY (comma list of flow names), CLIENT_IP (own rate-limit bucket),
+// Env: ORIGIN (as for seed.sh), ONLY (comma list of flow names), CLIENT_IP (rate-limit bucket; a random one),
 // SHOTS (directory: a screenshot of where a flow failed), CHROMIUM (path of a browser, when Playwright's own isn't installed).
 //
 // Cleans up what it made and nothing else: the notes and readings whose ids its own pages sent, and
@@ -21,7 +21,8 @@ const token = fs.readFileSync(cookies, "utf8").split("\n").find((l) => l.include
 if (!token) throw new Error(`no session in ${cookies}: run seed.sh first`);
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
-const headers = process.env.CLIENT_IP ? { "X-Forwarded-For": process.env.CLIENT_IP } : {};
+// A run checks the session about 50 times, and 100 a minute are answered: each run counts for itself
+const headers = { "X-Forwarded-For": process.env.CLIENT_IP ?? `203.0.113.${1 + Math.floor(Math.random() * 254)}` };
 if (process.env.SHOTS) fs.mkdirSync(process.env.SHOTS, { recursive: true });
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -238,6 +239,48 @@ const flows = {
     await ctx.close();
   },
 
+  /** A phone: each question's words stand in the text below it, and the note's top stays on screen. */
+  async checks() {
+    const ctx = await contextFor({ viewport: PHONE });
+    const p = await home(ctx);
+    await slab(p).tap();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read 1 page").tap();
+    await openId(p);
+    await editor(p).waitFor();
+    const strip = p.locator("[data-paper-checks]");
+    await strip.getByRole("button", { name: "Check", exact: true }).tap();
+    for (let n = 1; ; n++) {
+      await p.waitForTimeout(700); // the scroll there is smooth
+      const seen = await p.evaluate(() => {
+        const [words] = CSS.highlights.get("paper-check") ?? [];
+        const box = document.querySelector(".mdxeditor").getBoundingClientRect();
+        const at = words?.getBoundingClientRect();
+        return { words: !!at && at.top >= box.top && at.bottom <= box.bottom, moved: [...document.querySelectorAll("main, aside")].some((el) => el.scrollTop > 0) };
+      });
+      must(seen.words, `question ${n}: its words are out of sight`);
+      must(!seen.moved, `question ${n}: the note's top was scrolled away`);
+      const next = strip.getByRole("button", { name: "Next", exact: true });
+      if (!(await next.count())) break;
+      await next.tap();
+    }
+    await ctx.close();
+  },
+
+  /** A new device, no Bible chosen on it: a note's row and the open note count verses alike. */
+  async numbers() {
+    const { id } = await newNote("Paper flow: numbers", "[Ps 80:9](bible:PSA.80.8)");
+    const ctx = await contextFor();
+    await ctx.addInitScript(() => localStorage.setItem("uiLanguage", "da"));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/notes/${id}?book=all`); // rows, however many notes there are
+    const verses = (where) => until(async () => (await where.innerText().catch(() => "")).match(/80,\d+/)?.[0], "the verse is named");
+    const row = await verses(p.locator(`[data-note-row="${id}"]`));
+    const open = await verses(p.locator('[data-tour="note-refs"]'));
+    must(row === open, `the list says ${row}, the note ${open}`);
+    await ctx.close();
+  },
+
   /** The app dies after the page went in and before the note was saved: it is there once, saved, with its photo. */
   async killed() {
     const { id, body } = await newNote("Paper flow: killed", "The only line.");
@@ -398,7 +441,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 14, `${status.pagesLeft} pages left today, about 13 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 15, `${status.pagesLeft} pages left today, about 14 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen
