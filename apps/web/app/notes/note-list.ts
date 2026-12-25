@@ -186,7 +186,7 @@ export function noteRefLabels(
   return overviewRows(note.body, note.anchors).map((r) => referenceLabel(localPlace(r, localizer), bookName, locale));
 }
 
-const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** The lines after those that only say the title again, whole or part by
  * part ("3 Mos 14" and "Rent og urent" under "3 Mos 14: Rent og urent"). */

@@ -76,3 +76,13 @@ export function hardToRead(details: Pick<PaperDetails, "checks">, body: string):
   const words = body.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
   return doubts > 0 && doubts > words / 4;
 }
+
+/**
+ * Where a page's remarks ("Printed Bible text was left out.") stand: in the
+ * photo's row the first time, until seen; later with the questions only, so
+ * a note at rest is its text. `first`: the page came in on this visit.
+ */
+export function remarksPlace({ asking, first, seen }: { asking: boolean; first: boolean; seen: boolean }): "row" | "question" | null {
+  if (asking) return "question";
+  return first && !seen ? "row" : null;
+}

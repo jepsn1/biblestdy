@@ -1,6 +1,6 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about a minute and reads about 14 pages of the user's 30 a day.
+// Takes about a minute and reads about 15 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
@@ -175,9 +175,7 @@ const flows = {
     // A question answered stays answered
     must(note.paper.openChecks > 0, "the sample has nothing to check");
     const strip = p.locator("[data-paper-checks]");
-    await strip.waitFor();
-    const start = strip.getByRole("button", { name: "Check", exact: true });
-    if (await start.count()) await start.click();
+    await button(p.locator("[data-note-paper]"), /^Check \d/).click();
     await strip.getByRole("button", { name: /^(No particular book|Yes|Leave it)/ }).first().click();
     await until(async () => (await noteOf(id)).paper.openChecks === note.paper.openChecks - 1, "one check fewer");
     await ctx.close();
@@ -249,7 +247,7 @@ const flows = {
     await openId(p);
     await editor(p).waitFor();
     const strip = p.locator("[data-paper-checks]");
-    await strip.getByRole("button", { name: "Check", exact: true }).tap();
+    await button(p.locator("[data-note-paper]"), /^Check \d/).tap();
     for (let n = 1; ; n++) {
       await p.waitForTimeout(700); // the scroll there is smooth
       const seen = await p.evaluate(() => {
@@ -264,6 +262,50 @@ const flows = {
       if (!(await next.count())) break;
       await next.tap();
     }
+    await ctx.close();
+  },
+
+  /** A phone: the text is the note. At rest it has 55% of the screen, with the photo open the two have 80%;
+   * the tools come with the caret and stay under the finger, and the verses open from their one row. */
+  async room() {
+    const ctx = await contextFor({ viewport: PHONE });
+    const p = await home(ctx);
+    await slab(p).tap();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read 1 page").tap();
+    await openId(p);
+    await button(p, "See the page").waitFor({ timeout: 10_000 });
+    /** Shares of the screen's height, in %. */
+    const shares = () =>
+      p.evaluate(() => {
+        const text = document.querySelector(".mdxeditor");
+        const bar = text.querySelector('[role="toolbar"]').getBoundingClientRect();
+        const photo = document.querySelector('[data-paper-compare] [data-slot="scroll-area"]');
+        const of = (px) => Math.round((px / innerHeight) * 100);
+        return { text: of(text.getBoundingClientRect().height - bar.height), photo: of(photo?.getBoundingClientRect().height ?? 0), tools: bar.height > 0 };
+      });
+    const rest = await shares();
+    must(rest.text >= 55 && !rest.tools, `at rest: ${JSON.stringify(rest)}`);
+    await button(p, "See the page").tap();
+    await p.locator("[data-paper-compare] img").waitFor();
+    const both = await shares();
+    must(both.text + both.photo >= 80 && both.photo >= 30, `with the photo: ${JSON.stringify(both)}`);
+    await button(p, "Hide the page").tap();
+    await button(p, "See the page").waitFor();
+    // The verses, from their row and back
+    const foot = p.locator("[data-note-foot] button[aria-expanded]");
+    const list = p.locator('[data-tour="note-refs"] [data-row]').first();
+    await foot.tap();
+    await list.waitFor();
+    await foot.tap();
+    await list.waitFor({ state: "hidden" });
+    // Writing: the tools are there, and a tap on one keeps the caret
+    await editor(p).locator("p, li").last().tap();
+    must((await shares()).tools, "no tools while writing");
+    await p.locator('.mdxeditor [role="toolbar"]').getByRole("radio", { name: /^Bold/ }).tap();
+    must(await editor(p).evaluate((el) => el === document.activeElement), "the tool took the caret");
+    must((await shares()).tools, "the tools went while in use");
+    console.log(`     text ${rest.text}% at rest; with the photo: text ${both.text}%, photo ${both.photo}%`);
     await ctx.close();
   },
 
@@ -441,7 +483,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 15, `${status.pagesLeft} pages left today, about 14 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 16, `${status.pagesLeft} pages left today, about 15 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen

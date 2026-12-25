@@ -45,6 +45,8 @@ export interface NotePaperProps {
    * changed yet. */
   bridge: PaperBridge | null;
   mobile: boolean;
+  /** A phone with large text: the photo's row stays one, sideways. */
+  tight?: boolean;
   compare: PaperCompare;
   /** A check's question is on screen: the text it asks about needs room. */
   onAsking(asking: boolean): void;
@@ -52,4 +54,4 @@ export interface NotePaperProps {
 
 /** `ComparePane` fills its parent, which the editor sizes: a pane beside the
  * text on desktop, about 45% of the height above it on a phone. */
-export type ComparePaneProps = Omit<NotePaperProps, "onAsking">;
+export type ComparePaneProps = Omit<NotePaperProps, "onAsking" | "tight">;

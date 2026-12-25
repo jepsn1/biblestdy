@@ -103,6 +103,9 @@ export function useZoom(photo: PaperPhoto, fit: "page" | "width") {
 }
 export type Zoom = ReturnType<typeof useZoom>;
 
+/** A button on that bar: 48px to a finger, lower for a mouse. */
+export const QUIET = "px-1.5 pointer-fine:min-h-[40px]";
+
 /** The photo at its zoom; larger than its box it scrolls. */
 export function PhotoView({ photo, zoom, alt, className }: { photo: PaperPhoto; zoom: Zoom; alt: string; className?: string }) {
   const { t } = useTranslation();
@@ -129,8 +132,20 @@ export function PhotoView({ photo, zoom, alt, className }: { photo: PaperPhoto; 
   );
 }
 
-export function ZoomButtons({ zoom }: { zoom: Zoom }) {
+/** `quiet`: words alone, for the bar under a photo that shares the screen. */
+export function ZoomButtons({ zoom, quiet = false }: { zoom: Zoom; quiet?: boolean }) {
   const { t } = useTranslation();
+  if (quiet)
+    return (
+      <>
+        <Button variant="ghost" size="touch" className={QUIET} aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
+          {t("paper.photo.smaller")}
+        </Button>
+        <Button variant="ghost" size="touch" className={QUIET} aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
+          {t("paper.photo.larger")}
+        </Button>
+      </>
+    );
   return (
     <>
       <Button variant="outline" size="touch" className="px-3" aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>

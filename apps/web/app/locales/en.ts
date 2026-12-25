@@ -205,7 +205,6 @@ export default {
     bodyPlaceholder: "Write your note…",
     close: "Close note",
     references: "Verses",
-    referencesCollapsed: "Verses ({{count}})",
     emptyBefore: "No verses yet. Use",
     emptyAfter: ", or select words in the Bible.",
     groupText: "In the text",

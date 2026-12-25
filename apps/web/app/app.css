@@ -466,6 +466,11 @@
     stroke-width: 1.5;
   }
 }
+/* A phone's note being read: its text has the room; the tools come with the
+   caret */
+[data-note-rest] .mdxeditor > .note-bar[role="toolbar"] {
+  display: none;
+}
 /* The format bar docked on the keyboard (#273: the app, on phones; laid out
    by the #277 panel). There only while writing; then a row on the
    keyboard's top edge, like Notes: Aa · Verse ··· ↶ ↷ · ⌄, each group one

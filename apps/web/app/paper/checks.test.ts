@@ -1,11 +1,23 @@
 import type { PaperCheck } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { answersOf, firstOpen, hardToRead, questionOf } from "./checks";
+import { answersOf, firstOpen, hardToRead, questionOf, remarksPlace } from "./checks";
 
 const check = (over: Partial<PaperCheck>): PaperCheck => ({
   id: "c", kind: "word", pageId: "p", quote: "fuglen", before: "", after: "", alternatives: [], done: false, ...over,
 });
 const kinds = (c: PaperCheck, found = true) => answersOf(c, found).map((a) => a.kind);
+
+describe("remarksPlace", () => {
+  it("says what was left out on the visit the page came in, until seen", () => {
+    expect(remarksPlace({ asking: false, first: true, seen: false })).toBe("row");
+    expect(remarksPlace({ asking: false, first: true, seen: true })).toBeNull();
+  });
+  it("later stands with the questions, never over a note at rest", () => {
+    expect(remarksPlace({ asking: false, first: false, seen: false })).toBeNull();
+    expect(remarksPlace({ asking: true, first: false, seen: false })).toBe("question");
+    expect(remarksPlace({ asking: true, first: true, seen: true })).toBe("question");
+  });
+});
 
 describe("a check's question and answers", () => {
   it("word: yes, the other readings, or type it", () => {

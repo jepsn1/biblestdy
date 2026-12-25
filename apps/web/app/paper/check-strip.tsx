@@ -50,8 +50,9 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
   };
   const last = at === total - 1;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <p role="status" className="text-reading text-pretty">
+        {total > 1 && <span className="mr-2 text-control text-muted-foreground tabular-nums">{t("paper.check.step", { n: at + 1, total })}</span>}
         {t(`paper.check.${q.key}`, { quote: q.quote, label: q.label })}
       </p>
       {done ? (
@@ -80,12 +81,9 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
       </p>
       <div className="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-1">
         {total > 1 && (
-          <>
-            <Button variant="ghost" size="touch" className="px-2" aria-disabled={at === 0} onClick={() => checks.go(at - 1)}>
-              {t("paper.check.previous")}
-            </Button>
-            <span className="text-control text-muted-foreground tabular-nums">{t("paper.check.step", { n: at + 1, total })}</span>
-          </>
+          <Button variant="ghost" size="touch" className="px-2" aria-disabled={at === 0} onClick={() => checks.go(at - 1)}>
+            {t("paper.check.previous")}
+          </Button>
         )}
         {!last && (
           <Button ref={next} variant="ghost" size="touch" className="px-2" onClick={() => checks.go(at + 1)}>

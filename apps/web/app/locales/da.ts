@@ -245,7 +245,6 @@ const da: typeof en = {
     bodyPlaceholder: "Skriv din note…",
     close: "Luk note",
     references: "Bibelvers",
-    referencesCollapsed: "Bibelvers ({{count}})",
     emptyBefore: "Ingen bibelvers endnu. Brug",
     emptyAfter: ", eller markér ord i Bibelen.",
     groupText: "I teksten",

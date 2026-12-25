@@ -52,10 +52,11 @@ function caretToEnd(e: React.PointerEvent) {
   sel?.addRange(range);
 }
 
-/** The format bar's buttons (#273): a tap keeps the keyboard up — no
+/** The format bar's buttons (#273; the phone web's bar too, which goes when
+ * the writing does): a tap keeps the keyboard up — no
  * focus move, so iOS doesn't drop it with the editor's focus — and, in the
  * app, ticks under the finger. */
-const DOCK_TAPS = ".note-dock button, [data-dock-panel] button, [data-verse-row] button, [data-verse-option]";
+const DOCK_TAPS = ".note-dock button, .note-bar button, [data-dock-panel] button, [data-verse-row] button, [data-verse-option]";
 function keepFocus(e: React.MouseEvent) {
   if ((e.target as Element).closest(DOCK_TAPS)) e.preventDefault();
 }
@@ -188,7 +189,7 @@ export function NoteEditor({
     <ScriptureRefContext value={refs}>
     {/* contents: no box of its own, the editor's layout is unchanged */}
     {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- listens only: the bar's buttons are the controls */}
-    <div ref={wrap} className="contents" onPointerUp={caretToEnd} onMouseDown={dock ? keepFocus : undefined} onClick={dock ? tick : undefined}>
+    <div ref={wrap} className="contents" onPointerUp={caretToEnd} onMouseDown={mobile ? keepFocus : undefined} onClick={dock ? tick : undefined}>
     <MDXEditor
       ref={editorRef}
       iconComponentFor={editorIcon}
@@ -208,7 +209,7 @@ export function NoteEditor({
         toolbarPlugin({
           toolbarPosition: dock ? "bottom" : "top",
           // Desktop: every tool in sight, on two rows where the panel is narrow
-          toolbarClassName: dock ? "note-dock" : mobile ? "" : "!flex-wrap !overflow-visible",
+          toolbarClassName: dock ? "note-dock" : mobile ? "note-bar" : "!flex-wrap !overflow-visible",
           toolbarContents: () =>
             dock ? (
               // On the keyboard (#277 panel): Aa · Verse ··· ↶ ↷ · ⌄

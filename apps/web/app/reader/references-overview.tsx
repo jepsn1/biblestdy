@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { formatScriptureHref, type Anchor, type Chapter, type Note, type NoteAnchor, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ChevronUp, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -85,8 +85,7 @@ export function ReferencesOverview({
   onInsertInText,
   onRemoveRef,
   locator,
-  collapsed = false,
-  onExpand,
+  bare = false,
   onNaturalHeight,
   mobile = false,
   page,
@@ -113,9 +112,9 @@ export function ReferencesOverview({
   onRemoveRef?: (ref: ScriptureRef) => void;
   /** The reader beside it: the rows' location tags. */
   locator?: RefLocator;
-  /** Phone, while writing: one line ("Verses (4)"), tap to open. */
-  collapsed?: boolean;
-  onExpand?: () => void;
+  /** Under the note's foot row, which counts them and has "+ Verse": no
+   * heading of its own. */
+  bare?: boolean;
   /** The content's natural height in px (heading + rows + credit, or the
    * empty line), for the pane to hug. */
   onNaturalHeight?: (px: number) => void;
@@ -245,7 +244,7 @@ export function ReferencesOverview({
   const empty = rows.length === 0 && gone.length === 0;
   useLayoutEffect(() => {
     const section = sectionRef.current;
-    if (!section || collapsed || !onHeight.current) return;
+    if (!section || !onHeight.current) return;
     const parts = () => [...section.querySelectorAll<HTMLElement>("[data-measure]")];
     const measure = () => {
       const style = getComputedStyle(section);
@@ -256,7 +255,7 @@ export function ReferencesOverview({
     for (const el of parts()) ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [collapsed, empty]);
+  }, [bare, empty]);
 
   // A pane too narrow for one line per row (large text, a slim panel):
   // the phone's two lines. Narrower still (150–200% text, #235): the
@@ -343,24 +342,6 @@ export function ReferencesOverview({
   const hovered = useRefHover();
   const pageHover = hovered?.from === "page" ? hovered.keys : null;
   useEffect(() => () => hoverRef(null), []);
-
-  if (collapsed)
-    return (
-      <button
-        type="button"
-        aria-expanded={false}
-        data-refs-collapsed=""
-        // Keeps the editor's focus (and the phone keyboard) while it opens
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onExpand}
-        className={cn("flex min-h-[48px] w-full items-center justify-between px-3 text-control font-semibold tracking-[0.08em] text-muted-foreground uppercase", focusRing)}
-      >
-        <span className="tabular-nums">
-          {rows.length ? t("note.referencesCollapsed", { count: rows.length }) : t("note.references")}
-        </span>
-        <ChevronUp className="size-4" aria-hidden />
-      </button>
-    );
 
   const renderRow = (row: OverviewRow): ReactNode => {
     const c = snippetChapterOf(row, readingId, localize);
@@ -691,10 +672,14 @@ export function ReferencesOverview({
   return (
     <section ref={sectionRef} className="flex h-full min-h-0 flex-col px-3 pt-1 pb-1.5">
       <div className="flex min-h-0 flex-1 flex-col">
-        <div data-measure="head" className="flex shrink-0 items-center justify-between gap-2 py-1">
-          {heading}
-          {rows.length > 0 && addVerse(false)}
-        </div>
+        {bare ? (
+          <h3 className="sr-only">{t("note.references")}</h3>
+        ) : (
+          <div data-measure="head" className="flex shrink-0 items-center justify-between gap-2 py-1">
+            {heading}
+            {rows.length > 0 && addVerse(false)}
+          </div>
+        )}
         {rows.length === 0 && gone.length === 0 ? (
           <p data-measure="body" className="px-0.5 pb-1 font-sans text-control text-muted-foreground">
             {t("note.emptyBefore")} {addVerse(true)}

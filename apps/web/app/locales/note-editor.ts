@@ -7,6 +7,13 @@ import i18n from "~/lib/i18n";
  */
 const en = {
   saved: "Saved",
+  savedLook: "Your note is saved. Look it over.",
+  verses: "Verses",
+  verses_one: "{{count}} verse",
+  verses_other: "{{count}} verses",
+  topics: "Topics",
+  topics_one: "{{count}} topic",
+  topics_other: "{{count}} topics",
   photograph: "From paper: photograph a page",
   aboutTitle: "What is this note about?",
   aboutHelp: "The note then stands under that book.",
@@ -18,6 +25,13 @@ const en = {
 
 const da: typeof en = {
   saved: "Gemt",
+  savedLook: "Din note er gemt. Læs den igennem.",
+  verses: "Bibelvers",
+  verses_one: "{{count}} bibelvers",
+  verses_other: "{{count}} bibelvers",
+  topics: "Emner",
+  topics_one: "{{count}} emne",
+  topics_other: "{{count}} emner",
   photograph: "Fra papir: tag billede af en side",
   aboutTitle: "Hvad handler noten om?",
   aboutHelp: "Så står noten under den bog.",

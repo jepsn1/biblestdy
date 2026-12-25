@@ -11,7 +11,7 @@ import {
 import type { MDXEditorMethods } from "@mdxeditor/editor";
 import { Camera, Ellipsis, Maximize2, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { announce } from "~/lib/announce";
 import { Button } from "~/components/ui/button";
 import { Hint, modKey } from "~/components/hint";
@@ -36,6 +36,7 @@ import { PanelHeader } from "./panel-header";
 import { INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
+import { refsHeight } from "./refs-height";
 import { TagChips } from "./tag-chips";
 import { noteEditor, referencesOverview } from "./note-editor-loader";
 import { VERSE_FOCUS } from "./keyboard-selection";
@@ -170,11 +171,13 @@ function FallbackEditor({
   const { t } = useTranslation();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div aria-hidden className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2">
-        {Array.from({ length: mobile ? 3 : 6 }, (_, i) => (
-          <span key={i} className="h-5 w-12 rounded bg-muted" />
-        ))}
-      </div>
+      {!mobile && (
+        <div aria-hidden className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2">
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} className="h-5 w-12 rounded bg-muted" />
+          ))}
+        </div>
+      )}
       {failed ? (
         <p role="status" className="flex flex-wrap items-center gap-x-2 border-b border-border px-3 py-1.5 text-control text-muted-foreground">
           {t("note.editorFailed")}
@@ -231,7 +234,9 @@ function DeleteConfirm(props: DeleteConfirmProps) {
  *
  * The references overview at the bottom (#161, references-overview.tsx)
  * lists the references in the text, then the reader's selections; its pane
- * hugs its content (at most ~40%) until the reader drags the handle.
+ * hugs its content (at most ~40%) until the reader drags the handle. On a
+ * phone, and beside the note's photo, it and the topics are one row until
+ * opened: the text is the note.
  */
 export function NotePanelBody({
   note,
@@ -609,15 +614,20 @@ export function NotePanelBody({
     else setPicking(true);
   }
 
-  // Phone: while writing, the overview is one line; a tap opens it, typing
-  // folds it again (Freja, Kasper)
+  // Phone, or beside the photo: the verses and topics are one row; a tap
+  // opens them, going on with the text folds them again (Freja, Kasper)
   const [writing, setWriting] = useState(false);
   const [refsOpen, setRefsOpen] = useState(false);
-  // A short screen in rem (large text, #196): the overview is one line until
-  // tapped and "From paper" is in the menu only; writing, the tags row steps
-  // aside too, so the note and its `@` menu get the room
+  // Fetched (and counted as read) once opened, then kept: its Undo rows too
+  const [refsSeen, setRefsSeen] = useState(false);
+  if (refsOpen && !refsSeen) setRefsSeen(true);
+  const refsId = useId();
+  // A phone that is short in rem (large text, #196): "From paper" is in the
+  // menu only, About with the verses, the photo's row scrolls sideways, and
+  // writing, all above the text but the title steps aside
   const roomy = useViewportFits(roomyFits, true, "height");
-  const folded = mobile && writing && !roomy;
+  const tight = mobile && !roomy;
+  const folded = tight && writing;
 
   // What the note is about: shown as chosen at once, saved on its own
   const [aboutSaving, setAboutSaving] = useState<{ about: NoteAbout | null } | null>(null);
@@ -664,6 +674,26 @@ export function NotePanelBody({
   /** Phone: the photo, or a question about the text, is over it: the rest
    * steps aside. */
   const checkingText = mobile && (compare.open || asking);
+  const besidePhoto = !mobile && compare.open;
+  /** The verses and topics are behind the row under the text. */
+  const footed = (mobile || besidePhoto) && !peek;
+  // Straight from paper: the header asks to have it read, for a while
+  const { fresh } = compare;
+  const [look, setLook] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    // Once the paper sheet has let go of the focus, so it is read out
+    const on = window.setTimeout(() => {
+      setSaved(true);
+      setLook(true);
+    }, 150);
+    const off = window.setTimeout(() => setLook(false), 20_000);
+    return () => {
+      window.clearTimeout(on);
+      window.clearTimeout(off);
+      setLook(false);
+    };
+  }, [fresh, note.id]);
   const fromPaper = useCallback(() => openPaper({ target: "insert", noteId: note.id }), [note.id]);
   const [paperText, setPaperText] = useState<PaperTextHandle | null>(null);
   const bridge = usePaperBridge(paperText, !!editorError && !editorLive, {
@@ -695,9 +725,8 @@ export function NotePanelBody({
   const { value: extras } = useLazyModule(noteExtras);
 
   // Desktop: the overview's pane hugs its content, capped at 40% of the
-  // split (less beside a photo: the text is what is compared), until the
-  // reader drags the handle
-  const refsShare = compare.open ? 0.25 : 0.4;
+  // split, until the reader drags the handle; beside a photo it is its one
+  // row until opened
   const refsPanel = usePanelRef();
   const groupEl = useRef<HTMLDivElement | null>(null);
   const userSized = useRef(false);
@@ -705,10 +734,19 @@ export function NotePanelBody({
   const hug = useCallback(() => {
     const panel = refsPanel.current;
     const group = groupEl.current;
-    if (!panel || !group || userSized.current || !natural.current) return;
-    const px = Math.min(natural.current, group.clientHeight * refsShare);
-    if (Math.abs(panel.getSize().inPixels - px) > 0.5) panel.resize(`${px}px`);
-  }, [refsPanel, refsShare]);
+    if (!panel || !group || userSized.current) return;
+    const px = refsHeight({ natural: natural.current, room: group.clientHeight, besidePhoto, open: refsOpen });
+    if (px && Math.abs(panel.getSize().inPixels - px) > 0.5) panel.resize(`${px}px`);
+  }, [refsPanel, besidePhoto, refsOpen]);
+  useEffect(hug, [hug]);
+  // The photo comes or goes: a height dragged for the other view isn't kept
+  useEffect(() => {
+    userSized.current = false;
+  }, [besidePhoto]);
+  function toggleRefs() {
+    userSized.current = false;
+    setRefsOpen((o) => !o);
+  }
   const onNaturalHeight = useCallback(
     (px: number) => {
       natural.current = px;
@@ -723,6 +761,15 @@ export function NotePanelBody({
     ro.observe(group);
     return () => ro.disconnect();
   }, [mobile, hug]);
+
+  const aboutRow = extras && (
+    <extras.AboutRow
+      about={about}
+      offer={hasPhotos ? linkedBook : null}
+      onOpen={() => setPickingAbout(true)}
+      onAccept={(next) => void chooseAbout(next)}
+    />
+  );
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
@@ -754,7 +801,7 @@ export function NotePanelBody({
               <span>{t("note.more")}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-48">
-              {mobile && paperOffered && extras && (
+              {(mobile || besidePhoto) && paperOffered && extras && (
                 <DropdownMenuItem onClick={fromPaper} className="min-h-10 text-control pointer-coarse:min-h-[48px]">
                   <Camera aria-hidden />
                   {t("notesHome.fromPaper")}
@@ -777,8 +824,14 @@ export function NotePanelBody({
           </DropdownMenu>
         }
       >
-        <span className="flex flex-1 justify-end" role="status">
-          {saved && extras && <extras.SavedMark />}
+        {/* The title's own row is away: which note this is */}
+        {checkingText && (
+          <span aria-hidden className="min-w-0 flex-1 truncate text-center font-serif text-phone font-medium">
+            {title}
+          </span>
+        )}
+        <span className={cn("flex min-w-0 flex-1 justify-end", checkingText && "sr-only")} role="status">
+          {saved && extras && <extras.SavedMark look={look} brief={tight} />}
         </span>
       </PanelHeader>
       {confirming && (
@@ -794,31 +847,28 @@ export function NotePanelBody({
 
       {/* The peek is the text above it and the references; the rest waits.
           Written in, a phone keeps the title's first line only */}
-      <div className={cn("shrink-0 border-b border-border px-3 pb-1", peek && "hidden")}>
+      <div className={cn("shrink-0 border-b border-border px-3 pb-1", (peek || (mobile && compare.open) || (tight && refsOpen)) && "hidden")}>
         <TitleField
           ref={titleRef}
           value={title}
           onChange={setTitle}
           onEnter={() => (editorRef.current ? focusBody() : focusFallback())}
-          oneLine={(mobile && writing) || checkingText}
-          className={page ? "text-display" : "text-title"}
+          oneLine={mobile && writing}
+          className={cn(page && !tight ? "text-display" : "text-title", tight && !writing && "max-h-[2lh]", checkingText && "hidden")}
         />
-        <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (folded || checkingText) && "hidden")}>
-          {extras && (
-            <extras.AboutRow
-              about={about}
-              offer={hasPhotos ? linkedBook : null}
-              onOpen={() => setPickingAbout(true)}
-              onAccept={(next) => void chooseAbout(next)}
-            />
-          )}
-        </div>
-        {paperHere && (
-          // Its own margins, the row's; clear of the title when About is away
-          <div data-kb-hide="" className={cn("-mx-3", checkingText && "pt-2", folded && "hidden")}>
-            <NotePaper note={note} bridge={bridge} mobile={mobile} compare={compare} onAsking={setAsking} />
+        {/* What it is about and its photo: one row where there is room */}
+        <div className="flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4">
+        {!tight && (
+          <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
+            {aboutRow}
           </div>
         )}
+        {paperHere && (
+          <div data-kb-hide="" className={cn("min-w-0 @min-[42rem]:flex-auto", folded && "hidden")}>
+            <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} onAsking={setAsking} />
+          </div>
+        )}
+        </div>
       </div>
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
@@ -854,7 +904,8 @@ export function NotePanelBody({
             page={place}
             noteRefs={note.refs}
             onPaperText={setPaperText}
-            onFromPaper={paperOffered ? fromPaper : undefined}
+            // Beside the photo the bar has room for one row: in the menu there
+            onFromPaper={paperOffered && !besidePhoto ? fromPaper : undefined}
             placeholder={t("note.bodyPlaceholder")}
             dark={dark}
             mobile={mobile}
@@ -891,11 +942,60 @@ export function NotePanelBody({
             onRemoveRef={removeRef}
             locator={locator}
             page={place}
-            collapsed={mobile && (writing || !roomy) && !refsOpen && !peek}
-            onExpand={() => setRefsOpen(true)}
+            bare={footed}
             onNaturalHeight={mobile ? undefined : onNaturalHeight}
             mobile={mobile}
           />
+        );
+        // One shape whatever is shown: the list keeps its state
+        const below = (
+          <>
+            {footed && (
+              <div data-kb-hide="" className="min-h-[48px] shrink-0">
+                {extras && (
+                  <extras.NoteFoot
+                    note={note}
+                    body={liveBody}
+                    open={refsOpen}
+                    controls={refsId}
+                    onToggle={toggleRefs}
+                    onAddVerse={addVerse}
+                    onFromPaper={mobile && !tight && paperOffered ? fromPaper : undefined}
+                  />
+                )}
+              </div>
+            )}
+            {tight && footed ? (
+              // Large text: the verses, About and the topics scroll as one
+              refsOpen && (
+                <ScrollArea id={refsId} data-kb-hide="" className="min-h-0 flex-1">
+                  <div>{references}</div>
+                  <div className="px-3 py-2">
+                    {aboutRow}
+                    <NoteTagsRow noteId={note.id} />
+                  </div>
+                </ScrollArea>
+              )
+            ) : (
+              <>
+                {(!footed || refsSeen) && (
+                  <div
+                    id={refsId}
+                    // Keyboard up (#261): the writing gets the room
+                    data-kb-hide=""
+                    className={cn("flex min-h-0 flex-1 flex-col", footed && !refsOpen && "hidden")}
+                  >
+                    {references}
+                  </div>
+                )}
+                {footed && refsOpen && (
+                  <div data-kb-hide="" className="shrink-0 px-3 py-2">
+                    <NoteTagsRow noteId={note.id} />
+                  </div>
+                )}
+              </>
+            )}
+          </>
         );
         const parts = mobile ? (
           // Stacked: editor breathes, references capped below it
@@ -904,34 +1004,31 @@ export function NotePanelBody({
             {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
             <div
               data-tour="note-editor"
+              data-note-rest={writing ? undefined : ""}
               className={cn("flex min-h-0 flex-1 flex-col", peek && "hidden")}
-              onFocus={() => setWriting(true)}
+              onFocus={(e) => {
+                // A verse opened from its chip is still reading
+                if (!e.target.closest("[data-scripture-ref]")) setWriting(true);
+              }}
               onBlur={(e) => {
                 if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
                 setWriting(false);
-                setRefsOpen(false);
               }}
+              onPointerDown={() => setRefsOpen(false)}
               onKeyDown={() => setRefsOpen(false)}
             >
               {editor}
             </div>
-            {paperOffered && extras && roomy && !writing && !peek && !checkingText && (
-              <div data-kb-hide="" className="shrink-0 px-3 py-2">
-                <extras.FromPaperButton onClick={fromPaper} />
-              </div>
-            )}
             <div
               data-tour="note-refs"
-              // Keyboard up (#261): the writing gets the room; so does the
-              // text beside its photo
-              data-kb-hide=""
               className={cn(
                 "flex shrink-0 flex-col border-t border-border",
-                peek ? "min-h-0 flex-1" : "max-h-[34%]",
+                peek ? "min-h-0 flex-1" : tight && refsOpen ? "h-[70%]" : "max-h-[60%]",
+                // So does the text beside its photo
                 checkingText && !peek && "hidden",
               )}
             >
-              {references}
+              {below}
             </div>
           </div>
         ) : (
@@ -940,7 +1037,9 @@ export function NotePanelBody({
             className="min-h-0 min-w-0 flex-1"
             elementRef={groupEl}
             onLayoutChanged={(_, meta) => {
-              if (meta.isUserInteraction) userSized.current = true;
+              if (!meta.isUserInteraction) return;
+              userSized.current = true;
+              if (besidePhoto) setRefsOpen((refsPanel.current?.getSize().inPixels ?? 0) > 60);
             }}
           >
             <ResizablePanel
@@ -953,8 +1052,8 @@ export function NotePanelBody({
               {editor}
             </ResizablePanel>
             <ResizableHandle withHandle />
-            <ResizablePanel id="references" data-tour="note-refs" panelRef={refsPanel} defaultSize="28%" minSize="44px" maxSize="60%">
-              {references}
+            <ResizablePanel id="references" data-tour="note-refs" panelRef={refsPanel} defaultSize="28%" minSize="44px" maxSize="60%" className="flex flex-col">
+              {below}
             </ResizablePanel>
           </ResizablePanelGroup>
         );
@@ -978,12 +1077,14 @@ export function NotePanelBody({
       })()}
 
       {/* Tags group study across the graph (issue #10) — chips open topic pages */}
+      {!mobile && !besidePhoto && (
       <div
         data-kb-hide=""
-        className={cn("shrink-0 border-t border-border px-3 py-2", (folded || peek || checkingText) && "hidden")}
+        className={cn("shrink-0 border-t border-border px-3 py-2", peek && "hidden")}
       >
         <NoteTagsRow noteId={note.id} />
       </div>
+      )}
 
       {extras && (
         <extras.AboutPicker open={pickingAbout} mobile={mobile} about={about} place={place ?? null} linked={linkedBook} onClose={closeAbout} />
