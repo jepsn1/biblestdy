@@ -11,8 +11,8 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 | 1 | Foundation: names, muted text, shared parts. **Done 2026-12-25** | M | – | almost nothing (that is the test) |
 | 2 | Everything that opens on top: the shells. **Done 2026-12-25** | M | 1 | menus and dialogs across the app stop being flat |
 | 3 | Base controls: field, switch, segments, small button. **Done 2026-12-25** | M | 1 | forms and settings look made on purpose |
-| 4 | Landing bugs | S | – | four visible faults gone |
-| 5 | Recently deleted | S | 1 | first whole page outside the reference |
+| 4 | Landing bugs. **Done 2026-12-25** | S | – | four visible faults gone |
+| 5 | Recently deleted. **Done 2026-12-25** | S | 1 | first whole page outside the reference |
 | 6 | Sign-in and error pages | S | 1, 3 | the front door |
 | 7 | Privacy and copyright | S | 1 | readable legal pages |
 | 8 | Settings, More, account dialogs | M | 2, 3 | grouped cards instead of one long list |
@@ -94,12 +94,15 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 - The glow behind the headline is cut off hard under the header.
 - At 200% text the phone page is 581 wide in 390.
 
+**Done besides.** The landing's columns are container queries (`@min-[40rem]:`, not `sm:`) and its side padding is in px: package 20 keeps both. The pen strokes are dashed only while they are drawn; at rest the dashes left gaps in them.
+
 ## 5. Recently deleted (S)
 
 **Files.** `notes/trash-view.tsx`.
 **What changes.** `BackLink`, `PageTitle`, the 72rem column, one card per kind under a label, details in 14 muted (references no longer gold), Restore as `soft touch`, one serif sentence when empty.
 **Must not change.** 30-day wording, restore and its notice, dropping a photo on the page.
 **Check.** Beside the Notes home the title stands in the same place.
+**Done besides.** The notice for a failed restore is the first one built by the rule in DESIGN.md section 11; the Notes pages still have theirs with a bottom border. Left: after a restore by keyboard, focus is lost with the button (it was before too).
 
 ## 6. Sign-in and error pages (S)
 

@@ -160,7 +160,7 @@ Rank by size, *or* by weight plus colour. Never by a rule, capitals or the accen
 
 - Previews `line-clamp-2`, at most `max-w-[40rem]`. (Not `ch`: 68 of them is about 100 characters on Clean.)
 - Text to be read: `max-w-[36rem] text-pretty`; long documents `max-w-[40rem]`. Short headings `text-balance`.
-- Row titles `line-clamp-2 break-words hyphens-auto`. Page titles, buttons and chips wrap and are never cut. `truncate` only on back links.
+- Row titles `line-clamp-2 break-words hyphens-auto`; Bible words standing as a title: weight 400, no hyphens (they may be in another language than the page). Page titles, buttons and chips wrap and are never cut. `truncate` only on back links.
 - Details are joined with " · ". Dates and counts never break.
 - At most three chips in a row, then "+2".
 
@@ -350,7 +350,7 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 
 ## 11. Rules for what the Notes pages don't have
 
-Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2), segmented control, switch, checkbox (package 3). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
+Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2), segmented control, switch, checkbox (package 3). Notice line (package 5). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
 
 ![Mock-ups: settings, sign-in, a menu, a dialog](design/mock-floats.jpg)
 
@@ -394,7 +394,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Row actions.** With a mouse they appear on hover *and* on keyboard focus, muted. On touch one 48 "…" per row. Never in the accent colour.
 
-**Notice line, "delete this?" strip.** (`InlineNotice`; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action.
+**Notice line, "delete this?" strip.** (`InlineNotice`; built so on Recently deleted, on the page's column, 48 high; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action.
 
 **Tooltip.** Stays dark (`bg-foreground`), `rounded-chip`, 12px, keys as plain text.
 

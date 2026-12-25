@@ -1,13 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { daysLeft, type Annotation, type Deleted, type Highlight, type Note } from "@biblestdy/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { Card } from "~/components/card";
 import { InlineNotice } from "~/components/inline-notice";
-import { ListSkeleton } from "~/components/list-skeleton";
-import { Button, buttonVariants } from "~/components/ui/button";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { CardSkeleton } from "~/components/list-skeleton";
+import { BackLink, PageTitle } from "~/components/page-header";
+import { Button } from "~/components/ui/button";
+import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { announce } from "~/lib/announce";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { notifyError } from "~/lib/notify";
@@ -85,7 +86,7 @@ export function TrashView() {
     let href: string;
     if (kind === "notes") {
       name = noteTitle(item, t("note.untitled"));
-      detail = noteRefLabels(item, nameOf, locale, shelves?.localizer).join(" · ");
+      detail = noteRefLabels(item, nameOf, locale, shelves?.localizer).join("\u00a0· "); // a line never starts with the dot
       href = `/notes/${item.id}`;
     } else {
       const ref = anchorReferenceLabel(item, locale);
@@ -96,28 +97,37 @@ export function TrashView() {
     }
     const left = daysLeft(item.deletedAt);
     const done = restored[item.id];
+    const words = kind !== "notes" && !!item.quote && name.includes(item.quote);
     return (
-      <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-3 last:border-b-0">
-        <div className="min-w-0 flex-1 basis-56">
-          <p className={cn("truncate font-serif text-control font-medium", kind === "highlights" && "font-normal italic")}>{name}</p>
-          {detail && <p className="truncate text-meta text-primary tabular-nums">{detail}</p>}
-          <p className="text-meta text-muted-foreground tabular-nums">
-            {t(isToday(item.deletedAt) ? "notes.trashDeletedToday" : "notes.trashDeletedOn", { when: deletedWhen(item.deletedAt, i18n.language) })} · {t("notes.trashDaysLeft", { count: left })}
-          </p>
+      <li key={item.id} className="row-hairline flex min-h-[76px] flex-wrap items-center gap-x-[12px] gap-y-2 p-[12px]">
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+          {/* The Bible's words are read, not a name: plain weight, and
+              maybe in another language than the page (no hyphens) */}
+          <p className={cn("line-clamp-2 max-w-[40rem] font-serif text-reading break-words", words ? "font-normal" : "font-semibold hyphens-auto")}>{name}</p>
+          <div className="text-control text-muted-foreground tabular-nums">
+            {detail && detail !== name && <p className="line-clamp-2">{detail}</p>}
+            {/* Two lines where they don't fit on one, without the dot */}
+            <p className="flex flex-wrap gap-x-1 @max-[30rem]:flex-col">
+              <span className="whitespace-nowrap">
+                {t(isToday(item.deletedAt) ? "notes.trashDeletedToday" : "notes.trashDeletedOn", { when: deletedWhen(item.deletedAt, i18n.language) })}
+              </span>
+              <span className="@max-[30rem]:hidden">·</span>
+              <span className="whitespace-nowrap">{t("notes.trashDaysLeft", { count: left })}</span>
+            </p>
+          </div>
         </div>
         {done ? (
-          <p className="flex min-h-11 items-center gap-2 text-control text-muted-foreground md:min-h-9">
+          <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground">
             {t("notes.restored")}
             <span aria-hidden>·</span>
-            <Link to={href} className={cn("rounded-sm font-medium text-foreground underline underline-offset-4", focusRing)}>
+            <Link to={href} className={cn("inline-flex min-h-[48px] items-center rounded-sm font-medium text-foreground underline underline-offset-4", focusRing)}>
               {kind === "notes" ? t("notes.openRestored") : t("notes.showRestored")}
             </Link>
           </p>
         ) : (
           <Button
-            variant="outline"
-            size="sm"
-            className="max-md:h-11 max-md:px-4"
+            variant="soft"
+            size="touch"
             disabled={busy === item.id}
             aria-label={t("notes.restoreNamed", { what: name })}
             onClick={() => void restore(entry, name)}
@@ -130,42 +140,45 @@ export function TrashView() {
   }
 
   return (
-    // Safe areas (#251), as the Notes page
-    <main className="flex h-dvh flex-col overflow-hidden bg-background pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
-      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2 md:px-3">
-        <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground max-md:h-10")}>
-          <ArrowLeft aria-hidden />
-          {t("notes.backToNotes")}
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate font-serif text-title font-medium">{t("notes.trashTitle")}</h1>
-      </header>
-      {/* Errors (a failed restore) — one line under the header (#257) */}
-      <InlineNotice place="page" lineClassName="justify-start border-b border-border px-4 py-1.5 text-left" />
+    // Safe areas (#251), as the Notes page; its column and header too, so the
+    // title stands where a book's does
+    <main className="flex h-dvh flex-col overflow-hidden bg-page pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
+      {/* Errors (a failed restore) — one line over the page (#257) */}
+      <InlineNotice
+        place="page"
+        className="mx-auto w-full max-w-[72rem] px-[min(1.25rem,24px)] md:px-[40px]"
+        lineClassName="mt-2 min-h-[48px] justify-start surface-card rounded-field px-[12px] py-1 text-left"
+      />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto w-full max-w-[44rem] pb-(--corner-bottom)">
-          <p className="px-3 pt-4 pb-2 font-serif text-control text-pretty text-muted-foreground">{t("notes.trashIntro")}</p>
+        <ScrollContent className="@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+var(--corner-bottom))] md:px-[40px] md:pt-4 md:pb-16">
+          <div className="flex flex-col gap-1">
+            <BackLink to="/notes">{t("notes.backToNotes")}</BackLink>
+            <PageTitle count={<span className="block max-w-[36rem] text-pretty">{t("notes.trashIntro")}</span>}>{t("notes.trashTitle")}</PageTitle>
+          </div>
           {isPending ? (
-            <ListSkeleton sections={[3]} className="p-3" />
+            <CardSkeleton of="notes" />
           ) : isError ? (
-            <div role="alert" className="flex flex-col items-start gap-2 p-3">
-              <p className="font-serif text-control text-muted-foreground italic">{t("notes.trashLoadError")}</p>
-              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            <div role="alert" className="flex flex-col items-start gap-3">
+              <p className="font-serif text-reading text-muted-foreground">{t("notes.trashLoadError")}</p>
+              <Button variant="raised" size="touch" onClick={() => void refetch()}>
                 {t("note.retry")}
               </Button>
             </div>
           ) : sections.length === 0 ? (
-            <p className="p-3 font-serif text-control text-muted-foreground italic">{t("notes.trashEmpty")}</p>
+            <p className="font-serif text-reading text-muted-foreground">{t("notes.trashEmpty")}</p>
           ) : (
-            sections.map((s) => (
-              <section key={s.kind} aria-labelledby={`trash-${s.kind}`} className="pt-3">
-                <h2 id={`trash-${s.kind}`} className="px-3 pb-1 text-meta font-medium tracking-wide text-muted-foreground uppercase">
-                  {s.title} · {s.items.length}
-                </h2>
-                <ul>{s.items.map(row)}</ul>
-              </section>
-            ))
+            <div className="flex flex-col gap-8">
+              {sections.map((s) => (
+                <section key={s.kind} aria-labelledby={`trash-${s.kind}`}>
+                  <h2 id={`trash-${s.kind}`} className="label px-[20px] pb-2.5">
+                    {s.title} · {s.items.length}
+                  </h2>
+                  <Card as="ul">{s.items.map(row)}</Card>
+                </section>
+              ))}
+            </div>
           )}
-        </div>
+        </ScrollContent>
       </ScrollArea>
     </main>
   );
