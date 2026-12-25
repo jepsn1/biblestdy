@@ -281,7 +281,7 @@ export function ReferencesOverview({
   const [said, setSaid] = useState("");
 
   const heading = (
-    <h3 className="eyebrow min-w-0 text-control whitespace-nowrap">
+    <h3 className="min-w-0 font-sans text-control font-semibold whitespace-nowrap text-muted-foreground">
       {t("note.references")}
       {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
     </h3>

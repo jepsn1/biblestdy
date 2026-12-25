@@ -119,10 +119,13 @@
   --color-pane: var(--surface-pane);
   --color-raised: var(--surface-raised);
   --color-over: var(--surface-over);
+  --color-door: var(--surface-door);
+  --color-button: var(--surface-button);
   --color-wash: var(--wash);
   --color-wash-fill: var(--wash-fill);
   --color-wash-current: var(--wash-current);
   --color-wash-press: var(--wash-press);
+  --color-wash-down: var(--wash-down);
   --color-hair: var(--hair);
   --shadow-rest: var(--depth-rest);
   --shadow-control: var(--depth-control);
@@ -348,6 +351,8 @@
   --surface-page: var(--background);
   --surface-pane: var(--card);
   --surface-raised: oklch(0.988 0.007 90);
+  --surface-door: oklch(0.982 0.017 88); /* where a photo goes in: a breath of the accent */
+  --surface-button: var(--surface-raised);
   /* A grey wash looks like dirt on cream: Paper's is a warm brown */
   --surface-over: oklch(0.962 0.032 88); /* a file held over it */
   --wash-ink: oklch(0.42 0.075 78);
@@ -357,6 +362,7 @@
   --wash-fill: color-mix(in oklch, var(--wash-ink) 8%, transparent);
   --wash-current: color-mix(in oklch, var(--wash-ink) 9%, transparent);
   --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
+  --wash-down: color-mix(in oklch, var(--wash-ink) 18%, transparent);
   --depth-rest:
     inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 1px 2px oklch(var(--shade) / 5%), 0 4px 8px -2px oklch(var(--shade) / 4%),
     0 14px 28px -8px oklch(var(--shade) / 4%);
@@ -377,9 +383,10 @@
 }
 .style-clean {
   /* White cards need a page that isn't: a breath of grey under them */
-  --surface-page: oklch(0.984 0.001 286);
-  --surface-pane: oklch(0.979 0.001 286);
+  --surface-page: oklch(0.973 0.001 286);
+  --surface-pane: oklch(0.964 0.001 286);
   --surface-raised: oklch(1 0 0);
+  --surface-door: oklch(0.99 0.006 35);
   --surface-over: oklch(0.972 0.014 35);
   --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
   --wash-ink: var(--foreground);
@@ -390,6 +397,8 @@
   --surface-page: var(--background);
   --surface-pane: oklch(0.195 0.011 80);
   --surface-raised: oklch(0.225 0.012 78);
+  --surface-door: oklch(0.24 0.019 80);
+  --surface-button: oklch(0.285 0.014 78);
   --surface-over: oklch(0.285 0.032 80);
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
@@ -414,8 +423,24 @@
 .dark.style-clean {
   --surface-pane: oklch(0.175 0.005 286);
   --surface-raised: oklch(0.215 0.006 286);
+  --surface-door: oklch(0.228 0.01 32);
+  --surface-button: oklch(0.275 0.006 286);
   --surface-over: oklch(0.27 0.028 35);
   --wash-ink: var(--foreground);
+}
+
+/* Two lines of small grey serif on a dark card tire the eye at 4.5:1 */
+.dark:not(.style-clean) [data-notes-page] {
+  --muted-foreground: oklch(0.7 0.02 85);
+}
+
+/* Windows' high contrast drops shadows and fills: focus and edges need lines
+   (cards and buttons bring their own border there) */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid;
+    outline-offset: 2px;
+  }
 }
 
 /* A row or a chip answering the pointer: colour only, and quick */
@@ -919,12 +944,12 @@
 .mdxeditor [class*="_placeholder_"] {
   color: var(--muted-foreground);
 }
-/* The toolbar's block-type select: on the page, outlined (it was a white
-   box, even on Charcoal), its "Block type" placeholder in our muted ink —
+/* The toolbar's block-type select: a soft fill like the buttons (it was a
+   white box, even on Charcoal), its "Block type" placeholder in our muted ink —
    not a 1.9:1 grey of its own */
 .mdxeditor [class*="_selectTrigger_"] {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--border);
+  background-color: var(--wash-fill);
+  border-radius: var(--radius-chip);
 }
 .mdxeditor [class*="_selectTrigger_"][data-placeholder] > span:first-child {
   color: var(--muted-foreground);

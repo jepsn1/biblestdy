@@ -150,7 +150,7 @@ function Verse({ verse, onVerse, className }: { verse: RowVerse; onVerse?: (vers
       type="button"
       onClick={() => onVerse(verse.verse)}
       className={cn(
-        "relative z-10 inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip bg-wash-fill px-2.5 font-medium text-foreground tabular-nums outline-none answers after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] hover:bg-wash-press active:bg-[color-mix(in_oklch,var(--wash-ink)_18%,transparent)] focus-visible:ring-2 focus-visible:ring-ring",
+        "relative z-10 inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip bg-wash-fill px-2.5 font-medium text-foreground tabular-nums outline-none answers after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] hover:bg-wash-press active:bg-wash-down focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

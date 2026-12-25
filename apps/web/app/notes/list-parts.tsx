@@ -19,7 +19,7 @@ export function BackLink({ to, before, children }: { to: string; /** Read out be
     <Link
       to={to}
       className={cn(
-        "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-1 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press",
+        "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-0 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press",
         focusRing,
       )}
     >
@@ -52,11 +52,11 @@ export function SearchField({ value, onChange, className }: { value: string; onC
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div data-tour="notes-search" className={cn("relative", className)}>
+    <div data-tour="notes-search" className={cn("relative rounded-field", className)}>
       <label htmlFor={id} className="sr-only">
         {t("notesHome.search")}
       </label>
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-[14px] size-5 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={input}
         id={id}
@@ -68,7 +68,7 @@ export function SearchField({ value, onChange, className }: { value: string; onC
         }}
         placeholder={t("notesHome.search")}
         autoComplete="off"
-        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-4 pl-12 text-phone hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-12")}
+        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-[10px] pl-[calc(1.25rem+24px)] text-phone placeholder:text-ellipsis hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
       />
       {value && (
         <button
@@ -185,7 +185,7 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
       data-door-bar=""
       inert={!shown}
       className={cn(
-        "absolute inset-x-0 bottom-0 z-30 bg-page px-5 pt-1 pb-(--corner-bottom) shadow-dock transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
+        "absolute inset-x-0 bottom-0 z-30 bg-page px-[min(1.25rem,24px)] pt-1 pb-(--corner-bottom) shadow-dock transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
         !shown && "invisible translate-y-full",
       )}
     >

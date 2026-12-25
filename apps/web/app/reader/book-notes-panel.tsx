@@ -158,7 +158,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
                 <Link
                   to={`/notes?topic=${encodeURIComponent(topic.name)}`}
                   className={cn(
-                    "inline-flex items-center rounded-full bg-wash-fill px-4 text-phone font-medium answers hover:bg-wash-press",
+                    "inline-flex items-center rounded-full bg-wash-fill px-4 text-phone font-medium answers hover:bg-wash-press active:bg-wash-down",
                     target,
                     focusRing,
                   )}

@@ -7,10 +7,27 @@ import "./paper-drawing.css";
  * of. Its foot is cut off by what it stands in. `className` gives the width
  * as `[--w:…]`.
  */
-export function PaperDrawing({ onAccent = false, className }: { /** On the filled button. */ onAccent?: boolean; className?: string }) {
+export function PaperDrawing({
+  onAccent = false,
+  onPick,
+  className,
+}: {
+  /** On the filled button. */
+  onAccent?: boolean;
+  /** A click on it does what the button beside it does; that one is for
+   * keyboards and screen readers. */
+  onPick?: () => void;
+  className?: string;
+}) {
   const id = useId();
   return (
-    <span aria-hidden data-on-accent={onAccent || undefined} className={cn("paper-sheets pointer-events-none relative block", className)}>
+    <span
+      aria-hidden
+      data-on-accent={onAccent || undefined}
+      data-stir={onPick && ""}
+      onClick={onPick}
+      className={cn("paper-sheets relative block", onPick ? "pointer-events-auto cursor-pointer" : "pointer-events-none", className)}
+    >
       <span className="paper-under" />
       <svg viewBox="0 0 184 340" fill="none" className="paper-top">
         <defs>

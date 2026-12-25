@@ -24,12 +24,12 @@ const buttonVariants = cva(
           "bg-destructive text-destructive-foreground hover:bg-destructive/90 aria-disabled:hover:bg-destructive focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         // "Photograph a page" and the paper sheet's main action
         paper:
-          "answers-depth rounded-control border-0 bg-paper-accent text-paper-accent-foreground shadow-accent hover:bg-[color-mix(in_oklch,var(--paper-accent),black_9%)] active:bg-[color-mix(in_oklch,var(--paper-accent),black_16%)] active:shadow-press aria-disabled:bg-paper-accent aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "answers-depth rounded-control border-0 forced-colors:border bg-paper-accent text-paper-accent-foreground shadow-accent hover:bg-[color-mix(in_oklch,var(--paper-accent),black_9%)] active:bg-[color-mix(in_oklch,var(--paper-accent),black_16%)] active:shadow-press aria-disabled:bg-paper-accent aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         // Beside it, on the page: a small card (app.css "Depth")
         raised:
-          "answers-depth rounded-control border-0 bg-raised shadow-control hover:shadow-lift active:bg-[color-mix(in_oklch,var(--surface-raised),var(--wash-ink)_9%)] active:shadow-press aria-disabled:shadow-control focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:text-muted-foreground",
+          "answers-depth rounded-control border-0 forced-colors:border bg-button shadow-control hover:shadow-lift dark:hover:bg-[color-mix(in_oklch,var(--surface-button),white_4%)] active:bg-[color-mix(in_oklch,var(--surface-button),var(--wash-ink)_9%)] active:shadow-press aria-disabled:shadow-control focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:text-muted-foreground",
         // On something raised: a fill, no edge of its own
-        soft: "answers rounded-control border-0 bg-wash-fill hover:bg-wash-press active:bg-[color-mix(in_oklch,var(--wash-ink)_18%,transparent)] aria-disabled:bg-wash-fill",
+        soft: "answers rounded-control border-0 forced-colors:border bg-wash-fill hover:bg-wash-press active:bg-wash-down aria-disabled:bg-wash-fill",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

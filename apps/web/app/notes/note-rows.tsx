@@ -12,9 +12,9 @@ import { NoteRow } from "./note-row";
 /** The sheet a list lies on; `narrow` and `wide`: only below or above the
  * width where the index has two columns. */
 export const CARD = {
-  always: "rounded-card bg-raised shadow-rest",
-  narrow: "@max-[60rem]:rounded-card @max-[60rem]:bg-raised @max-[60rem]:shadow-rest",
-  wide: "@min-[60rem]:rounded-card @min-[60rem]:bg-raised @min-[60rem]:shadow-rest",
+  always: "rounded-card bg-raised shadow-rest forced-colors:border",
+  narrow: "@max-[60rem]:rounded-card @max-[60rem]:bg-raised @max-[60rem]:shadow-rest @max-[60rem]:forced-colors:border",
+  wide: "@min-[60rem]:rounded-card @min-[60rem]:bg-raised @min-[60rem]:shadow-rest @min-[60rem]:forced-colors:border",
 };
 
 /** Rows of notes on one sheet, a hairline between them; flat beside an open

@@ -18,7 +18,7 @@ export function FromPaperTool() {
       title={t("noteEditor.photograph")}
       onClick={onFromPaper}
       className={cn(
-        "ml-1 inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control bg-wash-fill px-2.5 text-control font-medium whitespace-nowrap text-foreground answers hover:bg-wash-press pointer-coarse:min-h-[48px]",
+        "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground answers hover:bg-wash active:bg-wash-press pointer-coarse:min-h-[48px]",
         focusRing,
       )}
     >

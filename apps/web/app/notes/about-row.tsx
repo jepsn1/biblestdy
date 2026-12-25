@@ -66,7 +66,7 @@ export function AboutRow({
           )}
         >
           {/* Lower than what a finger may hit: it stands clear of its neighbours */}
-          <span className="flex min-h-[36px] items-center rounded-full bg-wash-fill px-3.5 py-1 text-phone font-medium answers group-hover:bg-wash-press">
+          <span className="flex min-h-[36px] items-center rounded-full bg-wash-fill px-3.5 py-1 text-phone font-medium answers group-hover:bg-wash-press group-active:bg-wash-down">
             {t("notesHome.aboutGuess", { book: nameOf(offer) })}
           </span>
         </button>

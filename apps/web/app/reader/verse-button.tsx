@@ -179,7 +179,7 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
             if (keep) saved.current = keep;
           }}
           className={cn(
-            "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-control bg-wash-fill px-2.5 text-control font-medium whitespace-nowrap text-foreground answers hover:bg-wash-press pointer-coarse:h-11",
+            "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground answers hover:bg-wash active:bg-wash-press pointer-coarse:h-11",
             // Phones: unboxed and toolbar-high like the icons beside it; the
             // touch target stays 44px tall (an invisible hit area above and
             // below)

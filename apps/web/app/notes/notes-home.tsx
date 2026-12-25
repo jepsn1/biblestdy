@@ -9,7 +9,6 @@ import { usePaperOffered } from "../paper/open-paper";
 import "../locales/notes-home";
 import { bookShelves, type BookShelf } from "./book-shelves";
 import { useNoteList } from "./list-context";
-import { NotePile } from "./note-pile";
 import { CARD, GhostLine, NoteGroup, NoteRows, useShelfName } from "./note-rows";
 
 /** With fewer notes than this the notes themselves are shown, no index. */
@@ -18,26 +17,22 @@ export const FEW_NOTES = 6;
 /** Topics shown before "Show all". */
 const MOST_TOPICS = 12;
 
-/** One line of the index: a name, and how many notes. `hugs`: only as wide as
- * its words, the number beside the name (it stands on the page, not in a
- * card). */
-function IndexRow({ to, name, count, book, hugs = false }: { to: string; name: string; count: number; book?: string; hugs?: boolean }) {
+/** One line of the index: a name, and how many notes. */
+function IndexRow({ to, name, count, book }: { to: string; name: string; count: number; book?: string }) {
   const { t } = useTranslation();
   return (
     <Link
       to={to}
       data-shelf={book}
       className={cn(
-        "group/line answers flex min-h-14 items-center gap-x-3 rounded-control py-1.5 pr-3 pl-3 hover:bg-wash active:bg-wash-press",
-        hugs && "@min-[60rem]:w-fit @min-[60rem]:max-w-full",
+        "group/line answers flex min-h-14 items-center gap-x-[12px] rounded-control px-[12px] py-1.5 hover:bg-wash active:bg-wash-press",
         focusRing,
         "focus-visible:ring-inset",
       )}
     >
-      <NotePile count={count} />
       {/* The number goes under a name that needs the line (large text) */}
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-        <span className={cn("min-w-0 flex-1 font-serif text-lead font-medium break-words hyphens-auto", hugs ? "basis-32 @min-[60rem]:basis-auto" : "basis-32")}>{name}</span>
+        <span className="min-w-0 flex-1 basis-32 font-serif text-lead font-medium break-words hyphens-auto">{name}</span>
         <span className="shrink-0 text-control whitespace-nowrap text-muted-foreground tabular-nums group-active/line:text-foreground">
           {t("notesHome.count", { count })}
         </span>
@@ -61,12 +56,13 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
   // One card on a phone, a card per testament where they stand side by side;
   // beside an open note the list lies flat
   const flat = layout === "pane";
+  const alone = !flat && ["@min-[60rem]:p-2", CARD.wide];
 
   return (
-    <div data-tour="notes-books" className={cn("flex flex-col gap-0.5", flat ? "-mx-3" : ["@max-[60rem]:p-2", CARD.narrow])}>
+    <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-3" : ["@max-[60rem]:p-[8px]", CARD.narrow])}>
       {ghost && <GhostLine ghost={ghost} />}
-      <div className="@min-[60rem]:mb-4 @min-[60rem]:px-2">
-        <IndexRow hugs to={viewHref({ kind: "all" })} name={t("notesHome.all")} count={notes.length} book="all" />
+      <div className={cn("@min-[60rem]:mb-6", alone)}>
+        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} count={notes.length} book="all" />
       </div>
       <div className={cn("grid grid-cols-1 items-start gap-x-8 gap-y-0.5", testaments.length > 1 && "@min-[60rem]:grid-cols-2")}>
         {testaments.map(({ title, books }) => (
@@ -80,8 +76,8 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
         ))}
       </div>
       {index.none > 0 && (
-        <div className="@min-[60rem]:mt-6 @min-[60rem]:px-2">
-          <IndexRow hugs to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} count={index.none} book="none" />
+        <div className={cn("@min-[60rem]:mt-8", alone)}>
+          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} count={index.none} book="none" />
         </div>
       )}
     </div>
@@ -123,7 +119,7 @@ export function Topics({ tags }: { tags: readonly Tag[] }) {
   if (tags.length === 0) return null;
   const shown = all || tags.length <= MOST_TOPICS ? tags : tags.slice(0, MOST_TOPICS);
   const chip = cn(
-    "inline-flex min-h-12 min-w-12 max-w-full items-center justify-center rounded-full bg-wash-fill px-4.5 text-phone font-medium break-words answers hover:bg-wash-press active:bg-[color-mix(in_oklch,var(--wash-ink)_18%,transparent)]",
+    "inline-flex min-h-12 min-w-12 max-w-full items-center justify-center rounded-full bg-wash-fill px-4.5 text-phone font-medium break-words answers hover:bg-wash-press active:bg-wash-down",
     focusRing,
   );
   return (
@@ -156,7 +152,7 @@ export function EmptyWords({ grand }: { grand: boolean }) {
   const paper = usePaperOffered() !== false;
   return (
     <div className="flex flex-col gap-2">
-      <h2 className={cn("font-serif font-medium text-balance", grand ? "text-hero" : "text-display")}>
+      <h2 className={cn("font-serif font-medium text-balance", grand ? "text-display" : "text-title")}>
         {t(paper ? "notesHome.emptyTitle" : "notesHome.emptyWriteTitle")}
       </h2>
       <p className="max-w-[36rem] font-serif text-reading text-pretty text-muted-foreground">

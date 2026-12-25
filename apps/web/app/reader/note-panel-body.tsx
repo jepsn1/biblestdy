@@ -900,7 +900,7 @@ export function NotePanelBody({
           className={cn(page && !tight ? "text-display" : "text-title", checkingText && "hidden")}
         />
         {/* What it is about and its photo: one row where there is room */}
-        <div className={cn("flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5", !tight && "@min-[42rem]:pt-2")}>
+        <div className={cn("flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5", tight ? "pt-1.5" : "@min-[42rem]:pt-2")}>
           {!tight && (
             <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
               {aboutRow}
@@ -1142,7 +1142,7 @@ export function NotePanelBody({
       {!mobile && !footed && (
         <div
           data-kb-hide=""
-          className={cn("shrink-0 border-t border-hair px-3 py-2", peek && "hidden")}
+          className={cn("shrink-0 px-3 pt-1 pb-2.5", peek && "hidden")}
         >
           <NoteTagsRow noteId={note.id} />
         </div>

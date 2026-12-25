@@ -93,7 +93,7 @@
    still: the card's colour says it */
 @media (prefers-reduced-motion: no-preference) {
   @media (hover: hover) {
-    [data-tour="notes-paper"]:has([data-choose]:hover) .paper-pocket .paper-top,
+    [data-tour="notes-paper"]:has([data-stir]:hover) .paper-pocket .paper-top,
     button:hover > .paper-sheets .paper-top {
       translate: 0 -0.375rem;
     }

@@ -70,7 +70,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
         onAccent
         className={cn(
           "absolute",
-          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "right-0 bottom-[calc(var(--w)*-0.34)] [--w:min(7.125rem,calc(100cqw+20px-13.5rem))] @max-[17rem]:hidden @min-[30rem]:right-6 @min-[30rem]:[--w:10.5rem]",
+          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "right-[4px] bottom-[calc(var(--w)*-0.34)] [--w:min(6.25rem,calc(100cqw+20px-13.5rem))] @max-[17rem]:hidden @min-[30rem]:right-6 @min-[30rem]:[--w:8rem]",
         )}
       />
     </Button>
@@ -112,12 +112,13 @@ export function PaperBand({
         large ? "min-h-[clamp(300px,40dvh,380px)]" : "min-h-[216px]",
         over
           ? "bg-over shadow-lift ring-2 ring-paper-accent"
-          : "bg-raised shadow-rest",
+          : "bg-door shadow-rest",
+        "forced-colors:border",
       )}
     >
       {/* Its foot is behind the card's edge; its head may rise past the top */}
-      <span aria-hidden className="paper-pocket absolute inset-0 [clip-path:inset(-4rem_0_0_0_round_0_0_1rem_1rem)] @max-[36rem]:hidden">
-        <PaperDrawing className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
+      <span aria-hidden className="paper-pocket pointer-events-none absolute inset-0 [clip-path:inset(-4rem_0_0_0_round_0_0_1rem_1rem)] @max-[36rem]:hidden">
+        <PaperDrawing onPick={() => void choose()} className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
       </span>
       <div className="relative flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex flex-col gap-1">
@@ -125,7 +126,7 @@ export function PaperBand({
           <p className={cn("text-phone", over ? "text-foreground" : "text-muted-foreground")}>{t("notesHome.dropBody", { keys: `${modKey()}V` })}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="paper" size="xl" data-choose="" onClick={() => void choose()}>
+          <Button variant="paper" size="xl" data-stir="" data-choose="" onClick={() => void choose()}>
             <Camera aria-hidden />
             {t("notesHome.choosePhoto")}
           </Button>

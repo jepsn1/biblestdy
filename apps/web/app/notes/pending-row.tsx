@@ -187,7 +187,7 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
 
 function Row({ text, detail, working = false, children }: { text: string; detail?: string; working?: boolean; children: ReactNode }) {
   return (
-    <li className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2 pr-1 pl-3 not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']">
+    <li className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']">
       <FileText aria-hidden className={working ? "size-5 shrink-0 animate-pulse text-paper-accent motion-reduce:animate-none" : "size-5 shrink-0 text-paper-accent"} />
       <span className="flex min-w-0 flex-1 basis-40 flex-col">
         <span className="text-phone font-medium">{text}</span>

@@ -328,7 +328,7 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-chip bg-muted shadow-rest answers-depth hover:shadow-lift", settle && "paper-settle", focusRing)}
+      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-chip bg-muted shadow-rest answers-depth hover:shadow-lift active:shadow-press", settle && "paper-settle", focusRing)}
     >
       {url && <img src={url} alt="" draggable={false} className="size-full object-cover object-top" />}
       {count > 1 && (
