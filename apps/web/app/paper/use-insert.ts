@@ -2,7 +2,7 @@ import type { Note, PaperReading } from "@biblestdy/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lightTap } from "~/lib/native-touch";
-import { readDraft, writeDraft } from "~/lib/note-drafts";
+import { draftDecision, readDraft, writeDraft } from "~/lib/note-drafts";
 import { insertExpected } from "./arrivals";
 import type { PaperBridge } from "./contracts";
 import { holdsPage, insertion } from "./insert-text";
@@ -87,9 +87,10 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
   );
 
   // Unsaved words come first: whatever the reader decides about a draft may
-  // be the very text that already holds the page
+  // be the very text that already holds the page. (One that says what the
+  // note says was saved as the app closed.)
   const [settled, setSettled] = useState<string | null>(null);
-  const clear = ready && settled !== ready.id && !readDraft(noteId) ? ready.id : null;
+  const clear = ready && settled !== ready.id && draftDecision(note, readDraft(noteId)) === "none" ? ready.id : null;
   useEffect(() => {
     if (clear) setSettled(clear);
   }, [clear]);

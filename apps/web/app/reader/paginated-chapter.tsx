@@ -82,8 +82,8 @@ function pageReader(content: HTMLElement | null, pageStride: number): ((el: Elem
 export const CHAPTER_TEXT_ID = "chapter-text";
 
 /** Reader area (rem) below which side panels open as drawers: note panel
- * minimum (38rem) + a ~20rem reading column. ~930px at 100%. */
-const SIDE_BY_SIDE_MIN = 58;
+ * minimum (35rem) + a ~20rem reading column. ~880px at 100%. */
+const SIDE_BY_SIDE_MIN = 55;
 
 /** Longest a chapter crossing waits for the next chapter (fetch, layout)
  * before going ahead anyway. */
@@ -596,7 +596,7 @@ export function PaginatedChapter({
     return () => observer.disconnect();
   }, [scrollMode, textSize]);
   // Side panels (#61): beside the reader only when both fit — at a large text
-  // size the note's 38rem minimum would crush the reader, so they become the
+  // size the note's 35rem minimum would crush the reader, so they become the
   // phone's bottom drawers instead. Measured on the whole reader area (the
   // pane above shrinks when a panel opens).
   const areaRef = useRef<HTMLDivElement>(null);
@@ -1896,7 +1896,7 @@ export function PaginatedChapter({
         <>
           <ResizableHandle withHandle />
           {/* min = what the editor toolbar needs in one row */}
-          <ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="38rem" maxSize="65%">
+          <ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="35rem" maxSize="65%">
             <NotePanel
               // One panel per note: no text carries over to the next
               key={openNote.id}
