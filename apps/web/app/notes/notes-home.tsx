@@ -25,10 +25,13 @@ function IndexRow({ to, name, count, pile = true, book }: { to: string; name: st
   const { t } = useTranslation();
   return (
     <Link to={to} data-shelf={book} className={ROW}>
-      <span className="min-w-0 flex-1 font-serif text-lead font-medium break-words hyphens-auto">{name}</span>
-      <span className="shrink-0 text-control whitespace-nowrap text-muted-foreground tabular-nums">{t("notesHome.count", { count })}</span>
+      {/* The number goes under a name that needs the line (large text) */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+        <span className="min-w-0 flex-1 basis-40 font-serif text-lead font-medium break-words hyphens-auto">{name}</span>
+        <span className="shrink-0 text-control whitespace-nowrap text-muted-foreground tabular-nums">{t("notesHome.count", { count })}</span>
+      </span>
       {/* As wide as the largest pile: the numbers line up */}
-      <span className="flex w-[52px] shrink-0">{pile && <PageEdges count={count} />}</span>
+      <span className="flex w-[52px] shrink-0 @max-[20rem]:hidden">{pile && <PageEdges count={count} />}</span>
       <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
     </Link>
   );

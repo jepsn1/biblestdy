@@ -49,7 +49,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
     );
 
   const words = (
-    <span className="flex min-w-0 flex-col gap-0.5">
+    <span className="flex max-w-full min-w-0 flex-col gap-0.5 break-words hyphens-auto">
       <span className="text-lead font-bold">{t("notesHome.slab")}</span>
       <span className="text-phone font-normal">{t("notesHome.slabSub")}</span>
     </span>
@@ -60,7 +60,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       size="door"
       data-tour="notes-paper"
       className={cn(
-        "relative overflow-visible",
+        "@container relative overflow-visible",
         SIZE[variant],
         variant === "empty" && "flex-col items-stretch justify-between gap-6 p-6",
         className,
@@ -68,7 +68,8 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       onClick={() => start(place)}
     >
       {variant === "empty" && <PaperDrawing className="mx-auto size-auto h-[max(120px,22dvh)]" />}
-      <span className="flex items-center gap-4">
+      {/* Large text: the words need the whole width */}
+      <span className="flex w-full min-w-0 items-center gap-4 @max-[14rem]:flex-col @max-[14rem]:items-start @max-[14rem]:gap-2">
         <span className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-paper-accent-foreground/15">
           <Camera aria-hidden className="size-[28px]" />
         </span>

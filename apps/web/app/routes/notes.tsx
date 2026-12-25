@@ -1,6 +1,6 @@
 import { formatScriptureHref, type Note, type NoteAbout, type NoteAnchor, type Tag } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import { InlineNotice } from "~/components/inline-notice";
@@ -87,7 +87,9 @@ function NotesPage({ params }: Route.ComponentProps) {
   const viewKey = listQuery(view);
   const [typed, setTyped] = useState("");
   const searchable = view.kind === "home" || view.kind === "all";
-  const query = searchable ? typed.trim() : "";
+  // The field first, then the list: a letter never waits for the search
+  const deferred = useDeferredValue(typed.trim());
+  const query = searchable ? deferred : "";
 
   const { notes, loaded, fetching, failed: notesFailed, retry: retryNotes } = useAllNotesQuery(true);
   const { shelves, failed: shelvesFailed, retry: retryShelves } = useShelves();

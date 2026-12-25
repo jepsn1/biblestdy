@@ -61,11 +61,14 @@ export function AboutRow({
           type="button"
           onClick={() => onAccept({ book: offer })}
           className={cn(
-            "min-h-[48px] rounded-md border border-border px-3 text-phone font-medium hover:bg-accent pointer-fine:min-h-[40px]",
+            "group flex min-h-[48px] items-center rounded-full pointer-fine:min-h-[40px]",
             focusRing,
           )}
         >
-          {t("notesHome.aboutGuess", { book: nameOf(offer) })}
+          {/* Lower than what a finger may hit: it stands clear of its neighbours */}
+          <span className="flex min-h-[36px] items-center rounded-full border border-border px-3.5 py-1 text-phone font-medium group-hover:bg-accent">
+            {t("notesHome.aboutGuess", { book: nameOf(offer) })}
+          </span>
         </button>
       )}
     </div>

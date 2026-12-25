@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bookName, parseReference, type Chapter, type Note, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import * as vz from "@biblestdy/shared/versification";
 import { makeLocalizer } from "../reader/localizer";
@@ -11,6 +11,7 @@ import {
   notePreview,
   noteRefLabels,
   noteTitle,
+  headedBy,
   overviewRows,
   referenceLabel,
   refSnippet,
@@ -125,6 +126,17 @@ describe("searchNotes", () => {
     expect(find("romerbrevet 5")).toEqual(["a"]);
     expect(find("1 mosebog")).toEqual(["b"]);
   });
+  it("reads a note once for all the letters of a search, again when it or the numbering changes", () => {
+    const text = vi.fn(() => "See [Mal 4:5](bible:MAL.4.5)");
+    const read = Object.defineProperty(note("e", {}), "body", { get: text, enumerable: true });
+    const search = (query: string, localizer: typeof bph | null = bph) => searchNotes([read], query, { bookName: da, locale: "da", localizer }).length;
+    expect(search("mal")).toBe(1);
+    const once = text.mock.calls.length;
+    expect([search("mala"), search("malak"), search("malak 3"), search("xx")]).toEqual([1, 1, 1, 0]);
+    expect(text).toHaveBeenCalledTimes(once);
+    expect(search("malak 3", null)).toBe(0);
+    expect(searchNotes([{ ...read, title: "Ny titel" }], "ny titel", { bookName: da, locale: "da", localizer: bph })).toHaveLength(1);
+  });
   it("finds a note by the book and chapter it is about", () => {
     expect(find("3 mosebog")).toEqual(["c"]);
     expect(find("3 mosebog 14")).toEqual(["c"]);
@@ -234,6 +246,15 @@ describe("overviewRows", () => {
   it("has unique keys", () => {
     const rows = overviewRows(body, [anchor("JHN", 3, 16)]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+  });
+  it("words from paper are headed by the number they are read with here; a chip's own number stays", () => {
+    const heads = (body: string, at: typeof bph | null = bph) =>
+      overviewRows(body, []).map((r) => (r.kind === "text" ? referenceLabel(headedBy(r, at?.local(r.ref)), da, "da") : ""));
+    const paper = '[v. 23](bible:MAL.4.5 "written")';
+    expect(heads(paper)).toEqual(["Malakias 3,23"]);
+    expect(heads("[Mal 4,5](bible:MAL.4.5)")).toEqual(["Malakias 4,5"]);
+    expect(heads(`${paper} og [Mal 4,5](bible:MAL.4.5)`)).toEqual(["Malakias 4,5"]);
+    expect(heads(paper, null)).toEqual(["Malakias 4,5"]);
   });
   it("ignores refs inside code", () => {
     expect(overviewRows("`[a](bible:JHN.3.16)`", [])).toEqual([]);

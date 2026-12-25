@@ -3,6 +3,7 @@ import {
   formatScriptureHref,
   refsInMarkdown,
   resolveInChapter,
+  scriptureLinks,
   toScriptureRef,
   wordRangeInVerse,
   words,
@@ -60,7 +61,8 @@ export function compareAnchors(
 /** One row of a note's references overview (#161). */
 export type OverviewRow =
   /** `ref.mark`: tagged with one of the reader's marks (#216). */
-  | { kind: "text"; key: string; ref: CitedRef }
+  /** `written`: only words from paper link it, never a chip with its number. */
+  | { kind: "text"; key: string; ref: CitedRef; written?: true }
   | { kind: "marked"; key: string; anchor: NoteAnchor };
 
 /**
@@ -69,11 +71,20 @@ export type OverviewRow =
  * reader selections in Bible order.
  */
 export function overviewRows(body: string, anchors: readonly NoteAnchor[]): OverviewRow[] {
-  const text = refsInMarkdown(body).map(
-    (ref): OverviewRow => ({ kind: "text", key: `t:${formatScriptureHref(ref) ?? ""}`, ref }),
-  );
+  const numbered = new Set(scriptureLinks(body).flatMap((l) => (l.written ? [] : [l.href])));
+  const text = refsInMarkdown(body).map((ref): OverviewRow => {
+    const href = formatScriptureHref(ref) ?? "";
+    return { kind: "text", key: `t:${href}`, ref, ...(!numbered.has(href) && { written: true }) };
+  });
   const marked = [...anchors].sort(compareAnchors).map((anchor): OverviewRow => ({ kind: "marked", key: `m:${anchor.id}`, anchor }));
   return [...text, ...marked];
+}
+
+/** The reference a row is headed by. A chip shows the number it was given,
+ * and so does its row; words from paper show none, so theirs has the number
+ * the reading translation prints beside it, not a second one. */
+export function headedBy(row: Extract<OverviewRow, { kind: "text" }>, local: { ref: ScriptureRef } | null | undefined): ScriptureRef {
+  return row.written && local ? local.ref : row.ref;
 }
 
 /** Where a row's snippet comes from: whole-verse refs quote the reading
@@ -229,6 +240,31 @@ export function byRecent<N extends Pick<Note, "updatedAt">>(notes: readonly N[])
   return [...notes].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
 }
 
+type SearchIn = { bookName: (id: string) => string; locale: BookLocale; localizer: Localizer | null };
+
+/** What a note is found by. Reading its references out of its text is the
+ * slow part of a search, and only the typed words change between letters: a
+ * note object is read once per language and numbering. */
+const folded = new WeakMap<Note, { locale: BookLocale; localizer: Localizer | null; text: string }>();
+function searchText(n: Note, { bookName, locale, localizer }: SearchIn): string {
+  const known = folded.get(n);
+  if (known?.locale === locale && known.localizer === localizer) return known.text;
+  const text = fold(
+    [
+      n.title,
+      plainText(n.body),
+      ...noteRefLabels(n, bookName, locale),
+      ...noteRefLabels(n, bookName, locale, localizer),
+      ...n.anchors.map((a) => `${a.book} ${a.chapter}:${a.startVerse}`),
+      ...refsInMarkdown(n.body).map((r) => `${r.book} ${r.chapter}:${r.verse ?? ""}`),
+      ...(n.about ? [referenceLabel({ book: n.about.book, chapter: n.about.chapter }, bookName, locale), bookName(n.about.book)] : []),
+      ...(n.tags ?? []).map((t) => t.name),
+    ].join(" \n "),
+  );
+  folded.set(n, { locale, localizer, text });
+  return text;
+}
+
 /**
  * The notes, in their order, whose title, text, topics, book or references
  * contain every typed word. A reference is found by the stored numbers and by
@@ -237,23 +273,12 @@ export function byRecent<N extends Pick<Note, "updatedAt">>(notes: readonly N[])
 export function searchNotes<N extends Note>(
   notes: readonly N[],
   query: string,
-  { bookName, locale, localizer }: { bookName: (id: string) => string; locale: BookLocale; localizer: Localizer | null },
+  within: SearchIn,
 ): N[] {
   const terms = fold(query).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [...notes];
   return notes.filter((n) => {
-    const hay = fold(
-      [
-        n.title,
-        plainText(n.body),
-        ...noteRefLabels(n, bookName, locale),
-        ...noteRefLabels(n, bookName, locale, localizer),
-        ...n.anchors.map((a) => `${a.book} ${a.chapter}:${a.startVerse}`),
-        ...refsInMarkdown(n.body).map((r) => `${r.book} ${r.chapter}:${r.verse ?? ""}`),
-        ...(n.about ? [referenceLabel({ book: n.about.book, chapter: n.about.chapter }, bookName, locale), bookName(n.about.book)] : []),
-        ...(n.tags ?? []).map((t) => t.name),
-      ].join(" \n "),
-    );
+    const hay = searchText(n, within);
     // A number is that number: "1 mosebog" isn't "3 Mosebog 14"
     return terms.every((t) => (/^\d+$/.test(t) ? new RegExp(`(^|\\D)${t}(\\D|$)`).test(hay) : hay.includes(t)));
   });
