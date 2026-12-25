@@ -3,7 +3,7 @@ import i18n from "~/lib/i18n";
 /**
  * The tabs' names, en + da: the phone's bottom row and the titles of the Search
  * and Settings pages. Both languages ship with the first paint, as the row does,
- * so keep it to what the row itself says. Adds `tabs.*` to i18next.
+ * so keep it short. Adds `tabs.*` to i18next.
  */
 const en = {
   label: "Main",
@@ -11,6 +11,7 @@ const en = {
   search: "Search",
   notes: "Notes",
   settings: "Settings",
+  skip: "Skip to the menu",
 };
 
 const da: typeof en = {
@@ -19,6 +20,7 @@ const da: typeof en = {
   search: "Søg",
   notes: "Noter",
   settings: "Indstillinger",
+  skip: "Spring til menuen",
 };
 
 i18n.addResourceBundle("en", "translation", { tabs: en }, true, false);

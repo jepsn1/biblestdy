@@ -41,16 +41,16 @@ export function WideNav({
       // landscape notch; its controls stay clear of both
       className="relative shrink-0 border-b border-hair bg-page pt-[calc(var(--safe-top)+1px)] pr-(--safe-right) pl-(--safe-left)"
     >
-      {/* One row (a second row costs reading height on every phone page).
+      {/* One row (a second row costs reading height on every page).
           One shed order, decided by CSS on the row's own width in rem — a
           container, so text size and window count alike, nothing measured
           (#144): the wordmark goes (< 56rem), the search field becomes a
           worded "Search" (< 48rem), Notes + Settings move into a worded
-          More (< 36rem; phones always), the translation drops its chevron
+          More (< 36rem), the translation drops its chevron
           (< 28rem). The book name gives way first throughout (ellipsis),
           down to a recognisable 5em; only a row too narrow for even that
-          (a phone at 200 %) wraps, as the last resort — never an icon alone. */}
-      <div className="nav-row @container/nav flex flex-wrap items-center gap-1 px-3 py-2 sm:gap-2 sm:px-4">
+          wraps, as the last resort — never an icon alone. */}
+      <div className="nav-row @container/nav flex flex-wrap items-center gap-2 px-4 py-2">
         {/* The wordmark (the sidebar's, before it went): whose site this is,
             and home. Only where the row has room (rem: large text hides it first) */}
         <Link
@@ -88,13 +88,13 @@ export function WideNav({
 
         {/* Notes on this book, beside the text (#62): always worded
             (Birthe: no lone icons). The notes PAGE is "All notes" — never
-            just "Notes". Phones reach it through the labelled More sheet. */}
+            just "Notes". */}
         <Hint label={t("nav.connectionsLabel")} shortcut="mod+.">
           <Button
             variant="ghost"
             size="compact"
-            // Into More below 36rem (MORE_BELOW_REM) and on phones
-            className="hidden aria-pressed:bg-wash-current sm:@min-[36rem]/nav:inline-flex"
+            // Into More below 36rem (MORE_BELOW_REM)
+            className="hidden aria-pressed:bg-wash-current @min-[36rem]/nav:inline-flex"
             aria-label={t("nav.connectionsLabel")}
             aria-pressed={connectionsOpen}
             {...{ [PANEL_TOGGLE]: "connections" }}
@@ -121,7 +121,6 @@ export function WideNav({
             <Button
               variant="ghost"
               size="compact"
-              className="hidden sm:inline-flex"
               aria-label={t("nav.install")}
               onClick={() => void pwa.install()}
             >
@@ -137,8 +136,7 @@ export function WideNav({
                   <Button
                     variant="ghost"
                     size="compact"
-                    className="hidden sm:inline-flex"
-                    aria-label={t("nav.install")}
+                          aria-label={t("nav.install")}
                   />
                 }
               >
@@ -165,7 +163,7 @@ export function WideNav({
         )}
 
         {/* Account chip (#17): settings surface — theme + language live in
-            there now, keeping the nav row lean. From sm; phones use More. */}
+            there now, keeping the nav row lean. */}
         <AccountChip />
       </div>
     </nav>

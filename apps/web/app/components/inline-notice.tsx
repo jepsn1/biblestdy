@@ -19,7 +19,7 @@ import { useTabPhone } from "../tabs/bar-state";
  * - If focus was inside when it goes, focus moves to `focusAfter`.
  *
  * `children` is what the slot shows when there's no notice (the support
- * line, the phone's chapter bar): the notice takes its place, same box.
+ * line): the notice takes its place, same box.
  *
  * Below 640 the "page" place is the line over the tabs (tabs/tab-message.tsx),
  * whatever the page: there this one shows only its `children`.

@@ -41,7 +41,7 @@ export function MoreSheet({
   onToggleConnections: () => void;
   annotationBoxesOpen: boolean;
   onToggleAnnotationBoxes: () => void;
-  /** The margin notes row: the text scrolls (phones, very large text). */
+  /** The margin notes row: the text scrolls (very large text). */
   marginToggle: boolean;
   pwa: PwaInstall;
 }) {
@@ -80,7 +80,7 @@ export function MoreSheet({
     size: "compact" as const,
     // While the row is narrow (container query). Below 768 (#262 panel P3,
     // 5–1): ⋯ alone, a 44px round chip like Search
-    className: "sm:@min-[36rem]/nav:hidden nav-chip",
+    className: "@min-[36rem]/nav:hidden nav-chip",
     "aria-haspopup": "dialog" as const,
     onPointerDown: rowsModule.preload,
   };
