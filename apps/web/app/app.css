@@ -763,6 +763,86 @@
   }
 }
 
+/* Search. A group is its name and its rows, 24 apart. Its name stays put while
+   its rows scroll under it */
+@utility palette-list {
+  padding: 0 8px 12px;
+  & > li + li:has(> ul) {
+    margin-top: 24px;
+  }
+  & .label {
+    @apply sticky top-0 z-10 bg-float px-[12px] pt-[4px] pb-[4px];
+  }
+}
+/* On a phone the groups lie on cards, their names on the page */
+@utility palette-cards {
+  padding: 0 20px;
+  & > li:first-child:has(> .label) {
+    margin-top: 12px;
+  }
+  & > li + li:has(> ul) {
+    margin-top: 28px;
+  }
+  /* A sentence alone (nothing found) stands on the page */
+  & > [role="option"] {
+    margin-inline: -12px;
+  }
+  & .label {
+    @apply px-[20px] pb-[10px];
+  }
+  & > li > ul {
+    @apply surface-card p-[8px];
+  }
+}
+/* The row Enter takes: "this one", and nothing on it muted */
+@utility palette-row {
+  @apply flex items-center gap-[12px] rounded-control px-[12px] py-[8px] text-phone;
+  /* Moving up, it clears its group's name */
+  scroll-margin-top: 2.5rem;
+  min-height: 40px;
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+  & [data-quiet],
+  &[aria-disabled="true"] {
+    color: var(--muted-foreground);
+  }
+  &[aria-selected="true"] {
+    background-color: var(--wash-current);
+    & [data-quiet],
+    & svg {
+      color: var(--foreground);
+    }
+  }
+  &:active:not([aria-disabled="true"]) {
+    background-color: var(--wash-press);
+  }
+}
+/* What to type | what it finds; one under the other where it is narrow */
+@utility palette-tips {
+  @apply @container flex flex-col gap-[8px] pt-[4px] pb-[8px] text-control;
+  & > div {
+    @apply flex flex-col @min-[30rem]:grid @min-[30rem]:grid-cols-[10rem_1fr] @min-[30rem]:gap-x-[16px];
+  }
+  & > div:last-child {
+    @apply pointer-coarse:hidden;
+  }
+  & dt {
+    @apply font-medium;
+  }
+  & dd {
+    @apply text-muted-foreground;
+  }
+}
+
+/* The marked row where tints are gone */
+@media (forced-colors: active) {
+  :is(.palette-row, .place-row)[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* Reference spotlight (#210, one look for every path): the words outside
    the reference's whole verses step down to the muted ink, its verses stay
    in full ink over --link-wash-strong (HighlightMarks); the reader's own
