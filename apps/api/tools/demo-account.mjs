@@ -119,7 +119,7 @@ const HIGHLIGHTS = [
   ['JHN.3.30', 'He must increase, but I must decrease', 'rose'],
   ['GEN.1.3', 'Let there be light', 'gold'],
   ['GEN.1.27', 'God created man in his own image', 'blue'],
-  ['PSA.23.4', 'you are with me', 'green'],
+  ['PSA.23.4', 'you are with', 'green'],
 ];
 const MARGIN = [
   ['JHN.3.2', 'came to Jesus by night', 'why at night? compare v. 20', 'underline'],
@@ -149,7 +149,7 @@ He speaks up once, carefully, [John 7:50-51](bible:JHN.7.50-51). And in the end 
   },
   {
     title: 'Psalm 23: from “he” to “you”',
-    at: ['PSA.23.4', 'you are with me'],
+    at: ['PSA.23.4', 'you are with'],
     about: { book: 'PSA', chapter: 23, scheme: 'eng' },
     topics: ['prayer', 'comfort'],
     body: `The first three verses talk *about* the shepherd: he makes me lie down, he leads me, he restores me.
