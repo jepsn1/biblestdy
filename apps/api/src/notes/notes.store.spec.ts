@@ -148,6 +148,22 @@ describe.runIf(devDb)('Postgres note store: About and shared inserts', () => {
     expect((await svc.listAll(me)).map((n) => n.about)).toEqual([null]);
   });
 
+  it('saves on top of the version it was given only, once of two at a time', async () => {
+    // Made by the database: its clock counts finer than ours
+    const { id, updatedAt } = await svc.create(me, { body: 'one' });
+    const base = new Date(updatedAt);
+    const both = await Promise.allSettled([
+      svc.update(me, id, { body: 'two' }, base),
+      svc.update(me, id, { body: 'three' }, base),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const [note] = (await svc.listAll(me)).filter((n) => n.id === id);
+    const won = both.find((r) => r.status === 'fulfilled');
+    expect(note.body).toBe(won?.value?.body);
+    const lost = both.find((r) => r.status === 'rejected');
+    expect(lost?.reason).toMatchObject({ response: { note } });
+  });
+
   it('writes a note under a given id once, with its refs and About', async () => {
     const id = randomUUID();
     const content = {

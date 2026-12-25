@@ -34,6 +34,28 @@ function make() {
   return new NotesService(new InMemoryNoteStore());
 }
 
+describe('a save on top of an older version', () => {
+  it('changes nothing and answers with the note as it is', async () => {
+    const svc = make();
+    const first = await svc.create('u1', { body: 'one' });
+    const base = new Date(first.updatedAt);
+    const elsewhere = await svc.update('u1', first.id, { body: 'two' }, base);
+    await expect(
+      svc.update('u1', first.id, { body: 'mine' }, base),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { reason: 'changed', note: elsewhere },
+    });
+    expect((await svc.listAll('u1'))[0].body).toBe('two');
+    // On top of the newest, or by an app that doesn't say
+    const newest = new Date(elsewhere!.updatedAt);
+    await svc.update('u1', first.id, { body: 'three' }, newest);
+    const last = await svc.update('u1', first.id, { body: 'four' });
+    expect(last?.body).toBe('four');
+    expect(await svc.update('u2', first.id, { body: 'x' }, base)).toBeNull();
+  });
+});
+
 describe('NotesService (note↔anchor graph)', () => {
   it('creates a note on its first anchor', async () => {
     const svc = make();

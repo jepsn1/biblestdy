@@ -1,4 +1,11 @@
-import { IsInt, IsOptional, IsString, Min, MaxLength } from 'class-validator';
+import {
+  IsISO8601,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  MaxLength,
+} from 'class-validator';
 import type { NoteAbout } from '@biblestdy/shared';
 import { IsNoteAbout } from './about';
 
@@ -101,4 +108,10 @@ export class UpdateNoteDto {
   @IsOptional()
   @IsNoteAbout()
   about?: NoteAbout | null;
+
+  /** The updatedAt of the version this title or body was written on top of:
+   * refused if the note was changed since. Absent (older apps) = never. */
+  @IsOptional()
+  @IsISO8601()
+  baseUpdatedAt?: string;
 }

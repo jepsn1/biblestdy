@@ -104,7 +104,22 @@ describe('NotesController', () => {
     });
     const dto = { title: 'Grace', body: '# Grace' };
     expect(await controller.update(req, 'f1', dto)).toBe(updated);
-    expect(service.update).toHaveBeenCalledWith('user-1', 'f1', dto);
+    expect(service.update).toHaveBeenCalledWith('user-1', 'f1', dto, undefined);
+  });
+
+  it('passes on which version the text was written on, for text only', async () => {
+    const update = vi.fn().mockResolvedValue({ id: 'f1' });
+    const { controller } = make({ update });
+    const baseUpdatedAt = '2026-12-25T10:00:00.123Z';
+    await controller.update(req, 'f1', { body: 'b', baseUpdatedAt });
+    await controller.update(req, 'f1', { about: null, baseUpdatedAt });
+    expect(update.mock.calls).toEqual([
+      ['user-1', 'f1', { body: 'b' }, new Date(baseUpdatedAt)],
+      ['user-1', 'f1', { about: null }, undefined],
+    ]);
+    await expect(
+      controller.update(req, 'f1', { baseUpdatedAt }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('updates only what the note is about, clearing it included', async () => {
@@ -113,8 +128,8 @@ describe('NotesController', () => {
     await controller.update(req, 'f1', { about: { book: 'LEV' } });
     await controller.update(req, 'f1', { about: null });
     expect(update.mock.calls).toEqual([
-      ['user-1', 'f1', { about: { book: 'LEV' } }],
-      ['user-1', 'f1', { about: null }],
+      ['user-1', 'f1', { about: { book: 'LEV' } }, undefined],
+      ['user-1', 'f1', { about: null }, undefined],
     ]);
   });
 

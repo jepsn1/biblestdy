@@ -182,6 +182,13 @@ export interface NewNote extends Partial<Anchor> {
   about?: NoteAbout | null
 }
 
+/** The 409 body of a note save written on top of an older version: the note
+ * as it is now. Nothing was saved. */
+export interface NoteConflict {
+  reason: 'changed'
+  note: Note
+}
+
 /** The verse range an anchor covers, as a displayable Reference. */
 export function anchorReference(a: Anchor): Reference {
   const ref: Reference = { book: a.book, chapter: a.chapter, verse: a.startVerse }

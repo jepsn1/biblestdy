@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   payloadAnchor,
   refsInMarkdown,
@@ -7,6 +7,7 @@ import {
   type Deleted,
   type NewNote,
   type Note,
+  type NoteConflict,
   type NotePaperSummary,
   type NoteRef,
   type NoteRefOrigin,
@@ -15,12 +16,13 @@ import {
 } from '@biblestdy/shared';
 import type { TagStore } from '../tags/tags.store';
 import { aboutOf } from './about';
-import type {
-  AnchorRow,
-  NoteContent,
-  NoteRow,
-  NoteStore,
-  RefRow,
+import {
+  NoteChanged,
+  type AnchorRow,
+  type NoteContent,
+  type NoteRow,
+  type NoteStore,
+  type RefRow,
 } from './notes.store';
 import { NO_PAPER, type PaperSummaries } from './paper-summaries';
 import { idIsAbbr, notesTouchingChapter, type AbbrOf } from './chapter-scope';
@@ -99,16 +101,28 @@ export class NotesService {
   /** Updates title, body or About of a note the user owns (absent =
    * unchanged, About null = not chosen); null if not found. A new body
    * rebuilds the note's inline refs from its `bible:` links in the same
-   * write — the body is the one source of truth (#158). */
+   * write — the body is the one source of truth (#158). `base`: the version
+   * the text was written on top of; 409 with the note when it isn't the
+   * note's any more. */
   async update(
     userId: string,
     id: string,
     patch: Partial<NoteContent>,
+    base?: Date,
   ): Promise<Note | null> {
     const inline =
       patch.body === undefined ? undefined : refsInMarkdown(patch.body);
-    const row = await this.store.updateNote(userId, id, patch, inline);
-    return row && this.assembleOne(row);
+    try {
+      const row = await this.store.updateNote(userId, id, patch, inline, base);
+      return row && (await this.assembleOne(row));
+    } catch (err) {
+      if (!(err instanceof NoteChanged)) throw err;
+      const now: NoteConflict = {
+        reason: 'changed',
+        note: await this.assembleOne(err.row),
+      };
+      throw new ConflictException(now);
+    }
   }
 
   /** Soft delete (#64) — restore() undoes it until the purge runs

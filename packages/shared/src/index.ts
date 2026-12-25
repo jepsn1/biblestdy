@@ -38,6 +38,7 @@ export {
   type NoteRefMark,
   type NoteRefOrigin,
   type NewNote,
+  type NoteConflict,
 } from './anchor.js'
 export { sameAbout, type NoteAbout } from './note-about.js'
 export {

@@ -1,11 +1,12 @@
 import { refsInMarkdown, type Anchor, type CitedRef } from '@biblestdy/shared';
 import { aboutColumns } from './about';
-import type {
-  AnchorRow,
-  NoteContent,
-  NoteRow,
-  NoteStore,
-  RefRow,
+import {
+  NoteChanged,
+  type AnchorRow,
+  type NoteContent,
+  type NoteRow,
+  type NoteStore,
+  type RefRow,
 } from './notes.store';
 import { refOf } from './notes.service';
 
@@ -92,9 +93,13 @@ export class InMemoryNoteStore implements NoteStore {
     id: string,
     { about, ...patch }: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ) {
     const row = await this.getNote(userId, id);
     if (!row) return null;
+    if (base && row.updatedAt.getTime() !== base.getTime()) {
+      throw new NoteChanged(row);
+    }
     Object.assign(row, patch, about !== undefined && aboutColumns(about), {
       updatedAt: this.stamp(),
     });

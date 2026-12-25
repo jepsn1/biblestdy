@@ -37,6 +37,15 @@ export interface NoteContent {
   about: NoteAbout | null;
 }
 
+/** A save written on top of a version that isn't the note's any more: another
+ * device saved since. `row` = the note as it is; nothing was changed. */
+export class NoteChanged extends Error {
+  constructor(readonly row: NoteRow) {
+    super('the note was changed since');
+    this.name = 'NoteChanged';
+  }
+}
+
 /** One anchor row of a note. */
 export interface AnchorRow extends Anchor {
   id: string;
@@ -92,12 +101,14 @@ export interface NoteStore {
   ): Promise<NoteRow>;
   getNote(userId: string, id: string): Promise<NoteRow | null>;
   /** With `inlineRefs`: REPLACES the note's origin='inline' rows (in text
-   * order → position) in the same transaction as the body write. */
+   * order → position) in the same transaction as the body write. With
+   * `base`: only if that is still the note's updatedAt, else NoteChanged. */
   updateNote(
     userId: string,
     id: string,
     patch: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ): Promise<NoteRow | null>;
   /** Soft delete (#64): the note leaves every read below; anchors and tags
    * stay attached so restoreNote brings it back exactly. */
@@ -177,8 +188,20 @@ export class DrizzleNoteStore implements NoteStore {
     id: string,
     { about, ...patch }: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ): Promise<NoteRow | null> {
     return db.transaction(async (tx) => {
+      if (base) {
+        const [now] = await tx
+          .select(noteColumns)
+          .from(note)
+          .where(and(eq(note.id, id), eq(note.userId, userId), live))
+          .for('update');
+        // Compared as clients know it: to the millisecond
+        if (now && now.updatedAt.getTime() !== base.getTime()) {
+          throw new NoteChanged(now);
+        }
+      }
       const [row] = await tx
         .update(note)
         .set({
