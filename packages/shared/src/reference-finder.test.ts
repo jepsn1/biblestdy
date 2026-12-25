@@ -16,11 +16,11 @@ function spell(r: ScriptureRef): string {
   return s
 }
 
-/** Each find as "written = REF", with "?" when out of bounds. */
+/** Each find as "written = REF", with "?" when out of bounds and any doubt. */
 function find(text: string, options: FindOptions): string[] {
   const { matches } = findReferences(text, options)
   for (const m of matches) expect(text.slice(m.start, m.end)).toBe(m.written)
-  return matches.map((m) => `${m.written} = ${spell(m.ref)}${m.inBounds ? '' : '?'}`)
+  return matches.map((m) => `${m.written} = ${spell(m.ref)}${m.inBounds ? '' : '?'}${m.doubt ? ` (${m.doubt})` : ''}`)
 }
 
 type Row = [text: string, ...found: string[]]
@@ -86,6 +86,72 @@ table('roman numerals', DA, [
   ['III. Mos. XIV, 5', 'III. Mos. XIV, 5 = LEV 14:5'],
 ])
 
+table('a roman number stands apart from its name', EN, [
+  ['Isa 1:18', 'Isa 1:18 = ISA 1:18'],
+  ['Isa. 6:1', 'Isa. 6:1 = ISA 6:1'],
+  ['ISA 53:5', 'ISA 53:5 = ISA 53:5'],
+  ['Isa 53', 'Isa 53 = ISA 53'],
+  ['I Sam 3:1', 'I Sam 3:1 = 1SA 3:1'],
+  ['I. Sam 3:1', 'I. Sam 3:1 = 1SA 3:1'],
+  ['II Sam. 7:12', 'II Sam. 7:12 = 2SA 7:12'],
+  ['1Sam 3:1', '1Sam 3:1 = 1SA 3:1'],
+  ['I John 4:8', 'I John 4:8 = 1JN 4:8'],
+])
+
+table('Danish "I" is also "in"', DA, [
+  ['I Joh 3,16 siger Jesus det', 'I Joh 3,16 = 1JN 3:16 (number)'],
+  ['I Johannes 3', 'I Johannes 3 = 1JN 3 (number)'],
+  ['I Johannes 3 møder vi Nikodemus', 'I Johannes 3 = 1JN 3 (number)'],
+  ['I. Joh 3,16', 'I. Joh 3,16 = 1JN 3:16'],
+  ['1Joh 3,16', '1Joh 3,16 = 1JN 3:16'],
+  ['I Kor 13,4', 'I Kor 13,4 = 1CO 13:4'],
+  ['I Sam 3,1', 'I Sam 3,1 = 1SA 3:1'],
+  ['II Joh 6', 'II Joh 6 = 2JN 1:6'],
+])
+
+table('a number that counts the next word', { ...DA, context: LEV14 }, [
+  ['Jonas 3 dage i fisken', 'Jonas 3 = JON 3 (count)'],
+  ['Judas 3 gange', 'Judas 3 = JUD 1:3 (count)'],
+  ['Johannes 12 år', 'Johannes 12 = JHN 12 (count)'],
+  ['Markus 5 år', 'Markus 5 = MRK 5 (count)'],
+  ['Ester 3 dage faste', 'Ester 3 = EST 3 (count)'],
+  ['Tit 3 gange om dagen', 'Tit 3 = TIT 3 (count)'],
+  ['Luk 3 vinduer', 'Luk 3 = LUK 3 (count)'],
+  // It isn't where the page is
+  ['Jonas 3 dage. v. 5', 'Jonas 3 = JON 3 (count)', 'v. 5 = LEV 14:5'],
+  // Nothing to count here
+  ['Jonas 3 og 4', 'Jonas 3 = JON 3', '4 = JON 4'],
+  ['Jonas 3 siger', 'Jonas 3 = JON 3'],
+  ['Jonas 3,4 dage', 'Jonas 3,4 = JON 3:4'],
+  ['Judas v. 3 dage', 'Judas v. 3 = JUD 1:3'],
+  ['Jonas kap. 3 beskriver', 'Jonas kap. 3 = JON 3'],
+  ['1 Kor 13 beskriver', '1 Kor 13 = 1CO 13'],
+])
+
+table('and in English', EN, [
+  ['Daniel 10 days of testing', 'Daniel 10 = DAN 10 (count)'],
+  ['James 3 times', 'James 3 = JAS 3 (count)'],
+])
+
+table('short names people write', { ...DA, context: LEV14 }, [
+  ['Joh ev 3,16', 'Joh ev 3,16 = JHN 3:16'],
+  ['Johs. ev. 3,16', 'Johs. ev. 3,16 = JHN 3:16'],
+  ['Hagg 2,4', 'Hagg 2,4 = HAG 2:4'],
+  ['1 Pt 2,9', '1 Pt 2,9 = 1PE 2:9'],
+  ['2 Pt 1,4', '2 Pt 1,4 = 2PE 1:4'],
+  ['Josvas Bog 1,9', 'Josvas Bog 1,9 = JOS 1:9'],
+  ['verset 5', 'verset 5 = LEV 14:5'],
+])
+
+table('and in English', EN, [
+  ['2 Chron. 7:14', '2 Chron. 7:14 = 2CH 7:14'],
+  ['1 Chron 16:11', '1 Chron 16:11 = 1CH 16:11'],
+  ['1 Thes 5:17', '1 Thes 5:17 = 1TH 5:17'],
+  ['2 Thes 3:3', '2 Thes 3:3 = 2TH 3:3'],
+  ['Eccles 3:1', 'Eccles 3:1 = ECC 3:1'],
+  ['1 Pt 2:9', '1 Pt 2:9 = 1PE 2:9'],
+])
+
 table('one-chapter books', DA, [
   ['Jud 5', 'Jud 5 = JUD 1:5'],
   ['Jud 1', 'Jud 1 = JUD 1'],
@@ -146,8 +212,6 @@ table('not references', { ...DA, context: LEV14 }, [
   ['3 Mosebog'],
   ['Johannes og Markus sagde 3 ting'],
   ['1,5 liter vin (1,5 liter)'],
-  ['Tit 3 gange om dagen'],
-  ['Luk 3 vinduer'],
   ['hos 3 mennesker, dom 5, da 12 kom, Da 12 kom'],
   ['Rom 8 og 12 disciple', 'Rom 8 = ROM 8'],
   ['Joh 3,16, 18 disciple', 'Joh 3,16 = JHN 3:16'],

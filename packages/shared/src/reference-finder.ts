@@ -24,6 +24,10 @@ export interface FoundReference {
   source: 'explicit' | 'context'
   /** The chapter and verses exist in that numbering. */
   inBounds: boolean
+  /** Not to be linked on our word alone. 'count': the number seems to count
+   * what follows ("Jonas 3 dage"), so it may be no reference at all.
+   * 'number': Danish "I Joh 3,16" is 1 John, or "in John". */
+  doubt?: 'count' | 'number'
 }
 
 export interface FindOptions {
@@ -65,13 +69,6 @@ const NEEDS_CAPITAL = words(
     'is ho la le re pro act acts song col num numbers ex ep pr ti da ne na ac ec mi mc ml mt hb hg jm ge gn ga ro rm lam nam jam mar luke ' +
     'judges kings romans hebrews mat phil jude proverbs joe je jr dt nu nm nb jb jg ru lu lk mk ps pss esth eze ezra james john mic oba ' +
     'gen titus esther philemon daniel jd php philip amo',
-)
-
-/** Of those, the ones that also open an ordinary sentence ("Tit 3 gange", "Luk
- * 3 vinduer"): a chapter alone counts only if no such word follows it. */
-const OPENS_SENTENCE = words(
-  'dom dommer rom mark fil mal hos est job tit høj hoj hoej luk lev gal es ez am is ho la le re pro act song col num ex ep ' +
-    'pr ti da ne na ac ec mi mc ml mt hb hg jm ge ga ro rm lam nam jam mar mat numbers judges je jr dt nu nm nb ps gen klag salmer præd',
 )
 
 /** English two-letter names Danes write too, and no Danish word is. */
@@ -130,7 +127,7 @@ function roman(s: string): number | null {
 // ---- reading numbers ----------------------------------------------------------
 
 const CHAPTER_WORD = 'kapitel|kap|chapter|chap|ch'
-const VERSE_WORD = 'versene|verses|vers|verse|vv|vs|v'
+const VERSE_WORD = 'versene|verses|verset|vers|verse|vv|vs|v'
 
 /** Words after a number that say it wasn't counting something ("Rom 8 og 9
  * handler om" against "Rom 8 og 12 disciple"). */
@@ -146,9 +143,11 @@ class Page {
     readonly text: string,
     private readonly names: Names,
     private readonly numbering: Numbering,
+    private readonly locale: BookLocale,
   ) {
+    // A roman number stands apart from its name: "Isa" isn't 1 Samuel
     this.book = new RegExp(
-      `(?<![\\p{L}\\p{N}])(?:(1st|2nd|3rd|[1-5]|I{1,3}|IV|V|første|anden|andet|tredje|fjerde|femte|first|second|third)` +
+      `(?<![\\p{L}\\p{N}])(?:(1st|2nd|3rd|[1-5]|(?:I{1,3}|IV|V)(?=[ \\t.\\\\])|første|anden|andet|tredje|fjerde|femte|first|second|third)` +
         `(?:\\\\?\\.[ \\t]*|[ \\t]*))?(${names.pattern})(?!\\p{L})\\.?`,
       'iuy',
     )
@@ -160,7 +159,7 @@ class Page {
   }
 
   /** The book name at `i`. `start` skips a number that isn't the book's. */
-  bookAt(i: number): { start: number; end: number; book: Book; own: boolean; name: string } | null {
+  bookAt(i: number): { start: number; end: number; book: Book; own: boolean; name: string; unsure?: boolean } | null {
     const m = this.at(this.book, i)
     if (!m) return null
     const end = i + m[0].length
@@ -168,7 +167,11 @@ class Page {
     const capital = /^\p{Lu}/u.test(m[2])
     const number = m[1] === undefined ? null : bookNumber(m[1])
     const numbered = number === null ? undefined : this.names.byName.get(`${number} ${rest}`)
-    if (numbered && !this.isListNumber(i, m[1], rest)) return { start: i, end, ...numbered, name: `${number} ${rest}` }
+    if (numbered && !this.isListNumber(i, m[1], rest)) {
+      // "I Joh 3,16 siger Jesus": Danish "i" opens a sentence
+      const unsure = this.locale === 'da' && /^I[ \t]/.test(m[0]) && this.names.byName.has(rest)
+      return { start: i, end, ...numbered, name: `${number} ${rest}`, unsure }
+    }
     const plain = this.names.byName.get(rest)
     if (!plain || (NEEDS_CAPITAL.has(rest) && !capital)) return null
     return { start: end - (m[0].length - m[0].lastIndexOf(m[2])), end, ...plain, name: rest }
@@ -396,7 +399,7 @@ export function findReferences(
   const text = blank(markdown)
   const numbering = numberingFrom(options.numbering)
   const names = namesFor(options.locale)
-  const page = new Page(text, names, numbering)
+  const page = new Page(text, names, numbering, options.locale)
   const matches: FoundReference[] = []
 
   const place: {
@@ -412,19 +415,20 @@ export function findReferences(
   const contextAt = (i: number): Reference | null =>
     place.aside && JOINT.test(text.slice(place.aside.end, i)) ? place.aside.at : place.main
 
-  const add = (items: Item[], source: FoundReference['source']): number => {
+  const add = (items: Item[], source: FoundReference['source'], doubt?: FoundReference['doubt']): number => {
     const { start } = items[0]
     const { end, ref } = items[items.length - 1]
     const hangsOn = place.aside !== null && JOINT.test(text.slice(place.aside.end, start))
     const at = { book: ref.book, chapter: ref.chapter }
-    if (hangsOn || inBrackets(text, start) || CUE.test(lineBefore(text, start))) place.aside = { end, at }
+    // One in doubt doesn't move the page either
+    if (doubt || hangsOn || inBrackets(text, start) || CUE.test(lineBefore(text, start))) place.aside = { end, at }
     else {
       place.main = at
       place.aside = null
     }
     place.named = null
     for (const item of items) {
-      matches.push({ ...item, written: markdown.slice(item.start, item.end), source, inBounds: inBounds(item.ref, numbering) })
+      matches.push({ ...item, written: markdown.slice(item.start, item.end), source, inBounds: inBounds(item.ref, numbering), ...(doubt && { doubt }) })
     }
     return end
   }
@@ -468,10 +472,12 @@ export function findReferences(
       const items = page.afterBook(name.end, name.start, name.book)
       const chapterOnly = items.length > 0 && items[0].ref.verse === undefined
       const capital = /^(?:\P{L}*)\p{Lu}/u.test(text.slice(name.start, name.end))
-      const doubtful =
-        chapterOnly && ((!name.own && !capital) || (OPENS_SENTENCE.has(name.name) && page.counts(items[items.length - 1].end)))
-      if (items.length > 0 && !doubtful) {
-        go(add(items, 'explicit'))
+      if (items.length > 0 && !(chapterOnly && !name.own && !capital)) {
+        const { end } = items[items.length - 1]
+        // Many a name is also a person's or a word: "Jonas 3 dage", "Tit 3
+        // gange". Not with a number of its own, "kap." or a verse
+        const counted = !/^\d/.test(name.name) && /^[ \t]*\d+(?:[ \t]*[-–—][ \t]*\d+)?$/.test(text.slice(name.end, end)) && page.counts(end)
+        go(add(items, 'explicit', counted ? 'count' : name.unsure ? 'number' : undefined))
         continue
       }
       if (items.length === 0) {
