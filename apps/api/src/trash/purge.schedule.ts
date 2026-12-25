@@ -4,6 +4,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
+import { describeError } from '../http/describe-error';
 import { DrizzlePaperStore } from '../paper/drizzle.store';
 import { purgeDeleted, purgePaper } from './purge';
 
@@ -30,12 +31,12 @@ export class TrashPurgeSchedule implements OnModuleInit, OnModuleDestroy {
     try {
       await purgeDeleted();
     } catch (err) {
-      this.logger.error(`trash purge failed: ${String(err)}`);
+      this.logger.error(`trash purge failed: ${describeError(err)}`);
     }
     try {
       await purgePaper(new DrizzlePaperStore());
     } catch (err) {
-      this.logger.error(`paper purge failed: ${String(err)}`);
+      this.logger.error(`paper purge failed: ${describeError(err)}`);
     }
   }
 }
