@@ -237,7 +237,7 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat (Clean light: lighter) |
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
-| `ghost` | the way out beside another button ("Cancel") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
+| `ghost` | the way out beside "Save" ("Cancel"); a question's way out is `soft` | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
 | `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red with `shadow-danger` → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
 
 - Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. No size given = 32 high, for a control that sets its own size. All corners are 10 and all buttons move by `answers-depth`.

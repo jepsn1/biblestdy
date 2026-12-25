@@ -162,7 +162,7 @@ export function Ask({
         {/* The first is the main one: on top, or last at the right */}
         <div className="flex flex-col gap-3 sm:flex-row-reverse sm:flex-wrap">
           {choices.map((c) => (
-            <Button key={c.label} variant={c.variant ?? "ghost"} size="touch" onClick={c.onChoose}>
+            <Button key={c.label} variant={c.variant ?? "soft"} size="touch" onClick={c.onChoose}>
               {c.label}
             </Button>
           ))}
