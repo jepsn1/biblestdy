@@ -63,6 +63,7 @@ import { ColourKey } from "./colour-key";
 import { turnStill } from "./turn-still";
 import { revealColor, setHighlightFilter, useHighlightFilter } from "~/lib/highlight-filter";
 import { useAnnotations } from "./use-annotations";
+import { useHideTabBar } from "../tabs/bar-state";
 
 /** Which page an element is on, for a whole scan: the content box is read
  * once, not per element. */
@@ -616,6 +617,8 @@ export function PaginatedChapter({
     return () => observer.disconnect();
   }, [scrollMode, textSize]);
   const sideInDrawer = scrollMode || (areaRem > 0 && areaRem < SIDE_BY_SIDE_MIN);
+  // An open note has the bottom of the screen, half or full
+  useHideTabBar(sideInDrawer && !!openNote);
   /** The Notes panel is beside the text. */
   const notesBeside = !sideInDrawer && sideView === "connections" && !openNote;
   // Unmeasured (first paint): assume a roomy pane; the layout effect corrects

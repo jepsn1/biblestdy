@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { announce } from "~/lib/announce";
 import { useBackCloses } from "~/lib/back-closes";
+import { useHideTabBar } from "../tabs/bar-state";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
 import { cn } from "~/lib/utils";
 import { photoRemoved } from "./note-cache";
@@ -40,6 +41,7 @@ export function PhotoViewer({
 }) {
   const open = pageId !== null && photos.length > 0;
   useBackCloses(open && mobile, onClose);
+  useHideTabBar(open && mobile);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   // A word is typed under the photo: both stay above the keyboard
   useKeyboardFit(box, mobile);

@@ -51,7 +51,7 @@ function prepaint(pathname: string, native = false) {
 
 describe("VIEWPORT_PREPAINT (M10)", () => {
   it("locks a direct load of an app route before the router runs", () => {
-    for (const p of ["/read/JHN/3", "/notes", "/notes/abc"]) expect(prepaint(p)).toBe(VIEWPORT_LOCKED);
+    for (const p of ["/read/JHN/3", "/notes", "/notes/abc", "/search", "/settings"]) expect(prepaint(p)).toBe(VIEWPORT_LOCKED);
   });
 
   it("leaves public pages zoomable", () => {

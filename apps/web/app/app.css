@@ -2416,3 +2416,216 @@ main[data-kb] [data-notes-editor] > div {
   border-radius: var(--radius-chip);
   box-shadow: var(--depth-rest);
 }
+
+
+/*
+ * The tabs of a phone (docs/phone-tabs-spec.md, tabs/tab-bar.tsx). Two floating
+ * rows and what they take of the screen, status bar and home indicator included:
+ *   --bar-top     from the screen's top to under the page's floating top row
+ *   --bar-bottom  from the screen's bottom to the top of the tabs
+ * For padding, scroll padding, verse jumps. 0 where there is no such row. CSS
+ * sees the row itself, so they hold from the first paint; `--bar-*-h` is its
+ * measured height once text has made it taller. Lengths, so script reads px.
+ */
+@property --bar-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --bar-bottom {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@media screen and (width < 640px) {
+  :root:has([data-bar-top]) {
+    --bar-top: calc(var(--safe-top) + 8px + var(--bar-top-h, 44px));
+  }
+  :root:has([data-bar-bottom]:not([hidden])) {
+    --bar-bottom: calc(var(--corner-bottom) + var(--bar-bottom-h, 60px));
+  }
+}
+.tab-row {
+  position: fixed;
+  z-index: 30;
+  right: calc(16px + var(--safe-right));
+  bottom: var(--corner-bottom);
+  left: calc(16px + var(--safe-left));
+  display: flex;
+  gap: 8px;
+  height: 60px;
+  font-family: var(--font-sans);
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tab-capsule {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+}
+.tab-capsule,
+.tab-search {
+  border-radius: 30px;
+  background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+  box-shadow: var(--depth-float);
+}
+/* The inner piece is `::before`, 4 from the edge all round; a touch counts over
+   the row's full height */
+.tab {
+  --tab-tint: transparent;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 0 1 72px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  height: 52px;
+  color: var(--muted-foreground);
+  outline: none;
+  transition: color 120ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 26px;
+  background-color: var(--tab-tint);
+  transition: background-color 160ms ease-out;
+}
+.tab::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.tab svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.tab-search {
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+.tab-search::before {
+  inset: 4px;
+}
+/* On the Search page the capsule has no current tab: three equal slots */
+.tab-capsule:not(:has([aria-current])) .tab {
+  flex: 1 1 0;
+}
+.tab[aria-current] {
+  --tab-tint: var(--wash-press);
+  color: var(--foreground);
+}
+.tab-capsule .tab[aria-current] {
+  flex: 1 0 auto;
+  padding-inline: 8px;
+}
+.dark .tab[aria-current] {
+  --tab-tint: var(--wash-down);
+}
+.tab[aria-current] svg {
+  color: var(--paper-accent);
+}
+.tab-capsule .tab[aria-current] svg {
+  width: 22px;
+  height: 22px;
+}
+.tab:active:not([aria-current]) {
+  --tab-tint: var(--wash-press);
+  color: var(--foreground);
+}
+.tab:active::before {
+  transition-duration: 120ms;
+}
+.tab:focus-visible::before {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.tab-word,
+.tab-ruler {
+  font-size: var(--tab-word, 14px);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+/* The word at 100%, unseen: how wide it is decides its size (tabs/word-fit.ts) */
+.tab-ruler {
+  position: absolute;
+  visibility: hidden;
+  font-size: 1rem;
+  pointer-events: none;
+}
+/* Too long to stand beside its icon: under it, small, never cut */
+.tab-capsule[data-under] .tab[aria-current] {
+  flex-direction: column;
+  gap: 1px;
+}
+@media (width < 360px) {
+  .tab-row {
+    right: calc(12px + var(--safe-right));
+    left: calc(12px + var(--safe-left));
+  }
+  .tab-capsule .tab {
+    flex-basis: 48px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab-row[data-moved] .tab-word {
+    animation: tab-word 160ms ease-out;
+  }
+}
+@keyframes tab-word {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .tab-capsule,
+  .tab-search {
+    background-color: var(--surface-float);
+  }
+}
+@media (forced-colors: active) {
+  .tab-capsule,
+  .tab-search {
+    border: 1px solid;
+  }
+  .tab-capsule {
+    padding: 3px;
+  }
+  .tab-search::before {
+    inset: 3px;
+  }
+  .tab[aria-current]::before {
+    border: 2px solid Highlight;
+  }
+}
+/* The one message line, 8 above the tabs (over the keyboard: tab-message.tsx) */
+.tab-message {
+  position: fixed;
+  z-index: 30;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(var(--bar-bottom) + 8px);
+  left: calc(16px + var(--safe-left));
+}
+/* × at the end, the action beside it */
+.tab-message [data-notice-kind] > button:last-child {
+  margin-left: auto;
+}
+/* A page under the tabs: 24 of free space over them at its end */
+.tab-page {
+  padding-bottom: calc(24px + max(var(--bar-bottom), var(--corner-bottom)));
+}
+@media print {
+  .tab-row,
+  .tab-message {
+    display: none;
+  }
+}
