@@ -19,8 +19,7 @@ const ITEM = "[data-strip-item]";
  * Chapter strip: the book's chapters as a running head over the paged text
  * block, as wide as it — click a number, read, click the next ("shop
  * through" a book). Quiet like the running foot it mirrors: small tabular
- * figures, the current chapter in ink with a gold rule under it (never
- * colour alone). Always ONE row of fixed height, so changing chapter never
+ * figures, the current chapter bold on a tint (never colour alone). Always ONE row of fixed height, so changing chapter never
  * re-lays out the columns; a book longer than the row shows its first and
  * last chapter, a run around this one (sticky: it stays put while you click
  * inside it, strip-window.ts). "All chapters", in words at the row's end
@@ -130,8 +129,8 @@ export function ChapterStrip({
                 STRIP_ITEM,
                 "tabular-nums",
                 current || alsoHere
-                  ? "font-semibold text-foreground after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "bg-wash-current font-semibold text-foreground"
+                  : STRIP_OTHER,
               )}
             >
               {item.n}
@@ -148,7 +147,7 @@ export function ChapterStrip({
         tabIndex={-1}
         aria-haspopup="dialog"
         onClick={(e) => openPlace({ step: "chapters", from: e.currentTarget })}
-        className={cn(STRIP_ITEM, "ml-6 px-1.5 whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground")}
+        className={cn(STRIP_ITEM, STRIP_OTHER, "ml-6 px-1.5 whitespace-nowrap")}
       >
         {t("reader.allChapters")}
       </button>
@@ -157,7 +156,8 @@ export function ChapterStrip({
   );
 }
 
+const STRIP_OTHER = "text-muted-foreground hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground";
 const STRIP_ITEM = cn(
-  "relative inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md px-0.5 text-list transition-colors pointer-coarse:h-10 pointer-coarse:min-w-10",
+  "relative inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-chip px-0.5 text-list answers pointer-coarse:h-10 pointer-coarse:min-w-10",
   focusRing,
 );

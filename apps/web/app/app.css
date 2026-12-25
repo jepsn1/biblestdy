@@ -685,9 +685,16 @@
 .nav-row > * {
   white-space: nowrap;
 }
+.nav-row > button {
+  height: max(32px, 1.75rem);
+}
+@media (pointer: coarse) and (width < 48rem) {
+  .nav-row > .nav-chip {
+    height: 44px;
+  }
+}
 @utility nav-search {
   @apply items-center gap-2 rounded-control bg-wash px-2.5 text-control text-muted-foreground answers hover:bg-wash-current hover:text-foreground active:bg-wash-press active:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none forced-colors:border;
-  height: max(32px, 1.75rem);
   & svg {
     flex-shrink: 0;
     width: 1rem;
@@ -718,6 +725,26 @@
       background: Highlight;
       color: HighlightText;
     }
+  }
+}
+/* A note's chip in the margin and in the phone's text: the note's ink on a
+   breath of it, no outline. 24 high and 7 to the word: it sets where the
+   phone's lines break. `data-chip`: "on" its note is open, "back" another is */
+@utility note-chip {
+  @apply items-center gap-1 rounded-chip px-[calc(0.375rem+1px)] font-sans leading-none whitespace-nowrap answers hover:bg-(--link-wash-strong) forced-colors:outline;
+  color: var(--note-ink-text);
+  background-color: var(--link-wash);
+  outline-offset: -1px;
+  &:is(button):active {
+    background-color: var(--link-wash-strong);
+  }
+  &[data-chip="back"] {
+    color: var(--muted-foreground);
+    background-color: var(--wash);
+  }
+  &[data-chip="on"] {
+    color: var(--background);
+    background-color: var(--note-ink);
   }
 }
 /* A row of the colour key */

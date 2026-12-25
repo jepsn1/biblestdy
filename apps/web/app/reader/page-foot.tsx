@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, Search, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { InlineNotice } from "~/components/inline-notice";
 import { useNotice } from "~/lib/notices";
@@ -49,7 +49,7 @@ export type FootButton = {
  * longer fit beside it (the verse range under the verses themselves, the
  * translation name in the header). The folio stays one line (truncated as
  * a last resort); a long copyright wraps, it is never cut.
- * "☕ Buy me a coffee · ↗ Share" (lib/support.ts, #182) always has a third
+ * "Buy me a coffee · Share" (lib/support.ts, #182) always has a third
  * line of its own (folio / credit / support), centred and as quiet as the
  * credit — never on the credit line, so it never pushes the credit or source.
  * The foot always holds that line (the text column, flex-1 above it, gives
@@ -212,10 +212,8 @@ export function PageFoot({
 const FOLIO = "font-serif text-control text-muted-foreground tabular-nums";
 const CREDIT = "text-meta text-muted-foreground";
 const SEP = "\u00a0· ";
-const COFFEE_GLYPH = "☕\u00a0";
-const SHARE_GLYPH = "↗\u00a0";
 
-/** "☕ Buy me a coffee · ↗ Share": minor, non-intrusive links (API.Bible
+/** "Buy me a coffee · Share": minor, non-intrusive links (API.Bible
  * non-commercial terms, lib/support.ts) — as quiet as the source link, on a
  * line of their own. They wrap as whole links (a narrow foot, large text):
  * then one under the other, and the "·" goes (#240) — never left dangling. */
@@ -245,10 +243,7 @@ export function SupportLine({ phone = false, className }: { phone?: boolean; cla
   return (
     <p ref={lineRef} className={cn(CREDIT, "group col-span-3 flex flex-wrap items-center justify-center gap-x-1 text-center data-stacked:flex-col", className)}>
       <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className={cn(CREDIT_LINK, "whitespace-nowrap", target)}>
-        {/* inline-block: the underline skips the glyph */}
-        <span aria-hidden className="inline-block">
-          {COFFEE_GLYPH}
-        </span>
+        <Coffee aria-hidden className="mr-[0.35em] size-[1.15em]" />
         {t("support.coffee")}
         <span className="sr-only"> {t("copyright.newTab")}</span>
       </a>
@@ -256,9 +251,7 @@ export function SupportLine({ phone = false, className }: { phone?: boolean; cla
         ·
       </span>
       <ShareMenu name={t("share.friend")} className={cn(CREDIT_LINK, "cursor-pointer whitespace-nowrap", target)}>
-        <span aria-hidden className="inline-block">
-          {SHARE_GLYPH}
-        </span>
+        <Share2 aria-hidden className="mr-[0.35em] size-[1.15em]" />
         {t("share.short")}
       </ShareMenu>
     </p>
