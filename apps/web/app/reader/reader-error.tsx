@@ -4,13 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { ErrorMessage } from "~/components/error-page";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { ScrollArea } from "~/components/ui/scroll-area";
 import { useBookName } from "~/lib/book-name";
 import { describeRouteError } from "~/lib/route-error";
 import { cn } from "~/lib/utils";
 import { PlaceChooser } from "./place-chooser";
 import { adjacentChapter, chapterHref, readingHref, type ChapterRef } from "./chapter-nav";
-
-const BUTTON = "h-10 px-4";
 
 /**
  * A chapter that can't be shown (no such book or chapter, not in this
@@ -37,7 +36,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
   // either — it reopens lastRead — so then Try again stands alone.
   const back = readingHref();
   const backToReading = back.split("?")[0].toUpperCase() !== pathname.toUpperCase() && (
-    <Link to={back} className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}>
+    <Link to={back} className={cn(buttonVariants({ variant: book ? "raised" : "paper", size: "xl" }))}>
       <BookOpen aria-hidden />
       {t("error.backToReading")}
     </Link>
@@ -55,7 +54,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
       const nearest = { book: book.id, chapter: chapter > book.chapters ? book.chapters : 1 };
       actions = (
         <>
-          <Link to={chapterHref(nearest)} className={cn(buttonVariants({ size: "lg" }), BUTTON)}>
+          <Link to={chapterHref(nearest)} className={cn(buttonVariants({ variant: "paper", size: "xl" }))}>
             {label(nearest)}
           </Link>
           {backToReading}
@@ -72,7 +71,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
             <Link
               to={chapterHref(prev)}
               aria-label={t("reader.prevChapterTo", { ref: label(prev) })}
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}
+              className={cn(buttonVariants({ variant: "raised", size: "xl" }))}
             >
               <ChevronLeft aria-hidden />
               {label(prev)}
@@ -82,7 +81,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
             <Link
               to={chapterHref(next)}
               aria-label={t("reader.nextChapterTo", { ref: label(next) })}
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}
+              className={cn(buttonVariants({ variant: "raised", size: "xl" }))}
             >
               {label(next)}
               <ChevronRight aria-hidden />
@@ -100,8 +99,8 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
     actions = (
       <>
         <Button
-          size="lg"
-          className={BUTTON}
+          variant="paper"
+          size="xl"
           onClick={() => void revalidator.revalidate()}
         >
           {/* Not disabled while it runs: that would drop keyboard focus */}
@@ -127,9 +126,13 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
             <PlaceChooser book={book?.id ?? ""} chapter={Number.isInteger(chapter) && chapter > 0 ? chapter : 1} />
           </div>
         </nav>
-        <ErrorMessage title={title} message={message} className="pb-[12vh]">
-          {actions}
-        </ErrorMessage>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="short-column">
+            <ErrorMessage title={title} message={message}>
+              {actions}
+            </ErrorMessage>
+          </div>
+        </ScrollArea>
       </main>
     </div>
   );

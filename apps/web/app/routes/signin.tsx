@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { BackLink, PageTitle } from "~/components/page-header";
+import { LogoRow, ShortPage } from "~/components/short-page";
+import { TextField } from "~/components/text-field";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { operator } from "~/lib/app-info";
 import { isNativeShell } from "~/lib/api-base";
 import { authClient } from "~/lib/auth-client";
@@ -11,7 +12,6 @@ import i18n, { setUiLanguage } from "~/lib/i18n";
 import { nextFromSearch } from "~/lib/next-path";
 import { redirectIfAuthed } from "~/lib/require-auth";
 import type { Route } from "./+types/signin";
-import { Logo } from "~/components/logo";
 
 export function meta() {
   return [{ title: i18n.t("signin.metaTitle") }];
@@ -40,9 +40,11 @@ export default function SignIn() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const about = useId();
 
   async function sendCode(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     // Send both: OTP code (typed here) and a magic link (clickable in email)
@@ -63,6 +65,7 @@ export default function SignIn() {
 
   async function verifyCode(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     const { error } = await authClient.signIn.emailOtp({ email, otp: code });
@@ -75,92 +78,95 @@ export default function SignIn() {
   }
 
   return (
-    // Safe areas (#251): clear of the status bar and home indicator; a short
-    // screen (a phone on its side) scrolls the form instead of clipping it
-    <main className="h-dvh overflow-hidden pt-(--safe-top) pr-(--safe-right) pb-(--corner-bottom) pl-(--safe-left)">
-      <ScrollArea className="h-full">
-        <div className="flex min-h-full items-center justify-center px-6 py-6">
-          <div className="w-full max-w-sm">
-            <Link to="/" className="mb-8 flex select-none items-baseline gap-1.5">
-              <Logo className="text-reading" />
-            </Link>
+    <ShortPage>
+      {/* The way back takes the logo's place, so nothing moves */}
+      {step === "email" ? (
+        <LogoRow />
+      ) : (
+        <BackLink
+          onBack={() => {
+            setStep("email");
+            setCode("");
+            setError(null);
+          }}
+        >
+          {t("signin.differentEmail")}
+        </BackLink>
+      )}
+      <div className="mt-1">
+        {step === "email" ? (
+          <PageTitle count={<span id={about} className="block text-pretty">{t("signin.subtitle")}</span>}>{t("signin.title")}</PageTitle>
+        ) : (
+          <PageTitle
+            count={
+              <span id={about} className="block text-pretty">
+                {t("signin.sentTo")} <span className="break-words text-foreground">{email}</span>.{" "}
+                {t(codeOnly ? "signin.typeCodeApp" : "signin.typeCode")}
+              </span>
+            }
+          >
+            {t("signin.codeTitle")}
+          </PageTitle>
+        )}
+      </div>
 
-            {step === "email" ? (
-              <form onSubmit={sendCode} className="rounded-lg border border-border bg-card p-6 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-                <h1 className="font-serif text-title font-medium">{t("signin.title")}</h1>
-                <p className="mt-1 mb-4 text-control text-muted-foreground">{t("signin.subtitle")}</p>
-                <Input
-                  type="email"
-                  required
-                  // eslint-disable-next-line jsx-a11y/no-autofocus -- sign-in page's only field
-                  autoFocus
-                  placeholder={t("signin.emailPlaceholder")}
-                  aria-label={t("signin.email")}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <Button type="submit" size="touch" className="mt-3 w-full" disabled={busy}>
-                  {busy ? t("signin.sending") : t("signin.send")}
-                </Button>
-                {error && <p className="mt-3 text-meta text-destructive">{error}</p>}
-              </form>
-            ) : (
-              <form onSubmit={verifyCode} className="rounded-lg border border-border bg-card p-6 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-                <h1 className="font-serif text-title font-medium">{t("signin.codeTitle")}</h1>
-                <p className="mt-1 mb-4 text-control text-muted-foreground">
-                  {t("signin.sentTo")} <span className="text-foreground">{email}</span>.{" "}
-                  {t(codeOnly ? "signin.typeCodeApp" : "signin.typeCode")}
-                </p>
-                <Input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  // eslint-disable-next-line jsx-a11y/no-autofocus -- code step replaces the email form; move focus to its only field
-                  autoFocus
-                  placeholder="123456"
-                  aria-label={t("signin.code")}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="text-center font-mono text-reading tracking-[0.5em]"
-                />
-                <Button type="submit" size="touch" className="mt-3 w-full" disabled={busy}>
-                  {busy ? t("signin.verifying") : t("signin.verify")}
-                </Button>
-                {error && <p className="mt-3 text-meta text-destructive">{error}</p>}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep("email");
-                    setCode("");
-                    setError(null);
-                  }}
-                  className="mt-3 min-h-11 w-full text-center text-meta text-muted-foreground hover:text-foreground"
-                >
-                  {t("signin.differentEmail")}
-                </button>
-              </form>
-            )}
+      {/* Each step has its own form (`key`): React would otherwise keep the
+          first one's field, and the code's would never get the focus */}
+      {step === "email" ? (
+        <form key="email" onSubmit={sendCode} className={FORM}>
+          <TextField
+            type="email"
+            required
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- sign-in page's only field
+            autoFocus
+            label={t("signin.email")}
+            placeholder={t("signin.emailPlaceholder")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={error}
+          />
+          <Button type="submit" variant="paper" size="touch" aria-disabled={busy}>
+            {busy ? t("signin.sending") : t("signin.send")}
+          </Button>
+        </form>
+      ) : (
+        <form key="code" onSubmit={verifyCode} className={FORM}>
+          <TextField
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- code step replaces the email form; move focus to its only field
+            autoFocus
+            label={t("signin.code")}
+            placeholder="123456"
+            aria-describedby={about}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            error={error}
+          />
+          <Button type="submit" variant="paper" size="touch" aria-disabled={busy}>
+            {busy ? t("signin.verifying") : t("signin.verify")}
+          </Button>
+        </form>
+      )}
 
-            <button
-              type="button"
-              aria-label={t("nav.language")}
-              onClick={() => setUiLanguage(i18next.language.startsWith("da") ? "en" : "da")}
-              className="mx-auto mt-6 flex min-h-11 items-center justify-center px-2 py-1 text-center text-meta text-muted-foreground hover:text-foreground"
-            >
-              {i18next.language.startsWith("da") ? "English" : "Dansk"}
-            </button>
-            <Link
-              to="/privacy"
-              className="mx-auto mt-1 flex min-h-11 items-center justify-center w-fit px-2 py-1 text-center text-meta text-muted-foreground hover:text-foreground"
-            >
-              {t("settings.privacy")}
-            </Link>
-            <p className="mt-4 text-center text-meta text-muted-foreground">
-              {t("signin.operatedBy", operator)}
-            </p>
-          </div>
-        </div>
-      </ScrollArea>
-    </main>
+      <div className="mt-5 flex flex-wrap gap-x-6">
+        <button
+          type="button"
+          aria-label={t("nav.language")}
+          onClick={() => setUiLanguage(i18next.language.startsWith("da") ? "en" : "da")}
+          className="foot-link"
+        >
+          {i18next.language.startsWith("da") ? "English" : "Dansk"}
+        </button>
+        <Link to="/privacy" className="foot-link">
+          {t("settings.privacy")}
+        </Link>
+      </div>
+      <p className="text-control text-muted-foreground">{t("signin.operatedBy", operator)}</p>
+    </ShortPage>
   );
 }
+
+/** One card, its field and its button: the same on phone and desktop. */
+const FORM = "mt-7 flex flex-col gap-5 surface-card p-[20px] **:data-[slot=input]:tabular-nums";

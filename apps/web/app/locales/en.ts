@@ -364,7 +364,7 @@ export default {
     verifying: "Verifying…",
     codeError: "That code didn't match. Check it, or use the link in your email.",
     codeErrorApp: "That code didn't match. Check it and try again.",
-    differentEmail: "← Use a different email",
+    differentEmail: "Use a different email",
     operatedBy: "Run by {{name}} · {{country}}",
   },
   theme: {
@@ -822,7 +822,7 @@ export default {
   },
   error: {
     title: "Something went wrong",
-    unexpected: "An unexpected error occurred.",
+    unexpected: "This page couldn’t be shown. Try again in a moment.",
     notFoundTitle: "Page not found",
     notFoundBody: "We couldn\u2019t find that page.",
     offlineTitle: "You\u2019re offline",
