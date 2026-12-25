@@ -1,6 +1,6 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about a minute and reads about 16 pages of the user's 30 a day.
+// Takes about two minutes and reads about 24 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
@@ -36,16 +36,24 @@ const made = { notes: new Set(), readings: new Set() };
 /** Requests that would change a note (the "opened, not saved" flow). */
 let noteWrites = [];
 
-async function contextFor({ viewport = DESKTOP, signedIn = true, fixture = "leviticus" } = {}) {
+async function contextFor({ viewport = DESKTOP, signedIn = true, fixture = "leviticus", textSize = 100 } = {}) {
   const phone = viewport === PHONE;
   const ctx = await browser.newContext({ viewport, hasTouch: phone, isMobile: phone, locale: "en-US", extraHTTPHeaders: headers });
   if (signedIn) await ctx.addCookies([{ name: "better-auth.session_token", value: token, url: BASE }]);
-  await ctx.addInitScript((fixture) => {
+  await ctx.addInitScript(([fixture, textSize]) => {
+    if (textSize !== 100) localStorage.setItem("textSize", String(textSize));
     localStorage.setItem("uiLanguage", "en");
     localStorage.setItem("tour.note", "seen");
     localStorage.setItem("tour.notes", "seen");
-    localStorage.setItem("paper.fixture", fixture);
-  }, fixture);
+    localStorage.getItem("paper.fixture") ?? localStorage.setItem("paper.fixture", fixture);
+  }, [fixture, textSize]);
+  // The account's own size would win
+  if (signedIn && textSize !== 100)
+    await ctx.route("**/api/preferences", async (r) => {
+      if (r.request().method() !== "GET") return r.fallback();
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), textSize } });
+    });
   ctx.on("request", (r) => {
     const path = new URL(r.url()).pathname;
     if (r.method() === "POST" && path === "/api/paper/readings") made.readings.add(r.postDataJSON().id);
@@ -135,6 +143,18 @@ async function closeAndDelete(p) {
   await button(p, "Delete them").click();
   await sheet(p).waitFor({ state: "detached" });
 }
+/** What the sample reader answers for the next photos. */
+const answerWith = (p, fixture) => p.evaluate((f) => localStorage.setItem("paper.fixture", f), fixture);
+/** The photos so far are with the server, each with the answer it is to get. */
+const sent = async (p) => {
+  await p.waitForTimeout(300);
+  await until(async () => !(await sheet(p).getByText("Saving the photo…").count()), "the photos are sent");
+};
+/** The focus is on `where` (or in it). */
+const focused = (where, what) => until(() => where.evaluate((el) => el.contains(document.activeElement)).catch(() => false), `the focus is on ${what}`);
+const readings = () => call("GET", "/paper/readings");
+/** A phone's Back. */
+const back = (p) => p.evaluate(() => history.back());
 const openId = (p) => p.waitForURL(/\/notes\/[0-9a-f-]{36}/, { timeout: 20_000 }).then(() => new URL(p.url()).pathname.split("/")[2]);
 
 const flows = {
@@ -237,7 +257,9 @@ const flows = {
     await ctx.close();
   },
 
-  /** A phone: each question's words stand in the text below it, and the note's top stays on screen. */
+  /** A phone: a word is asked about under its photo, with its line, and typed there; closing the photo leaves the
+   * question over the text, whose words stand in sight, and the note's top stays on screen. The focus is on what
+   * is asked, all the way. */
   async checks() {
     const ctx = await contextFor({ viewport: PHONE });
     const p = await home(ctx);
@@ -247,8 +269,37 @@ const flows = {
     await openId(p);
     await editor(p).waitFor();
     const strip = p.locator("[data-paper-checks]");
-    await button(p.locator("[data-note-paper]"), /^Check \d/).tap();
-    for (let n = 1; ; n++) {
+    const viewer = p.locator("[data-paper-viewer]");
+    const question = (where) => where.locator("[data-check-question]");
+    const start = button(p.locator("[data-note-paper]"), /^Check \d/);
+    await start.tap();
+    await viewer.locator("img").waitFor();
+    await focused(question(viewer), "the question under the photo");
+    must(/slippes/.test(await viewer.locator("[data-check-line]").innerText()), "the question's line isn't with it");
+    // Typed right there: no dialog over the photo, and Back gives up the word only
+    await button(viewer, "Correct it").tap();
+    await focused(viewer.getByLabel("The word"), "the field");
+    must((await p.getByRole("dialog").count()) === 1, "a dialog lies over the photo");
+    await back(p);
+    await viewer.getByLabel("The word").waitFor({ state: "detached" });
+    await focused(question(viewer), "the question again");
+    // The way on is marked once it is answered, and nothing moves by itself
+    const next = (where) => where.getByRole("button", { name: "Next", exact: true });
+    await button(viewer, "Yes").tap();
+    await viewer.getByText("Answered").waitFor();
+    await focused(next(viewer), "Next");
+    await next(viewer).tap();
+    await question(viewer).getByText(/2 of/).waitFor();
+    // Back closes the photo, and nothing else
+    await back(p);
+    await viewer.waitFor({ state: "detached" });
+    await focused(question(strip), "the question over the text");
+    for (let n = 2; ; n++) {
+      if (await viewer.count()) {
+        // Another word: its photo came with it
+        await button(viewer, /^Close/).tap();
+        await viewer.waitFor({ state: "detached" });
+      }
       await p.waitForTimeout(700); // the scroll there is smooth
       const seen = await p.evaluate(() => {
         const [words] = CSS.highlights.get("paper-check") ?? [];
@@ -258,10 +309,11 @@ const flows = {
       });
       must(seen.words, `question ${n}: its words are out of sight`);
       must(!seen.moved, `question ${n}: the note's top was scrolled away`);
-      const next = strip.getByRole("button", { name: "Next", exact: true });
-      if (!(await next.count())) break;
-      await next.tap();
+      if ((await next(strip).getAttribute("aria-disabled")) === "true") break;
+      await next(strip).tap();
     }
+    await button(strip, "Done").tap();
+    await focused(start, "what starts the questions");
     await ctx.close();
   },
 
@@ -471,6 +523,164 @@ const flows = {
     await ctx.close();
   },
 
+  /** A phone's Back closes the sheet, asks first where pages would be left, and closes the photo beside the text;
+   * from the note that came out of it, it is one press to the list. */
+  async back() {
+    const ctx = await contextFor({ viewport: PHONE, fixture: "no-verses" });
+    const p = await home(ctx);
+    const path = () => new URL(p.url()).pathname;
+    await slab(p).tap();
+    await button(sheet(p), "Choose photos").waitFor();
+    await back(p);
+    await sheet(p).waitFor({ state: "detached" });
+    must(path() === "/notes", `Back left for ${path()}`);
+    await slab(p).tap();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read 1 page").waitFor();
+    await back(p);
+    await p.getByText("Save the pages for later?").waitFor();
+    await back(p);
+    await p.getByText("Save the pages for later?").waitFor({ state: "detached" });
+    must(await sheet(p).count(), "the pages went with the question");
+    // Remove asks, and keeps
+    await button(sheet(p), "Remove").tap();
+    await button(p.getByRole("alertdialog"), "Keep").tap();
+    await button(sheet(p), "Read 1 page").tap();
+    const id = await openId(p);
+    await button(p, "See the page").tap();
+    const pane = p.locator("[data-paper-compare]");
+    await focused(button(pane, "Hide the page"), "Hide the page");
+    await back(p);
+    await pane.waitFor({ state: "detached" });
+    must(path() === `/notes/${id}`, `Back left for ${path()}`);
+    await back(p);
+    await p.waitForURL(`${BASE}/notes`);
+    await sheet(p).waitFor({ state: "detached" });
+    await ctx.close();
+  },
+
+  /** On a phone: a page with too much on it is taken as two, the halves together, and one that can't be read is
+   * written by hand without losing the ones that were. Photos keep coming the way the last one did. */
+  async pages() {
+    const ctx = await contextFor({ viewport: PHONE, fixture: "too-long" });
+    const p = await home(ctx);
+    await slab(p).tap();
+    await choosePages(p, PAGES[0]);
+    await sent(p);
+    // The files again, and the camera one tap away
+    await button(sheet(p), "Take photo").waitFor();
+    await answerWith(p, "no-verses");
+    await choosePages(p, PAGES[1], button(sheet(p), "Next page"));
+    await button(sheet(p), "Turn").tap();
+    await sheet(p).getByText("Page turned").waitFor({ state: "attached" });
+    await button(sheet(p), "Read 2 pages").tap();
+    await sheet(p).getByText(/Page 1 has too much text/).waitFor({ timeout: 20_000 });
+    await choosePages(p, PAGES[0], button(sheet(p), "Retake"));
+    await sent(p);
+    await answerWith(p, "unreadable");
+    await choosePages(p, PAGES[1], button(sheet(p), "The other half"));
+    const [reading] = await until(async () => {
+      const mine = (await readings()).filter((r) => made.readings.has(r.id) && r.pages.length === 3);
+      return mine.length && mine;
+    }, "three pages");
+    must(reading.pages.map((x) => x.state).join() === "uploaded,uploaded,read", `the other half isn't second: ${reading.pages.map((x) => x.state)}`);
+    await button(sheet(p), "Read 2 pages").tap();
+    await sheet(p).getByText(/couldn’t read page 2/).waitFor({ timeout: 20_000 });
+    await button(sheet(p), "Write it yourself").tap();
+    const id = await openId(p);
+    must(id === reading.id, "a blank note, and the pages that were read are left behind");
+    must((await noteOf(id)).body.trim(), "the pages that were read aren't in it");
+    await ctx.close();
+  },
+
+  /** A page hard to read, taken again, is a note of its own: the first one stays, words and all, until it is
+   * deleted there, and that can be undone. */
+  async again() {
+    const ctx = await contextFor({ fixture: "hard" });
+    const p = await home(ctx);
+    await choosePages(p, PAGES[0], slab(p));
+    await button(sheet(p), "Read 1 page").click();
+    const first = await openId(p);
+    await p.getByText(/hard to read/).waitFor();
+    await answerWith(p, "no-verses");
+    await button(p, "Take it again").click();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read 1 page").click();
+    await p.waitForURL((url) => url.pathname.startsWith("/notes/") && !url.pathname.endsWith(first), { timeout: 20_000 });
+    must(await noteOf(first), "the first note is gone by itself");
+    await button(p, "Delete the first").click();
+    await until(async () => !(await noteOf(first)), "the first note is deleted");
+    await button(p, "Undo").click();
+    await until(() => noteOf(first), "Undo brings it back");
+    await ctx.close();
+  },
+
+  /** Three readings wait already: a fourth is kept on the device, Notes is one tap away, and it is sent by itself
+   * once one of them is gone. */
+  async full() {
+    for (let i = 0; i < 3; i++) {
+      const id = crypto.randomUUID();
+      made.readings.add(id);
+      await call("POST", "/paper/readings", { id, target: "new", translationId: "WEB", locale: "en" });
+      await admin.request.put(`${BASE}/api/paper/readings/${id}/pages/${crypto.randomUUID()}`, {
+        headers: { Origin: ORIGIN },
+        multipart: { position: "0", photo: PAGES[0] },
+      });
+    }
+    const ctx = await contextFor();
+    const p = await home(ctx);
+    await choosePages(p, PAGES[0], slab(p));
+    await sheet(p).getByText(/Other pages are waiting/).waitFor();
+    await button(sheet(p), "Save, and see the others").click();
+    await sheet(p).waitFor({ state: "detached" });
+    const held = p.locator("li", { hasText: "1 photo on this device isn't sent yet" });
+    await held.waitFor();
+    const waiting = p.locator("li", { hasText: "1 page saved for later" });
+    await button(waiting, "Continue").click();
+    await button(sheet(p), "Read 1 page").waitFor();
+    await closeAndDelete(p);
+    await held.waitFor({ state: "detached" });
+    must((await readings()).filter((r) => r.pages.length).length === 3, "it wasn't sent");
+    await ctx.close();
+  },
+
+  /** Text at 200%: on a desktop and a phone the open note still shows its text, its title says when it is cut, and
+   * nothing spills out of a button or off the side. */
+  async large() {
+    const { id } = await newNote("Paper flow: a long title about the lamp in the hall, who keeps it burning and why", "The first lines.\n\nThe last lines.");
+    for (const viewport of [{ width: 1280, height: 800 }, PHONE]) {
+      const ctx = await contextFor({ viewport, textSize: 200 });
+      const p = await openNote(ctx, id);
+      await p.waitForTimeout(600);
+      const at = await p.evaluate(() => {
+        const box = document.querySelector(".mdxeditor").getBoundingClientRect();
+        const bar = document.querySelector('.mdxeditor [role="toolbar"]').getBoundingClientRect();
+        const title = document.querySelector("[data-note-title]");
+        return { rem: getComputedStyle(document.documentElement).fontSize, text: Math.round(((box.height - bar.height) / innerHeight) * 100), bar: bar.height, cut: title.hasAttribute("data-cut"), wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      must(at.rem === "32px", `the text is ${at.rem}`);
+      must(at.text >= 30 && at.bar < 120 && at.cut && at.wide <= 0, `${viewport.width}: ${JSON.stringify(at)}`);
+      console.log(`     ${viewport.width}: text ${at.text}% of the height`);
+      await p.goto(`${BASE}/notes`);
+      await p.locator('[data-tour="notes-new"]').first().waitFor();
+      const whole = async () => {
+        const spills = await p.evaluate(() => [...document.querySelectorAll("[data-slot=button]")].filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.slice(0, 40)));
+        must(!spills.length, `${viewport.width}: runs out of its button: ${spills}`);
+      };
+      await whole();
+      if (viewport === PHONE) {
+        await slab(p).tap();
+        await button(sheet(p), "Choose photos").waitFor();
+        await whole();
+        await choosePages(p, PAGES[0]);
+      } else await choosePages(p, PAGES[0], slab(p));
+      await button(sheet(p), "Read 1 page").waitFor();
+      await whole();
+      await closeAndDelete(p);
+      await ctx.close();
+    }
+  },
+
   /** A page that can't be read says so, and the way out works. */
   async unreadable() {
     const ctx = await contextFor({ fixture: "unreadable" });
@@ -574,7 +784,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 17, `${status.pagesLeft} pages left today, about 16 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 25, `${status.pagesLeft} pages left today, about 24 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen
