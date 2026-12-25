@@ -402,7 +402,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   return (
     // Safe areas (#251): the list and the note clear the status bar and a
     // landscape notch; both end above the home indicator
-    <main ref={setMainEl} data-notes-page="" className={cn("flex h-dvh flex-col overflow-hidden pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)", params.id ? "bg-background" : "bg-page")}>
+    <main ref={setMainEl} className={cn("flex h-dvh flex-col overflow-hidden pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)", params.id ? "bg-background" : "bg-page")}>
       {/* The list with its heading is hidden behind a phone's open note */}
       {params.id && mobile && <h1 className="sr-only">{t("notes.title")}</h1>}
       {/* Errors and Undo for this page (#257): one line at its top */}

@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Contrast of the design tokens, worked out from app.css itself: quiet text
+ * and red text hold 4.5:1 (WCAG 1.4.3) on every surface they may stand on, in
+ * all four looks — and in a look shown inside a page of the other theme (the
+ * style chooser, the landing page).
+ */
+const css = readFileSync(new URL("../app.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** Top-level rules that set tokens, in order. */
+const RULES = [...css.matchAll(/(?:^|\n)([:.][^{}@]+)\{([^{}]*)\}/g)]
+  .map(([, selectors, body]) => ({
+    selectors: selectors.split(",").map((s) => s.trim()),
+    tokens: [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()] as const),
+  }))
+  .filter((r) => r.tokens.length);
+
+/** `path`: the classes of an element and those round it, outermost first. */
+type Path = string[][];
+
+/** Specificity of `selector` on the last element of `path`; null: no match. */
+function matches(selector: string, path: Path): number | null {
+  const parts = selector.split(/\s+/);
+  const fits = (part: string, at: number) =>
+    part.startsWith(":root")
+      ? at === 0 && part === ":root"
+      : /^(\.[\w-]+)+$/.test(part) && part.slice(1).split(".").every((c) => path[at].includes(c));
+  if (!fits(parts[parts.length - 1], path.length - 1)) return null;
+  let at = path.length - 2;
+  for (const part of parts.slice(0, -1).reverse()) {
+    while (at >= 0 && !fits(part, at)) at--;
+    if (at-- < 0) return null;
+  }
+  return parts.join("").split(/[.:]/).length - 1;
+}
+
+/** Every token as the browser computes it: var() is filled in on the element
+ * that sets it, then inherited. */
+function tokensOf(path: Path): Map<string, string> {
+  let inherited = new Map<string, string>();
+  path.forEach((_, depth) => {
+    const here = path.slice(0, depth + 1);
+    const own = new Map<string, { value: string; weight: number }>();
+    for (const { selectors, tokens } of RULES) {
+      const weights = selectors.map((s) => matches(s, here)).filter((w) => w !== null);
+      if (!weights.length) continue;
+      const weight = Math.max(...weights);
+      for (const [name, value] of tokens) if (weight >= (own.get(name)?.weight ?? 0)) own.set(name, { value, weight });
+    }
+    const fill = (value: string): string =>
+      value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => {
+        const set = own.get(name);
+        return set ? fill(set.value) : (inherited.get(name) ?? `missing(${name})`);
+      });
+    inherited = new Map([...inherited, ...[...own].map(([name, { value }]) => [name, fill(value)] as const)]);
+  });
+  return inherited;
+}
+
+type Rgba = [number, number, number, number];
+
+/** oklch(L C H / A%), rgb(R G B / A%) and "a colour, thinned" (color-mix with
+ * transparent), as sRGB. */
+function parse(value: string): Rgba {
+  const mix = /^color-mix\(in oklch,\s*(.+)\s+([\d.]+)%,\s*transparent\)$/.exec(value);
+  if (mix) {
+    const [r, g, b, a] = parse(mix[1]);
+    return [r, g, b, (a * Number(mix[2])) / 100];
+  }
+  const m = /^(oklch|rgb)\(([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+)%)?\)$/.exec(value);
+  if (!m) throw new Error(`can't read the colour "${value}"`);
+  const [x, y, z] = m.slice(2, 5).map(Number);
+  const alpha = m[5] === undefined ? 1 : Number(m[5]) / 100;
+  if (m[1] === "rgb") return [x / 255, y / 255, z / 255, alpha];
+  const h = (z * Math.PI) / 180;
+  const [a, b] = [y * Math.cos(h), y * Math.sin(h)];
+  const l = (x + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const n = (x - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (x - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const gamma = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+  };
+  return [
+    gamma(4.0767416621 * l - 3.3077115913 * n + 0.2309699292 * s),
+    gamma(-1.2684380046 * l + 2.6097574011 * n - 0.3413193965 * s),
+    gamma(-0.0041960863 * l - 0.7034186147 * n + 1.707614701 * s),
+    alpha,
+  ];
+}
+
+const over = (top: Rgba, under: Rgba): Rgba => [
+  ...([0, 1, 2] as const).map((i) => top[i] * top[3] + under[i] * (1 - top[3])),
+  1,
+] as Rgba;
+
+const luminance = (c: Rgba) => {
+  const [r, g, b] = c.slice(0, 3).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+function contrast(a: Rgba, b: Rgba) {
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+const LOOKS: Record<string, Path> = {
+  "Paper light": [[]],
+  "Paper dark": [["dark"]],
+  "Clean light": [["style-clean"]],
+  "Clean dark": [["dark", "style-clean"]],
+  // A look inside a page of another
+  "Paper light in a dark page": [["dark"], ["force-light"]],
+  "Clean light in a dark page": [["dark"], ["force-light", "style-clean"]],
+  "Clean dark in a dark page": [["dark"], ["style-clean"]],
+  "Paper dark in Clean dark": [["dark", "style-clean"], ["style-paper"]],
+};
+
+/** What falls short of 4.5:1, as "text on surface: ratio". */
+function tooWeak(path: Path, text: string, surfaces: string[], tints: (string | null)[]): string[] {
+  const tokens = tokensOf(path);
+  const colour = (name: string) => {
+    const value = tokens.get(name);
+    if (!value) throw new Error(`no token ${name}`);
+    return parse(value);
+  };
+  return surfaces.flatMap((surface) =>
+    tints.flatMap((tint) => {
+      const under = tint ? over(colour(tint), colour(surface)) : colour(surface);
+      const ratio = contrast(over(colour(text), under), under);
+      return ratio < 4.5 ? [`${text} on ${surface}${tint ? ` under ${tint}` : ""}: ${ratio.toFixed(2)}`] : [];
+    }),
+  );
+}
+
+const SURFACES = ["--background", "--surface-page", "--surface-pane", "--surface-raised", "--surface-door", "--surface-float"];
+/** Where a deletion or a form's error may stand. */
+const RED_SURFACES = SURFACES.filter((s) => s !== "--surface-door");
+
+describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
+  it("quiet text reads on every surface, also hovered and on a chip's fill", () => {
+    expect(tooWeak(path, "--muted-foreground", SURFACES, [null, "--wash", "--wash-fill"])).toEqual([]);
+  });
+  it("red reads as text, also hovered, and as a filled button", () => {
+    expect(tooWeak(path, "--destructive", RED_SURFACES, [null, "--wash"])).toEqual([]);
+    expect(tooWeak(path, "--destructive-foreground", ["--destructive"], [null])).toEqual([]);
+  });
+});
