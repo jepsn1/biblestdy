@@ -133,7 +133,6 @@ export function ActionMenu({
           aria-label={label}
           finalFocus={false}
           {...{ [SELECTION_UI_ATTR]: "" }}
-          className="w-auto min-w-52"
         >
           {children}
         </DropdownMenuContent>
@@ -148,10 +147,10 @@ const MENU_DRAWER_MAX_H = "max-h-[calc(50dvh-1rem)]";
 /** A bottom fade while a scroll area has more below (Base UI sets
  * data-overflow-y-end until it's scrolled to the end). */
 const OVERFLOW_FADE =
-  "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-8 after:bg-linear-to-t after:from-popover after:to-transparent after:opacity-0 after:transition-opacity data-overflow-y-end:after:opacity-100 motion-reduce:after:transition-none";
+  "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-8 after:bg-linear-to-t after:from-float after:to-transparent after:opacity-0 after:transition-opacity data-overflow-y-end:after:opacity-100 motion-reduce:after:transition-none";
 
-const mobileItem =
-  "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-phone hover:bg-accent [&_svg]:size-5 [&_svg]:shrink-0";
+/** 44, not 48: the drawer may fill only half the screen. */
+const mobileItem = "menu-row min-h-[44px] px-[12px] text-phone";
 
 /** How long "Copied ✓" holds the menu open (panel C5). */
 const CONFIRM_MS = 1500;
@@ -214,7 +213,8 @@ export function ActionMenuItem({
         type="button"
         title={hint}
         onClick={(e) => run(e.detail === 0)}
-        className={cn(mobileItem, destructive && "text-destructive", focusRing)}
+        data-variant={destructive ? "destructive" : undefined}
+        className={mobileItem}
       >
         {icon}
         {label}
@@ -228,11 +228,10 @@ export function ActionMenuItem({
       // Held open on "Copied ✓", then closed by the timer
       closeOnClick={!confirm}
       onClick={(e) => run(e.detail === 0)}
-      className="min-h-8 px-2"
     >
       {icon}
       {label}
-      {key && <DropdownMenuShortcut className="font-mono">{key}</DropdownMenuShortcut>}
+      {key && <DropdownMenuShortcut>{key}</DropdownMenuShortcut>}
     </DropdownMenuItem>
   );
 }
@@ -240,7 +239,7 @@ export function ActionMenuItem({
 export function ActionMenuSeparator() {
   const { mobile } = useContext(MenuCtx);
   return mobile ? (
-    <div role="separator" className="mx-1 my-1 h-px bg-border" />
+    <div role="separator" className="mx-[12px] my-1 h-px bg-hair" />
   ) : (
     <DropdownMenuSeparator />
   );
@@ -310,7 +309,7 @@ export function ActionMenuColors({
           title={name(c)}
           closeOnClick
           onClick={() => onPick(c)}
-          className="flex size-7 cursor-default items-center justify-center rounded-md outline-none data-highlighted:bg-accent"
+          className="flex size-7 cursor-default items-center justify-center rounded-chip outline-none data-highlighted:bg-wash-press"
         >
           {swatch(c, false)}
         </MenuPrimitive.RadioItem>
@@ -371,7 +370,7 @@ export function AnchoredPanel({
         initialFocus={initialFocus}
         finalFocus={false}
         {...{ [SELECTION_UI_ATTR]: "" }}
-        className="w-72"
+        className="w-80"
       >
         {children}
       </PopoverContent>
@@ -446,7 +445,7 @@ export function ActionMenuMarks({
               onPick(m);
               close();
             }}
-            className={cn(mobileItem, focusRing)}
+            className={mobileItem}
           >
             <MarkIcon mark={m} className="size-5" />
             <span className="flex-1">{t(`marks.${m}`)}</span>
@@ -466,7 +465,7 @@ export function ActionMenuMarks({
   return (
     <DropdownMenuRadioGroup value={value} aria-label={t("marks.style")}>
       {styles.map((m) => (
-        <DropdownMenuRadioItem key={m} value={m} closeOnClick onClick={() => onPick(m)} className="min-h-8 px-2">
+        <DropdownMenuRadioItem key={m} value={m} closeOnClick onClick={() => onPick(m)}>
           <MarkIcon mark={m} />
           {t(`marks.${m}`)}
         </DropdownMenuRadioItem>

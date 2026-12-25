@@ -38,7 +38,6 @@ export function ColorNamesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={() => (returnTo.current?.isConnected ? returnTo.current : true)}
-        className="sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>{t("colorNames.title")}</DialogTitle>
@@ -72,7 +71,7 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
+    <form onSubmit={submit} className="flex min-h-0 flex-col gap-6">
       <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[55dvh]">
         <ul className="flex flex-col gap-2 p-0.5">
           {HIGHLIGHT_COLORS.map((c) => (
@@ -104,10 +103,10 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
         {t("colorNames.hint", { max: HIGHLIGHT_LABEL_MAX })}
       </p>
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" size="touch" onClick={onDone}>
           {t("colorNames.cancel")}
         </Button>
-        <Button type="submit">{t("colorNames.save")}</Button>
+        <Button type="submit" variant="paper" size="touch">{t("colorNames.save")}</Button>
       </DialogFooter>
     </form>
   );

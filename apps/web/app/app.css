@@ -188,7 +188,7 @@
   --destructive-foreground: oklch(0.98 0.008 90);
   --border: oklch(0.3 0.02 80 / 15%);
   --input: oklch(0.3 0.02 80 / 18%);
-  /* Focus ring: opaque, ≥ 3:1 on --background and --popover (WCAG 1.4.11).
+  /* Focus ring: opaque, ≥ 3:1 on --background and --surface-float (WCAG 1.4.11).
      Used at full strength — never with an alpha modifier */
   --ring: oklch(0.5 0.11 80);
   --chart-1: oklch(0.5 0.11 80);
@@ -480,6 +480,59 @@
 @utility surface-card {
   @apply rounded-card bg-raised shadow-rest forced-colors:border;
 }
+/* What opens over the page: menu, popover, dialog. Another corner after it wins
+   (`surface-float rounded-field` for a menu) */
+@utility surface-float {
+  @apply rounded-card bg-float text-foreground shadow-float outline-none forced-colors:border;
+}
+/* A row in a menu, whatever it is made of: a menu item, a button, a link. The
+   same tint under the pointer and for the arrow keys; 36 high with a mouse, 48
+   under a finger. `data-variant="destructive"`: red, also under the pointer */
+@utility menu-row {
+  @apply flex w-full cursor-default items-center gap-[10px] rounded-chip px-[10px] py-[6px] text-left text-control answers outline-none select-none;
+  min-height: 36px;
+  & :where(svg) {
+    flex-shrink: 0;
+    pointer-events: none;
+    color: var(--muted-foreground);
+  }
+  & :where(svg:not([class*="size-"])) {
+    width: 1rem;
+    height: 1rem;
+  }
+  &[data-variant="destructive"],
+  &[data-variant="destructive"] :where(svg) {
+    color: var(--destructive);
+  }
+  @media (pointer: coarse) {
+    @apply px-[12px] text-phone;
+    min-height: 48px;
+    & :where(svg:not([class*="size-"])) {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--wash);
+    }
+  }
+  &[data-highlighted],
+  &[data-popup-open] {
+    background-color: var(--wash);
+  }
+  &:active {
+    background-color: var(--wash-press);
+    color: var(--foreground);
+  }
+  &:not([role^="menuitem"]):focus-visible {
+    @apply ring-2 ring-ring ring-inset;
+  }
+  &[data-disabled] {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+}
 /* A row or a flat button that answers: a tint under the pointer, a stronger
    one while pressed, the focus ring inside its edge. On a row that is itself
    the link or button, or round one that covers it (a press on another button
@@ -572,7 +625,7 @@
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled] :is([data-button], [data-close-button]):focus-visible {
   box-shadow:
-    0 0 0 2px var(--popover),
+    0 0 0 2px var(--surface-float),
     0 0 0 4px var(--ring);
 }
 
@@ -595,8 +648,8 @@
   --baseText: var(--foreground);
   --baseTextContrast: var(--foreground);
   --baseBorder: var(--border);
-  --basePageBg: var(--popover);
-  --baseBase: var(--popover);
+  --basePageBg: var(--surface-float);
+  --baseBase: var(--surface-float);
   font-family: inherit;
   color: var(--foreground);
 }
@@ -1033,6 +1086,102 @@
 .mdxeditor-popup-container {
   z-index: 100;
 }
+/* …and look like ours: the block types as a menu, the link's form as a small
+   panel (hashed classes, by their stems) */
+.mdxeditor-popup-container :is([class*="_selectContainer_"], [class*="_linkDialogPopoverContent_"], [class*="_tableColumnEditorPopoverContent_"]) {
+  filter: none;
+  border: 0;
+  border-radius: var(--radius-field);
+  background-color: var(--surface-float);
+  box-shadow: var(--depth-float);
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+.mdxeditor-popup-container [class*="_selectContainer_"] {
+  width: auto;
+  min-width: 13rem;
+  margin-top: 4px;
+  padding: 6px;
+}
+.mdxeditor-popup-container [class*="_selectItem_"][class] {
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-chip);
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  &[data-state="checked"] {
+    background-color: var(--wash-current);
+  }
+  &[data-highlighted]:not([data-state="checked"]) {
+    background-color: var(--wash);
+  }
+  @media (pointer: coarse) {
+    min-height: 48px;
+    padding-inline: 12px;
+    font-size: var(--text-phone);
+  }
+}
+.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"] {
+  padding: 8px;
+}
+.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"]:has(form) {
+  padding: 16px;
+}
+.mdxeditor-popup-container [class*="_linkDialogEditForm_"] {
+  gap: 12px;
+}
+.mdxeditor-popup-container [class*="_linkDialogInputWrapper_"] {
+  border: 0;
+  border-radius: var(--radius-field);
+  background-color: var(--wash);
+  &:focus-within {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+}
+.mdxeditor-popup-container [class*="_linkDialogInput_"][class] {
+  min-height: 40px;
+  font-size: var(--text-phone);
+}
+.mdxeditor-popup-container :is([class*="_primaryButton_"], [class*="_secondaryButton_"])[class] {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-control);
+  padding-inline: 14px;
+  font-size: var(--text-control);
+  font-weight: 500;
+  background-color: var(--wash-fill);
+  color: var(--foreground);
+  &:hover {
+    background-color: var(--wash-press);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    min-height: 48px;
+  }
+}
+.mdxeditor-popup-container [class*="_primaryButton_"][class] {
+  background-color: var(--paper-accent);
+  color: var(--paper-accent-foreground);
+  box-shadow: var(--depth-accent);
+  &:hover {
+    background-color: color-mix(in oklch, var(--paper-accent), black 9%);
+  }
+}
+/* Asked for less motion, what opens fades where it stands */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot$="-content"] {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-translate-x: 0 !important;
+  }
+}
 
 @layer base {
   * {
@@ -1395,22 +1544,21 @@ main[data-kb] [data-notes-editor] > div {
       touch-action: manipulation;
     }
     /* Not where it has a pressed step of its own: one darkening */
-    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press], [class*=" active:bg-"], .row-answers) {
+    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press], [class*=" active:bg-"], .row-answers, .menu-row) {
       background-image: linear-gradient(var(--press), var(--press));
     }
   }
 }
 
-/* Touch floor (#262 D1): on a coarse pointer every Button, input and
-   select trigger is at least 44px (a Button is .group/button: a Hint or
+/* Touch floor (#262 D1): on a coarse pointer every Button and
+   input is at least 44px (a Button is .group/button: a Hint or
    popover trigger replaces its data-slot) (px: 200% text doesn't double it). In CSS,
    not class strings (the /read first-paint JS budget is full), and unlayered
    so it holds over the components' own heights. A link-styled Button set
    inside a line (h-auto) keeps its line (Jonas). */
 @media (pointer: coarse) {
   .group\/button:not(.h-auto),
-  [data-slot="input"],
-  [data-slot="select-trigger"] {
+  [data-slot="input"] {
     min-height: 44px;
   }
   .group\/button:not(.h-auto) {

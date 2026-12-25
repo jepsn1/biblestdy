@@ -45,7 +45,7 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
         <Door title={t("notesHome.fromPaper")}>{t("notesHome.slab")}</Door>
       </Button>
       <Button
-        variant="raised"
+        variant="soft"
         size="door"
         onClick={() => {
           onOpenChange(false);
@@ -61,16 +61,16 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
   return mobile ? (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent aria-describedby={undefined}>
-        <div className="flex flex-col gap-1 px-5 pt-4 pb-3">
-          <DrawerTitle className="font-serif">{title}</DrawerTitle>
+        <div className="flex flex-col gap-1 px-[20px] pt-[12px] pb-3">
+          <DrawerTitle>{title}</DrawerTitle>
           {doors}
         </div>
       </DrawerContent>
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-2 p-6 sm:max-w-md">
-        <DialogTitle className="font-serif">{title}</DialogTitle>
+      <DialogContent className="gap-1">
+        <DialogTitle>{title}</DialogTitle>
         {doors}
       </DialogContent>
     </Dialog>

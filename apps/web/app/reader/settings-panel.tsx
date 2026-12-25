@@ -290,7 +290,7 @@ export function SettingsContent({
             {HIGHLIGHT_COLORS.map((c) => (
               <span
                 key={c}
-                className="size-3 rounded-full ring-1 ring-popover"
+                className="size-3 rounded-full ring-1 ring-float"
                 style={{ background: HIGHLIGHT_SWATCH[c] }}
               />
             ))}
@@ -428,13 +428,13 @@ export function DeleteAccountDialog({
           <AlertDialogDescription>{t("settings.deleteWarning")}</AlertDialogDescription>
         </AlertDialogHeader>
         <form
-          className="flex flex-col gap-1.5"
+          className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (armed && !busy) void deleteAccount();
           }}
         >
-          <label htmlFor={inputId} className="text-meta text-muted-foreground">
+          <label htmlFor={inputId} className="label">
             {t("settings.deleteTypeToConfirm", { word: confirmWord })}
           </label>
           <Input
@@ -445,7 +445,7 @@ export function DeleteAccountDialog({
             onChange={(e) => setWord(e.target.value)}
           />
           {error && (
-            <p role="alert" className="text-meta text-destructive">
+            <p role="alert" className="text-control text-destructive">
               {t("settings.deleteError")}
             </p>
           )}
@@ -454,6 +454,7 @@ export function DeleteAccountDialog({
           <AlertDialogCancel disabled={busy}>{t("settings.deleteCancel")}</AlertDialogCancel>
           <Button
             variant="destructive"
+            size="touch"
             disabled={!armed || busy}
             onClick={() => void deleteAccount()}
           >

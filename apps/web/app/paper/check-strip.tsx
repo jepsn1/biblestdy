@@ -176,8 +176,8 @@ function WordDialog({ check, mobile, open, busy, onGive }: { check: PaperCheck; 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onGive()}>
       {/* High up: a phone's keyboard takes the lower half */}
-      <DialogContent ref={box} showCloseButton={false} aria-describedby={undefined} initialFocus={() => box.current?.querySelector("input") ?? true} className="top-[10%] translate-y-0 gap-4 p-5 sm:top-[25%] sm:max-w-md">
-        <DialogTitle className="font-serif">{t("paper.check.writeTitle")}</DialogTitle>
+      <DialogContent ref={box} showCloseButton={false} aria-describedby={undefined} initialFocus={() => box.current?.querySelector("input") ?? true} className="top-[10%] translate-y-0 gap-4 sm:top-[25%]">
+        <DialogTitle>{t("paper.check.writeTitle")}</DialogTitle>
         <WordForm key={check.id} check={check} busy={busy} onGive={onGive} />
       </DialogContent>
     </Dialog>

@@ -7,7 +7,8 @@ import { cn } from "~/lib/utils";
 /**
  * One header for every side panel and drawer (#62): note, connections,
  * settings — desktop and phone alike. Title area left (an h2, or the note's
- * title input), a visible 32px × right, hairline below. The × is always
+ * title input), a visible × right, a hairline below once the
+ * list under it has scrolled. The × is always
  * there: a swipe handle alone is a hidden gesture. `closeAs` renders it as
  * the surface's own Close part (a focus-trapping popover needs one).
  */
@@ -59,8 +60,8 @@ export function PanelHeader({
             <span>{closeText}</span>
           </Button>
         ) : (
-          <Button variant="ghost" size="icon" aria-label={closeLabel} onClick={onClose} className="text-muted-foreground">
-            <X />
+          <Button variant="ghost" aria-label={closeLabel} onClick={onClose} className="size-[48px] text-muted-foreground pointer-fine:size-[36px]">
+            <X className="size-5" />
           </Button>
         ),
       )}
@@ -69,7 +70,7 @@ export function PanelHeader({
   return (
     <header
       className={cn(
-        "flex min-h-12 shrink-0 items-center gap-2 border-b border-border py-1.5 pr-2 pl-4",
+        "flex min-h-12 shrink-0 items-center gap-2 border-b border-transparent py-1.5 pr-2 pl-4 has-[+[data-overflow-y-start]]:border-hair",
         className,
       )}
     >

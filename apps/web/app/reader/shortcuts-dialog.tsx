@@ -165,7 +165,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle>{t("shortcuts.title")}</DialogTitle>
           <DialogDescription>{t(singleKeys ? "shortcuts.intro" : "shortcuts.offIntro")}</DialogDescription>
         </DialogHeader>
-        <SingleKeysSwitch className="rounded-lg bg-muted px-3" />
+        <SingleKeysSwitch className="rounded-control bg-wash px-3" />
         <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[70dvh]">
         <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {groups.map((g) => (

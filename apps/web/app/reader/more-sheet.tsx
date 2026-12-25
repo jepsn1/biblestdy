@@ -175,7 +175,7 @@ export function MoreSheet({
       </Button>
       <Drawer open={open} onOpenChange={setOpen} onOpenChangeComplete={afterClose} showSwipeHandle>
         <DrawerContent className="[--drawer-content-max-height:92dvh]">
-          <PanelHeader onClose={() => setOpen(false)} closeLabel={t("nav.moreClose")}>
+          <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("nav.moreClose")}>
             <DrawerTitle className={panelTitleClass}>{t("nav.moreTitle")}</DrawerTitle>
           </PanelHeader>
           {rows}

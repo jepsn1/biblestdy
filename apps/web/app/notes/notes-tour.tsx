@@ -469,7 +469,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
             data-tour-card=""
             onKeyDown={onCardKey}
             className={cn(
-              "group/tour w-auto max-w-[18rem] gap-2.5 px-3.5 py-3 shadow-lg dark:ring-foreground/20",
+              "group/tour w-auto max-w-[18rem] gap-2.5 px-[16px] py-[14px]",
               // At most a 120ms fade; still under reduced motion
               "animate-none! transition-opacity duration-[120ms] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
             )}
@@ -481,8 +481,8 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
               className="absolute left-4 group-data-[side=bottom]/tour:-top-[7px] group-data-[side=top]/tour:-bottom-[7px] group-data-[side=top]/tour:rotate-180"
             >
               <svg width="16" height="8" viewBox="0 0 16 8" className="block">
-                <path d="M0 8 8 0.5 16 8Z" className="fill-popover" />
-                <path d="M0 8 8 0.5 16 8" className="fill-none stroke-foreground/10" />
+                <path d="M0 8 8 0.5 16 8Z" className="fill-float" />
+                <path d="M0 8 8 0.5 16 8" className="fill-none stroke-hair" />
               </svg>
             </span>
             <span id={labelId} className="sr-only">

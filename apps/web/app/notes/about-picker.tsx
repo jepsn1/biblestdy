@@ -46,19 +46,19 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()} showSwipeHandle>
       <DrawerContent ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
-        <DrawerHeader className="pb-3">
+        <DrawerHeader className="pt-[12px] pb-4">
           <DrawerTitle>{title}</DrawerTitle>
-          <DrawerDescription className="text-phone">{help}</DrawerDescription>
+          <DrawerDescription>{help}</DrawerDescription>
         </DrawerHeader>
         {body}
       </DrawerContent>
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-3 p-0 pt-4 sm:max-w-xl">
-        <DialogHeader className="shrink-0 px-4 pr-12">
+      <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-4 p-0 pt-[24px] sm:max-w-xl sm:p-0 sm:pt-[24px]">
+        <DialogHeader className="shrink-0 px-[24px]">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-phone">{help}</DialogDescription>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         {body}
       </DialogContent>
@@ -93,13 +93,13 @@ function Choices({
   return (
     <>
       <ScrollArea key={book ?? ""} className="min-h-0 flex-1" viewportClassName="max-h-[min(30rem,55dvh)]">
-        <div ref={top} className="px-4 pb-4">
+        <div ref={top} className="px-[20px] pb-5 md:px-[24px]">
           {book ? <OneBook book={book} about={about} place={place} onPick={onPick} /> : <Books onBook={go} />}
         </div>
       </ScrollArea>
-      <div className="flex shrink-0 flex-wrap gap-2 border-t border-border p-4">
+      <div className="flex shrink-0 flex-wrap gap-2 px-[20px] pt-2 pb-[20px] md:px-[24px]">
         {book && (
-          <Button variant="outline" size="touch" onClick={() => go(null)}>
+          <Button variant="soft" size="touch" onClick={() => go(null)}>
             {t("notesHome.anotherBook")}
           </Button>
         )}

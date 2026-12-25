@@ -43,7 +43,7 @@ export function AnnotationEditor({
     <div
       data-annotation-editing
       className={cn(
-        "flex flex-col gap-1 rounded border border-border bg-popover p-1.5 text-left font-sans shadow-lg",
+        "flex flex-col gap-1 surface-float rounded-field p-2 text-left font-sans",
         className,
       )}
     >

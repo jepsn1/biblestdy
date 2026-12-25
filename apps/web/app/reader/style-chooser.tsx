@@ -43,9 +43,9 @@ export function StyleChooser({ verse, onDone }: { verse?: Verse; onDone: () => v
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && void accept()}>
-      <DialogContent showCloseButton={false} className="gap-5 p-5 sm:max-w-xl">
-        <div className="flex flex-col gap-1 text-center">
-          <DialogTitle className="font-serif text-title">{t("readerStyle.choose")}</DialogTitle>
+      <DialogContent showCloseButton={false} className="sm:max-w-xl">
+        <div className="flex flex-col gap-1">
+          <DialogTitle>{t("readerStyle.choose")}</DialogTitle>
           <DialogDescription>{t("readerStyle.changeLater")}</DialogDescription>
         </div>
         <RadioGroup
@@ -58,8 +58,8 @@ export function StyleChooser({ verse, onDone }: { verse?: Verse; onDone: () => v
             <PreviewCard key={style} style={style} verse={verse} selected={picked === style} />
           ))}
         </RadioGroup>
-        <DialogFooter className="mx-0 mb-0 justify-center border-0 bg-transparent p-0 sm:justify-center">
-          <Button className="px-6" disabled={busy} onClick={() => void accept()}>
+        <DialogFooter>
+          <Button variant="paper" size="touch" disabled={busy} onClick={() => void accept()}>
             {t("readerStyle.continue")}
           </Button>
         </DialogFooter>

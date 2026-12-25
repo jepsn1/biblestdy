@@ -527,7 +527,7 @@ function RefPreview({
         initialFocus={readRef}
         finalFocus={false}
         aria-label={ariaLabel}
-        className="w-max max-w-[min(22rem,calc(100vw-2rem))] gap-2 px-3.5 py-3 motion-reduce:animate-none"
+        className="w-max max-w-[min(22rem,calc(100vw-2rem))] gap-2 px-[16px] py-[14px] motion-reduce:animate-none"
       >
         <p className="text-control">{title}</p>
         {markState && <MarkStateLine state={markState} />}

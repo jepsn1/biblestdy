@@ -838,23 +838,23 @@ export function NotePanelBody({
               <Ellipsis aria-hidden className="size-[1.125rem]" />
               <span>{t("note.more")}</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-48">
+            <DropdownMenuContent align="end">
               {(mobile || besidePhoto || tight) && paperOffered && extras && (
-                <DropdownMenuItem onClick={fromPaper} className="min-h-10 text-control pointer-coarse:min-h-[48px]">
+                <DropdownMenuItem onClick={fromPaper}>
                   <Camera aria-hidden />
                   {t("notesHome.fromPaper")}
                 </DropdownMenuItem>
               )}
               {onOpenInNotes && (
                 <>
-                  <DropdownMenuItem onClick={onOpenInNotes} className="min-h-10 text-control pointer-coarse:min-h-[48px]">
+                  <DropdownMenuItem onClick={onOpenInNotes}>
                     <Maximize2 aria-hidden />
                     {t("note.openInNotes")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuItem variant="destructive" onClick={askDelete} className="min-h-10 text-control pointer-coarse:min-h-[48px]">
+              <DropdownMenuItem variant="destructive" onClick={askDelete}>
                 <Trash2 aria-hidden />
                 {hasContent ? t("note.deleteNoteAsk") : t("note.deleteNote")}
               </DropdownMenuItem>

@@ -7,9 +7,9 @@ import { PILL_ABOVE, PILL_EDGE, pillPlace } from "./held-selection";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 
-const surface = "fixed z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-sm";
+const surface = "surface-float fixed z-50 rounded-field";
 const button = cn(
-  "inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-list font-medium hover:bg-accent [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 text-list font-medium hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
   focusRing,
 );
 
@@ -102,7 +102,7 @@ export function SelectionPill({
             {t("menu.pillMore")}
           </button>
         </div>
-        <span aria-hidden className="mx-0.5 my-2 w-px self-stretch bg-border" />
+        <span aria-hidden className="mx-0.5 my-2 w-px self-stretch bg-hair" />
         <button
           type="button"
           aria-label={t("menu.pillClose")}

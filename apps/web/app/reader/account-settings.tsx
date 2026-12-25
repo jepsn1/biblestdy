@@ -143,7 +143,7 @@ export function AccountChip() {
             ref={chipRef}
             type="button"
             aria-label={t("settings.open")}
-            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted sm:@min-[36rem]/nav:flex"
+            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
             onPointerEnter={want}
             onFocus={want}
             onClick={() => openFromChip(true)}
@@ -154,11 +154,11 @@ export function AccountChip() {
           <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
             {/* Content-sized (#62): grows with the rows, capped at 92dvh */}
             <DrawerContent className="[--drawer-content-max-height:92dvh]" finalFocus={backTo}>
-              <PanelHeader onClose={() => setOpen(false)} closeLabel={t("settings.close")}>
+              <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("settings.close")}>
                 <DrawerTitle className={panelTitleClass}>{t("settings.title")}</DrawerTitle>
               </PanelHeader>
               <ScrollArea className="min-h-0 flex-1">
-                <div className="px-4 pt-2 pb-8">{content}</div>
+                <div className="px-[20px] pt-2 pb-8">{content}</div>
               </ScrollArea>
             </DrawerContent>
           </Drawer>
@@ -181,7 +181,7 @@ export function AccountChip() {
                     // hidden below sm here too: the first render (isMobile
                     // not known yet) mustn't show, or measure, the chip
                     // …and under a 36rem row, where More holds Settings (#144)
-                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted sm:@min-[36rem]/nav:flex",
+                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
                   )}
                 />
               }
@@ -205,6 +205,7 @@ export function AccountChip() {
           >
             {/* The × is the popover's Close part: Base UI traps focus only with one */}
             <PanelHeader
+              className="pl-[20px]"
               onClose={() => setOpen(false)}
               closeLabel={t("settings.close")}
               closeAs={(button) => <PopoverClose render={button} />}
@@ -212,7 +213,7 @@ export function AccountChip() {
               <PopoverTitle className={panelTitleClass}>{t("settings.title")}</PopoverTitle>
             </PanelHeader>
             <ScrollArea className="flex min-h-0 flex-1 flex-col" viewportClassName="max-h-[calc(var(--available-height)-4rem)]">
-              <div className="px-4 pt-2 pb-3">{content}</div>
+              <div className="px-[20px] pt-2 pb-4">{content}</div>
             </ScrollArea>
           </PopoverContent>
         </Popover>

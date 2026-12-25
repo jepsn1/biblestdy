@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/compone
 import { apiBase } from "~/lib/api-base";
 import { bookLocale } from "~/lib/book-name";
 import { shareLinks, shareTarget, type ShareTarget } from "~/lib/share";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 
 /**
  * "Share with a friend" (#182) — a quiet link the reader chooses, never a
@@ -72,11 +72,6 @@ function useCopy(url: string) {
   return { copied, copy, live };
 }
 
-const ITEM = cn(
-  "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-control hover:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
-  focusRing,
-);
-
 /**
  * The share link's trigger, styled by the place it sits in (`className`).
  * Visible `children`; `name` is its full accessible name (contains them).
@@ -130,10 +125,10 @@ export function ShareMenu({
           // Its own Esc: the Settings panel it may sit in stays open
           data-share-choices=""
           initialFocus={() => firstChoice.current}
-          className="w-auto min-w-56 gap-0 p-1"
+          className="w-auto min-w-52 gap-0 rounded-field p-[6px]"
         >
           <PopoverTitle className="sr-only">{t("share.menuTitle")}</PopoverTitle>
-          <ShareChoices copy={copy} copied={copied} links={links} itemClassName={ITEM} firstRef={firstChoice} />
+          <ShareChoices copy={copy} copied={copied} links={links} itemClassName="menu-row" firstRef={firstChoice} />
         </PopoverContent>
       </Popover>
       {live}
