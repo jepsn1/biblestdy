@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 /**
  * Contrast of the design tokens, worked out from app.css itself: quiet text
  * and red text hold 4.5:1 (WCAG 1.4.3) on every surface they may stand on, and
- * marks that carry a state 3:1, in
+ * marks that carry a state 3:1, the main button's words 4.5:1 at rest and
+ * while it answers, in
  * all four looks — and in a look shown inside a page of the other theme (the
  * style chooser, the landing page).
  */
@@ -63,8 +64,14 @@ function tokensOf(path: Path): Map<string, string> {
 type Rgba = [number, number, number, number];
 
 /** oklch(L C H / A%), rgb(R G B / A%) and "a colour, thinned" (color-mix with
- * transparent), as sRGB. */
+ * transparent) or a step darker or lighter (with black or white), as sRGB. */
 function parse(value: string): Rgba {
+  const step = /^color-mix\(in oklch,\s*oklch\(([\d.]+) ([\d.]+) ([\d.]+)\),\s*(black|white) ([\d.]+)%\)$/.exec(value);
+  if (step) {
+    const by = Number(step[5]) / 100;
+    const l = Number(step[1]) * (1 - by) + (step[4] === "white" ? by : 0);
+    return parse(`oklch(${l} ${Number(step[2]) * (1 - by)} ${step[3]})`);
+  }
   const mix = /^color-mix\(in oklch,\s*(.+)\s+([\d.]+)%,\s*transparent\)$/.exec(value);
   if (mix) {
     const [r, g, b, a] = parse(mix[1]);
@@ -107,6 +114,10 @@ function contrast(a: Rgba, b: Rgba) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** The filled button's steps under the pointer and the finger, read from
+ * button.tsx itself. */
+const STEPS = [...readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8").matchAll(/var\(--paper-accent\),var\(--accent-step\)_(\d+)%/g)].map((m) => Number(m[1]));
+
 const LOOKS: Record<string, Path> = {
   "Paper light": [[]],
   "Paper dark": [["dark"]],
@@ -147,6 +158,19 @@ describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
   it("red reads as text, also hovered, and as a filled button", () => {
     expect(tooWeak(path, "--destructive", RED_SURFACES, [null, "--wash"])).toEqual([]);
     expect(tooWeak(path, "--destructive-foreground", ["--destructive"], [null])).toEqual([]);
+  });
+  it("the main button reads, at rest, hovered and pressed, and answers", () => {
+    const t = (name: string) => tokensOf(path).get(name)!;
+    expect(STEPS).toEqual([9, 16]);
+    const rest = parse(t("--paper-accent"));
+    for (const fill of [rest, ...STEPS.map((by) => parse(`color-mix(in oklch, ${t("--paper-accent")}, ${t("--accent-step")} ${by}%)`))]) {
+      expect(contrast(parse(t("--paper-accent-foreground")), fill)).toBeGreaterThanOrEqual(4.5);
+      if (fill !== rest) expect(contrast(rest, fill)).toBeGreaterThan(1.1);
+    }
+    expect(tooWeak(path, "--paper-accent", SURFACES, [null], 3)).toEqual([]);
+  });
+  it("one main colour: the button's is the switch's and the tick's", () => {
+    expect(tokensOf(path).get("--paper-accent")).toBe(tokensOf(path).get("--primary"));
   });
   it("the parts of a segmented control read in their groove", () => {
     expect(tooWeak(path, "--muted-foreground", SURFACES, ["--track"])).toEqual([]);

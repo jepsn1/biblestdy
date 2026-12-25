@@ -110,7 +110,6 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 **What changes.** Both follow DESIGN.md: "Short pages" (section 5), "A form on a page" and "A whole page is an error" (section 6); the mock-up picture in section 11 shows sign-in. In the second step "Use another e-mail" is the back link and takes the logo's place, so nothing moves. Language, privacy and owner: small links at the foot. Give `ErrorScreen` a `ScrollArea` (large text can probably be cut off now; read in the code, not tested). New words for "An unexpected error occurred."
 **Must not change.** Autofocus, `one-time-code`, code only in the app. `error-page.tsx` must not import `@biblestdy/shared` (it breaks prerendering).
 **Check.** Sign in for real on dev by code and by link; keyboard up on a phone. It is the only way in.
-**Blocked by.** Owner question 1 for Clean; go on with red.
 
 ## 7. Privacy and copyright (S)
 
@@ -217,7 +216,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 
 Until he does, use the default.
 
-1. **Clean look:** the main button red everywhere (sign-in, landing, dialogs), as on Notes? Now black outside Notes. *Default: red.*
+1. **Clean look:** the main button. **Answered 2026-12-25: black everywhere** (light with dark words in Clean dark), red only for deleting. Built: `--paper-accent` is `--primary` in all looks.
 2. **Chosen tool in the reader:** a quiet tint, or keep solid gold? *Default: tint.*
 3. **Phone reader:** Search is both at the top and at the bottom. Drop one? *Default: keep both.*
 4. **Verse rows under a note:** actions hidden until you point at the row? *Default: yes, "…" on phones.*

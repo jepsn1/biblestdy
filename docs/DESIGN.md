@@ -38,8 +38,8 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 | `bg-page` | a screen of lists, settings, forms | #f6f3eb | #f6f6f7 | #120f0b | #09090b |
 | `bg-background` | "the sheet": Scripture and the open note, read or written at length | #f6f3eb | #ffffff | #120f0b | #09090b |
 | `bg-raised` | card; a field with focus | #fdfbf6 | #ffffff | #1f1b16 | #19191c |
-| `bg-door` | the one card a screen points you to | #fef9ed | #fffaf9 | #241e15 | #211b1a |
-| `bg-over` | that card with a file held over it | #fbf2db | #fff3ef | #322817 | #33221d |
+| `bg-door` | the one card a screen points you to | #fef9ed | #ffffff | #241e15 | `oklch(0.235 0.006 286)` |
+| `bg-over` | that card with a file held over it | #fbf2db | `oklch(0.955 0.002 286)` | #322817 | `oklch(0.255 0.006 286)` |
 | `bg-button` | the `raised` button | as raised | as raised | #2e2922 | #27272b |
 | `bg-float` | menu, popover, dialog, drawer | as raised | as raised | `oklch(0.25 0.013 78)` | `oklch(0.245 0.006 286)` |
 
@@ -62,7 +62,7 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 
 - Each has its edge built in: a 1px ring in `--hair` (`shadow-accent`, `shadow-danger`: a darker accent, a darker red; `shadow-dock`: only a line on top). Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
 - Cards never lift on hover; their rows tint.
-- `shadow-accent-lift` exists but is unused. The filled button darkens on hover, it doesn't lift.
+- `shadow-accent-lift` exists but is unused. The filled button changes its fill on hover, it doesn't lift.
 - High contrast mode removes shadows, so anything with one also carries `forced-colors:border`.
 
 **The card recipe:** `surface-card` (= `rounded-card bg-raised shadow-rest forced-colors:border`), or `<Card>` in `components/card.tsx`, which adds the 8 round the rows. For another corner, surface or shadow write it beside: `surface-card rounded-field`.
@@ -109,11 +109,15 @@ Nested corners follow each other: menu 12 with 6 padding gives rows 6; card 16 w
 
 ### The accent
 
-`paper-accent`: gold on Paper, brick red on Clean, light versions in dark. It is used for the filled button, small status icons, the drop ring, the ring round a chosen choice card and the ink in the drawing. Never for headings, counts, links, chevrons or "you are here". Don't use `bg-primary` for the main button: on Clean it is near black. Two things only look like exceptions: the logo (`Logo`, gold on Paper, black or white on Clean) and a switch that is on (`bg-primary`). Leave both. (The variant is called `paper`. Don't rename it `accent`: that name is taken by the old grey.)
+`paper-accent`: gold on Paper, **black on Clean** (near white with dark words in Clean dark). Decided by the owner 2026-12-25. It is always the same colour as `--primary`, so buttons, switches, ticks and the logo are one colour and a screen has one main colour. It is used for the filled button, small status icons, the drop ring, the ring round a chosen choice card and the ink in the drawing. Never for headings, counts, links, chevrons or "you are here". For the main button use the variant, not `bg-primary`: the variant brings edge, shadow and the steps. The steps go towards `--accent-step`: darker, but lighter in Clean light, because black can't get darker. (The variant is called `paper`. Don't rename it `accent`: that name is taken by the old grey.)
 
 ### Red
 
-Only for deleting and for an error in a form. `--destructive` is Paper light `oklch(0.53 0.18 25)`, Clean light `oklch(0.54 0.2 26)`, Paper dark `oklch(0.7 0.17 25)`; Clean dark `oklch(0.704 0.191 22)`. All hold 4.5:1 on page, pane, card and float, also under `bg-wash` (`lib/contrast.test.ts`). A red row stays red on hover (`bg-wash`) and turns full ink while pressed.
+Only for deleting and for an error in a form. Logging out isn't deleting: a `soft` button in Settings, the main button in its dialog. Red ink stays in one more place, the section headings in the Bible text (`--passage`). In a note, a quote's bar and the words a check asks about are `--note-mark`: that red on Paper, ink on Clean. `--destructive` is Paper light `oklch(0.53 0.18 25)`, Clean light `oklch(0.54 0.2 26)`, Paper dark `oklch(0.7 0.17 25)`; Clean dark `oklch(0.704 0.191 22)`. All hold 4.5:1 on page, pane, card and float, also under `bg-wash` (`lib/contrast.test.ts`). A red row stays red on hover (`bg-wash`) and turns full ink while pressed.
+
+### The logo
+
+`Logo` in `components/logo.tsx`: the mark (a b with a ribbon) and "Well-Worn Bible" in Literata 600, in every look. It is the one place that names a font: a sign, not text. Never write the name in another face beside the mark.
 
 ## 3. Type and hierarchy
 
@@ -227,7 +231,7 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 
 | Variant | For | Rest → hover → pressed |
 |---|---|---|
-| `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat |
+| `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat (Clean light: lighter) |
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
 | `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
@@ -328,7 +332,7 @@ Everyday words, short, calm. Sentence case. Buttons start with a verb. No exclam
 ## 9. Accessibility
 
 - In all four looks: text at least 4.5:1; focus rings and marks that carry a state (switch, checkbox, check) at least 3:1. Hairlines and field fills are quieter than that on purpose: the label and the words carry the meaning.
-- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text and red (4.5:1), the switch (on and off), the tick and the focus ring (3:1), in all four looks and for a look shown inside another page. A new surface goes on its list.
+- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text, red and the main button at rest, hovered and pressed (4.5:1), the switch (on and off), the tick and the focus ring (3:1), in all four looks and for a look shown inside another page. A new surface goes on its list.
 - In dark, muted *text* on `bg-button` is too weak once tinted: button labels are full ink, only the icon is muted.
 - Focus: `focusRing` from `lib/utils.ts` (2px, full `--ring`), inset on rows. Never `outline-none` alone, never the accent.
 - Never colour alone. Result counts are `aria-live="polite"`.
@@ -342,7 +346,7 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 |---|---|---|---|---|
 | Feels like | cream paper | the same desk by lamplight | a white sheet on light grey | near black |
 | Content type | Literata | Literata | Geist | Geist |
-| Accent | dark gold #845b00 | pale gold #e5c379 | brick red #a83825 | light clay #ef9275 |
+| Accent | dark gold #845b00 | pale gold #e5c379 | black #18181b | near white #e4e4e7 |
 | Depth from | shadow | tone, plus a faint top light | shadow | tone, plus a faint top light |
 
 - If a screen needs a rule for one look, the token is wrong. Fix the token.

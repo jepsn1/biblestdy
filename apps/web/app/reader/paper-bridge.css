@@ -2,10 +2,10 @@
    answered elsewhere: painted, not selected, so focus and the phone's
    keyboard stay where they are */
 ::highlight(paper-check) {
-  background-color: color-mix(in oklab, var(--passage) 28%, transparent);
-  text-decoration: underline 2px var(--passage);
+  background-color: color-mix(in oklab, var(--note-mark) 28%, transparent);
+  text-decoration: underline 2px var(--note-mark);
 }
 /* …and the whole line, in a browser without custom highlights */
 [data-paper-check] {
-  background-color: color-mix(in oklab, var(--passage) 18%, transparent);
+  background-color: color-mix(in oklab, var(--note-mark) 18%, transparent);
 }

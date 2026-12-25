@@ -177,11 +177,16 @@
      heads — muted brick, darker and lower-chroma than --destructive, not a
      highlight hue (washes) nor the pen's blue. 6.3:1 on --background */
   --passage: oklch(0.48 0.12 33);
-  /* "Photograph a page": the one filled colour in Notes. The gold here (on
-     charcoal too: it follows --primary); Clean's --primary is near black, so
-     it takes the rubric red. ≥ 4.5:1 with its text in all four looks */
+  /* The main action, and the one strong colour of a screen: gold here, ink in
+     Clean. Always --primary, so buttons, switches and ticks are one colour.
+     Pointed at and pressed it takes a step towards --accent-step.
+     ≥ 4.5:1 with its text, at rest and after each step */
   --paper-accent: var(--primary);
   --paper-accent-foreground: var(--primary-foreground);
+  --accent-step: black;
+  /* In a note: the bar of a quote, the words a check asks about. Ink on Clean,
+     where red is only for deleting (and the Bible's own section heads) */
+  --note-mark: var(--passage);
   --accent: oklch(0.9 0.02 88);
   --accent-foreground: oklch(0.26 0.02 80);
   /* Red text: ≥ 4.5:1 on page, pane, card and float, also hovered */
@@ -289,8 +294,10 @@
   --muted-foreground: oklch(0.505 0.014 286);
   --switch-off: oklch(0.62 0.012 286);
   --passage: oklch(0.5 0.15 32); /* rubric red on white, 6.5:1 */
-  --paper-accent: var(--passage);
-  --paper-accent-foreground: oklch(1 0 0);
+  --paper-accent: var(--primary);
+  --paper-accent-foreground: var(--primary-foreground);
+  --accent-step: white; /* black can't get darker */
+  --note-mark: var(--primary);
   --accent: oklch(0.967 0.001 286);
   --accent-foreground: oklch(0.21 0.006 286);
   --destructive: oklch(0.54 0.2 26);
@@ -324,7 +331,7 @@
   --muted-foreground: oklch(0.705 0.015 286);
   --switch-off: oklch(0.56 0.012 286);
   --passage: oklch(0.75 0.12 38); /* 8.6:1 */
-  --paper-accent-foreground: oklch(0.2 0.02 40);
+  --accent-step: black;
   --accent: oklch(0.27 0.006 286);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22);
@@ -406,8 +413,8 @@
   --surface-page: oklch(0.973 0.001 286);
   --surface-pane: oklch(0.964 0.001 286);
   --surface-raised: oklch(1 0 0);
-  --surface-door: oklch(0.99 0.006 35);
-  --surface-over: oklch(0.972 0.014 35);
+  --surface-door: oklch(1 0 0);
+  --surface-over: oklch(0.955 0.002 286);
   --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
   --wash-ink: var(--foreground);
   --shade: 0.21 0.006 286;
@@ -453,9 +460,9 @@
 .dark .style-clean {
   --surface-pane: oklch(0.175 0.005 286);
   --surface-raised: oklch(0.215 0.006 286);
-  --surface-door: oklch(0.228 0.01 32);
+  --surface-door: oklch(0.235 0.006 286);
   --surface-button: oklch(0.275 0.006 286);
-  --surface-over: oklch(0.27 0.028 35);
+  --surface-over: oklch(0.255 0.006 286);
   --surface-float: oklch(0.245 0.006 286);
   --wash-ink: var(--foreground);
 }
@@ -745,10 +752,10 @@
 .mdxeditor.mdxeditor {
   --baseBg: transparent;
 }
-/* A quote in the note's own ink, its bar the rubric's (hashed class: by its
+/* A quote in the note's own ink, its bar in --note-mark (hashed class: by its
    stem, as below) */
 .mdxeditor [class*="_quote_"] {
-  border-inline-start: 2px solid var(--passage);
+  border-inline-start: 2px solid var(--note-mark);
   padding-inline-start: 0.75rem;
   color: inherit;
 }
@@ -1275,7 +1282,7 @@
   color: var(--paper-accent-foreground);
   box-shadow: var(--depth-accent);
   &:hover {
-    background-color: color-mix(in oklch, var(--paper-accent), black 9%);
+    background-color: color-mix(in oklch, var(--paper-accent), var(--accent-step) 9%);
   }
 }
 /* Asked for less motion, what opens fades where it stands */
