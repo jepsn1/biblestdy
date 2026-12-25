@@ -334,7 +334,8 @@ describe('password', () => {
   });
 });
 
-describe('guessing, from any number of IPs', () => {
+// 20+ real password hashes per test: slow on purpose, slower still in CI
+describe('guessing, from any number of IPs', { timeout: 30_000 }, () => {
   const ruth = 'ruth@example.com';
   const guess = async (
     t: ReturnType<typeof make>,
