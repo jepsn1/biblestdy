@@ -117,8 +117,9 @@ export function TrashView() {
           </div>
         </div>
         {done ? (
-          // On a phone in the button's column, so the row keeps its lines
-          <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground @max-[30rem]:flex-col @max-[30rem]:items-end @max-[30rem]:gap-0">
+          // On a phone in the button's column, so the row keeps its
+          // lines; under the words where the button would be too (large text)
+          <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground @max-[30rem]:flex-col @max-[30rem]:items-end @max-[30rem]:gap-0 @max-[18rem]:items-start">
             {t("notes.restored")}
             <span aria-hidden className="@max-[30rem]:hidden">
               ·
@@ -158,7 +159,7 @@ export function TrashView() {
           <InlineNotice
             place="page"
             className="sticky top-2 z-10 -mb-7 has-data-notice-kind:mb-0"
-            lineClassName="min-h-[48px] flex-nowrap justify-between surface-card rounded-field py-1 pr-[15px] pl-[20px] text-left pointer-coarse:pr-[5px]"
+            lineClassName="min-h-[48px] flex-nowrap justify-between surface-card rounded-field py-1 pr-[15px] pl-[20px] text-left text-wrap pointer-coarse:pr-[5px]"
           />
           {isPending ? (
             <CardSkeleton of="notes" />
