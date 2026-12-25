@@ -201,7 +201,7 @@ export function AccountChip() {
             finalFocus={backTo}
             // A short screen (a phone on its side) scrolls the rows, clear
             // of the home indicator (#251: collision padding)
-            className="max-h-(--available-height) w-80 max-w-[calc(100vw-1rem)] gap-0 p-0"
+            className="max-h-(--available-height) w-[26rem] max-w-[calc(100vw-1rem)] gap-0 p-0"
           >
             {/* The × is the popover's Close part: Base UI traps focus only with one */}
             <PanelHeader

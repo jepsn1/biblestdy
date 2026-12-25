@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Contrast of the design tokens, worked out from app.css itself: quiet text
- * and red text hold 4.5:1 (WCAG 1.4.3) on every surface they may stand on, in
+ * and red text hold 4.5:1 (WCAG 1.4.3) on every surface they may stand on, and
+ * marks that carry a state 3:1, in
  * all four looks — and in a look shown inside a page of the other theme (the
  * style chooser, the landing page).
  */
@@ -118,8 +119,8 @@ const LOOKS: Record<string, Path> = {
   "Paper dark in Clean dark": [["dark", "style-clean"], ["style-paper"]],
 };
 
-/** What falls short of 4.5:1, as "text on surface: ratio". */
-function tooWeak(path: Path, text: string, surfaces: string[], tints: (string | null)[]): string[] {
+/** What falls short of `least` to one, as "text on surface: ratio". */
+function tooWeak(path: Path, text: string, surfaces: string[], tints: (string | null)[], least = 4.5): string[] {
   const tokens = tokensOf(path);
   const colour = (name: string) => {
     const value = tokens.get(name);
@@ -130,7 +131,7 @@ function tooWeak(path: Path, text: string, surfaces: string[], tints: (string | 
     tints.flatMap((tint) => {
       const under = tint ? over(colour(tint), colour(surface)) : colour(surface);
       const ratio = contrast(over(colour(text), under), under);
-      return ratio < 4.5 ? [`${text} on ${surface}${tint ? ` under ${tint}` : ""}: ${ratio.toFixed(2)}`] : [];
+      return ratio < least ? [`${text} on ${surface}${tint ? ` under ${tint}` : ""}: ${ratio.toFixed(2)}`] : [];
     }),
   );
 }
@@ -146,5 +147,15 @@ describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
   it("red reads as text, also hovered, and as a filled button", () => {
     expect(tooWeak(path, "--destructive", RED_SURFACES, [null, "--wash"])).toEqual([]);
     expect(tooWeak(path, "--destructive-foreground", ["--destructive"], [null])).toEqual([]);
+  });
+  it("the parts of a segmented control read in their groove", () => {
+    expect(tooWeak(path, "--muted-foreground", SURFACES, ["--track"])).toEqual([]);
+    expect(tooWeak(path, "--foreground", ["--surface-button"], [null])).toEqual([]);
+  });
+  // WCAG 1.4.11; the switch's off is --muted-foreground, its thumb the page
+  it("a switch, a tick and the focus ring stand out, on and off", () => {
+    for (const mark of ["--primary", "--muted-foreground", "--ring"]) {
+      expect(tooWeak(path, mark, SURFACES, [null, "--wash"], 3)).toEqual([]);
+    }
   });
 });

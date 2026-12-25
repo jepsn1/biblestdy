@@ -762,7 +762,7 @@ export function CommandPalette({
         )}
         {item.checked && <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden />}
         {item.shortcut && (
-          <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 font-mono text-meta leading-5 text-muted-foreground pointer-coarse:hidden">
+          <kbd className="shrink-0 font-sans text-meta text-muted-foreground pointer-coarse:hidden">
             {item.shortcut}
           </kbd>
         )}

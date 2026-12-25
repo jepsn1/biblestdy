@@ -215,7 +215,7 @@ function SheetRow({
   to?: string;
   onClick: () => void;
 }) {
-  const className = cn(ROW, pressed && "bg-muted");
+  const className = ROW;
   const body = (
     <>
       {icon}
@@ -224,10 +224,10 @@ function SheetRow({
         <span className="text-meta text-muted-foreground">{hint}</span>
       </span>
       {(toggle || shortcut) && (
-        <span className="flex shrink-0 flex-col items-end gap-0.5 text-meta text-muted-foreground">
+        <span className="flex shrink-0 flex-col items-end gap-1 text-meta text-muted-foreground">
           {/* On/off as a switch, like Single-key shortcuts in Settings (#262
               panel C6: a grey "Hidden" read as a warning, not a setting) */}
-          {toggle && <span aria-hidden className="tgl" data-on={pressed} />}
+          {toggle && <span aria-hidden className="switch-look" data-checked={pressed ? "" : undefined} />}
           {shortcut && <Kbd keys={shortcut} />}
         </span>
       )}
@@ -251,5 +251,5 @@ function SheetRow({
 function Kbd({ keys }: { keys: string }) {
   const [mod, setMod] = useState("Ctrl+");
   useEffect(() => setMod(modKey()), []);
-  return <kbd className="rounded border border-border bg-muted px-1 font-mono pointer-coarse:hidden">{keys.replace("mod+", mod)}</kbd>;
+  return <kbd className="font-sans pointer-coarse:hidden">{keys.replace("mod+", mod)}</kbd>;
 }

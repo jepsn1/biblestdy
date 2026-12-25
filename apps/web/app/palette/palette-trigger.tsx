@@ -84,9 +84,9 @@ export function PaletteTrigger() {
       >
         <Search className="size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-left">{t("palette.open")}</span>
-        <span className="flex shrink-0 gap-1 pointer-coarse:hidden" aria-hidden>
-          <kbd className="rounded border border-border bg-muted px-1 font-mono text-meta">{mod}K</kbd>
-          {live("/") && <kbd className="rounded border border-border bg-muted px-1 font-mono text-meta">/</kbd>}
+        <span className="flex shrink-0 gap-2 pointer-coarse:hidden" aria-hidden>
+          <kbd className="font-sans text-meta">{mod}K</kbd>
+          {live("/") && <kbd className="font-sans text-meta">/</kbd>}
         </span>
       </button>
     </>

@@ -31,7 +31,7 @@ function Keys({ keys }: { keys: string[][] }) {
             <kbd
               key={k}
               data-slot="kbd"
-              className="min-w-6 rounded border border-border bg-muted px-1.5 text-center font-mono text-meta leading-5"
+              className="min-w-6 rounded-chip bg-wash-fill px-1.5 py-0.5 text-center font-sans text-meta"
             >
               {k === "mod" ? mod : k}
             </kbd>
@@ -74,8 +74,7 @@ export function SingleKeysSwitch({ className }: { className?: string }) {
         onCheckedChange={save}
         aria-labelledby={`${ids}-label`}
         aria-describedby={`${ids}-desc`}
-        // Off reads by its grey track (WCAG 1.4.11); bigger on a phone
-        className="mt-0.5 origin-right max-sm:mt-1.5 max-sm:scale-125"
+        className="mt-0.5"
       />
     </div>
   );
