@@ -1,6 +1,6 @@
 import type { Anchor } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { EDGE_ZONE, edgeScroll, inAnchor, PILL_CLEAR, PILL_EDGE, PILL_GAP, pillLeft, pillSide, pillTop } from "./held-selection";
+import { clearScroll, EDGE_ZONE, edgeScroll, inAnchor, PILL_CLEAR, PILL_EDGE, PILL_GAP, pillLeft, pillSide, pillTop, startsScroll } from "./held-selection";
 
 describe("held tap-selection (#206)", () => {
   const a = { startVerse: 3, startWord: 4, endVerse: 5, endWord: 1 } as Anchor;
@@ -53,6 +53,12 @@ describe("pill place (#206)", () => {
     expect(side("below", 10, 10, true)).toBeNull();
     expect(side("above", 810, 810, true)).toBeNull();
   });
+  it("a word that shows beside a floating row still has it", () => {
+    const at = (top: number) => pillSide(null, box(100, top), box(170, top), H, view, true, { top: 0, bottom: 844 });
+    expect(at(12)).toBe("below");
+    expect(at(806)).toBe("above");
+    expect(at(850)).toBeNull();
+  });
   it("is centred on the selection, 16px from the sides at least", () => {
     expect(pillLeft(box(100, 0), box(170, 0), 200, view)).toBe(155 - 100);
     expect(pillLeft(box(10, 0), box(10, 0), 260, view)).toBe(PILL_EDGE);
@@ -70,5 +76,37 @@ describe("edge auto-scroll while dragging a handle (#206)", () => {
     expect(edgeScroll(60, 60, 844)).toBe(-14);
     expect(edgeScroll(844, 60, 844)).toBe(14);
     expect(edgeScroll(900, 60, 844)).toBe(14);
+  });
+});
+
+describe("a selection comes out from under the floating rows", () => {
+  const line = (mid: number) => ({ left: 0, right: 40, top: mid - 12, bottom: mid + 12 });
+  const view = { left: 0, right: 390, top: 100, bottom: 750 };
+  const by = (first: number, last = first) => clearScroll(line(first), line(last), view, { top: 0, bottom: 844 }, 44);
+
+  it("not when its handles are clear", () => {
+    expect(by(144)).toBe(0);
+    expect(by(400, 706)).toBe(0);
+  });
+  it("just as far as a handle needs, at either end", () => {
+    expect(by(69)).toBe(-75);
+    expect(by(747)).toBe(41);
+    expect(by(818)).toBe(112);
+  });
+  it("longer than the screen: the covered end that is in sight", () => {
+    expect(by(-300, 740)).toBe(34);
+    expect(by(110, 1200)).toBe(-34);
+    expect(by(-300, 1200)).toBe(0);
+  });
+});
+
+describe("a finger held still scrolls nothing", () => {
+  it("until it goes towards the edge, or away from it first", () => {
+    expect(startsScroll(0, 14, 10)).toBe(false);
+    expect(startsScroll(10, 14, 10)).toBe(false);
+    expect(startsScroll(11, 14, 10)).toBe(true);
+    expect(startsScroll(-30, 14, 10)).toBe(false); // still in the lower zone
+    expect(startsScroll(-30, 0, 10)).toBe(true);
+    expect(startsScroll(-11, -5, 10)).toBe(true);
   });
 });

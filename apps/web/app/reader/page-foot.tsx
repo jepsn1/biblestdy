@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Coffee, Search, Share2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coffee, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { InlineNotice } from "~/components/inline-notice";
 import { useNotice } from "~/lib/notices";
@@ -9,7 +9,6 @@ import { Button } from "~/components/ui/button";
 import { useLiveShortcut } from "~/lib/shortcuts";
 import { COFFEE_URL } from "~/lib/support";
 import { cn, focusRing } from "~/lib/utils";
-import { openPaletteFromTap, palette } from "~/palette/open-palette";
 import { lineWidth, partsThatFit } from "./sheet-layout";
 import { ShareMenu } from "./share-menu";
 import { turnStill } from "./turn-still";
@@ -41,8 +40,8 @@ export type FootButton = {
  * accessible name says where it crosses to), so the buttons never change
  * shape. They stay mounted (disabled, still focusable) so nothing shifts
  * and focus stays put while turning pages with Enter.
- * Phones (scroll mode) step chapters from the ChapterBar instead. It is
- * chrome: it stays put while the page turns (turn-still.ts).
+ * Text that scrolls ends with ChapterEnd instead. It is chrome: it stays put
+ * while the page turns (turn-still.ts).
  * Narrow (large text, a narrow window): the buttons keep their words and
  * the centre gives way, never over them — each line keeps its last part
  * (the page count, the copyright) and drops the parts before it that no
@@ -395,173 +394,6 @@ function Parts({ parts, wrapLong = false }: { parts: string[]; wrapLong?: boolea
       <span className={wrapLong ? "inline-block max-w-full" : "whitespace-nowrap"}>{part}</span>
     </Fragment>
   ));
-}
-
-/** One end of the phone's chapter bar (#242): "‹ Kapitel 2". */
-export type BarButton = {
-  /** The chapter it goes to; null: none (Genesis 1, Revelation 22). */
-  chapter: number | null;
-  /** Accessible name, starting with the visible words ("Kapitel 1, næste
-   * kapitel: Apostlenes Gerninger 1"): the book is only said, never shown. */
-  name: string;
-  /** Tooltip ("Næste kapitel: Apostlenes Gerninger 1"). */
-  tip: string;
-  hintKey: string;
-  keys: string;
-  disabled: boolean;
-  onClick: () => void;
-};
-
-/**
- * Phones (scroll mode, #238, #242): Previous / Next chapter leave the text
- * for a bar of their own at the bottom of the screen, like an app's tab bar —
- * always in reach while reading, never scrolling or sliding with the text
- * (it sits below the scroll pane, outside the chapter sheet). Three equal
- * thirds, each wholly a button, thumb-sized: "‹ Kapitel 2", "Søg" (the
- * omnisearch, as the header's Søg), "Kapitel 4 ›". No book names — the
- * header says the book; a crossing into another book says it in the
- * accessible name and tooltip only. Where "Kapitel" won't fit beside the
- * number (320px, large text) the word goes, the number stays. Out of the
- * way while a note's drawer is open (its peek and bar take the bottom of
- * the screen): unseen and inert, yet still holding its room, so the text
- * doesn't jump.
- */
-export function ChapterBar({
-  label,
-  prev,
-  next,
-  hidden,
-}: {
-  /** Landmark name. */
-  label: string;
-  prev: BarButton;
-  next: BarButton;
-  hidden: boolean;
-}) {
-  const { t } = useTranslation();
-  const barRef = useCrampedWords(`${prev.chapter}/${next.chapter}`);
-  return (
-    <nav
-      ref={barRef}
-      aria-label={label}
-      data-chapter-bar=""
-      inert={hidden}
-      className={cn(
-        // px, not rem: large text keeps the bar's room for the words.
-        // Safe areas (#251): the bar's colour runs to the screen's bottom,
-        // its buttons sit above the home indicator, and Previous / Next
-        // keep 16px (12 + the button's 4) from the rounded corners
-        "group relative z-10 flex shrink-0 flex-col bg-page shadow-dock forced-colors:border-t pt-[5px] pr-[max(12px,var(--safe-right))] pb-[max(var(--corner-bottom),4px)] pl-[max(12px,var(--safe-left))] font-sans",
-        hidden && "invisible",
-      )}
-    >
-      {/* Errors and Undo (#257 panel C1): a row of the bar's own, above the
-          buttons, which never move; the text above gets shorter, never
-          covered. Hidden bar (a note drawer up): not mounted, so notices go
-          to the note's row instead */}
-      {!hidden && <InlineNotice place="page" lineClassName="min-h-11 justify-start px-1 text-left" />}
-      <div className="grid grid-cols-3 gap-[4px]">
-      <BarEnd button={prev} dir="prev" />
-      <Hint label={t("palette.open")} side="top">
-        <Button
-          variant="ghost"
-          data-bar-search=""
-          aria-haspopup="dialog"
-          onPointerDown={palette.preload}
-          onFocus={palette.preload}
-          // The shared way in (#243): same search screen as the header's Søg
-          onClick={(e) => openPaletteFromTap(e.currentTarget)}
-          className={cn(BAR_BUTTON, "justify-center gap-[6px]")}
-        >
-          <Search aria-hidden />
-          <span className="min-w-0 truncate">{t("reader.barSearch")}</span>
-        </Button>
-      </Hint>
-      <BarEnd button={next} dir="next" />
-      </div>
-    </nav>
-  );
-}
-
-/** A third of the bar, all of it the target: 52px tall (px: large text
- * keeps the bar one row), the wash fills it. */
-const BAR_BUTTON = cn(
-  "h-auto min-h-[52px] w-full min-w-0 gap-[2px] px-[4px] py-0 text-control text-foreground",
-  "aria-disabled:pointer-events-none aria-disabled:opacity-40",
-  focusRing,
-);
-
-function BarEnd({ button, dir }: { button: BarButton; dir: "prev" | "next" }) {
-  const { t } = useTranslation();
-  const live = useLiveShortcut();
-  const Icon = dir === "prev" ? ChevronLeft : ChevronRight;
-  return (
-    <Hint label={button.tip} shortcut={button.hintKey} side="top">
-      <Button
-        variant="ghost"
-        // Still focusable when disabled: nothing shifts, focus stays put
-        disabled={button.disabled}
-        focusableWhenDisabled
-        data-bar-end={dir}
-        // A spotlight lasts over a chapter step, as on the paged foot
-        data-foot-end
-        aria-label={button.name}
-        aria-keyshortcuts={live(button.keys) || undefined}
-        onClick={button.onClick}
-        className={cn(BAR_BUTTON, dir === "prev" ? "justify-start" : "justify-end")}
-      >
-        {dir === "prev" && <Icon aria-hidden />}
-        {/* Nothing that way (Genesis 1, Revelation 22): the faint chevron */}
-        {button.chapter !== null && (
-          <span className="flex min-w-0 whitespace-nowrap">
-            <span data-chapter-word="" className="min-w-0 overflow-hidden group-data-cramped:hidden">
-              {t("reader.barChapter")}
-              {"\u00a0"}
-            </span>
-            <span data-chapter-num="" className="shrink-0 tabular-nums">
-              {button.chapter}
-            </span>
-          </span>
-        )}
-        {dir === "next" && <Icon aria-hidden />}
-      </Button>
-    </Hint>
-  );
-}
-
-/** "Kapitel" where it fits whole beside the number in both ends, else
- * it goes from both (the accessible names still say it): "‹ 20 · 21 ›",
- * never "‹ 20 · Kapitel 1 ›". Measured shown, every time, so hiding it
- * can't flip the answer back; a text-size change leaves the thirds as wide,
- * so the numbers are watched too. */
-function useCrampedWords(key: string) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const bar = ref.current;
-    if (!bar) return;
-    const fit = () => {
-      delete bar.dataset.cramped;
-      const words = [...bar.querySelectorAll<HTMLElement>("[data-chapter-word]")];
-      if (words.some((w) => w.scrollWidth > w.clientWidth + 0.5)) bar.dataset.cramped = "";
-    };
-    fit();
-    // Now and again once the frame has settled (a resize and a text-size
-    // change can land in one frame)
-    let frame = 0;
-    const ro = new ResizeObserver(() => {
-      fit();
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(fit);
-    });
-    ro.observe(bar);
-    bar.querySelectorAll("[data-chapter-num]").forEach((el) => ro.observe(el));
-    void document.fonts?.ready.then(fit);
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [key]);
-  return ref;
 }
 
 function FootEnd({ button, dir }: { button: FootButton; dir: "prev" | "next" }) {

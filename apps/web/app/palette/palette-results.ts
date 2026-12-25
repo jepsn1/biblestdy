@@ -103,6 +103,10 @@ export type PaletteContext = {
    * first, then where to start (newcomers, or nothing read), then at most
    * `LIMITS.phoneCommon` commands. Absent: the desktop launcher order. */
   phone?: boolean;
+  /** The phone's Search page: no chapter is on screen, so every place read
+   * lately is one to go to, by its plain name; the good places to start always
+   * stand there; commands only when typed. */
+  page?: boolean;
   /** The reading translation: a note opens on its anchor in this one. */
   translationId: string;
   /** A translation's abbreviation ("KJV"), shown on other-version rows. */
@@ -303,6 +307,18 @@ const actionItem = (a: PaletteAction, q = ""): PaletteItem => ({
 export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] {
   const raw = input.trim();
 
+  if (!raw && ctx.page) {
+    const recent = placesToOffer(ctx.recent, null, LIMITS.recent);
+    return [
+      ...[...(recent.continueAt ? [recent.continueAt] : []), ...recent.recent].map((r): PaletteItem => ({
+        id: `recent:${r.book}/${r.chapter}`,
+        group: "recent",
+        label: refLabel(ctx, r),
+        href: chapterHref(r, r.page ?? 0),
+      })),
+      ...START_PLACES.map((s): PaletteItem => ({ id: `start:${s.book}/${s.chapter}`, group: "start", label: refLabel(ctx, s), detail: ctx.labels.startLine(s.line), href: chapterHref(s) })),
+    ];
+  }
   if (!raw) {
     // A launcher: a few commands first, then where you were — "Continue"
     // first, each on the page last open (#142) — and, for a newcomer, good

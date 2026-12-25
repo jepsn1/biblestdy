@@ -11,6 +11,7 @@ import { useBookName } from "~/lib/book-name";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { opensPlaceChooser } from "~/lib/shortcuts";
 import { cn } from "~/lib/utils";
+import { useHoldNav } from "./nav-hold";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 import type { Step } from "./place-panel";
 
@@ -71,6 +72,7 @@ export function PlaceChooser({
   const known = !!getBook(book);
   const [isOpen, setOpen] = useState(false);
   const open = isOpen;
+  useHoldNav(open);
   // How it was opened decides the first step and where focus starts
   const [start, setStart] = useState<{ step: Step; typing: boolean }>({ step: "books", typing: false });
   // Opened from elsewhere (the strip): focus goes back there on close

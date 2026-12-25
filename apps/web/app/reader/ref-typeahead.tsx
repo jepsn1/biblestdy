@@ -27,6 +27,7 @@ import { chipLabel, referenceLabel } from "~/lib/reference-label";
 import { cn } from "~/lib/utils";
 import { filterMarks, type PageMark } from "../notes/page-marks";
 import { atQuery, firstWords, verseOptions, type VerseOption } from "../notes/verse-resolver";
+import { isTabPhone } from "../tabs/bar-state";
 import { mergeRegister } from "./lexical-util";
 import { MarkRow } from "./mark-row";
 import { ScriptureRefContext } from "./ref-context";
@@ -260,7 +261,10 @@ export function RefTypeahead() {
     }
     // Down to the panel's foot — or the on-screen keyboard's top
     const vv = window.visualViewport;
-    const floor = Math.min(frame.bottom, vv ? vv.offsetTop + vv.height : frame.bottom);
+    // …on a phone to the tools standing on it, and as far in as they stand
+    const side = isTabPhone() ? 12 : 4;
+    const tools = isTabPhone() ? [...box.querySelectorAll(".note-dock, [data-dock-panel]")].map((el) => el.getBoundingClientRect()).filter((r) => r.height) : [];
+    const floor = Math.min(frame.bottom, vv ? vv.offsetTop + vv.height : frame.bottom, ...tools.map((r) => r.top - 4));
     const ceiling = Math.max(edBox.top, frame.top);
     const menu = menuRef.current;
     const w = menu?.offsetWidth ?? 288;
@@ -269,7 +273,7 @@ export function RefTypeahead() {
     let top = at.bottom - frame.top + inHost + 4;
     // No room below: above the line instead
     if (at.bottom + h + 4 > floor && at.top - h - 4 > ceiling) top = at.top - frame.top + inHost - h - 4;
-    const left = Math.max(4, Math.min(at.left - frame.left + (host === box ? host.scrollLeft : 0), host.clientWidth - w - 4));
+    const left = Math.max(side, Math.min(at.left - frame.left + (host === box ? host.scrollLeft : 0), host.clientWidth - w - side));
     // A long list scrolls within the roomier side of the line, never past
     // it (20: the menu's padding, gap and a margin)
     const maxH = Math.max(88, Math.round(Math.max(floor - at.bottom, at.top - ceiling) - 20));
@@ -287,7 +291,11 @@ export function RefTypeahead() {
     box.addEventListener("scroll", again, { passive: true, capture: true });
     window.addEventListener("resize", again);
     vv?.addEventListener("resize", again);
+    // The tools open or close over the keyboard
+    const ro = new ResizeObserver(again);
+    if (isTabPhone()) ro.observe(editor!.getRootElement()!);
     return () => {
+      ro.disconnect();
       box.removeEventListener("scroll", again, { capture: true });
       window.removeEventListener("resize", again);
       vv?.removeEventListener("resize", again);
@@ -371,7 +379,7 @@ export function RefTypeahead() {
             ref={menuRef}
             // Keep the caret in the note (the scrollbar too)
             onMouseDown={(e) => e.preventDefault()}
-            className="absolute z-50 max-w-[min(24rem,calc(100%-0.5rem))] min-w-[min(18rem,calc(100%-0.5rem))] surface-float rounded-field p-[6px]"
+            className="absolute z-50 max-w-[min(24rem,calc(100%-0.5rem))] min-w-[min(18rem,calc(100%-0.5rem))] max-sm:max-w-[min(24rem,calc(100%-24px))] max-sm:min-w-[min(18rem,calc(100%-24px))] surface-float rounded-field p-[6px]"
             style={{ top: pos.top, left: pos.left, "--menu-max": `${pos.maxH}px` } as React.CSSProperties}
           >
             {shown ? (

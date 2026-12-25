@@ -13,6 +13,7 @@ import { notifyError } from "~/lib/notify";
 import i18n from "~/lib/i18n";
 import { isCharacterShortcut, saveSingleKeys, useSingleKeys } from "~/lib/shortcuts";
 import { cn } from "~/lib/utils";
+import "../locales/shortcuts";
 
 export { OPEN_SHORTCUTS } from "./dialog-events";
 

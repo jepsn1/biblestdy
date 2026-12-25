@@ -84,6 +84,10 @@ export function insertedSince(step: TourStep | undefined, refsAtStart: number, r
   return !!step?.advancesOnInsert && refsNow > refsAtStart;
 }
 
+/** Enough of a target is in view to point at: all of a small one, a good strip
+ * of a list that runs on behind the tabs. */
+export const enoughInView = (seen: number, whole: number) => seen >= Math.min(whole - 1, 48);
+
 /** Keys that don't write anything (moving, closing, shortcuts). */
 export function isTypingKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">): boolean {
   if (e.ctrlKey || e.metaKey) return false;

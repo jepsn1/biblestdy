@@ -21,8 +21,12 @@ export function scrollWithin(el: Element | null, block: Block, target: Pick<Elem
   let box = el?.parentElement ?? null;
   while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
   if (!box || !target) return;
+  // Its scroll padding is what floats over it
+  const cs = getComputedStyle(box);
+  const over = parseFloat(cs.scrollPaddingTop) || 0;
+  const under = parseFloat(cs.scrollPaddingBottom) || 0;
   const top = scrollTopFor(
-    { top: box.getBoundingClientRect().top, height: box.clientHeight, scrollTop: box.scrollTop },
+    { top: box.getBoundingClientRect().top + over, height: box.clientHeight - over - under, scrollTop: box.scrollTop },
     target.getBoundingClientRect(),
     block,
   );

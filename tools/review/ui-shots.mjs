@@ -69,11 +69,13 @@ async function shot(name, opts, path, steps = async () => {}, audit = false) {
 const click = (label) => async (p) => { await p.getByRole("button", { name: label }).first().click(); await p.waitForTimeout(800); };
 const R = "/read/JHN/3";
 // The panel is headed by its book ("Notes on John"); on phones it and the margin-notes
-// toggle live in the labelled "More" sheet.
+// toggle live in the "This chapter" drawer, and Search, Notes and Settings are tabs.
 const PANEL = /^(Notes on|Noter til) /;
-const more = (row) => async (p) => { await p.getByRole("button", { name: /^(More|Mere)$/ }).first().click(); await p.waitForTimeout(700); await p.getByRole("button", { name: row }).first().click(); await p.waitForTimeout(800); };
-const phonePanel = more(/^(Notes|Noter)/);
-const phoneBoxes = async (p) => { await more(/^(Margin notes|Annoteringer)/)(p); await p.keyboard.press("Escape"); await p.waitForTimeout(600); };
+const thisChapter = async (p) => { await p.locator("[data-chapter-menu]").click(); await p.waitForTimeout(800); };
+const inChapter = (row) => async (p) => { await thisChapter(p); await p.getByRole("dialog").getByRole("button", { name: row }).first().click(); await p.waitForTimeout(800); };
+const tab = (name) => async (p) => { await p.locator(`[data-tab=${name}]`).click(); await p.waitForTimeout(1200); };
+const phonePanel = inChapter(/^(Notes|Noter)/);
+const phoneBoxes = async (p) => { await inChapter(/^(Margin notes|Annoteringer)/)(p); await p.keyboard.press("Escape"); await p.waitForTimeout(600); };
 await shot("01-signin-desktop", { auth: false }, "/signin", undefined, true);
 await shot("02-signin-phone", { auth: false, w: 390, h: 844 }, "/signin");
 await shot("03-reader-desktop-paper", {}, R, undefined, true);
@@ -96,10 +98,9 @@ await shot("15-topic-page", {}, "/topic/new-birth", undefined, true);
 await shot("16-privacy", {}, "/privacy", undefined, true);
 await shot("17-zoom-200-equiv", { w: 720, h: 450 }, R);
 await shot("20-phone-reader", { w: 390, h: 844 }, R, undefined, true);
-await shot("21-phone-menu-sidebar", { w: 390, h: 844 }, R, click(/books sidebar|Toggle Sidebar/i));
-await shot("22-phone-palette", { w: 390, h: 844 }, R, async (p) => { await click(/Search or go to/i)(p); await p.keyboard.type("rom 8"); await p.waitForTimeout(500); });
-await shot("22b-phone-palette-da-150", { w: 390, h: 844, lang: "da", textSize: 150 }, R, click(/Søg eller gå til/i));
-await shot("23-phone-settings", { w: 390, h: 844 }, R, click(/Account & settings/i), true);
+await shot("22-phone-palette", { w: 390, h: 844 }, R, async (p) => { await tab("search")(p); await p.locator("main input").first().click(); await p.keyboard.type("rom 8"); await p.waitForTimeout(500); });
+await shot("22b-phone-palette-da-150", { w: 390, h: 844, lang: "da", textSize: 150 }, R, tab("search"));
+await shot("23-phone-settings", { w: 390, h: 844 }, R, tab("settings"), true);
 await shot("25-phone-connections", { w: 390, h: 844, theme: "dark", style: "clean" }, R, phonePanel, true);
 await shot("26-phone-annotations-toggle", { w: 390, h: 844 }, R, phoneBoxes);
 await shot("27-phone-selection", { w: 390, h: 844 }, R, async (p) => { await p.locator('[data-verse="16"][data-word="3"]').first().tap(); await p.waitForTimeout(800); });
@@ -113,9 +114,8 @@ await shot("33-reader-clean-light", { style: "clean" }, R, undefined, true);
 await shot("34-text-200-desktop", { textSize: 200 }, R, undefined, true);
 await shot("35-text-200-phone", { textSize: 200, w: 390, h: 844 }, R, undefined, true);
 await shot("36-text-200-settings", { textSize: 200 }, R, click(/Account & settings/i), true);
-await shot("37-text-200-phone-settings", { textSize: 200, w: 390, h: 844 }, R, click(/Account & settings/i), true);
+await shot("37-text-200-phone-settings", { textSize: 200, w: 390, h: 844 }, R, tab("settings"), true);
 await shot("38-text-200-connections", { textSize: 200 }, R, click(PANEL), true);
-await shot("39-text-200-phone-sidebar", { textSize: 200, w: 390, h: 844 }, R, click(/books sidebar|Toggle Sidebar/i));
 await shot("40-text-150-tablet", { textSize: 150, w: 1180, h: 820 }, R);
 await shot("41-signin-da", { auth: false, lang: "da" }, "/signin", undefined, true);
 const combo = (label) => async (p) => { await p.getByRole("combobox", { name: label }).first().click(); await p.waitForTimeout(800); };
@@ -128,7 +128,7 @@ await shot("11-note-open", {}, R + "?v=14", note, true);
 await shot("24-phone-note", { w: 390, h: 844 }, R + "?v=14", async (p) => { await phoneBoxes(p); await note(p); }, true);
 await shot("42-text-200-note-open", { textSize: 200 }, R + "?v=14", note, true);
 await shot("43-text-200-phone-note", { textSize: 200, w: 390, h: 844 }, R + "?v=14", async (p) => { await phoneBoxes(p); await note(p); });
-// #62 overlays & settings: chooser Dialog, settings ToggleGroups, delete AlertDialog, tooltips, phone More sheet.
+// #62 overlays & settings: chooser Dialog, settings ToggleGroups, delete AlertDialog, tooltips, the phone's This chapter drawer.
 // Keyboard shots throw (FAIL) when focus doesn't move in / Esc doesn't close / focus doesn't return.
 const PH = { w: 390, h: 844 };
 const SETTINGS = /^(Account & settings|Konto og indstillinger)$/;
@@ -136,14 +136,14 @@ const chooser = async (p) => { await p.route("**/api/preferences", async (r) => 
 const active = (p) => p.evaluate(() => { const a = document.activeElement; return { tag: a?.tagName, label: a?.getAttribute("aria-label") ?? a?.textContent?.trim().slice(0, 40), inDialog: !!a?.closest("[role=dialog],[role=alertdialog]"), inPanel: !!a?.closest("aside") }; });
 const must = (cond, msg) => { if (!cond) throw new Error(msg); };
 const openSettings = async (p) => { await p.getByRole("button", { name: SETTINGS }).first().click(); await p.waitForTimeout(700); };
-const askDelete = async (p) => { await openSettings(p); await p.getByRole("button", { name: /^(Delete account|Slet konto)/ }).click(); await p.waitForTimeout(700); };
+const askDelete = async (p) => { await (p.viewportSize().width < 640 ? tab("settings") : openSettings)(p); await p.getByRole("button", { name: /^(Delete account|Slet konto)/ }).click(); await p.waitForTimeout(700); };
 const hover = (name) => async (p) => { await p.getByRole("button", { name }).first().hover(); await p.waitForTimeout(900); };
 await shot("44-chooser-desktop", {}, R, chooser, true);
 await shot("44b-chooser-phone-da", { ...PH, lang: "da" }, R, chooser, true);
 await shot("44c-chooser-clean-dark", { theme: "dark", style: "clean" }, R, chooser, true);
 await shot("45-settings-da", { lang: "da" }, R, openSettings, true);
 await shot("45b-settings-clean-dark", { theme: "dark", style: "clean" }, R, openSettings, true);
-await shot("45c-phone-settings-da-dark", { ...PH, lang: "da", theme: "dark" }, R, openSettings, true);
+await shot("45c-phone-settings-da-dark", { ...PH, lang: "da", theme: "dark" }, R, tab("settings"), true);
 await shot("45d-settings-system-theme", { theme: "system" }, R, openSettings);
 await shot("46-delete-alert", {}, R, askDelete, true);
 await shot("46b-phone-delete-alert-da", { ...PH, lang: "da" }, R, askDelete, true);
@@ -151,8 +151,8 @@ await shot("47-tooltip-sidebar", {}, R, hover(/books sidebar/i));
 await shot("47b-tooltip-next-page", {}, R, hover(/^Next page/));
 await shot("47c-wide-labels-1180", { w: 1180, h: 820 }, R);
 await shot("47d-tablet-icons-900", { w: 900, h: 820 }, R, hover(PANEL));
-await shot("48-phone-more", PH, R, async (p) => { await p.getByRole("button", { name: /^More$/ }).click(); await p.waitForTimeout(800); }, true);
-await shot("48b-phone-more-da-dark", { ...PH, lang: "da", theme: "dark", style: "clean" }, R, async (p) => { await p.getByRole("button", { name: /^Mere$/ }).click(); await p.waitForTimeout(800); }, true);
+await shot("48-phone-this-chapter", PH, R, thisChapter, true);
+await shot("48b-phone-this-chapter-da-dark", { ...PH, lang: "da", theme: "dark", style: "clean" }, R, thisChapter, true);
 await shot("49-translation-select-da", { lang: "da" }, R, click(/^Oversættelse:/i));
 await shot("49b-translation-phone-da-150", { w: 390, h: 844, lang: "da", textSize: 150 }, R, click(/^Oversættelse:/i));
 await shot("49b-chapter-grid-phone", PH, R, combo(/^Chapter/i));
@@ -163,7 +163,7 @@ await shot("K1-settings-keyboard", {}, R, async (p) => { await p.getByRole("butt
 await shot("K2-chooser-keyboard", {}, R, async (p) => { await chooser(p); must((await active(p)).inDialog, "focus not in chooser"); for (let i = 0; i < 8; i++) { await p.keyboard.press("Tab"); await p.waitForTimeout(150); must((await active(p)).inDialog, "Tab escaped the chooser"); } await p.getByRole("radio").first().focus(); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(200); must(await p.getByRole("radio").nth(1).getAttribute("aria-checked") === "true", "arrow did not move the choice"); await p.keyboard.press("Escape"); await p.waitForTimeout(800); must((await p.getByRole("dialog").count()) === 0, "Esc did not close chooser"); });
 await shot("K3-delete-keyboard", {}, R, async (p) => { await askDelete(p); const a = await active(p); must(a.tag === "INPUT" && a.inDialog, `focus not in confirm field: ${JSON.stringify(a)}`); await p.keyboard.press("Escape"); await p.waitForTimeout(600); must((await p.getByRole("alertdialog").count()) === 0, "Esc did not close"); must(SETTINGS.test((await active(p)).label ?? ""), `focus did not return: ${JSON.stringify(await active(p))}`); });
 await shot("K4-panel-keyboard", {}, R, async (p) => { const b = p.getByRole("button", { name: PANEL }).first(); if ((await b.getAttribute("aria-pressed")) === "true") { await b.click(); await p.waitForTimeout(500); } await b.focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(800); must((await active(p)).inPanel, `focus not in panel: ${JSON.stringify(await active(p))}`); await p.keyboard.press("Escape"); await p.waitForTimeout(600); must((await p.locator("aside h2", { hasText: PANEL }).count()) === 0, "Esc did not close panel"); must(PANEL.test((await active(p)).label ?? ""), `focus did not return: ${JSON.stringify(await active(p))}`); });
-await shot("K5-more-keyboard", PH, R, async (p) => { const m = p.getByRole("button", { name: /^More$/ }); await m.focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(800); must((await active(p)).inDialog, "focus not in More sheet"); await p.keyboard.press("Escape"); await p.waitForTimeout(800); must(/^More$/.test((await active(p)).label ?? ""), `focus did not return: ${JSON.stringify(await active(p))}`); });
+await shot("K5-this-chapter-keyboard", PH, R, async (p) => { const m = p.locator("[data-chapter-menu]"); await m.focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(800); must((await active(p)).inDialog, "focus not in This chapter"); await p.keyboard.press("Escape"); await p.waitForTimeout(800); must(/^This chapter$/.test((await active(p)).label ?? ""), `focus did not return: ${JSON.stringify(await active(p))}`); });
 await shot("K6-segmented-arrows", {}, R, async (p) => { await openSettings(p); const url = p.url(); await p.getByRole("button", { name: /^Paper$/ }).focus(); await p.keyboard.press("ArrowRight"); await p.waitForTimeout(300); must(/^Clean$/.test((await active(p)).label ?? ""), `arrow did not move: ${JSON.stringify(await active(p))}`); must(p.url() === url, "arrow turned the page behind settings"); await p.keyboard.press("Escape"); });
 // Annotations off the text + highlight action menu (#63)
 const tapHighlight = async (p) => { await p.locator('[data-verse="3"][data-word="8"]').first().click(); await p.waitForTimeout(700); };
@@ -244,7 +244,7 @@ await shot("68-annotation-remove-undo", {}, R, async (p) => {
 });
 const logOut = async (p) => { await p.getByRole("button", { name: /^(Log out|Log ud)$/ }).first().click(); await p.waitForTimeout(700); };
 await shot("69-logout-confirm", {}, R, logOut, true);
-await shot("69b-phone-logout-confirm-da", { ...PH, lang: "da" }, R, async (p) => { await click(/books sidebar|Toggle Sidebar|bogliste/i)(p); await logOut(p); }, true);
+await shot("69b-phone-logout-confirm-da", { ...PH, lang: "da" }, R, async (p) => { await tab("settings")(p); await logOut(p); }, true);
 await shot("70-skeleton-connections", {}, R, async (p) => { await p.route("**/api/connections*", async (r) => { await new Promise((ok) => setTimeout(ok, 6000)); await r.continue().catch(() => {}); }); await p.getByRole("button", { name: PANEL }).first().click(); await p.waitForTimeout(300); must((await p.getByTestId("list-skeleton").count()) === 1, "no skeleton"); });
 await shot("70b-skeleton-topic", {}, R, async (p) => { await p.route("**/api/tags/topic/*", async (r) => { await new Promise((ok) => setTimeout(ok, 6000)); await r.continue().catch(() => {}); }); await p.goto(BASE + "/topic/new-birth"); await p.waitForTimeout(800); must((await p.getByTestId("list-skeleton").count()) === 1, "no skeleton"); });
 await shot("71-prefs-save-failed", {}, R, async (p) => { await p.route("**/api/preferences", (r) => (r.request().method() === "PATCH" ? r.fulfill({ status: 500, body: "{}" }) : r.continue())); await openSettings(p); await p.getByRole("button", { name: /^Clean$/ }).click(); await p.waitForTimeout(900); must(/not saved to your account/.test(await toast(p).innerText()), "no 'Style … not saved' notice"); });

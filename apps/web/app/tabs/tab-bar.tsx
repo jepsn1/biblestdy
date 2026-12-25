@@ -1,0 +1,131 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useLocation, useNavigate, useNavigation } from "react-router";
+import { whenIdle } from "~/lib/lazy-module";
+import "../locales/tabs";
+import { tabAgain, useBarBottom, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
+import { goUp, markTrail, switchTab } from "./tab-history";
+import { TabIcon } from "./tab-icons";
+import { keptHref } from "./tab-memory";
+import { TabMessage } from "./tab-message";
+import { isOpenNote, lastReadPage, TAB_ROOT, tabOf, type Tab } from "./tabs";
+import { memory, saveSoon, started } from "./use-tab-spot";
+import { wordFit } from "./word-fit";
+
+const CAPSULE = ["read", "notes", "settings"] as const;
+
+/** Where a tab leads: back to where it was left. */
+function hrefOf(tab: Tab): string {
+  if (tab !== "read") return memory.href(tab) ?? TAB_ROOT[tab];
+  return memory.href("read") ?? lastReadPage(localStorage.getItem("lastRead"));
+}
+
+/**
+ * A phone's bottom row (docs/phone-tabs-spec.md): Read, Notes and Settings in a
+ * capsule, Search as a round button beside it. Mounted once at the app root, so
+ * it stands still while the pages change; below 640 only. Its look is `tab-row`
+ * in app.css. It keeps where each tab was, and how Back behaves (tab-history).
+ */
+export function TabBar() {
+  const phone = useTabPhone();
+  const { pathname, search } = useLocation();
+  const place = tabOf(pathname);
+
+  // Kept on a wide screen too: a phone turned upright is where it was
+  useLayoutEffect(() => {
+    markTrail(pathname + search);
+    if (!place) return;
+    started();
+    // Read says itself which chapter it shows (routes/read.tsx): a wrong
+    // address must not take the tab over
+    if (place === "read" || isOpenNote(pathname)) return;
+    memory.visit(place, keptHref(place, { pathname, search }));
+    saveSoon();
+  }, [place, pathname, search]);
+
+  return phone && place ? <Row place={place} openNote={isOpenNote(pathname)} at={pathname + search} /> : null;
+}
+
+function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const covered = useTabBarHidden() || openNote;
+  const keyboard = useKeyboardCover();
+  const hidden = covered || keyboard !== null;
+  // The tab lights up at once, before its page has loaded
+  const next = useNavigation().location;
+  const current = (next && tabOf(next.pathname)) ?? place;
+  // Its word fades in when the tab changes, not when the row comes back
+  const [shown, setShown] = useState({ current, moved: false });
+  if (shown.current !== current) setShown({ current, moved: !hidden });
+  else if (hidden && shown.moved) setShown({ current, moved: false });
+
+  // The other tabs' code comes in once this page has settled: they open at once,
+  // and without a network too
+  const [idle, setIdle] = useState(false);
+  useEffect(() => whenIdle(() => setIdle(true)), []);
+
+  const row = useBarBottom();
+  const capsule = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const word = current === "search" ? "" : t(`tabs.${current}`);
+  useLayoutEffect(() => {
+    const box = capsule.current;
+    const rule = ruler.current;
+    if (!box || !rule || !word || hidden) return;
+    const fit = () => {
+      const rem = parseFloat(getComputedStyle(rule).fontSize);
+      const { size, under } = wordFit({ row: box.clientWidth - 8, narrow: window.innerWidth < 360, perPx: rule.offsetWidth / rem, rem });
+      box.style.setProperty("--tab-word", `${size}px`);
+      box.toggleAttribute("data-under", under);
+    };
+    fit();
+    // The screen turned, the text size changed, the typeface arrived
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(rule);
+    return () => ro.disconnect();
+  }, [word, hidden]);
+
+  function press(e: MouseEvent, tab: Tab) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (tab !== current) return switchTab(tab, hrefOf(tab), hrefOf("read"), navigate);
+    if (tab === "read" || tab !== place) return; // the place is never lost; or it is still loading
+    if (at === TAB_ROOT[tab]) tabAgain(tab);
+    else goUp(TAB_ROOT[tab], navigate);
+  }
+  const link = (tab: Tab) => ({
+    to: hrefOf(tab),
+    onClick: (e: MouseEvent) => press(e, tab),
+    prefetch: idle ? ("render" as const) : ("none" as const),
+    draggable: false,
+    "data-tab": tab,
+    "data-no-press": "",
+    "aria-current": tab === current ? ("page" as const) : undefined,
+    // Said also where only the icon shows
+    "aria-label": t(`tabs.${tab}`),
+  });
+
+  return (
+    <>
+      <nav {...row} aria-label={t("tabs.label")} hidden={hidden} data-moved={shown.moved || undefined} className="tab-row">
+        <div ref={capsule} className="tab-capsule">
+          {CAPSULE.map((tab) => (
+            <Link key={tab} {...link(tab)} className="tab">
+              <TabIcon tab={tab} current={tab === current} />
+              {tab === current && <span className="tab-word">{word}</span>}
+            </Link>
+          ))}
+          <span ref={ruler} aria-hidden className="tab-ruler">
+            {word}
+          </span>
+        </div>
+        <Link {...link("search")} className="tab tab-search">
+          <TabIcon tab="search" current={current === "search"} />
+        </Link>
+      </nav>
+      {!covered && <TabMessage keyboard={keyboard} />}
+    </>
+  );
+}

@@ -23,6 +23,33 @@ const passageCalls = () =>
   fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/passages/"));
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+describe("a chapter asked for at the end of another", () => {
+  const failure = async (answer: () => Promise<Response>) => {
+    fetchMock.mockImplementation(answer);
+    const { loadChapter, failsInPlace } = await import("./chapter-cache");
+    const err = await loadChapter("WEB", { book: "JHN", chapter: 4 }).catch((e: unknown) => e);
+    return failsInPlace(err, true);
+  };
+
+  it("no connection or a failed load: try again right there", async () => {
+    expect(await failure(() => Promise.reject(new TypeError("Failed to fetch")))).toBe(true);
+    expect(await failure(async () => new Response("", { status: 502 }))).toBe(true);
+  });
+
+  it("not in this translation, or the quota is used up: its own page says so", async () => {
+    expect(await failure(async () => new Response("", { status: 404 }))).toBe(false);
+    expect(await failure(async () => new Response("{}", { status: 429 }))).toBe(false);
+  });
+
+  it("is here once it was read", async () => {
+    const { chapterHere, loadChapter } = await import("./chapter-cache");
+    const ref = { book: "JHN", chapter: 4 };
+    expect(chapterHere("WEB", ref)).toBe(false);
+    await loadChapter("WEB", ref);
+    expect(chapterHere("WEB", ref)).toBe(true);
+  });
+});
+
 describe("chapter cache", () => {
   it("loads a chapter once; later loads come from memory", async () => {
     const { loadChapter } = await import("./chapter-cache");

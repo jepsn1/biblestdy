@@ -50,7 +50,9 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
   const start = () => {
     if (!editor) return;
     saved.current = saveSelection(editor);
-    if (dock) openRow();
+    // The bar is there only with the keyboard: else asked for from the note's
+    // foot, in the drawer
+    if (dock && button.current?.getClientRects().length) openRow();
     else setOpen(true);
   };
 
@@ -159,6 +161,7 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
             <VerseRow inputRef={field} marks={marks} describe={markKind} onPick={closeRow} onCancel={() => closeRow()} />,
             row,
           )}
+        <VersePicker open={open} mobile={mobile} onClose={close} marks={marks} describe={markKind} />
       </>
     );
 

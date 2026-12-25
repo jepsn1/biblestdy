@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "~/components/ui/button"
+import { useBackClosesPhone } from "~/lib/back-closes"
 import { cn } from "~/lib/utils"
 
 type DrawerContextProps = {
@@ -42,6 +43,7 @@ function Drawer({
   // next, from data-starting-style like the rest
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => setMounted(true), [])
+  useBackClosesPhone(open, props)
   const hasSnapPoints = snapPoints != null && snapPoints.length > 0
   const contextValue = React.useMemo(
     () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
