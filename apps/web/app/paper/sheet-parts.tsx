@@ -52,6 +52,8 @@ export function useProblemLine(): (problem: PaperProblem, pagesLeft: number) => 
       case "not_jpeg":
       case "undecodable":
         return { text: t("paper.problem.undecodable"), retry: false, write: false };
+      case "photos_full":
+        return { text: t("paper.problem.photosFull"), retry: false, write: true };
       case "full":
         return { text: t("paper.problem.full"), retry: false, write: false };
     }
