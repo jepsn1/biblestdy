@@ -1,4 +1,4 @@
-import { BOOKS, sameAbout, type NoteAbout } from "@biblestdy/shared";
+import { BOOKS, type NoteAbout } from "@biblestdy/shared";
 import { numberingOf, schemeChapterCount } from "@biblestdy/shared/versification";
 import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { useTranslations } from "../reader/localizer";
 import { canonGroups, filterPlaces } from "../reader/place-filter";
 import "../locales/note-editor";
 import "../locales/notes-home";
+import { chosenIn } from "./about-chosen";
 import { chapterHeading } from "./about-label";
 import { useReadingTranslationId } from "./add-reference";
 
@@ -125,14 +126,19 @@ function OneBook({
   const headId = useId();
   const readingId = useReadingTranslationId();
   const { data: translations } = useTranslations();
-  const { scheme } = numberingOf(translations?.find((tr) => tr.id === readingId)?.abbreviation ?? "");
+  const abbr = translations?.find((tr) => tr.id === readingId)?.abbreviation ?? "";
+  const { scheme } = numberingOf(abbr);
+  const chosen = chosenIn(about, book, abbr);
   const count = schemeChapterCount(book, scheme);
   const here = place?.book === book && count > 1 ? place.chapter : null;
-  const choice = (to: NoteAbout, label: string) => (
-    <Button variant="outline" size="xl" aria-pressed={sameAbout(about, to)} onClick={() => onPick(to)} className={cn("justify-start text-left", sameAbout(about, to) && CHOSEN)}>
-      {label}
-    </Button>
-  );
+  const choice = (to: NoteAbout, label: string) => {
+    const on = chosen === (to.chapter ?? "whole");
+    return (
+      <Button variant="outline" size="xl" aria-pressed={on} onClick={() => onPick(to)} className={cn("justify-start text-left", on && CHOSEN)}>
+        {label}
+      </Button>
+    );
+  };
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col items-stretch gap-2">
@@ -147,17 +153,17 @@ function OneBook({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(max(48px,3rem),1fr))] gap-1.5">
             {Array.from({ length: count }, (_, i) => {
               const to: NoteAbout = { book, chapter: i + 1, scheme };
-              const chosen = sameAbout(about, to);
+              const on = chosen === i + 1;
               return (
                 <li key={i}>
                   <button
                     type="button"
                     aria-label={chapterHeading(t, book, i + 1)}
-                    aria-pressed={chosen}
+                    aria-pressed={on}
                     onClick={() => onPick(to)}
                     className={cn(
                       "flex min-h-[48px] w-full items-center justify-center rounded-md border border-border text-phone tabular-nums hover:bg-accent",
-                      chosen && CHOSEN,
+                      on && CHOSEN,
                       focusRing,
                     )}
                   >
