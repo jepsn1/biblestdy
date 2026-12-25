@@ -38,7 +38,6 @@ import { inAnchor } from "./held-selection";
 import { LONG_PRESS_MS } from "./selection-geometry";
 import type { SelectionHandlesApi } from "./selection-handles";
 import { SELECTION_UI_ATTR } from "./selection-ui";
-import { SelectionPill } from "./selection-pill";
 import { announce } from "~/lib/announce";
 import { lightTap } from "~/lib/native-touch";
 import { linkedHint as sayLinked } from "./linked-hint";
@@ -116,8 +115,9 @@ const plain = (r: DOMRect): Rect => ({ left: r.left, top: r.top, right: r.right,
 
 const EMPTY_RECT = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
 
-/** Handles and loupe: phones only, right after the first paint. */
+/** Handles, loupe and pill: phones only, right after the first paint. */
 const SelectionHandles = lazy(async () => ({ default: (await import("./selection-handles")).SelectionHandles }));
+const SelectionPill = lazy(async () => ({ default: (await import("./selection-handles")).SelectionPill }));
 
 export function ChapterText({
   chapter,
@@ -1471,21 +1471,23 @@ export function ChapterText({
         </Suspense>
       )}
       {holding && selAnchor && !dragging && region && (
-        <SelectionPill
-          host={region}
-          ends={selectionEnds}
-          anchor={selAnchor}
-          label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
-          range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
-          color={HIGHLIGHT_SWATCH[defaultColor]}
-          onHighlight={() => void highlightNow(selAnchor)}
-          onNote={() => {
-            setTouchSel(null);
-            onAddNote(selAnchor);
-          }}
-          onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
-          onClose={() => setTouchSel(null)}
-        />
+        <Suspense>
+          <SelectionPill
+            host={region}
+            ends={selectionEnds}
+            anchor={selAnchor}
+            label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
+            range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
+            color={HIGHLIGHT_SWATCH[defaultColor]}
+            onHighlight={() => void highlightNow(selAnchor)}
+            onNote={() => {
+              setTouchSel(null);
+              onAddNote(selAnchor);
+            }}
+            onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
+            onClose={() => setTouchSel(null)}
+          />
+        </Suspense>
       )}
       <p aria-live="polite" className="sr-only">
         {said}

@@ -26,6 +26,9 @@ import { TAP_SLOP_PX } from "./tap-rule";
 import { sameData, useMeasure } from "./use-measure";
 import { letterRects, wordRects } from "./word-rects";
 
+// In the same chunk: both are there before the first tap
+export { SelectionPill } from "./selection-pill";
+
 export type SelectionHandlesApi = {
   /** A long press on a word: select it, and let the same finger go on. */
   press: (pos: WordPos, e: { pointerId: number; clientX: number; clientY: number }) => void;
