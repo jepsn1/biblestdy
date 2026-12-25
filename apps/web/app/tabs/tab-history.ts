@@ -93,10 +93,16 @@ function run(move: Move, to: string, readHref: string, navigate: Go) {
   window.history.go(-move.back);
 }
 
+/** What must be out of the way first (back-closes.ts, once it is loaded). */
+let before = (go: () => void) => go();
+export function beforeSwitch(first: typeof before) {
+  before = first;
+}
+
 export function switchTab(to: Tab, href: string, readHref: string, navigate: Go) {
-  run(planSwitch(known(), index(), to, readHref), href, readHref, navigate);
+  before(() => run(planSwitch(known(), index(), to, readHref), href, readHref, navigate));
 }
 
 export function goUp(root: string, navigate: Go) {
-  run(planUp(known(), index(), root), root, root, navigate);
+  before(() => run(planUp(known(), index(), root), root, root, navigate));
 }

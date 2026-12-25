@@ -2,12 +2,14 @@
 
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
+import { useBackClosesPhone } from "~/lib/back-closes"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
 import { ScrollArea } from "~/components/ui/scroll-area"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
+  useBackClosesPhone(props.open, props)
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
 }
 
