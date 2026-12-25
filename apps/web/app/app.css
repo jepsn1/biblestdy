@@ -475,6 +475,54 @@
   }
 }
 
+/* The sheet a group lies on: one per group, never a card in a card. Another
+   corner, surface or shadow after it wins (`surface-card rounded-field`) */
+@utility surface-card {
+  @apply rounded-card bg-raised shadow-rest forced-colors:border;
+}
+/* A row or a flat button that answers: a tint under the pointer, a stronger
+   one while pressed, the focus ring inside its edge. On a row that is itself
+   the link or button, or round one that covers it (a press on another button
+   in the row isn't the row's) */
+@utility row-answers {
+  @apply answers outline-none;
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--wash);
+    }
+  }
+  &:where(a, button):active,
+  &:has(> :where(a, button):active) {
+    background-color: var(--wash-press);
+  }
+  &:focus-visible {
+    @apply ring-2 ring-ring ring-inset;
+  }
+}
+/* Between rows of more than one line: 9px apart, a hairline in the middle,
+   inset to the text; none round the row you are on. On the <li> */
+@utility row-hairline {
+  position: relative;
+  &:not(:first-child) {
+    margin-top: 9px;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -5px 12px auto;
+      height: 1px;
+      background-color: var(--hair);
+    }
+  }
+  &:has([aria-current])::before,
+  :has([aria-current]) + &::before {
+    display: none;
+  }
+}
+/* The small name over a column, a field or a group of settings */
+@utility label {
+  @apply text-control font-semibold text-muted-foreground;
+}
+
 /* Reference spotlight (#210, one look for every path): the words outside
    the reference's whole verses step down to the muted ink, its verses stay
    in full ink over --link-wash-strong (HighlightMarks); the reader's own

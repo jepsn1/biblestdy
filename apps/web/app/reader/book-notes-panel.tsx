@@ -4,6 +4,7 @@ import { ChevronRight, PenLine, Plus } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Chip } from "~/components/chip";
 import { ListSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useBookName } from "~/lib/book-name";
@@ -155,16 +156,9 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
           <ul className="flex flex-wrap gap-2 px-3 pt-1">
             {topics.map((topic) => (
               <li key={topic.id}>
-                <Link
-                  to={`/notes?topic=${encodeURIComponent(topic.name)}`}
-                  className={cn(
-                    "inline-flex items-center rounded-full bg-wash-fill px-4 text-phone font-medium answers hover:bg-wash-press active:bg-wash-down",
-                    target,
-                    focusRing,
-                  )}
-                >
+                <Chip to={`/notes?topic=${encodeURIComponent(topic.name)}`} className={cn("min-w-0 px-4", target)}>
                   {topic.name}
-                </Link>
+                </Chip>
               </li>
             ))}
           </ul>

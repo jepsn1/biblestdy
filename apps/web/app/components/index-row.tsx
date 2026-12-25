@@ -1,0 +1,19 @@
+import { ChevronRight } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Link } from "react-router";
+import { cn } from "~/lib/utils";
+
+/** One line of an index: a name, a detail (how many there are), and on to
+ * its page. */
+export function IndexRow({ name, detail, className, ...props }: Omit<ComponentProps<typeof Link>, "children"> & { name: ReactNode; detail?: ReactNode }) {
+  return (
+    <Link {...props} className={cn("group/line row-answers flex min-h-14 items-center gap-x-[12px] rounded-control px-[12px] py-1.5", className)}>
+      {/* The detail goes under a name that needs the line (large text) */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+        <span className="min-w-0 flex-1 basis-32 font-serif text-lead font-medium break-words hyphens-auto">{name}</span>
+        {detail && <span className="shrink-0 text-control whitespace-nowrap text-muted-foreground tabular-nums group-active/line:text-foreground">{detail}</span>}
+      </span>
+      <ChevronRight aria-hidden className="answers relative top-0.5 size-4 shrink-0 text-muted-foreground group-hover/line:text-foreground group-active/line:text-foreground" />
+    </Link>
+  );
+}

@@ -1,19 +1,19 @@
 import type { Note, PaperReading } from "@biblestdy/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { Card } from "~/components/card";
+import { StatusRow } from "~/components/status-row";
 import { Button } from "~/components/ui/button";
 import { announce } from "~/lib/announce";
 import { notifyError } from "~/lib/notify";
-import { cn } from "~/lib/utils";
 import { deviceHeldPages } from "../paper/held-pages";
 import { continueHeld, useHeldReadings, type HeldReading } from "../paper/held-readings";
 import { PAPER_HELD_KEY, resumeHeld, resumePaper, useOpenReadings, usePaperRequest, usePaperStatus } from "../paper/open-paper";
 import { paperApi } from "../paper/paper-api";
 import "../locales/notes-home";
-import { CARD } from "./note-rows";
 import { daysUntil, leftList, pendingState } from "./pending-readings";
 
 /**
@@ -74,7 +74,7 @@ export function PendingReadings({
       <h2 id={id} className="sr-only">
         {t("notesHome.fromPaper")}
       </h2>
-      <ul className={cn("flex flex-col p-2", CARD.always)}>
+      <Card as="ul">
         {finished.map((noteId) => (
           <Row key={noteId} text={t("notesHome.ready")}>
             <Button variant="soft" size="touch" onClick={() => navigate(noteHref(noteId))}>
@@ -130,7 +130,7 @@ export function PendingReadings({
               );
           }
         })}
-      </ul>
+      </Card>
     </section>
   );
 }
@@ -185,17 +185,8 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
   );
 }
 
-function Row({ text, detail, working = false, children }: { text: string; detail?: string; working?: boolean; children: ReactNode }) {
-  return (
-    <li className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']">
-      <FileText aria-hidden className={working ? "size-5 shrink-0 animate-pulse text-paper-accent motion-reduce:animate-none" : "size-5 shrink-0 text-paper-accent"} />
-      <span className="flex min-w-0 flex-1 basis-40 flex-col">
-        <span className="text-phone font-medium">{text}</span>
-        {detail && <span className="text-control text-muted-foreground">{detail}</span>}
-      </span>
-      {children}
-    </li>
-  );
+function Row(props: Omit<ComponentProps<typeof StatusRow>, "icon">) {
+  return <StatusRow icon={FileText} {...props} />;
 }
 
 /** New notes that came out of a reading while the list was there: "Your page

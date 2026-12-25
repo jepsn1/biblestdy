@@ -1,7 +1,6 @@
 import { Camera } from "lucide-react";
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { cn, focusRing } from "~/lib/utils";
 import "../locales/note-editor";
 import "../locales/notes-home";
 import { ScriptureRefContext } from "./ref-context";
@@ -17,10 +16,7 @@ export function FromPaperTool() {
       type="button"
       title={t("noteEditor.photograph")}
       onClick={onFromPaper}
-      className={cn(
-        "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground answers hover:bg-wash active:bg-wash-press pointer-coarse:min-h-[48px]",
-        focusRing,
-      )}
+      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground row-answers pointer-coarse:min-h-[48px]"
     >
       <Camera className="size-4 !text-muted-foreground" aria-hidden />
       {t("notesHome.fromPaper")}

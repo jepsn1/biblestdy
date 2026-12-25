@@ -4,6 +4,8 @@ import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMe
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import { InlineNotice } from "~/components/inline-notice";
+import { BackLink, PageTitle } from "~/components/page-header";
+import { SearchField } from "~/components/search-field";
 import { ListSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
@@ -23,7 +25,7 @@ import { zoomLockHandle } from "~/lib/viewport";
 import "../locales/notes-home";
 import { BookCount, BookNotes } from "../notes/book-page";
 import { NoteListProvider, type Ghost, type ListLayout, type NoteListValue } from "../notes/list-context";
-import { BackLink, DoorBar, Doors, PageTitle, SearchField } from "../notes/list-parts";
+import { DoorBar, Doors } from "../notes/list-parts";
 import { listQuery, notesHref, parseListView, type ListView } from "../notes/list-view";
 import { byRecent, keepOrder, noteTitle, searchNotes } from "../notes/note-list";
 import { GhostLine } from "../notes/note-rows";
@@ -281,7 +283,16 @@ function NotesPage({ params }: Route.ComponentProps) {
       </>
     );
 
-  const search = searchable && !empty && <SearchField value={typed} onChange={setTyped} className={layout === "wide" ? "w-[22rem] max-w-full" : undefined} />;
+  const search = searchable && !empty && (
+    <SearchField
+      data-tour="notes-search"
+      value={typed}
+      onChange={setTyped}
+      label={t("notesHome.search")}
+      clearLabel={t("notesHome.clearSearch")}
+      className={layout === "wide" ? "w-[22rem] max-w-full" : undefined}
+    />
+  );
   const wide = layout === "wide";
   /** Beside the title on a book's page, where there is room. */
   const doorsUp = wide && !home;

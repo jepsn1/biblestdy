@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { Tag } from "@biblestdy/shared";
 import { X } from "lucide-react";
 import { useRef, useState } from "react";
+import { Chip } from "~/components/chip";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { Link } from "react-router";
 import { cn, focusField, focusRing } from "~/lib/utils";
@@ -132,17 +133,9 @@ export function TagChips({
           )}
         />
       ) : (
-        <button
-          type="button"
-          data-tag-add=""
-          onClick={() => setAdding(true)}
-          className={cn(
-            "min-h-[32px] rounded-full bg-wash-fill px-3 text-control font-medium answers hover:bg-wash-press active:bg-wash-down pointer-coarse:min-h-[48px] pointer-coarse:px-4",
-            focusRing,
-          )}
-        >
+        <Chip data-tag-add="" onClick={() => setAdding(true)} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
           {addLabel ?? t("tags.add")}
-        </button>
+        </Chip>
       )}
     </div>
   );
