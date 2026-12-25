@@ -25,9 +25,14 @@ export async function readingTranslationId(): Promise<string> {
 
 /** The reading translation's id: this device's choice, else resolved. */
 export function useReadingTranslationId(): string | undefined {
+  return useReadingTranslation().id;
+}
+
+/** The same, and whether it couldn't be told. */
+export function useReadingTranslation(): { id: string | undefined; failed: boolean } {
   const stored = typeof localStorage !== "undefined" ? localStorage.getItem("translationId") : null;
-  const { data } = useQuery({ queryKey: ["reading-translation-id"], queryFn: readingTranslationId, enabled: !stored, staleTime: Infinity });
-  return stored ?? data;
+  const { data, isError } = useQuery({ queryKey: ["reading-translation-id"], queryFn: readingTranslationId, enabled: !stored, staleTime: Infinity });
+  return { id: stored ?? data, failed: !stored && isError };
 }
 
 /**
