@@ -1,8 +1,8 @@
 import { formatScriptureHref, type Note, type NoteAbout, type NoteAnchor, type Tag } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { InlineNotice } from "~/components/inline-notice";
 import { BackLink, PageTitle } from "~/components/page-header";
 import { SearchField } from "~/components/search-field";
@@ -26,7 +26,7 @@ import { zoomLockHandle } from "~/lib/viewport";
 import "../locales/notes-home";
 import { BookCount, BookNotes } from "../notes/book-page";
 import { NoteListProvider, type Ghost, type ListLayout, type NoteListValue } from "../notes/list-context";
-import { DoorBar, Doors } from "../notes/list-parts";
+import { DoorBar, Doors, NewNoteButton } from "../notes/list-parts";
 import { listQuery, notesHref, parseListView, type ListView } from "../notes/list-view";
 import { byRecent, keepOrder, noteTitle, searchNotes } from "../notes/note-list";
 import { GhostLine } from "../notes/note-rows";
@@ -37,7 +37,10 @@ import { PaperDrawing } from "../notes/paper-drawing";
 import { TopicNotes } from "../notes/topic-page";
 import { NotesTourHost } from "../notes/tour-host";
 import { TrashView } from "../notes/trash-view";
+import { SignedOutNotes } from "../notes/signed-out-notes";
+import { SkipToNotes } from "../notes/skip-to-notes";
 import { useImageDrop } from "../notes/use-image-drop";
+import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
 import { useStartPaper } from "../notes/use-start-paper";
 import { readHref } from "../notes/verse-resolver";
@@ -46,6 +49,10 @@ import { readingHref, readingPlace } from "../reader/chapter-nav";
 import { noteEditor } from "../reader/note-editor-loader";
 import { NotePanel, TOUR_KIT } from "../reader/note-panel";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
+import { useTabAgain, useTabPhone } from "../tabs/bar-state";
+import { goUp } from "../tabs/tab-history";
+import { isOpenNote } from "../tabs/tabs";
+import { useTabSpot } from "../tabs/use-tab-spot";
 import type { Route } from "./+types/notes";
 
 // App route: zoom locked (#61) — the in-app Text size setting enlarges text
@@ -62,7 +69,16 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   // The Notes page is for editing: fetch the editor chunk (M8) alongside
   noteEditor.preload();
   preloadShelves();
-  const session = await requireAuth({ cached: true, next: pathOf(request.url) });
+  const next = pathOf(request.url);
+  let session: Awaited<ReturnType<typeof requireAuth>>;
+  try {
+    session = await requireAuth({ cached: true, next });
+  } catch (e) {
+    // Signed out, a phone's Notes tab stays a page with the tabs on it; a link
+    // to one note, and wide screens, go to sign-in as ever
+    if (e instanceof Response && !isOpenNote(new URL(request.url).pathname) && window.matchMedia("(width < 640px)").matches) return { signedOut: next };
+    throw e;
+  }
   await Promise.all([loadReaderStyle(session.user.id), loadTextSize(session.user.id)]);
   // The list's order was a setting once
   localStorage.removeItem("notesSort");
@@ -77,6 +93,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
  * stands alone, and each reference reads in context.
  */
 export default function NotesRoute(props: Route.ComponentProps) {
+  if (props.loaderData?.signedOut) return <SignedOutNotes next={props.loaderData.signedOut} />;
   return props.params.id === TRASH_ID ? <TrashView /> : <NotesPage {...props} />;
 }
 
@@ -89,7 +106,9 @@ function NotesPage({ params }: Route.ComponentProps) {
   const [searchParams] = useSearchParams();
   const view = parseListView(searchParams);
   const viewKey = listQuery(view);
-  const [typed, setTyped] = useState("");
+  const phone = useTabPhone();
+  const spot = useTabSpot("notes");
+  const [typed, setTyped] = useState(spot.back?.words ?? "");
   const searchable = view.kind === "home" || view.kind === "all";
   // The field first, then the list: a letter never waits for the search
   const deferred = useDeferredValue(typed.trim());
@@ -201,7 +220,8 @@ function NotesPage({ params }: Route.ComponentProps) {
   const missing = gone && !fetching && checkedId === params.id && seenId !== params.id;
 
   const viewport = useRef<HTMLDivElement>(null);
-  useListPlace(viewport, layout, viewKey);
+  useListPlace(viewport, { layout, viewKey, noteOpen: !!params.id, words: typed, spot });
+  useTabAgain("notes", () => toTop(viewport.current));
   const doors = useRef<HTMLDivElement>(null);
   const doorsAway = useOutOfView(doors, viewport, layout === "phone" && !params.id, `${viewKey}|${query}|${loaded}`);
 
@@ -309,6 +329,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         "relative flex min-h-0 min-w-0 flex-col",
         layout === "pane" ? "w-[24rem] shrink-0 border-r border-hair bg-pane" : "flex-1 bg-page",
         params.id && "max-md:hidden",
+        "status-fade",
       )}
     >
       <ScrollArea viewportRef={viewport} className="min-h-0 flex-1">
@@ -317,12 +338,14 @@ function NotesPage({ params }: Route.ComponentProps) {
             "@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2",
             wide && "px-[40px] pt-4 pb-16",
             layout === "pane" && "pb-8",
-            // Room for the bar that comes when the doors have scrolled away
-            layout === "phone" && "pb-[calc(56px+1.5rem+var(--corner-bottom))]",
+            // Room for the bar that comes when the doors have scrolled away; on a
+            // phone for the tabs, and "New note" over them
+            layout === "phone" && "pb-[calc(56px+1.5rem+var(--corner-bottom))] max-sm:pb-[calc(24px+60px+var(--bar-bottom))]",
+            layout === "phone" && view.kind === "topic" && "max-sm:pb-[calc(24px+var(--bar-bottom))]",
           )}
         >
           <div className="flex flex-col gap-1">
-            {home ? <BackToBible /> : <BackLink to={viewHref({ kind: "home" })}>{t("notes.title")}</BackLink>}
+            {home ? !phone && <BackToBible /> : <BackLink to={viewHref({ kind: "home" })}>{t("notes.title")}</BackLink>}
             <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
               <PageTitle grand={home && layout === "wide"} count={heading.count}>
                 {heading.title}
@@ -354,7 +377,13 @@ function NotesPage({ params }: Route.ComponentProps) {
           )}
         </ScrollContent>
       </ScrollArea>
-      {layout === "phone" && view.kind !== "topic" && <DoorBar shown={doorsAway && !query} place={place} onWrite={() => void write()} />}
+      {layout === "phone" &&
+        view.kind !== "topic" &&
+        (phone ? (
+          <NewNoteButton shown={doorsAway && !query} place={place} onWrite={() => void write()} />
+        ) : (
+          <DoorBar shown={doorsAway && !query} place={place} onWrite={() => void write()} />
+        ))}
       <p className="sr-only" aria-live="polite">
         {hits ? t("notesHome.count", { count: real(hits) }) : ""}
       </p>
@@ -389,14 +418,19 @@ function NotesPage({ params }: Route.ComponentProps) {
               navigate(readHref(at, open.id, formatScriptureHref(r) ?? undefined));
             }}
             spot={null}
-            onClose={() => navigate(notesHref(view))}
+            // A phone goes back up to the list, not on to another copy of it
+            onClose={() => (phone ? goUp(notesHref(view), navigate) : navigate(notesHref(view)))}
           />
         </div>
       ) : missing ? (
         <MissingNote backHref={notesHref(view)} mobile={mobile} />
       ) : (
         <div className="flex flex-col gap-4 px-5 pt-2">
-          {mobile && <BackLink to={notesHref(view)}>{t("notes.title")}</BackLink>}
+          {mobile && (
+            <div className="note-caps note-caps-in flex">
+              <BackLink to={notesHref(view)}>{t("notes.title")}</BackLink>
+            </div>
+          )}
           {failed ? body : <ListSkeleton sections={[1]} />}
         </div>
       )}
@@ -417,6 +451,7 @@ function NotesPage({ params }: Route.ComponentProps) {
     // Safe areas (#251): the list and the note clear the status bar and a
     // landscape notch; both end above the home indicator
     <main ref={setMainEl} className={cn("flex h-dvh flex-col overflow-hidden pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)", params.id ? "bg-background" : "bg-page")}>
+      {phone && !params.id && <SkipToNotes />}
       {/* The list with its heading is hidden behind a phone's open note */}
       {params.id && mobile && <h1 className="sr-only">{t("notes.title")}</h1>}
       {/* Errors and Undo for this page (#257): one line at its top */}
@@ -443,41 +478,6 @@ function BackToBible() {
   );
 }
 
-/**
- * Where the reader is in the list, page by page: the index comes back as it
- * was left, a page reached by a link starts at its top, Back returns to the
- * place. A link that is gone takes focus with it: it goes to the row come
- * from, else to the new page's title.
- */
-function useListPlace(viewport: RefObject<HTMLDivElement | null>, layout: ListLayout, viewKey: string) {
-  const places = useRef(new Map<string, number>());
-  const arrived = useNavigationType();
-  const from = useRef(viewKey);
-  const key = `${layout}${viewKey}`;
-  useLayoutEffect(() => {
-    const el = viewport.current;
-    if (!el) return;
-    const back = viewKey === "" || arrived === "POP";
-    el.scrollTop = (back && places.current.get(key)) || 0;
-    const save = () => {
-      // Hidden behind a phone's note it has no height, and no place
-      if (el.clientHeight) places.current.set(key, el.scrollTop);
-    };
-    el.addEventListener("scroll", save, { passive: true });
-    return () => el.removeEventListener("scroll", save);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- how the page was reached, not a page of its own
-  }, [key, viewport]);
-  useEffect(() => {
-    const left = from.current;
-    from.current = viewKey;
-    if (left === viewKey || (document.activeElement && document.activeElement !== document.body)) return;
-    const shelf = viewKey === "" ? new URLSearchParams(left).get("book") : null;
-    const el = viewport.current;
-    const row = shelf ? el?.querySelector<HTMLElement>(`[data-shelf="${shelf}"]`) : null;
-    (row ?? el?.querySelector<HTMLElement>("[data-list-title]"))?.focus({ preventScroll: true });
-  }, [viewKey, viewport]);
-}
-
 /** Whether `target` has scrolled out of `root`; watched again when `what` it
  * shows changes. */
 function useOutOfView(target: RefObject<HTMLElement | null>, root: RefObject<HTMLElement | null>, enabled: boolean, what: string): boolean {
@@ -502,7 +502,11 @@ function MissingNote({ backHref, mobile }: { backHref: string; mobile: boolean }
   return (
     // On a phone a short page, as when any page isn't there
     <div className="mx-auto flex w-full max-w-[calc(42rem+48px)] flex-1 flex-col gap-1 px-[min(1.25rem,24px)] pt-2 md:items-start md:px-[24px] md:pt-[8dvh]">
-      {mobile && <BackLink to={backHref}>{t("notes.title")}</BackLink>}
+      {mobile && (
+        <div className="note-caps note-caps-in flex">
+          <BackLink to={backHref}>{t("notes.title")}</BackLink>
+        </div>
+      )}
       <h2 ref={headingRef} tabIndex={-1} className="font-serif text-display font-medium text-balance focus:outline-none">
         {t("notes.missingTitle")}
       </h2>

@@ -4,10 +4,12 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "~/lib/utils";
 import "../locales/tour";
+import { barSpace } from "../tabs/bar-state";
 import { afterTyping, claimTour, releaseTour, skipAllTours, writeTour } from "./tour-memory";
 import { readTour, tourDue, type TourId } from "./tour-state";
 import type { TourKit } from "./tour-host";
 import {
+  enoughInView,
   holePad,
   insertedSince,
   isTypingKey,
@@ -50,7 +52,8 @@ function shown(el: Element): boolean {
 }
 
 /** The part of `el` on screen: its box clipped by every scroll box around
- * it and the visible viewport (the phone keyboard shrinks it). */
+ * it, the visible viewport (the phone keyboard shrinks it) and a phone's
+ * floating rows (a drawer covers those). */
 function visibleRect(el: Element): DOMRect | null {
   const r = el.getBoundingClientRect();
   let { left, top, right, bottom } = r;
@@ -68,6 +71,11 @@ function visibleRect(el: Element): DOMRect | null {
   top = Math.max(top, vv?.offsetTop ?? 0);
   right = Math.min(right, vv ? vv.offsetLeft + vv.width : window.innerWidth);
   bottom = Math.min(bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
+  if (!el.closest('[data-slot="drawer-popup"]')) {
+    const rows = barSpace();
+    if (rows.top) top = Math.max(top, rows.top);
+    if (rows.bottom) bottom = Math.min(bottom, window.innerHeight - rows.bottom - 8);
+  }
   return right - left >= 1 && bottom - top >= 1 ? new DOMRect(left, top, right - left, bottom - top) : null;
 }
 
@@ -160,7 +168,8 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
   const find = (s: TourStep | undefined) => (s ? (root()?.querySelector<HTMLElement>(s.target) ?? null) : null);
   const visible = (s: TourStep) => {
     const el = find(s);
-    return !!el && shown(el) && !!visibleRect(el);
+    const seen = el && shown(el) && visibleRect(el);
+    return !!seen && enoughInView(seen.height, el.getBoundingClientRect().height);
   };
   const foreignPopup = () => {
     const r = root();
@@ -218,6 +227,8 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
         // The note: the rich editor (the "+ Verse" step) is usually here already
         if (id === "note" && !root()?.querySelector('[data-tour="note-verse"]') && now - opened < 4000) return;
         if (!claimTour(id)) return;
+        // The list may stand where it was left: the tour goes from its top
+        if (id === "notes") root()?.querySelector('[data-slot="scroll-area-viewport"]')?.scrollTo(0, 0);
         const first = nextPlace(steps, 0, 0, l.visible);
         if (!first) {
           releaseTour(id);

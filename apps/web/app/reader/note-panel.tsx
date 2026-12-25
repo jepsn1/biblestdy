@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { Popover, PopoverContent } from "~/components/ui/popover";
+import { cn } from "~/lib/utils";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import type { TourKit } from "../notes/tour-host";
 import { LoadError } from "./marks-load-error";
@@ -82,7 +83,7 @@ export function NotePanel(props: NotePanelProps) {
         back={back}
         closeLabel={t(back ? "note.closeToList" : "note.close")}
         closeText={back ? t("notes.title") : t("note.closeShort")}
-        className="note-head gap-1 border-b-0"
+        className={cn("note-head gap-1 border-b-0", back && "note-caps")}
       >
         <h2 className="sr-only">{props.note.title || t("note.untitled")}</h2>
       </PanelHeader>

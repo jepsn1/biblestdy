@@ -1,5 +1,5 @@
 import type { NoteAbout } from "@biblestdy/shared";
-import { Camera, PenLine } from "lucide-react";
+import { Camera, PenLine, Plus } from "lucide-react";
 import { useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
@@ -7,7 +7,9 @@ import { isNativeShell } from "~/lib/api-base";
 import { cn } from "~/lib/utils";
 import { canPhotograph, usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import "../locales/notes-home";
+import { useTabMessage } from "../tabs/bar-state";
 import type { ListLayout } from "./list-context";
+import { NewNoteChoice } from "./new-note-choice";
 import { PaperBand, PaperSlab } from "./paper-slab";
 import { useStartPaper } from "./use-start-paper";
 
@@ -97,8 +99,35 @@ export function Doors({
   return <div ref={ref}>{doors}</div>;
 }
 
-/** The same two at the bottom of a phone, once the big ones have scrolled
- * away. */
+/** "New note", floating over a phone's tabs once the big doors have scrolled
+ * away; it asks which of the two. Away while a message has its place. */
+export function NewNoteButton({ shown, place, onWrite }: { shown: boolean; place?: NoteAbout; onWrite: () => void }) {
+  const { t } = useTranslation();
+  const offered = usePaperOffered() === true;
+  const message = useTabMessage();
+  const [choosing, setChoosing] = useState(false);
+  return (
+    <>
+      <Button
+        variant="paper"
+        size="touch"
+        data-kb-hide=""
+        data-new-note=""
+        data-shown={(shown && !message) || undefined}
+        inert={!shown || message}
+        className="new-note"
+        onClick={() => (offered ? setChoosing(true) : onWrite())}
+      >
+        <Plus aria-hidden />
+        {t("notesHome.newNote")}
+      </Button>
+      <NewNoteChoice open={choosing} onOpenChange={setChoosing} about={place ?? null} onWrite={onWrite} />
+    </>
+  );
+}
+
+/** The two doors at the bottom of a screen from 640 up that is still narrow,
+ * once the big ones have scrolled away. */
 export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: NoteAbout; onWrite: () => void }) {
   const { t } = useTranslation();
   const offered = usePaperOffered() === true;

@@ -133,9 +133,11 @@ export function NoteEditor({
   const pageTid = page?.translationId;
   const pageBook = page?.book;
   const pageCh = page?.chapter;
-  // Phones in the app (#273): the format bar docks on the keyboard and is
-  // there only while writing; the web keeps it above the text
-  const dock = mobile && isNativeShell();
+  // Phones, and the app (#273): the format bar docks on the keyboard and is
+  // there only while writing. A narrow window with a mouse has no such keyboard,
+  // and keeps it above the text
+  const [touchPhone] = useState(() => window.matchMedia("(width < 640px) and (pointer: coarse)").matches);
+  const dock = mobile && (touchPhone || isNativeShell());
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const vv = window.visualViewport;

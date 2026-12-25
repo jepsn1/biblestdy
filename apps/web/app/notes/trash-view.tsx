@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { daysLeft, type Annotation, type Deleted, type Highlight, type Note } from "@biblestdy/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Card } from "~/components/card";
 import { InlineNotice } from "~/components/inline-notice";
@@ -17,6 +17,7 @@ import { trashQuery } from "~/lib/trash";
 import { cn, focusRing } from "~/lib/utils";
 import { noteRefLabels, noteTitle } from "./note-list";
 import { useImageDrop } from "./use-image-drop";
+import { useKeptPlace } from "./use-list-place";
 import { useShelves } from "./use-shelves";
 import { anchorReferenceLabel } from "../reader/copy-attribution";
 
@@ -49,6 +50,8 @@ export function TrashView() {
   const { data, isPending, isError, refetch } = useQuery({ ...trashQuery, staleTime: 0 });
   const { shelves } = useShelves(); // verse numbers of the reading translation
   useImageDrop(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  useKeptPlace(viewport);
   /** Restored rows, in their places: "Restored · Open". */
   const [restored, setRestored] = useState<Record<string, true>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -147,8 +150,8 @@ export function TrashView() {
     // Safe areas (#251), as the Notes page; its column and header too, so the
     // title stands where a book's does
     <main className="flex h-dvh flex-col overflow-hidden bg-page pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
-      <ScrollArea className="min-h-0 flex-1">
-        <ScrollContent className="@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+var(--corner-bottom))] md:px-[40px] md:pt-4 md:pb-16">
+      <ScrollArea viewportRef={viewport} className="status-fade min-h-0 flex-1">
+        <ScrollContent className="@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+var(--corner-bottom))] max-sm:pb-[calc(24px+var(--bar-bottom))] md:px-[40px] md:pt-4 md:pb-16">
           <div className="flex flex-col gap-1">
             <BackLink to="/notes">{t("notes.backToNotes")}</BackLink>
             <PageTitle count={<span className="block max-w-[36rem] text-pretty">{t("notes.trashIntro")}</span>}>{t("notes.trashTitle")}</PageTitle>

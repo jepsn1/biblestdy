@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import i18n from "~/lib/i18n";
 import "../locales/tour";
-import { holePad, insertedSince, isTypingKey, nextPlace, scrimPath, textEndPoint, TOUR_STEPS, type TourStep } from "./tour-steps";
+import { enoughInView, holePad, insertedSince, isTypingKey, nextPlace, scrimPath, textEndPoint, TOUR_STEPS, type TourStep } from "./tour-steps";
 
 const note = TOUR_STEPS.note;
 const notes = TOUR_STEPS.notes;
@@ -114,5 +114,16 @@ describe("textEndPoint", () => {
   });
   it("no line to measure: the pane itself", () => {
     expect(textEndPoint(pane, null)).toEqual(pane);
+  });
+});
+
+describe("enoughInView", () => {
+  it("a control behind the tabs, even in part, isn't pointed at", () => {
+    expect(enoughInView(48, 48)).toBe(true);
+    expect(enoughInView(30, 48)).toBe(false);
+  });
+  it("a long list needs a good strip of it", () => {
+    expect(enoughInView(28, 900)).toBe(false);
+    expect(enoughInView(120, 900)).toBe(true);
   });
 });

@@ -2654,3 +2654,299 @@ main[data-kb] [data-notes-editor] > div {
     display: none;
   }
 }
+
+/*
+ * Notes under the tabs (docs/phone-tabs-spec.md): "New note" over the row, the
+ * open note's floating buttons, and its tools on the keyboard. Phones only.
+ */
+@media (width < 640px) {
+  /* The list runs out softly under the clock */
+  .status-fade::before {
+    content: "";
+    position: absolute;
+    z-index: 10;
+    inset: 0 0 auto;
+    height: 8px;
+    background-image: linear-gradient(var(--surface-page), transparent);
+    pointer-events: none;
+  }
+  .new-note[data-new-note] {
+    position: fixed;
+    z-index: 29;
+    right: calc(16px + var(--safe-right));
+    bottom: calc(var(--bar-bottom) + 12px);
+    gap: 8px;
+    height: 48px;
+    padding: 0 20px 0 16px;
+    border-radius: 24px;
+    font-size: min(1rem, 20px);
+    white-space: nowrap;
+    font-weight: 600;
+    box-shadow: var(--depth-accent), var(--depth-float);
+    transition: opacity 160ms ease-out, translate 160ms ease-out, visibility 160ms;
+    &:not([data-shown]) {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 8px;
+    }
+    & svg {
+      width: 20px;
+      height: 20px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  /* "‹ Notes" and "…" */
+  .note-caps {
+    gap: 8px;
+    padding: 8px 12px 14px;
+    & :is(button, a) {
+      position: relative;
+      flex-shrink: 0;
+      flex-direction: row;
+      gap: 6px;
+      height: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 0 16px 0 10px;
+      border-radius: 22px;
+      background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+      box-shadow: var(--depth-control);
+      font-size: min(1rem, 20px);
+      color: var(--foreground);
+      /* 44 to look at, 48 to hit */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -2px;
+      }
+      &:active,
+      &[aria-expanded="true"] {
+        background-image: linear-gradient(var(--wash-press), var(--wash-press));
+      }
+      @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+        background-color: var(--surface-float);
+      }
+      @media (forced-colors: active) {
+        border: 1px solid;
+      }
+    }
+    & svg {
+      width: 20px;
+      height: 20px;
+    }
+    & [aria-haspopup] {
+      width: 44px;
+      padding: 0;
+      & span {
+        display: none;
+      }
+    }
+  }
+  /* In a page's own column, which has its own space over it */
+  .note-caps-in {
+    min-height: 0;
+    margin-inline: calc(12px - min(1.25rem, 24px));
+    padding: 0 0 14px;
+  }
+  /* The page shrunk for the keyboard: nothing under the tools but it */
+  [data-notes-editor] > div:has(> [data-kb]) {
+    padding-bottom: 0;
+  }
+  /* The tools: a capsule 8 over the keyboard, in a row of its own (the text ends
+     above it). Aa's panel and the verse search are the same piece */
+  [data-kb] .note-docked:focus-within > :is(.note-dock, [data-dock-panel], [data-verse-row]) {
+    flex-shrink: 0;
+    margin: 4px 12px 8px;
+    border-radius: 28px;
+    background-color: var(--surface-float);
+    box-shadow: var(--depth-control);
+    @media (forced-colors: active) {
+      border: 1px solid;
+    }
+  }
+  [data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
+    margin-top: 0;
+    box-shadow: var(--depth-control);
+  }
+  [data-kb] .note-docked:focus-within > .note-dock {
+    gap: 0;
+    height: 56px;
+    padding: 4px;
+  }
+  [data-kb] .note-docked:focus-within > [data-dock-panel] {
+    padding: 4px;
+  }
+  [data-kb] .note-docked:focus-within > [data-verse-row] {
+    flex-shrink: 1;
+  }
+  .note-docked .dock-platter,
+  .note-docked .dock-segments {
+    border-radius: 24px;
+  }
+  .note-docked .dock-platter {
+    background-color: transparent;
+  }
+  /* What to put in, then what was done, then the way out */
+  .note-docked .dock-spacer {
+    display: none;
+  }
+  .note-docked .dock-spacer ~ .dock-platter {
+    margin-left: auto;
+  }
+  .note-docked .dock-button.dock-button {
+    border-radius: 24px;
+    &[aria-pressed="true"]::before {
+      inset: 0;
+      border-radius: 24px;
+    }
+    &:active:not(:disabled) {
+      background-color: var(--wash-press);
+      color: var(--foreground);
+    }
+  }
+  .note-docked .dock-segments .dock-button {
+    min-width: 0;
+    min-height: 48px;
+  }
+  .note-docked .verse-suggest {
+    padding: 8px 8px 0;
+  }
+  .note-docked .verse-option {
+    border-radius: 20px;
+  }
+  .note-docked .verse-row-bar {
+    padding: 4px;
+  }
+  .note-docked :is(.verse-field, .verse-insert, .verse-cancel) {
+    border-radius: 24px;
+  }
+}
+@media (width < 360px) {
+  .new-note[data-new-note] {
+    right: calc(12px + var(--safe-right));
+  }
+  .note-docked .dock-button.dock-button {
+    min-width: 44px;
+  }
+}
+
+/*
+ * The top of Read on a phone (docs/phone-tabs-spec.md, reader/phone-top.tsx):
+ * capsules that float 8 under the status bar, quieter than the tabs. The place
+ * gives way first (its name ends in "…", never its number); the row stays one
+ * row, so its words stop growing.
+ */
+.reader-top {
+  position: fixed;
+  z-index: 29;
+  top: calc(var(--safe-top) + 8px);
+  right: calc(16px + var(--safe-right));
+  left: calc(16px + var(--safe-left));
+  display: flex;
+  gap: 8px;
+  /* Between the capsules the text is there to be touched */
+  pointer-events: none;
+}
+.reader-top > button {
+  position: relative;
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
+  box-shadow: var(--depth-control);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.reader-top > button::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.reader-top > button:active {
+  background-image: linear-gradient(var(--wash-press), var(--wash-press));
+}
+.reader-top > button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.reader-top > [data-nav-book] {
+  flex: 0 1 auto;
+  gap: 6px;
+  max-width: none;
+  padding-right: 11px;
+  font-size: min(1.0625rem, 20px);
+}
+.reader-top > [data-nav-book] > span + span {
+  margin-left: -2px;
+}
+.reader-top > [data-nav-book] svg {
+  width: min(1rem, 20px);
+  height: min(1rem, 20px);
+}
+.reader-top > [data-nav-translation] {
+  font-size: min(0.875rem, 18px);
+}
+.reader-top > [data-nav-translation] svg {
+  display: none;
+}
+.reader-top > [data-chapter-menu] {
+  width: 44px;
+  margin-left: auto;
+  padding: 0;
+}
+.reader-top > [data-chapter-menu] svg {
+  width: 20px;
+  height: 20px;
+}
+/* The page's colour behind the clock, gone 8 below it */
+.reader-status {
+  position: fixed;
+  z-index: 29;
+  inset: 0 0 auto;
+  height: calc(var(--safe-top) + min(8px, var(--safe-top)));
+  background: linear-gradient(var(--background) var(--safe-top), transparent);
+  pointer-events: none;
+}
+/* A chapter that couldn't be shown: its words start under the row */
+@media (width < 640px) {
+  .reader-short {
+    padding-top: calc(var(--bar-top) + 24px);
+    padding-bottom: calc(24px + max(var(--bar-bottom), var(--corner-bottom)));
+  }
+}
+@media (width < 360px) {
+  .reader-top {
+    right: calc(12px + var(--safe-right));
+    left: calc(12px + var(--safe-left));
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .reader-top > button {
+    background-color: var(--surface-float);
+  }
+}
+@media (forced-colors: active) {
+  .reader-top > button {
+    border: 1px solid;
+  }
+}
+@media print {
+  .reader-top,
+  .reader-status {
+    display: none;
+  }
+}
+
+/*
+ * The reader's scrollbar runs between the two floating rows (0 where there are none).
+ */
+[data-chapter-sheet] > [data-slot="scroll-area-scrollbar"] {
+  height: calc(100% - var(--bar-top) - var(--bar-bottom));
+  margin-block: var(--bar-top) var(--bar-bottom);
+}

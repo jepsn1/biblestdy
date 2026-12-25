@@ -47,6 +47,8 @@ const en = {
   topicEmpty: "No notes have this topic.",
   noneEmpty: "Every note stands under a book.",
   listLabel: "Your notes",
+  skipToNotes: "Skip to your notes",
+  signedOut: "Sign in to see your notes and write new ones.",
   // About
   about: "About {{book}}, chapter {{n}}",
   aboutPsalm: "About {{book}}, psalm {{n}}",
@@ -132,6 +134,8 @@ const da: typeof en = {
   topicEmpty: "Ingen noter har dette emne.",
   noneEmpty: "Alle noter står under en bog.",
   listLabel: "Dine noter",
+  skipToNotes: "Spring til dine noter",
+  signedOut: "Log ind for at se dine noter og skrive nye.",
   about: "Handler om {{book}}, kapitel {{n}}",
   aboutPsalm: "Handler om {{book}}, salme {{n}}",
   aboutBook: "Handler om {{book}}",
