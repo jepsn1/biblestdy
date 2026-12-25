@@ -206,6 +206,25 @@ describe('AccountService (cascade account deletion, issue #17)', () => {
     expect(await ctx.tags.listTags('u2')).toEqual([]);
   });
 
+  it('cuts the tie with Apple while the user still exists', async () => {
+    const ctx = make();
+    await seedUser(ctx, 'u1');
+    const cut: [string, boolean][] = [];
+    const account = new AccountService(
+      ctx.accountStore,
+      ctx.noteStore,
+      ctx.tagStore,
+      ctx.paperStore,
+      (id) => {
+        cut.push([id, ctx.accountStore.hasUser(id)]);
+        return Promise.resolve();
+      },
+    );
+    await account.deleteAccount('ghost');
+    await account.deleteAccount('u1');
+    expect(cut).toEqual([['u1', true]]);
+  });
+
   it('second delete and unknown user return false without touching anything', async () => {
     const ctx = make();
     await seedUser(ctx, 'u1');

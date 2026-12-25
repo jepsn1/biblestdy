@@ -38,12 +38,16 @@ export function isShellOrigin(
 }
 
 /** Request headers the shell sends: JSON bodies, the bearer token, the UI
- * language (sign-in email language, auth/email.ts). */
-const ALLOW_HEADERS = 'authorization, content-type, accept-language';
+ * language (sign-in email language, auth/email.ts), a passkey's challenge
+ * (auth/shell-bearer.ts). */
+const ALLOW_HEADERS =
+  'authorization, content-type, accept-language, x-auth-challenge';
 const ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-/** Response headers the SPA reads: the new session token (sign-in), the
+/** Response headers the SPA reads: the new session token (sign-in), a
+ * passkey's challenge, the
  * reading quota's pacing (reader/reading-limit.ts, chapter-cache.ts). */
-const EXPOSE_HEADERS = 'set-auth-token, retry-after, ratelimit-remaining';
+const EXPOSE_HEADERS =
+  'set-auth-token, set-auth-challenge, retry-after, ratelimit-remaining';
 
 /** Express middleware: CORS headers for shell origins; answers their
  * preflights. Everything else passes through unchanged. */

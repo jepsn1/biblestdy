@@ -36,6 +36,7 @@ import { cn, focusRing } from "~/lib/utils";
 import { api } from "~/lib/query";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 import { SingleKeysSwitch } from "./shortcuts-dialog";
+import { SignInMethods } from "./sign-in-methods";
 import { SupportLinks } from "./support-links";
 import { replayTours } from "../notes/tour-memory";
 import { showToursAgain } from "../notes/tour-replay";
@@ -315,6 +316,8 @@ export function SettingsContent({
 
         {page && <InstallCard />}
 
+        {email !== null && <SignInMethods email={email} as={heading} />}
+
         <Group as={heading} title={t("trust.groups.reading")}>
           {page && sizeRow}
           <SettingRow label={t("settings.theme")} labelId={`${ids}-theme`}>
@@ -562,8 +565,7 @@ export function DeleteAccountDialog({
   );
 }
 
-/** Log out, confirmed (#64; moved from the books sidebar): to sign in again
- * takes a new email code. Unsaved note drafts stay with their owner. */
+/** Log out, confirmed (#64; moved from the books sidebar). Unsaved note drafts stay with their owner. */
 export function SignOutDialog({
   open,
   onOpenChange,
