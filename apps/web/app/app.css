@@ -429,9 +429,13 @@
   --wash-ink: var(--foreground);
 }
 
-/* Two lines of small grey serif on a dark card tire the eye at 4.5:1 */
+/* The Notes page's quiet text: two lines of small grey serif on a dark card
+   tire the eye at 4.5:1, and Clean's page is a step darker than its white */
 .dark:not(.style-clean) [data-notes-page] {
   --muted-foreground: oklch(0.7 0.02 85);
+}
+.style-clean:not(.dark) [data-notes-page] {
+  --muted-foreground: oklch(0.505 0.014 286);
 }
 
 /* Windows' high contrast drops shadows and fills: focus and edges need lines

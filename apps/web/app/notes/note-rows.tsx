@@ -33,7 +33,7 @@ export function NoteRows({
 }) {
   const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
   return (
-    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-3" : ["p-1.5 @min-[42rem]:p-2", CARD.always])}>
+    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-3" : ["p-2", CARD.always])}>
       {notes.map((note) => (
         <li
           key={note.id}

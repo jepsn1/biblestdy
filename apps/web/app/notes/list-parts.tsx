@@ -68,7 +68,7 @@ export function SearchField({ value, onChange, className }: { value: string; onC
         }}
         placeholder={t("notesHome.search")}
         autoComplete="off"
-        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-[10px] pl-[calc(1.25rem+24px)] text-phone placeholder:text-ellipsis hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
+        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-[10px] pl-[calc(1.25rem+24px)] text-phone text-ellipsis placeholder:text-ellipsis hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
       />
       {value && (
         <button
@@ -189,17 +189,20 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
         !shown && "invisible translate-y-full",
       )}
     >
-      <div className="flex min-h-[56px] items-center gap-3">
-        {offered && (
-          <Button variant="paper" size="touch" className="flex-1" onClick={() => start(place)}>
-            <Camera aria-hidden />
-            {t("notesHome.fromPaper")}
+      {/* The largest text on the smallest phones: the words, not the icons */}
+      <div className="@container">
+        <div className="flex min-h-[56px] items-center gap-3 @max-[10rem]:gap-[8px] @max-[10rem]:[&_button]:px-[6px] @max-[10rem]:[&_svg]:hidden">
+          {offered && (
+            <Button variant="paper" size="touch" className="flex-1" onClick={() => start(place)}>
+              <Camera aria-hidden />
+              {t("notesHome.fromPaper")}
+            </Button>
+          )}
+          <Button variant={offered ? "raised" : "paper"} size="touch" className="flex-1" onClick={onWrite}>
+            <PenLine aria-hidden />
+            {t("notesHome.writeShort")}
           </Button>
-        )}
-        <Button variant={offered ? "raised" : "paper"} size="touch" className="flex-1" onClick={onWrite}>
-          <PenLine aria-hidden />
-          {t("notesHome.writeShort")}
-        </Button>
+        </div>
       </div>
     </div>
   );

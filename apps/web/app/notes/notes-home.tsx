@@ -56,10 +56,10 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
   // One card on a phone, a card per testament where they stand side by side;
   // beside an open note the list lies flat
   const flat = layout === "pane";
-  const alone = !flat && ["@min-[60rem]:p-2", CARD.wide];
+  const alone = !flat && ["@min-[60rem]:p-[8px]", CARD.wide];
 
   return (
-    <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-3" : ["@max-[60rem]:p-[8px]", CARD.narrow])}>
+    <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-[12px]" : ["@max-[60rem]:p-[8px]", CARD.narrow])}>
       {ghost && <GhostLine ghost={ghost} />}
       <div className={cn("@min-[60rem]:mb-6", alone)}>
         <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} count={notes.length} book="all" />
@@ -89,10 +89,10 @@ function Testament({ title, flat, children }: { title: string; flat: boolean; ch
   return (
     <section aria-labelledby={id}>
       {/* Bible order says it on a phone; two columns need their names */}
-      <h2 id={id} className="px-5 pb-2.5 text-control font-semibold text-muted-foreground @max-[60rem]:sr-only">
+      <h2 id={id} className="px-[20px] pb-2.5 text-control font-semibold text-muted-foreground @max-[60rem]:sr-only">
         {title}
       </h2>
-      <ul className={cn("flex flex-col gap-0.5", !flat && ["@min-[60rem]:p-2", CARD.wide])}>{children}</ul>
+      <ul className={cn("flex flex-col gap-0.5", !flat && ["@min-[60rem]:p-[8px]", CARD.wide])}>{children}</ul>
     </section>
   );
 }
