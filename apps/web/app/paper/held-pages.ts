@@ -37,9 +37,20 @@ export interface HeldPages {
   releaseReading(readingId: string): Promise<void>;
   /** The user's own, in page order. Drops everyone's that are too old. */
   of(userId: string): Promise<HeldPage[]>;
+  /** Drops those that are too old, whoever's they are. */
+  dropOld(): Promise<void>;
+  /** Puts a reading's photos under another one; their days go on counting. */
+  move(readingId: string, to: NewPaperReading): Promise<void>;
 }
 
 export function heldPages(store: HeldStore, now: () => number = Date.now): HeldPages {
+  /** What isn't too old; the rest goes. */
+  async function kept(): Promise<HeldPage[]> {
+    const all = await store.all();
+    const old = all.filter((p) => now() - p.at > HELD_MS);
+    if (old.length) await store.remove(old.map((p) => p.id));
+    return all.filter((p) => !old.includes(p));
+  }
   return {
     hold: (page) => store.put({ ...page, at: now() }),
     release: (...ids) => store.remove(ids),
@@ -48,10 +59,11 @@ export function heldPages(store: HeldStore, now: () => number = Date.now): HeldP
       await store.remove(all.filter((p) => p.reading.id === readingId).map((p) => p.id));
     },
     async of(userId) {
-      const all = await store.all();
-      const old = all.filter((p) => now() - p.at > HELD_MS);
-      if (old.length) await store.remove(old.map((p) => p.id));
-      return all.filter((p) => p.userId === userId && !old.includes(p)).sort((a, b) => a.position - b.position);
+      return (await kept()).filter((p) => p.userId === userId).sort((a, b) => a.position - b.position);
+    },
+    dropOld: async () => void (await kept()),
+    async move(readingId, to) {
+      for (const p of await store.all()) if (p.reading.id === readingId) await store.put({ ...p, reading: to });
     },
   };
 }
@@ -103,6 +115,16 @@ const deviceStore: HeldStore = {
 
 /** This device's. Storage may be blocked or full: callers carry on without. */
 export const deviceHeldPages = heldPages(deviceStore);
+
+/** At the start of a visit, signed in or not: /privacy promises 7 days, also
+ * to someone whose session ended. Never rejects. */
+export async function dropOldHeldPages(): Promise<void> {
+  try {
+    await deviceHeldPages.dropOld();
+  } catch (e) {
+    console.error("[paper] held pages", e);
+  }
+}
 
 /** Sign-out and account deletion: the next person here finds none, whoever's
  * they were. Never rejects. */

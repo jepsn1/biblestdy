@@ -1,7 +1,7 @@
 import type { PaperPageState, PaperReading, PaperReadingStatus } from "@biblestdy/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "~/lib/query";
-import { heldPages, memoryStore } from "./held-pages";
+import { heldPages, memoryStore, type HeldPage } from "./held-pages";
 import type { PaperApi } from "./paper-api";
 import { paperSession, sendHeldPages, type SessionDeps } from "./paper-session";
 import { UndecodableImage } from "./prepare-image";
@@ -122,6 +122,66 @@ describe("paperSession", () => {
     expect(await sendHeldPages(deps)).toBe(true);
     expect(server.readings.get("id0")!.pages.size).toBe(2);
     expect(await deps.held.of("anna")).toEqual([]);
+  });
+
+  it("one refused reading doesn't keep the next ones back", async () => {
+    const reading = (id: string) => ({ id, target: "new" as const, translationId: "WEB", locale: "da" as const });
+    for (const id of ["r1", "r2"]) {
+      await deps.held.hold({ id: `${id}-page`, userId: "anna", reading: reading(id), position: 0, width: 3, height: 4, jpeg: new ArrayBuffer(2) });
+    }
+    const { create } = server.api;
+    server.api.create = async (r) => {
+      if (r.id === "r1") throw new ApiError(404, null, "gone"); // its note was deleted
+      return create(r);
+    };
+    expect(await sendHeldPages(deps)).toBe(true);
+    expect(server.readings.get("r2")!.pages.size).toBe(1);
+    // Kept, for Notes to offer; never thrown away for being refused
+    expect((await deps.held.of("anna")).map((p) => p.id)).toEqual(["r1-page"]);
+  });
+
+  it("lets go of a photo the server has, when it was read before we heard", async () => {
+    const s = paperSession(deps, from);
+    s.add([photo("one")]);
+    await quiet();
+    const reading = { id: "id0", target: "new" as const, translationId: "WEB", locale: "da" as const };
+    for (const id of ["id1", "never-sent"]) {
+      await deps.held.hold({ id, userId: "anna", reading, position: 0, width: 3, height: 4, jpeg: new ArrayBuffer(2) });
+    }
+    server.api.putPage = async () => {
+      throw new ApiError(409, { reason: "busy" }, "no");
+    };
+    await sendHeldPages(deps);
+    expect((await deps.held.of("anna")).map((p) => p.id)).toEqual(["never-sent"]);
+  });
+
+  it("goes on with photos the server never heard of", async () => {
+    server.net.down = true;
+    const first = paperSession(deps, from);
+    first.add([photo("one")]);
+    await vi.waitFor(() => expect(first.getState().problem).toBe("offline"));
+    server.net.down = false;
+    const [{ reading }] = (await deps.held.of("anna")) as [HeldPage];
+    const s = paperSession(deps, { ...from, unsent: reading });
+    await vi.waitFor(() => expect(s.getState().pages[0]?.upload).toBe("sent"));
+    expect(server.readings.get(reading.id)!.pages.size).toBe(1);
+  });
+
+  it("closed with a photo kept here, it holds no update back; one kept nowhere does", async () => {
+    server.net.down = true;
+    const s = paperSession(deps, from);
+    s.add([photo("one")]);
+    await vi.waitFor(() => expect(s.getState().problem).toBe("offline"));
+    expect(holds).toBe(1);
+    s.leave();
+    expect(holds).toBe(0);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const full: SessionDeps = { ...deps, held: { ...deps.held, hold: () => Promise.reject(new Error("no room")) } };
+    const only = paperSession(full, from);
+    only.add([photo("two")]);
+    await vi.waitFor(() => expect(only.getState().problem).toBe("offline"));
+    only.leave();
+    expect(holds).toBe(1);
   });
 
   it("turns the photo it has, in order, and the last one wins", async () => {

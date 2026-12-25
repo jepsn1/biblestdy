@@ -1,4 +1,4 @@
-import type { NoteAbout, PaperReading, PaperStatus } from "@biblestdy/shared";
+import type { NewPaperReading, NoteAbout, PaperReading, PaperStatus } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { isNativeShell } from "~/lib/api-base";
@@ -11,9 +11,10 @@ import { useSignedInUser } from "~/lib/signed-in";
  * chunk, at the app root: lazy-paper-host). Root reaches this module, which is
  * also evaluated at build (SPA prerender): `@biblestdy/shared` as types only.
  */
+/** `photos`: being taken now, in the tap that asked (the app's camera). */
 export type PaperRequest =
-  | { target: "new"; place?: NoteAbout; files?: File[]; camera?: boolean }
-  | { target: "insert"; noteId: string; files?: File[]; camera?: boolean };
+  | { target: "new"; place?: NoteAbout; files?: File[]; photos?: Promise<File[]> }
+  | { target: "insert"; noteId: string; files?: File[] };
 
 let request: PaperRequest | null = null;
 const listeners = new Set<() => void>();
@@ -42,6 +43,23 @@ export function resumePaper(reading: PaperReading): void {
 /** The reading a request goes on with, if any. */
 export function resumedReading(r: PaperRequest): PaperReading | undefined {
   return resumed.get(r);
+}
+
+const unsent = new WeakMap<PaperRequest, NewPaperReading>();
+
+/** Opens the sheet on photos only this device has (held-pages): the server
+ * may never have heard of their reading. */
+export function resumeHeld(reading: NewPaperReading): void {
+  const r: PaperRequest =
+    reading.target === "insert" && reading.noteId
+      ? { target: "insert", noteId: reading.noteId }
+      : { target: "new", ...(reading.place && { place: reading.place }) };
+  unsent.set(r, reading);
+  setRequest(r);
+}
+
+export function heldReading(r: PaperRequest): NewPaperReading | undefined {
+  return unsent.get(r);
 }
 
 /** The sheet closed: the host calls it. */
@@ -74,6 +92,8 @@ export function canPhotograph(): boolean {
 /** Query keys, for invalidating (the user's id follows each). */
 export const PAPER_STATUS_KEY = ["paper", "status"] as const;
 export const PAPER_READINGS_KEY = ["paper", "readings"] as const;
+/** Photos still on this device (held-readings). */
+export const PAPER_HELD_KEY = ["paper", "held"] as const;
 
 const OFF: PaperStatus = { available: false, sample: false, consentVersion: 0, consented: false, pagesLeft: 0 };
 

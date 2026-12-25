@@ -11,10 +11,13 @@ import { holdUpdates } from "~/lib/ota-hold";
 import { useSignedInUser } from "~/lib/signed-in";
 import { freshNotes } from "../reader/use-notes";
 import { expectInsert, expectNote, insertExpected, isOnScreen, landOn } from "./arrivals";
+import { stopChoosing } from "./camera";
 import { deviceHeldPages } from "./held-pages";
 import "../locales/paper";
 import {
   closePaper,
+  heldReading,
+  PAPER_HELD_KEY,
   PAPER_READINGS_KEY,
   PAPER_STATUS_KEY,
   resumedReading,
@@ -67,6 +70,7 @@ function Host({ userId }: { userId: string }) {
   const open = useCallback(
     (r: PaperRequest, photos?: PreparedImage[]): PaperSession => {
       const resume = photos ? undefined : resumedReading(r);
+      const unsent = photos ? undefined : heldReading(r);
       const noteId = r.target === "insert" ? r.noteId : null;
       const place = (r.target === "new" && r.place) || null;
       const session = paperSession(
@@ -74,7 +78,7 @@ function Host({ userId }: { userId: string }) {
         {
           target: r.target,
           noteId,
-          describe: async () => ({
+          describe: async () => unsent ?? ({
             target: r.target,
             ...(noteId && { noteId }),
             ...(place && { place }),
@@ -82,6 +86,7 @@ function Host({ userId }: { userId: string }) {
             locale: bookLocale(i18n.language),
           }),
           resume,
+          unsent,
         },
       );
       if (photos) session.add(photos);
@@ -112,8 +117,13 @@ function Host({ userId }: { userId: string }) {
     spared.current = null;
     live.current = null;
     closePaper();
+    stopChoosing();
+    s?.session.leave();
     // What was sent since the list was asked for, and what still is
-    const relist = () => void qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY });
+    const relist = () => {
+      void qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY });
+      void qc.invalidateQueries({ queryKey: PAPER_HELD_KEY });
+    };
     relist();
     const sent = () => s?.session.getState().pages.every((p) => p.upload === "sent") ?? true;
     if (sent()) return;
@@ -221,7 +231,10 @@ function Host({ userId }: { userId: string }) {
   useEffect(() => {
     const send = () =>
       void sendHeldPages({ api: paperApi, held: deviceHeldPages, userId }, live.current?.session.getState().readingId).then(
-        (sent) => void (sent && qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY })),
+        (sent) => {
+          if (sent) void qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY });
+          void qc.invalidateQueries({ queryKey: PAPER_HELD_KEY });
+        },
       );
     send();
     window.addEventListener("online", send);

@@ -12,6 +12,8 @@ import { toRead, type SheetState } from "./sheet-state";
 export interface PageTrayProps {
   state: SheetState;
   pagesLeft: number;
+  /** Photos can be taken or chosen here. */
+  canTake: boolean;
   onPick: (from: "camera" | "library") => void;
   onRetake: (pageId: string) => void;
   onTurn: (pageId: string) => void;
@@ -27,13 +29,24 @@ export function PageTray(props: PageTrayProps) {
   return props.state.pages.length ? <Pages {...props} /> : <Empty {...props} />;
 }
 
-function Empty({ state, pagesLeft, onPick, onRetry, onWrite }: PageTrayProps) {
+function Empty({ state, pagesLeft, canTake, onPick, onRetry, onWrite }: PageTrayProps) {
   const { t } = useTranslation();
   const hand = hasHandCamera();
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="mx-auto flex max-w-[34rem] flex-col gap-6 px-5 py-6 md:py-12">
         <SheetTitle>{t("paper.tray.ask")}</SheetTitle>
+        {canTake ? <Ways hand={hand} onPick={onPick} /> : <p className="text-reading text-pretty">{t("notesHome.elsewhere")}</p>}
+        <ProblemNote problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} onWrite={onWrite} />
+      </div>
+    </ScrollArea>
+  );
+}
+
+function Ways({ hand, onPick }: { hand: boolean; onPick: PageTrayProps["onPick"] }) {
+  const { t } = useTranslation();
+  return (
+    <>
         <p className="text-reading text-pretty">{t("paper.tray.tip")}</p>
         <div className={cn("grid gap-3", hand && "min-[22rem]:grid-cols-2")}>
           {hand && (
@@ -48,13 +61,11 @@ function Empty({ state, pagesLeft, onPick, onRetry, onWrite }: PageTrayProps) {
           </Button>
         </div>
         {!hand && <p className="text-phone text-muted-foreground">{t("paper.tray.drop", { keys: `${modKey()}V` })}</p>}
-        <ProblemNote problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} onWrite={onWrite} />
-      </div>
-    </ScrollArea>
+    </>
   );
 }
 
-function Pages({ state, pagesLeft, onPick, onRetake, onTurn, onRemove, onShow, onRead, onRetry, onWrite }: PageTrayProps) {
+function Pages({ state, pagesLeft, canTake, onPick, onRetake, onTurn, onRemove, onShow, onRead, onRetry, onWrite }: PageTrayProps) {
   const { t } = useTranslation();
   const { pages, busy } = state;
   const at = Math.max(0, pages.findIndex((p) => p.id === state.shown));
@@ -79,10 +90,12 @@ function Pages({ state, pagesLeft, onPick, onRetake, onTurn, onRemove, onShow, o
                 <RotateCw aria-hidden />
                 {t("paper.tray.turn")}
               </Button>
-              <Button variant="outline" size="touch" className="px-2 whitespace-nowrap" disabled={working} onClick={() => onRetake(page.id)}>
-                <Camera aria-hidden />
-                {t("paper.tray.retake")}
-              </Button>
+              {canTake && (
+                <Button variant="outline" size="touch" className="px-2 whitespace-nowrap" disabled={working} onClick={() => onRetake(page.id)}>
+                  <Camera aria-hidden />
+                  {t("paper.tray.retake")}
+                </Button>
+              )}
               <Button variant="outline" size="touch" className="px-2 whitespace-nowrap" disabled={busy} onClick={() => onRemove(page.id)}>
                 <Trash2 aria-hidden />
                 {t("paper.tray.remove")}
@@ -104,7 +117,7 @@ function Pages({ state, pagesLeft, onPick, onRetake, onTurn, onRemove, onShow, o
                   </button>
                 </li>
               ))}
-              {total < PAPER_MAX_PAGES && (
+              {canTake && total < PAPER_MAX_PAGES && (
                 <li className="flex min-w-[9rem] flex-1">
                   <Button variant="outline" size="touch" className="w-full border-dashed" onClick={() => onPick(hasHandCamera() ? "camera" : "library")}>
                     <Plus aria-hidden />
@@ -113,6 +126,7 @@ function Pages({ state, pagesLeft, onPick, onRetake, onTurn, onRemove, onShow, o
                 </li>
               )}
             </ul>
+            {!canTake && <p className="text-phone text-pretty text-muted-foreground">{t("notesHome.elsewhere")}</p>}
           </div>
         </div>
       </ScrollArea>

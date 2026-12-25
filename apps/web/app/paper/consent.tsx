@@ -5,8 +5,9 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { cn, focusRing } from "~/lib/utils";
 import { SheetTitle } from "./sheet-parts";
 
-/** Asked once, before any photo leaves the device. */
-export function Consent({ onYes, onNo }: { onYes: () => Promise<void>; onNo: () => void }) {
+/** Asked once, before any photo leaves the device. `old`: the server asks for
+ * another wording than this one, so there is nothing to say yes to here. */
+export function Consent({ old, onYes, onNo }: { old: boolean; onYes: () => Promise<void>; onNo: () => void }) {
   const { t } = useTranslation();
   const [state, setState] = useState<"idle" | "sending" | "failed">("idle");
   const words = useId();
@@ -38,10 +39,21 @@ export function Consent({ onYes, onNo }: { onYes: () => Promise<void>; onNo: () 
         >
           {t("paper.consent.more")}
         </a>
+        {old && (
+          <p role="alert" className="text-phone">
+            {t("paper.consent.old")}
+          </p>
+        )}
         <div className="flex flex-col gap-3">
-          <Button variant="paper" size="xl" aria-describedby={words} aria-disabled={state === "sending"} onClick={() => void yes()}>
-            {t("paper.consent.yes")}
-          </Button>
+          {old ? (
+            <Button variant="paper" size="xl" onClick={() => window.location.reload()}>
+              {t("paper.consent.reload")}
+            </Button>
+          ) : (
+            <Button variant="paper" size="xl" aria-describedby={words} aria-disabled={state === "sending"} onClick={() => void yes()}>
+              {t("paper.consent.yes")}
+            </Button>
+          )}
           <Button variant="outline" size="xl" onClick={onNo}>
             {t("paper.consent.no")}
           </Button>

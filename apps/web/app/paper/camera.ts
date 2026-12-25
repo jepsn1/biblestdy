@@ -1,12 +1,26 @@
+import { holdUpdates } from "~/lib/ota-hold";
+import { isImage } from "../notes/image-files";
 import { canPhotograph } from "./open-paper";
+
+/** Ends the choosing under way, with none. */
+let giveUp: (() => void) | null = null;
+
+/** Nobody waits for photos any more: some browsers never say that the person
+ * changed their mind (iOS before 16.4), and app updates wait meanwhile. */
+export function stopChoosing(): void {
+  giveUp?.();
+}
 
 /**
  * Photos from the camera or the device, through the browser's own file input.
  * Must be called in the tap itself. Resolves to none when the person changed
- * their mind, and always in an app build that may not open the camera.
+ * their mind, and always in an app build that may not open the camera. App
+ * updates are held until then.
  */
 export function choosePhotos(from: "camera" | "library", { several = true } = {}): Promise<File[]> {
   if (!canPhotograph()) return Promise.resolve([]);
+  stopChoosing();
+  const release = holdUpdates();
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -15,9 +29,12 @@ export function choosePhotos(from: "camera" | "library", { several = true } = {}
     else input.multiple = several;
     input.hidden = true;
     const settle = () => {
+      if (giveUp === settle) giveUp = null;
       resolve([...(input.files ?? [])]);
       input.remove();
+      release();
     };
+    giveUp = settle;
     input.addEventListener("change", settle);
     input.addEventListener("cancel", settle);
     document.body.append(input); // some browsers forget a detached one
@@ -28,7 +45,7 @@ export function choosePhotos(from: "camera" | "library", { several = true } = {}
 /** The pictures in a drop or a paste; [] where photos can't be used. */
 export function imageFiles(data: Pick<DataTransfer, "files"> | null): File[] {
   if (!data || !canPhotograph()) return [];
-  return [...data.files].filter((f) => f.type.startsWith("image/"));
+  return [...data.files].filter(isImage);
 }
 
 /** This device has a camera to hold over a page (a phone or tablet). */

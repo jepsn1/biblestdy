@@ -34,6 +34,9 @@ export interface PaperSession {
    * (a stopped reading can't be started again). null = it couldn't. */
   cancel(): Promise<PreparedImage[] | null>;
   clearProblem(): void;
+  /** The sheet closed: what is kept on the device waits there, and holds no
+   * app update back. */
+  leave(): void;
 }
 
 export interface SessionDeps {
@@ -55,25 +58,33 @@ export interface SessionStart {
   describe(): Promise<Omit<NewPaperReading, "id">>;
   /** An unfinished reading to go on with. */
   resume?: PaperReading;
+  /** Photos only this device has, to go on with. */
+  unsent?: NewPaperReading;
 }
 
 export function paperSession(deps: SessionDeps, from: SessionStart): PaperSession {
   const { api, held } = deps;
-  const id = from.resume?.id ?? deps.uuid();
+  const id = from.resume?.id ?? from.unsent?.id ?? deps.uuid();
   let state = emptySheet({ readingId: id, target: from.target, noteId: from.noteId });
   const listeners = new Set<() => void>();
   let release: (() => void) | null = null;
   let over = false; // discarded: late answers change nothing
+  let left = false;
+  /** On the device: a reload doesn't lose them. */
+  const stored = new Set<string>();
 
-  function dispatch(action: SheetAction) {
-    state = sheetReducer(state, action);
-    // A new app bundle reloads the page: not while a photo is on its way
-    const pending = !over && state.pages.some((p) => p.upload !== "sent");
-    if (pending) release ??= deps.holdUpdates();
+  /** A new app bundle reloads the page: not while a photo is on its way. */
+  function hold() {
+    const safe = (p: SheetPage) => p.upload === "sent" || (left && p.upload === "unsent" && stored.has(p.id));
+    if (!over && !state.pages.every(safe)) release ??= deps.holdUpdates();
     else {
       release?.();
       release = null;
     }
+  }
+  function dispatch(action: SheetAction) {
+    state = sheetReducer(state, action);
+    hold();
     listeners.forEach((l) => l());
   }
   const pageOf = (pageId: string): SheetPage | undefined => state.pages.find((p) => p.id === pageId);
@@ -127,12 +138,16 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
 
   /** The device's copy is a safety net: without it, carry on. */
   const netFailed = (e: unknown) => console.error("[paper] held pages", e);
-  const letGo = (pageId: string) => held.release(pageId).catch(netFailed);
+  const letGo = (pageId: string) => {
+    stored.delete(pageId);
+    return held.release(pageId).catch(netFailed);
+  };
   async function keep(pageId: string, image: PreparedImage) {
     try {
       const [reading, jpeg] = await Promise.all([describe(), image.jpeg.arrayBuffer()]);
       const { width, height } = image;
       await held.hold({ id: pageId, userId: deps.userId, reading, position: pageOf(pageId)?.position ?? 0, width, height, jpeg });
+      stored.add(pageId);
     } catch (e) {
       netFailed(e);
     }
@@ -274,16 +289,21 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
       return stopped ? photos : null;
     },
     clearProblem: () => dispatch({ type: "problem", problem: null }),
+    leave() {
+      left = true;
+      hold();
+    },
   };
 
-  if (from.resume) {
-    dispatch({ type: "server", reading: from.resume });
+  if (from.resume) dispatch({ type: "server", reading: from.resume });
+  if (from.resume || from.unsent) {
     // Pages it was closed with before they were sent
     void held.of(deps.userId).then((mine) => {
       for (const p of mine) {
         if (p.reading.id !== id || pageOf(p.id)?.upload === "sending") continue;
         const { width, height, position } = p;
         const jpeg = new Blob([p.jpeg], { type: "image/jpeg" });
+        stored.add(p.id);
         dispatch({ type: "restored", page: { id: p.id, position, width, height, jpeg, upload: "unsent", state: null, errorCode: null } });
         queue(p.id, () => send(p.id));
       }
@@ -294,24 +314,38 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
 
 /** Sends what an earlier visit couldn't (the app was ended, no network).
  * `skip`: a reading the open sheet is sending itself. Stays quiet: whatever
- * fails is still held. True = something was sent. */
+ * fails is still held, and one reading's trouble is not the next one's.
+ * True = something was sent. */
 export async function sendHeldPages(
   { api, held, userId }: Pick<SessionDeps, "api" | "held" | "userId">,
   skip: string | null = null,
 ): Promise<boolean> {
   let sent = false;
-  const created = new Set<string>();
   try {
-    for (const p of await held.of(userId)) {
-      if (p.reading.id === skip) continue;
-      if (!created.has(p.reading.id)) await api.create(p.reading);
-      created.add(p.reading.id);
-      await api.putPage(p.reading.id, p.id, { jpeg: new Blob([p.jpeg], { type: "image/jpeg" }), position: p.position });
-      await held.release(p.id);
-      sent = true;
+    const readings = Map.groupBy(await held.of(userId), (p) => p.reading.id);
+    for (const [id, pages] of readings) {
+      if (id === skip) continue;
+      try {
+        await api.create(pages[0]!.reading);
+        for (const p of pages) {
+          await api.putPage(id, p.id, { jpeg: new Blob([p.jpeg], { type: "image/jpeg" }), position: p.position });
+          await held.release(p.id);
+          sent = true;
+        }
+      } catch (e) {
+        const problem = problemOf(e);
+        console.warn("[paper] still held", problem);
+        if (problem === "offline") break;
+        // It has them, and only its answer was lost: read since, say
+        if (problem === "busy") {
+          const there = await api.reading(id).then((r) => new Set(r.pages.map((p) => p.id)), () => new Set<string>());
+          const known = pages.filter((p) => there.has(p.id)).map((p) => p.id);
+          if (known.length) await held.release(...known);
+        }
+      }
     }
   } catch (e) {
-    console.warn("[paper] still held", problemOf(e));
+    console.error("[paper] held pages", e);
   }
   return sent;
 }

@@ -7,7 +7,10 @@ import { useNavigate } from "react-router";
 import { Button } from "~/components/ui/button";
 import { announce } from "~/lib/announce";
 import { notifyError } from "~/lib/notify";
-import { resumePaper, useOpenReadings } from "../paper/open-paper";
+import { deviceHeldPages } from "../paper/held-pages";
+import { continueHeld, useHeldReadings, type HeldReading } from "../paper/held-readings";
+import { PAPER_HELD_KEY, resumeHeld, resumePaper, useOpenReadings, usePaperRequest, usePaperStatus } from "../paper/open-paper";
+import { paperApi } from "../paper/paper-api";
 import "../locales/notes-home";
 import { daysUntil, leftList, pendingState } from "./pending-readings";
 
@@ -39,6 +42,10 @@ export function PendingReadings({
     return state ? [{ reading, state }] : [];
   });
   const [busy, setBusy] = useState(false);
+  // A reading listed already takes its unsent photos along; the open sheet is
+  // sending its own
+  const sheetOpen = usePaperRequest() !== null;
+  const held = useHeldReadings().filter((h) => !sheetOpen && !rows.some((r) => r.reading.id === h.reading.id));
 
   const ready = rows.filter((r) => r.state === "ready" || r.state === "deleted").length + finished.length;
   const said = useRef(ready);
@@ -47,7 +54,7 @@ export function PendingReadings({
     said.current = ready;
   }, [ready, t]);
 
-  if (!rows.length && !finished.length) return null;
+  if (!rows.length && !finished.length && !held.length) return null;
 
   async function restore(noteId: string) {
     setBusy(true);
@@ -72,6 +79,9 @@ export function PendingReadings({
               {t("notesHome.openNote")}
             </Button>
           </Row>
+        ))}
+        {held.map((h) => (
+          <HeldRow key={h.reading.id} held={h} />
         ))}
         {rows.map(({ reading: r, state }) => {
           const expires = t("notesHome.expires", { count: daysUntil(r.expiresAt) });
@@ -120,6 +130,56 @@ export function PendingReadings({
         })}
       </ul>
     </section>
+  );
+}
+
+/** Photos that haven't left this device: no connection yet, or the server
+ * wouldn't take them where they were going. */
+function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const available = usePaperStatus()?.available === true;
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
+    } catch (e) {
+      notifyError(e, { message: t("notesHome.heldFailed") });
+    }
+    setBusy(false);
+    void qc.invalidateQueries({ queryKey: PAPER_HELD_KEY });
+  };
+  const goOn = () => run(async () => resumeHeld(await continueHeld(paperApi, deviceHeldPages, reading, () => crypto.randomUUID())));
+  const remove = () => run(() => deviceHeldPages.releaseReading(reading.id));
+  return (
+    <Row
+      text={asking ? t("notesHome.heldAsk", { count: pages }) : t("notesHome.held", { count: pages })}
+      detail={t("notesHome.expires", { count: daysUntil(expiresAt) })}
+    >
+      {asking ? (
+        <>
+          <Button variant="outline" size="touch" disabled={busy} onClick={() => void remove()}>
+            {t("notesHome.heldDelete")}
+          </Button>
+          <Button variant="ghost" size="touch" onClick={() => setAsking(false)}>
+            {t("notesHome.heldKeep")}
+          </Button>
+        </>
+      ) : (
+        <>
+          {available && (
+            <Button variant="outline" size="touch" disabled={busy} onClick={() => void goOn()}>
+              {t("notesHome.goOn")}
+            </Button>
+          )}
+          <Button variant="ghost" size="touch" onClick={() => setAsking(true)}>
+            {t("notesHome.heldDelete")}
+          </Button>
+        </>
+      )}
+    </Row>
   );
 }
 

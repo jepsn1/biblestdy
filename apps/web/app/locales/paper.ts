@@ -5,6 +5,10 @@ import i18n from "~/lib/i18n";
  * They ship with the lazy chunks that use them, never the reader's first
  * paint (bundle budget). Importing this module adds them to i18next.
  */
+/** Which wording of `consent` below people say yes to. Raise it together with
+ * CONSENT_VERSION in the API (paper.service.ts) when they must be asked again. */
+export const PAPER_CONSENT_WORDING = 1;
+
 const en = {
   title: "From paper",
   close: "Close",
@@ -18,6 +22,8 @@ const en = {
     yes: "Yes, read my pages",
     no: "Not now",
     failed: "That didn’t work just now. Try again.",
+    old: "These words have changed since. Reload to read the new ones. In the app: close it, and open it again.",
+    reload: "Reload",
   },
   tray: {
     ask: "Photograph your page",
@@ -176,6 +182,8 @@ const da: typeof en = {
     yes: "Ja, læs mine sider",
     no: "Ikke nu",
     failed: "Det gik ikke lige nu. Prøv igen.",
+    old: "Teksten her er ændret siden. Genindlæs for at læse den nye. I appen: luk den, og åbn den igen.",
+    reload: "Genindlæs",
   },
   tray: {
     ask: "Tag billede af din side",

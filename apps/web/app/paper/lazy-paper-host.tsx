@@ -14,6 +14,7 @@ const host = lazyModule(() => import("./paper-host"));
  */
 export function LazyPaperHost() {
   const user = useSignedInUser();
+  useEffect(() => whenIdle(() => void import("./held-pages").then((m) => m.dropOldHeldPages(), () => {})), []);
   return user ? <Host key={user} /> : null;
 }
 

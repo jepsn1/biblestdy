@@ -44,4 +44,23 @@ describe("held pages", () => {
     expect((await held.of("anna")).map((p) => p.id)).toEqual(["c"]);
     expect((await store.all()).map((p) => p.id)).toEqual(["c"]);
   });
+  it("drops the old ones with nobody signed in", async () => {
+    let now = 0;
+    const store = memoryStore();
+    const held = heldPages(store, () => now);
+    await held.hold(page("a"));
+    now = HELD_DAYS * DAY + 1;
+    await held.hold(page("b", { userId: "bo" }));
+    await held.dropOld();
+    expect((await store.all()).map((p) => p.id)).toEqual(["b"]);
+  });
+  it("moves a reading's photos to another, their days still counting", async () => {
+    let now = 5;
+    const store = memoryStore();
+    const held = heldPages(store, () => now);
+    await held.hold(page("a"));
+    now = 9;
+    await held.move("r1", { ...page("a").reading, id: "r2" });
+    expect(await store.all()).toMatchObject([{ id: "a", at: 5, reading: { id: "r2" } }]);
+  });
 });

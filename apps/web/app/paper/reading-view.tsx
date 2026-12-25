@@ -85,6 +85,7 @@ const TROUBLE = {
 export function TroubleView({
   state,
   pagesLeft,
+  canTake,
   onRetake,
   onRetryPage,
   onSkip,
@@ -93,6 +94,8 @@ export function TroubleView({
 }: {
   state: SheetState;
   pagesLeft: number;
+  /** Photos can be taken or chosen here. */
+  canTake: boolean;
   onRetake: (pageId: string) => void;
   onRetryPage: (pageId: string) => void;
   onSkip: (pageId: string) => void;
@@ -114,7 +117,7 @@ export function TroubleView({
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <p className="text-reading text-pretty">{t(`paper.trouble.${TROUBLE[page.errorCode ?? "service"]}`, { n: i + 1 })}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Retakes code={page.errorCode} busy={state.busy} onRetake={() => onRetake(page.id)} onRetry={() => onRetryPage(page.id)} />
+                    <Retakes code={page.errorCode} canTake={canTake} busy={state.busy} onRetake={() => onRetake(page.id)} onRetry={() => onRetryPage(page.id)} />
                     {canSkip(state, page.id) && (
                       <Button variant="outline" size="touch" disabled={state.busy} onClick={() => onSkip(page.id)}>
                         {t("paper.trouble.skip", { n: i + 1 })}
@@ -141,6 +144,7 @@ export function TroubleView({
             </li>
           ))}
         </ul>
+        {!canTake && <p className="text-phone text-pretty text-muted-foreground">{t("notesHome.elsewhere")}</p>}
       </div>
     </ScrollArea>
   );
@@ -158,9 +162,9 @@ function TroublePage({ page, n, total }: { page: SheetPage; n: number; total: nu
 
 /** What may help first: a better photo when the photo is the trouble, asking
  * again when it isn't. */
-function Retakes({ code, busy, onRetake, onRetry }: { code: SheetPage["errorCode"]; busy: boolean; onRetake: () => void; onRetry: () => void }) {
+function Retakes({ code, canTake, busy, onRetake, onRetry }: { code: SheetPage["errorCode"]; canTake: boolean; busy: boolean; onRetake: () => void; onRetry: () => void }) {
   const { t } = useTranslation();
-  const photo = code === "unreadable" || code === "blank" || code === "too_long";
+  const photo = canTake && (code === "unreadable" || code === "blank" || code === "too_long");
   const again = code !== "too_long" && code !== "refused";
   return (
     <>
