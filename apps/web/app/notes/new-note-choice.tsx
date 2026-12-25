@@ -32,7 +32,7 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
 
   const doors = (
     <div className="flex flex-col gap-3">
-      <p className="text-phone text-pretty text-muted-foreground">{about ? aboutLabel(t, about, nameOf) : t("notesHome.chooseHow")}</p>
+      <p className="mb-3 text-phone text-pretty text-muted-foreground">{about ? aboutLabel(t, about, nameOf) : t("notesHome.chooseHow")}</p>
       <Button
         variant="paper"
         size="door"
@@ -61,7 +61,7 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
   return mobile ? (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent aria-describedby={undefined}>
-        <div className="flex flex-col gap-1 px-[20px] pt-[12px] pb-3">
+        <div className="flex flex-col gap-1 px-[20px] pt-[12px] pb-[20px]">
           <DrawerTitle>{title}</DrawerTitle>
           {doors}
         </div>

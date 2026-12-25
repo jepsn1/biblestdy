@@ -61,7 +61,7 @@ export function PanelHeader({
           </Button>
         ) : (
           <Button variant="ghost" aria-label={closeLabel} onClick={onClose} className="size-[48px] text-muted-foreground pointer-fine:size-[36px]">
-            <X className="size-5" />
+            <X className="size-[min(1.25rem,24px)]" />
           </Button>
         ),
       )}

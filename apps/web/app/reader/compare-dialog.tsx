@@ -112,7 +112,7 @@ function FumsView({ token, useFumsView }: { token: string; useFumsView: CompareK
 /**
  * Compare translations (#167): the passage in the reading translation, then
  * in each ticked one, stacked — just each translation's label and its words
- * (#253: no visible title, copy or jump). A modal dialog on desktop, a tall
+ * (#253: no copy or jump). A modal dialog on desktop, a tall
  * drawer on phones; either way one compact picker on top, the texts right
  * under it (#258). Text comes through the reader's chapter cache and reading
  * quota (only ticked translations are fetched); one quiet foot links the copyright page
@@ -284,13 +284,32 @@ export function CompareDialog({
     />
   );
 
-  // No visible title (#253): the dialog is still named for screen readers —
-  // "Compare translations, John 3:16" — and takes focus on open
+  // "Compare translations, John 3:16" names the dialog and takes focus on open;
+  // the passage is seen on the line below, beside the picker
   const Title = isMobile ? DrawerTitle : DialogTitle;
-  const hiddenTitle = (
-    <Title ref={titleRef} tabIndex={-1} className="sr-only">
-      {title ? `${t("compare.title")}, ${title}` : t("compare.title")}
-    </Title>
+  const header = (
+    <header className="edge-above flex shrink-0 flex-col gap-1 px-[20px] pt-[12px] pb-[12px] md:px-[24px] md:pt-[20px]">
+      <div className="flex items-start gap-2">
+        <Title ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 break-words hyphens-auto outline-none">
+          {t("compare.title")}
+          {title && <span className="sr-only">, {title}</span>}
+        </Title>
+        <Button
+          variant="ghost"
+          className="-mt-1.5 -mr-[12px] size-[48px] shrink-0 pointer-fine:-mt-0.5 pointer-fine:-mr-[8px] pointer-fine:size-[36px]"
+          aria-label={t("compare.close")}
+          onClick={() => onOpenChange(false)}
+        >
+          <X className="size-[min(1.25rem,24px)]" aria-hidden />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span aria-hidden className="text-phone text-muted-foreground">
+          {title}
+        </span>
+        {picker}
+      </div>
+    </header>
   );
 
   const passages = blocks.map(({ tr, slices, view }, i) => (
@@ -306,44 +325,19 @@ export function CompareDialog({
       kit={kit}
     />
   ));
-  const credit = <ScriptureCredit onFollow={() => onOpenChange(false)} />;
 
-  const empty = picks.length === 0 && others.length > 0 && (
-    <p className="mb-5 rounded-md border border-dashed border-border px-3 py-2 text-control text-muted-foreground">{t("compare.empty")}</p>
-  );
+  const empty = picks.length === 0 && others.length > 0 && <p className="mb-6 font-serif text-reading text-muted-foreground">{t("compare.empty")}</p>;
 
-  const foot = (
-    <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-border px-4 py-2.5 sm:px-5">
-      <ScriptureCredit className="min-w-0 flex-1" onFollow={() => onOpenChange(false)} />
-      <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-        {t("compare.close")}
-      </Button>
-    </footer>
-  );
-
-  // ---- phones: the picker beside Close, then the texts (#258) ----
-  const closeX = (
-    <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t("compare.close")} onClick={() => onOpenChange(false)}>
-      <X className="size-5" aria-hidden />
-    </Button>
-  );
-  const phone = (
-    <>
-      {/* Too narrow for both (200% text): Close goes up a row, the label stays whole */}
-      <header className="flex shrink-0 flex-wrap-reverse items-center gap-x-2 border-b border-border py-1 pr-2 pl-4">
-        {hiddenTitle}
-        {picker}
-        <span className="ml-auto">{closeX}</span>
-      </header>
-      <ScrollArea className="min-h-0 flex-1" data-base-ui-swipe-ignore="">
-        <div className="px-4 pt-4 pb-6">
-          {empty}
-          {passages}
-          {/* The credit closes the scroll, not a tall footer */}
-          <div className="mt-6 border-t border-foreground/12 pt-4">{credit}</div>
-        </div>
-      </ScrollArea>
-    </>
+  // Swipes inside never close the drawer: only its header drags
+  const texts = (
+    <ScrollArea className="min-h-0 flex-1" data-base-ui-swipe-ignore="">
+      <div className={cn("px-[20px] pt-2 md:px-[24px]", isMobile ? "sheet-end" : "pb-[24px]")}>
+        {empty}
+        {passages}
+        {/* On a phone the credit closes the scroll, not a tall footer */}
+        {isMobile && <ScriptureCredit className="mt-8" onFollow={() => onOpenChange(false)} />}
+      </div>
+    </ScrollArea>
   );
 
   const live = (
@@ -356,27 +350,12 @@ export function CompareDialog({
     </>
   );
 
-  const content = (
-    <>
-      {hiddenTitle}
-      <div className="flex shrink-0 items-center border-b border-border px-4 py-2 sm:px-5">{picker}</div>
-      {/* Swipes inside never close the drawer: only its header drags */}
-      <ScrollArea className="min-h-0 flex-1" data-base-ui-swipe-ignore="">
-        <div className="px-4 pt-5 pb-6 sm:px-5">
-          {empty}
-          {passages}
-        </div>
-      </ScrollArea>
-      {foot}
-      {live}
-    </>
-  );
-
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
         <DrawerContent className="h-[92dvh] max-h-[92dvh]" initialFocus={titleRef} finalFocus={finalFocus}>
-          {phone}
+          {header}
+          {texts}
           {live}
         </DrawerContent>
       </Drawer>
@@ -395,7 +374,12 @@ export function CompareDialog({
           short && "top-[calc(0.5rem+var(--safe-top))] h-[calc(100dvh-1rem-var(--safe-top)-var(--corner-bottom))]",
         )}
       >
-        {content}
+        {header}
+        {texts}
+        <footer className="edge-below shrink-0 px-[24px] py-[12px]">
+          <ScriptureCredit onFollow={() => onOpenChange(false)} />
+        </footer>
+        {live}
       </DialogContent>
     </Dialog>
   );
@@ -434,17 +418,17 @@ function CompareBlock({
     <section
       aria-labelledby={hid}
       aria-busy={view.kind === "loading" || undefined}
-      className={cn("[contain-intrinsic-size:auto_12rem] [content-visibility:auto]", !first && "mt-8 border-t border-foreground/12 pt-6 max-sm:mt-7 max-sm:pt-5")}
+      className={cn("[contain-intrinsic-size:auto_12rem] [content-visibility:auto]", !first && "mt-6 border-t border-hair pt-6")}
     >
-      <h3 id={hid} className="mb-2 flex flex-wrap items-baseline gap-x-2 font-sans text-meta">
-        <span className="font-semibold tracking-[0.06em]">{tr.abbreviation}</span>
+      <h3 id={hid} className="mb-2 flex flex-wrap items-baseline gap-x-2 font-sans text-control text-muted-foreground">
+        <span className="label">{tr.abbreviation}</span>
         <span className="sr-only">, {translationTitle(tr)}</span>
-        {own && <span className="text-muted-foreground">{own}</span>}
+        {own && <span>{own}</span>}
       </h3>
       {notes.length > 0 && (
         <div className="mb-2 font-sans">
           {notes.map((n) => (
-            <p key={n.kind} className="text-meta text-muted-foreground">
+            <p key={n.kind} className="text-control text-muted-foreground">
               {noteText(n)}
             </p>
           ))}
@@ -458,10 +442,10 @@ function CompareBlock({
         </div>
       )}
       {view.kind === "problem" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2">
-          <p className="min-w-0 flex-1 text-control">{problem}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 basis-40 font-serif text-reading text-muted-foreground">{problem}</p>
           {view.error === "failed" && (
-            <Button variant="outline" size="sm" onClick={onRetry}>
+            <Button variant="soft" size="touch" onClick={onRetry}>
               {t("compare.retry")}
             </Button>
           )}
@@ -483,7 +467,7 @@ function BlockSkeleton({ verses }: { verses: number }) {
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="flex h-[1.6em] items-center">
           <div
-            className="h-[0.7em] animate-pulse rounded bg-muted motion-reduce:animate-none"
+            className="h-[0.7em] animate-pulse rounded-full bg-wash-fill motion-reduce:animate-none"
             style={{ width: i === lines - 1 ? "55%" : `${92 - ((i * 7) % 15)}%` }}
           />
         </div>

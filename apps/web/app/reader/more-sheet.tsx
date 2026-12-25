@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ellipsis, Layers, MonitorDown, NotebookTabs, NotebookText, Settings, Share, SquarePlus } from "lucide-react";
+import { ChevronRight, Ellipsis, Layers, MonitorDown, NotebookTabs, NotebookText, Settings, Share, SquarePlus } from "lucide-react";
 import { Link } from "react-router";
+import { Card } from "~/components/card";
 import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
+import { ScrollArea } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { authClient } from "~/lib/auth-client";
 import type { PwaInstall } from "~/hooks/use-pwa-install";
-import { cn, focusRing } from "~/lib/utils";
 import { openSettings } from "./account-settings";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 import { ShareRows } from "./share-menu";
@@ -57,12 +58,14 @@ export function MoreSheet({
   const email = session?.user.email;
 
   const rows = (
-    <div className="flex flex-col gap-1 p-2 max-md:pb-8">
+    <ScrollArea className="min-h-0 flex-1 rounded-[inherit]" viewportClassName="md:max-h-(--available-height)">
+    <div className="flex flex-col sheet-end gap-[20px] px-[20px] pt-2 md:p-[12px]">
       {email && (
-        <p className="truncate px-3 pt-1 pb-2 text-meta text-muted-foreground">
+        <p className="-mb-[10px] px-[20px] text-control wrap-anywhere text-muted-foreground md:pt-2">
           {t("settings.signedInAs")} <span className="text-foreground">{email}</span>
         </p>
       )}
+      <Card className="gap-0.5">
       <SheetRow
         icon={<NotebookText />}
         label={t("nav.connectionsToggle")}
@@ -92,6 +95,8 @@ export function MoreSheet({
         to="/notes"
         onClick={() => setOpen(false)}
       />
+      </Card>
+      <Card className="gap-0.5">
       {isMobile && pwa.kind === "prompt" && (
         <SheetRow
           icon={<MonitorDown />}
@@ -104,25 +109,25 @@ export function MoreSheet({
         />
       )}
       {isMobile && pwa.kind === "ios-instructions" && (
-        <div className="flex flex-col gap-2 rounded-lg px-3 py-3">
-          <p className="flex items-center gap-3 text-control font-medium">
-            <MonitorDown className="size-4 text-muted-foreground" />
+        <div className="flex flex-col gap-2 px-[12px] py-[12px]">
+          <p className="flex items-center gap-[12px] text-phone">
+            <MonitorDown className="size-5 shrink-0 text-muted-foreground" />
             {t("nav.installIosTitle")}
           </p>
-          <ol className="flex flex-col gap-1.5 pl-8 text-control text-muted-foreground">
+          <ol className="flex flex-col gap-2 pl-[calc(1.25rem+12px)] text-control text-muted-foreground">
             <li className="flex items-center gap-2">
-              <Share className="size-4 shrink-0 text-primary" />
+              <Share className="size-4 shrink-0" />
               {t("nav.installIosStep1")}
             </li>
             <li className="flex items-center gap-2">
-              <SquarePlus className="size-4 shrink-0 text-primary" />
+              <SquarePlus className="size-4 shrink-0" />
               {t("nav.installIosStep2")}
             </li>
           </ol>
         </div>
       )}
       {/* A row the reader chooses: the share sheet, or the choices under it */}
-      <ShareRows rowClassName={ROW} onShared={() => setOpen(false)} />
+      <ShareRows rowClassName="panel-row row-answers" onShared={() => setOpen(false)} />
       {/* The settings take over; closing them lands on More */}
       <SheetRow
         icon={<Settings />}
@@ -134,7 +139,9 @@ export function MoreSheet({
           setOpen(false);
         }}
       />
+      </Card>
     </div>
+    </ScrollArea>
   );
   const afterClose = (isOpen: boolean) => {
     if (isOpen || !settingsNext.current) return;
@@ -161,7 +168,7 @@ export function MoreSheet({
     return (
       <Popover open={open} onOpenChange={setOpen} onOpenChangeComplete={afterClose}>
         <PopoverTrigger render={<Button {...triggerProps} />}>{label}</PopoverTrigger>
-        <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1rem)] gap-0 p-0">
+        <PopoverContent align="end" collisionAvoidance={UNDER} className="w-[22rem] max-w-[calc(100vw-32px)] gap-0 bg-page p-0">
           <PopoverTitle className="sr-only">{t("nav.moreTitle")}</PopoverTitle>
           {rows}
         </PopoverContent>
@@ -174,7 +181,7 @@ export function MoreSheet({
         {label}
       </Button>
       <Drawer open={open} onOpenChange={setOpen} onOpenChangeComplete={afterClose} showSwipeHandle>
-        <DrawerContent className="[--drawer-content-max-height:92dvh]">
+        <DrawerContent className="bg-page [--drawer-content-max-height:92dvh]">
           <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("nav.moreClose")}>
             <DrawerTitle className={panelTitleClass}>{t("nav.moreTitle")}</DrawerTitle>
           </PanelHeader>
@@ -185,10 +192,8 @@ export function MoreSheet({
   );
 }
 
-const ROW = cn(
-  "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-muted [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
-  focusRing,
-);
+/** Under its button, however tall it grows: it scrolls instead. */
+const UNDER = { side: "none" } as const;
 
 function SheetRow({
   icon,
@@ -215,22 +220,23 @@ function SheetRow({
   to?: string;
   onClick: () => void;
 }) {
-  const className = ROW;
+  const className = "panel-row row-answers";
   const body = (
     <>
       {icon}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-control font-medium">{label}</span>
-        <span className="text-meta text-muted-foreground">{hint}</span>
+        <span>{label}</span>
+        <span>{hint}</span>
       </span>
       {(toggle || shortcut) && (
-        <span className="flex shrink-0 flex-col items-end gap-1 text-meta text-muted-foreground">
+        <span className="flex shrink-0 flex-col items-end gap-1 text-control text-muted-foreground">
           {/* On/off as a switch, like Single-key shortcuts in Settings (#262
               panel C6: a grey "Hidden" read as a warning, not a setting) */}
           {toggle && <span aria-hidden className="switch-look" data-checked={pressed ? "" : undefined} />}
           {shortcut && <Kbd keys={shortcut} />}
         </span>
       )}
+      {(to || opensDialog) && <ChevronRight aria-hidden />}
     </>
   );
   if (to) {

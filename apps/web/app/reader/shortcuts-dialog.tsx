@@ -59,22 +59,21 @@ export function SingleKeysSwitch({ className }: { className?: string }) {
   const ids = useId();
   const on = useSingleKeys();
   return (
-    <div className={cn("flex items-start justify-between gap-4 py-2", className)}>
-      <div className="min-w-0">
-        <label htmlFor={`${ids}-switch`} id={`${ids}-label`} className="text-control">
+    <div className={cn("panel-row", className)}>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <label htmlFor={`${ids}-switch`} id={`${ids}-label`}>
           {t("shortcuts.singleKeys")}
         </label>
-        <p id={`${ids}-desc`} className="text-meta text-muted-foreground">
+        <span id={`${ids}-desc`} className="text-control text-muted-foreground">
           {t(on ? "shortcuts.singleKeysOn" : "shortcuts.singleKeysOff")}
-        </p>
-      </div>
+        </span>
+      </span>
       <Switch
         id={`${ids}-switch`}
         checked={on}
         onCheckedChange={save}
         aria-labelledby={`${ids}-label`}
         aria-describedby={`${ids}-desc`}
-        className="mt-0.5"
       />
     </div>
   );
@@ -158,21 +157,21 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
     .filter((g) => g.rows.length > 0);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("shortcuts.title")}</DialogTitle>
           <DialogDescription>{t(singleKeys ? "shortcuts.intro" : "shortcuts.offIntro")}</DialogDescription>
         </DialogHeader>
-        <SingleKeysSwitch className="rounded-control bg-wash px-3" />
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <SingleKeysSwitch className="px-0 py-0" />
+        <div className="grid gap-x-[32px] gap-y-[24px] sm:grid-cols-2">
           {groups.map((g) => (
             <section key={g.title} className={g.rows.length > 6 ? "sm:row-span-2" : undefined}>
-              <h3 className="eyebrow mb-1.5">
+              <h3 className="label mb-1.5">
                 {g.title}
               </h3>
-              <dl className="flex flex-col gap-1 text-control">
+              <dl className="flex flex-col text-control">
                 {g.rows.map((r) => (
-                  <div key={r.label} className="flex items-center justify-between gap-3">
+                  <div key={r.label} className="flex min-h-[28px] items-center justify-between gap-3">
                     <dt>{r.label}</dt>
                     <dd>
                       <Keys keys={r.keys} />

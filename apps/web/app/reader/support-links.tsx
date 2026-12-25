@@ -1,42 +1,37 @@
-import { ExternalLink } from "lucide-react";
+import { AtSign, ChevronRight, Coffee, ExternalLink, MessageCircle, Share2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { COFFEE_URL, GROUP_CHAT_URL, INSTAGRAM_HANDLE, INSTAGRAM_URL } from "~/lib/support";
-import { cn, focusRing } from "~/lib/utils";
 import { ShareMenu } from "./share-menu";
 
-const LINK = cn(
-  "inline-flex min-h-9 items-center gap-1.5 rounded text-control text-muted-foreground underline-offset-2 hover:text-foreground hover:underline max-sm:min-h-12 max-sm:w-full max-sm:[&>svg]:ml-auto",
-  focusRing,
-);
+/** Plain muted words (docs/LICENSING.md), never a button that asks. */
+const ROW = "panel-row row-answers text-muted-foreground hover:text-foreground active:text-foreground";
 
-/** "Support Well-Worn Bible" in Settings: quiet text links (new tab — the
- * reading page stays) and Share with a friend (#182). Found when looked
- * for, never pushed. */
+/** "Support Well-Worn Bible" in Settings: quiet rows (new tab — the reading
+ * page stays) and Share with a friend (#182). Found when looked for, never
+ * pushed. */
 export function SupportLinks() {
   const { t } = useTranslation();
+  const away = (href: string, icon: ReactNode, label: string) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={ROW}>
+      {icon}
+      <span className="flex-1">
+        {label}
+        <span className="sr-only"> {t("copyright.newTab")}</span>
+      </span>
+      <ExternalLink aria-hidden />
+    </a>
+  );
   return (
-    <div className="flex flex-col py-1">
-      <p className="text-control font-medium">{t("support.settings")}</p>
-      <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
-        <span aria-hidden>☕</span>
-        {t("support.coffee")}
-        <ExternalLink className="size-3.5" aria-hidden />
-        <span className="sr-only">{t("copyright.newTab")}</span>
-      </a>
-      <ShareMenu align="start" side="bottom" className={cn(LINK, "cursor-pointer self-start")}>
-        <span aria-hidden>↗</span>
-        {t("share.friend")}
+    <>
+      {away(COFFEE_URL, <Coffee aria-hidden />, t("support.coffee"))}
+      <ShareMenu align="start" side="bottom" className={ROW}>
+        <Share2 aria-hidden />
+        <span className="flex-1">{t("share.friend")}</span>
+        <ChevronRight aria-hidden />
       </ShareMenu>
-      <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
-        {t("support.follow", { handle: INSTAGRAM_HANDLE })}
-        <ExternalLink className="size-3.5" aria-hidden />
-        <span className="sr-only">{t("copyright.newTab")}</span>
-      </a>
-      <a href={GROUP_CHAT_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
-        {t("support.chat")}
-        <ExternalLink className="size-3.5" aria-hidden />
-        <span className="sr-only">{t("copyright.newTab")}</span>
-      </a>
-    </div>
+      {away(INSTAGRAM_URL, <AtSign aria-hidden />, t("support.follow", { handle: INSTAGRAM_HANDLE }))}
+      {away(GROUP_CHAT_URL, <MessageCircle aria-hidden />, t("support.chat"))}
+    </>
   );
 }

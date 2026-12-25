@@ -33,6 +33,8 @@ const en = {
   },
   deleteBody:
     "You can delete your account at any time from the settings inside the app. Everything you ever stored, photos too, is deleted at once, and is gone from our backups within about 14 days.",
+  /** Settings' cards */
+  groups: { account: "Account", reading: "Reading", notes: "Notes", help: "Help" },
   setting: {
     label: "Claude reads your paper pages",
     hint: "The photos are sent to Anthropic. If you stop, saved photos stay until you delete them.",
@@ -67,6 +69,7 @@ const da: typeof en = {
   },
   deleteBody:
     "Du kan til enhver tid slette din konto fra indstillingerne inde i appen. Alt du nogensinde har gemt, også billeder, slettes med det samme og er væk fra vores sikkerhedskopier inden for cirka 14 dage.",
+  groups: { account: "Konto", reading: "Læsning", notes: "Noter", help: "Hjælp" },
   setting: {
     label: "Claude læser dine papirsider",
     hint: "Billederne sendes til Anthropic. Stopper du, bliver gemte billeder, til du sletter dem.",
