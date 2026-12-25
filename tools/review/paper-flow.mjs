@@ -414,7 +414,7 @@ const flows = {
     await call("PATCH", `/notes/${id}`, { body: "Written here.\n\nWritten elsewhere." });
     await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status === "ready"), "the page is read", 15_000);
     const again = await openNote(ctx, id);
-    await button(again, "Insert").click();
+    await again.getByRole("button", { name: "Insert", exact: true }).click(); // not "Insert table"
     const saved = await until(async () => {
       const now = await noteOf(id);
       return now.paper?.photos.length && now;

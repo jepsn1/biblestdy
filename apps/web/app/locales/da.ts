@@ -403,7 +403,7 @@ const da: typeof en = {
     verifying: "Bekræfter…",
     codeError: "Koden passede ikke. Tjek den, eller brug linket i din e-mail.",
     codeErrorApp: "Koden passede ikke. Tjek den, og prøv igen.",
-    differentEmail: "← Brug en anden e-mail",
+    differentEmail: "Brug en anden e-mail",
     operatedBy: "Drives af {{name}} · Danmark",
   },
   theme: {
@@ -854,7 +854,7 @@ const da: typeof en = {
   },
   error: {
     title: "Noget gik galt",
-    unexpected: "Der opstod en uventet fejl.",
+    unexpected: "Siden kunne ikke vises. Prøv igen om lidt.",
     notFoundTitle: "Siden findes ikke",
     notFoundBody: "Vi kunne ikke finde den side.",
     offlineTitle: "Du er offline",

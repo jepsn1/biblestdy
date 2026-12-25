@@ -22,11 +22,11 @@ export default function NotFound() {
   const { t } = useTranslation();
   return (
     <ErrorScreen title={t("error.notFoundTitle")} message={t("error.notFoundBody")}>
-      <Link to={readingHref()} className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
+      <Link to={readingHref()} className={cn(buttonVariants({ variant: "paper", size: "xl" }))}>
         <BookOpen aria-hidden />
         {t("error.backToReading")}
       </Link>
-      <Link to="/" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
+      <Link to="/" className={cn(buttonVariants({ variant: "raised", size: "xl" }))}>
         {t("error.home")}
       </Link>
     </ErrorScreen>

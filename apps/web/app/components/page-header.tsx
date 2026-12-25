@@ -3,19 +3,32 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cn, focusRing } from "~/lib/utils";
 
-/** "‹ 3 Mos 14", "‹ Notes": the way back, named by where it goes. */
-export function BackLink({ to, before, children }: { to: string; /** Read out before the name. */ before?: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className={cn(
-        "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-0 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground",
-        focusRing,
-      )}
-    >
+/** "‹ 3 Mos 14", "‹ Notes": the way back, named by where it goes. A page
+ * (`to`), or a step back within this one (`onBack`). */
+export function BackLink({
+  to,
+  onBack,
+  before,
+  children,
+}: ({ to: string; onBack?: undefined } | { to?: undefined; onBack: () => void }) & { /** Read out before the name. */ before?: string; children: ReactNode }) {
+  const className = cn(
+    "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-0 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground",
+    focusRing,
+  );
+  const inside = (
+    <>
       <ChevronLeft aria-hidden className="size-5 shrink-0" />
       {before && <span className="sr-only">{before} </span>}
-      <span className="truncate">{children}</span>
+      <span className={onBack ? "py-1 text-left" : "truncate"}>{children}</span>
+    </>
+  );
+  return to === undefined ? (
+    <button type="button" onClick={onBack} className={className}>
+      {inside}
+    </button>
+  ) : (
+    <Link to={to} className={className}>
+      {inside}
     </Link>
   );
 }
