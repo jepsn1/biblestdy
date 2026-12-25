@@ -115,7 +115,7 @@ export function TranslationChooser({
   // its accessible name, its tooltip and its menu. A clear gap before it.
   const trigger = (
     <>
-      <span className="font-mono text-control font-medium tracking-[0.02em]">{current.abbreviation}</span>
+      <span>{current.abbreviation}</span>
       {/* The shed order's last step (#144): a very narrow row keeps the word */}
       <ChevronDown className="size-4 @max-[28rem]/nav:hidden" aria-hidden />
     </>
@@ -125,7 +125,7 @@ export function TranslationChooser({
   if (isMobile) {
     return (
       <>
-        <Button ref={triggerRef} variant="ghost" size="sm" className={triggerClass} aria-label={label} aria-haspopup="dialog" onPointerDown={snapshotCompareTarget} onClick={() => setOpen(true)}>
+        <Button ref={triggerRef} variant="ghost" size="compact" className={triggerClass} aria-label={label} aria-haspopup="dialog" onPointerDown={snapshotCompareTarget} onClick={() => setOpen(true)}>
           {trigger}
         </Button>
         <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
@@ -145,7 +145,7 @@ export function TranslationChooser({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Hint label={translationTitle(current)} shortcut="T">
-        <PopoverTrigger render={<Button ref={triggerRef} variant="ghost" size="sm" className={triggerClass} aria-label={label} onPointerDown={snapshotCompareTarget} />}>{trigger}</PopoverTrigger>
+        <PopoverTrigger render={<Button ref={triggerRef} variant="ghost" size="compact" className={triggerClass} aria-label={label} onPointerDown={snapshotCompareTarget} />}>{trigger}</PopoverTrigger>
       </Hint>
       <PopoverContent align="start" className="w-90 max-w-[calc(100vw-2rem)] gap-0 p-0">
         <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("translations.close")}>

@@ -25,7 +25,7 @@ export function openSettings(returnTo?: HTMLElement | null) {
 }
 
 const chipClass =
-  "flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-primary/15 text-meta font-semibold text-primary transition-colors hover:bg-primary/25";
+  "flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-wash-press text-meta font-semibold";
 
 const KEEP_PLACE = { side: "none", align: "none", fallbackAxisSide: "none" } as const;
 
@@ -148,7 +148,7 @@ export function AccountChip() {
             ref={chipRef}
             type="button"
             aria-label={t("settings.open")}
-            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
+            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
             onPointerEnter={want}
             onFocus={want}
             onClick={() => openFromChip(true)}
@@ -186,7 +186,7 @@ export function AccountChip() {
                     // hidden below sm here too: the first render (isMobile
                     // not known yet) mustn't show, or measure, the chip
                     // …and under a 36rem row, where More holds Settings (#144)
-                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
+                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
                   )}
                 />
               }

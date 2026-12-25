@@ -1380,10 +1380,9 @@ export function ChapterText({
                           className={cn(
                             // 24px to see, 44px to touch (an invisible ring
                             // round it); the label a quiet tab, as in the margin
-                            "relative -my-1 mr-1 inline-flex h-6 max-w-full items-center gap-1 rounded-full border px-1.5 align-middle font-sans text-[max(0.75rem,0.6em)] leading-none font-medium whitespace-nowrap before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:bg-accent",
+                            "note-chip relative -my-1 mr-1 inline-flex h-6 max-w-full align-middle text-[max(0.75rem,0.6em)] font-medium before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
                             focusRing,
                           )}
-                          style={{ color: NOTE_INK_TEXT, borderColor: "color-mix(in oklab, var(--note-ink) 45%, transparent)" }}
                         >
                           <FileText aria-hidden className="size-3 shrink-0" />
                           <span className="min-w-0 truncate">{mk.text}</span>

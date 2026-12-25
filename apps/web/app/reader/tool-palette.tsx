@@ -1,6 +1,6 @@
 import type { AnnotationMark, HighlightColor } from "@biblestdy/shared";
 import { HIGHLIGHT_COLORS } from "@biblestdy/shared";
-import { Eraser, FileText, Highlighter, MousePointer2, PenLine, type LucideIcon } from "lucide-react";
+import { Check, Eraser, FileText, Highlighter, MousePointer2, PenLine, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Radio } from "@base-ui/react/radio";
@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/compone
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useColorName } from "~/lib/highlight-labels";
 import { useLiveShortcut } from "~/lib/shortcuts";
-import { cn, focusRing } from "~/lib/utils";
 import { COLOUR_KEY_ATTR, TOOL_PALETTE_ATTR } from "./colour-key";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 
@@ -46,13 +45,9 @@ const TOOLS: { kind: Exclude<ToolKind, "highlight">; icon: LucideIcon; key: stri
  * Shift+H = the highlighter in its last colour; 1–6 then change colour. */
 export const TOOL_KEYS: Record<string, ToolKind> = { H: "highlight", M: "annotate", N: "note", E: "erase" };
 
-/** A palette group: its corners concentric with the buttons' (button radius
- * + padding + border), so the first/last button sits evenly in the curve. */
-const groupClass =
-  "flex flex-col items-center gap-0.5 rounded-[calc(var(--radius-lg)+0.25rem+1px)] border border-border bg-background p-1 shadow-xs";
-const buttonClass =
-  "flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
-const onClass = "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground";
+/** One group of tools; the strip they lie on is `tool-strip`, a tool
+ * `tool-button` (app.css). */
+const groupClass = "flex flex-col items-center gap-0.5";
 
 /** Does the full colour column fit between the tools and the colour key in
  * the pane? Its height follows from a tool button's (all rem: text size
@@ -71,7 +66,7 @@ function useCompact() {
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const button = tools.querySelector("button")?.offsetHeight ?? 2.25 * rem;
-      // 6 colours, the highlighter mark, gaps, padding, border
+      // 6 colours, the highlighter mark, gaps, the strip's padding
       const colors = 6 * button + 1.75 * rem + 1.125 * rem + 2;
       // The key below (in the margin or the gutter), and the gap to it
       const key = host.querySelector<HTMLElement>(`[${COLOUR_KEY_ATTR}]`);
@@ -81,7 +76,7 @@ function useCompact() {
       const list = key?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
       const hidden = list ? list.scrollHeight - list.clientHeight : 0;
       const below = key ? key.offsetHeight + hidden + 0.75 * rem : 0;
-      setOn(0.75 * rem + tools.offsetHeight + 0.5 * rem + colors + 0.75 * rem + below > host.clientHeight);
+      setOn(0.75 * rem + tools.offsetHeight + 0.75 * rem + colors + 0.75 * rem + below > host.clientHeight);
     };
     measure();
     observer.observe(host);
@@ -104,7 +99,7 @@ export function ToolPalette({
   const compact = useCompact();
   const live = useLiveShortcut();
   return (
-    <div ref={compact.ref} {...{ [TOOL_PALETTE_ATTR]: "" }} className="mt-reader-inset ml-reader-inset flex w-fit flex-col items-center gap-2 pointer-coarse:hidden">
+    <div ref={compact.ref} {...{ [TOOL_PALETTE_ATTR]: "" }} className="tool-strip mt-reader-inset ml-reader-inset flex w-fit flex-col items-center gap-3 pointer-coarse:hidden">
       <div ref={compact.toolsRef} role="toolbar" aria-orientation="vertical" aria-label={t("tools.label")} className={groupClass}>
         {TOOLS.map(({ kind, icon: Icon, key }) => {
           const on = tool.kind === kind;
@@ -117,7 +112,7 @@ export function ToolPalette({
                   aria-label={t(`tools.${kind}`)}
                   aria-keyshortcuts={live(key)}
                   onClick={() => onChange({ ...tool, kind })}
-                  className={cn(buttonClass, on && onClass, focusRing)}
+                  className="tool-button"
                 >
                   <Icon className="size-4.5" aria-hidden />
                 </button>
@@ -127,7 +122,7 @@ export function ToolPalette({
                 <div
                   role="radiogroup"
                   aria-label={t("marks.style")}
-                  className="absolute top-0 left-full ml-3 flex items-center gap-0.5 rounded-full border border-border bg-background p-1 shadow-xs"
+                  className="tool-strip absolute top-0 left-full ml-[13px] flex items-center gap-0.5"
                 >
                   {PEN_STYLES.map((m, i) => (
                     <button
@@ -138,11 +133,7 @@ export function ToolPalette({
                       aria-keyshortcuts={live(String(i + 1))}
                       title={live(String(i + 1)) ? `${m === "text" ? t("marks.text") : t(`marks.${m}`)} (${i + 1})` : undefined}
                       onClick={() => onChange({ ...tool, pen: m })}
-                      className={cn(
-                        "h-7 rounded-full px-2.5 text-meta whitespace-nowrap hover:bg-muted",
-                        tool.pen === m && "bg-primary text-primary-foreground hover:bg-primary",
-                        focusRing,
-                      )}
+                      className="tool-button"
                     >
                       {m === "text" ? t("marks.text") : t(`marks.${m}`)}
                     </button>
@@ -177,8 +168,7 @@ export function ToolPalette({
                   aria-label={title(c)}
                   aria-keyshortcuts={live(key)}
                   onClick={() => onChange({ ...tool, kind: "highlight", color: c })}
-                  // On: a ring, not the gold fill (gold on gold vanishes)
-                  className={cn(buttonClass, on && "bg-muted hover:bg-muted", focusRing)}
+                  className="tool-button"
                 >
                   <Swatch color={c} on={on} />
                 </button>
@@ -195,12 +185,12 @@ function Swatch({ color, on }: { color: HighlightColor; on: boolean }) {
   return (
     <span
       aria-hidden
-      className={cn(
-        "size-5 rounded-full ring-1 ring-foreground/15",
-        on && "ring-2 ring-foreground ring-offset-2 ring-offset-muted",
-      )}
+      className="flex size-5 items-center justify-center rounded-full ring-1 ring-foreground/15"
       style={{ background: HIGHLIGHT_SWATCH[color] }}
-    />
+    >
+      {/* The chosen one: a tick, dark on every colour in every look */}
+      {on && <Check className="size-3.5 text-black!" strokeWidth={2.5} />}
+    </span>
   );
 }
 
@@ -236,7 +226,7 @@ function CompactColors({ tool, onChange }: { tool: ReaderTool; onChange: (tool: 
                 aria-pressed={on}
                 aria-label={label}
                 aria-keyshortcuts={live("Shift+H")}
-                className={cn(buttonClass, on && "bg-muted hover:bg-muted", focusRing)}
+                className="tool-button"
               />
             }
           >
@@ -300,20 +290,20 @@ export function ToolStatus({ tool, onDone }: { tool: ReaderTool; onDone: () => v
         {text}
       </span>
       {on && (
-        <div className="pointer-events-auto absolute top-2 left-1/2 z-20 flex max-w-[calc(100%-7rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-background py-1 pr-1 pl-3 text-list shadow-xs">
+        <div className="pointer-events-auto absolute top-2 left-1/2 z-20 flex max-w-[calc(100%-7rem)] -translate-x-1/2 tool-strip items-center gap-2 text-list">
           {tool.kind === "highlight" && (
-            <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: HIGHLIGHT_SWATCH[tool.color] }} />
+            <span aria-hidden className="ml-2 -mr-2 size-3 shrink-0 rounded-full" style={{ background: HIGHLIGHT_SWATCH[tool.color] }} />
           )}
-          <span aria-hidden className="min-w-0 truncate">
+          <span aria-hidden className="min-w-0 truncate pl-2">
             {text}
           </span>
           <button
             type="button"
             onClick={onDone}
-            className={cn("shrink-0 rounded-full px-2.5 py-0.5 font-medium hover:bg-muted", focusRing)}
+            className="row-answers shrink-0 rounded-control px-2.5 py-0.5 font-medium"
           >
             {t("tools.done")}
-            <kbd className="ml-1.5 font-mono text-meta text-muted-foreground pointer-coarse:hidden">Esc</kbd>
+            <kbd className="ml-1.5 font-sans font-normal text-muted-foreground pointer-coarse:hidden">Esc</kbd>
           </button>
         </div>
       )}

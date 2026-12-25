@@ -5,10 +5,10 @@ import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Chip } from "~/components/chip";
-import { ListSkeleton } from "~/components/list-skeleton";
+import { CardSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useBookName } from "~/lib/book-name";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 // The panel's own words, with its chunk
 import "../locales/notes-panel";
 import { chapterHeading } from "../notes/about-label";
@@ -31,7 +31,7 @@ const SECTIONS: NoteSection[] = ["chapter", "book", "rest", "mentioned"];
  * book that cite this one — each once (note-place). Grouped from the loaded
  * all-notes list, so turning to the next chapter regroups without a request.
  */
-export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote, mobile = false }: BookNotesProps) {
+export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote }: BookNotesProps) {
   const { t } = useTranslation();
   const id = useId();
   const nameOf = useBookName();
@@ -64,7 +64,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     if (created) onOpenNote(created.id);
   }
 
-  if (!loaded) return <ListSkeleton sections={[3, 2]} className="p-2 pt-3" />;
+  if (!loaded) return <div className="px-[20px] pt-8"><CardSkeleton of="notes" flat /></div>;
   if (failed && notes.length === 0)
     return (
       <LoadError
@@ -72,7 +72,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
         message={t("notes.loadError")}
         onRetry={retry}
         focusAfter={() => document.querySelector<HTMLElement>("[data-panel-focus]")}
-        className="px-4 pt-4"
+        className="px-[20px] pt-4"
       />
     );
 
@@ -85,7 +85,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   const row = (n: Note, section: NoteSection) => {
     const within = section === "chapter" ? { book, chapter } : { book };
     return (
-      <li key={n.id}>
+      <li key={n.id} className="row-hairline">
         <NoteRow
           note={n}
           variant="panel"
@@ -98,24 +98,23 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
       </li>
     );
   };
-  const target = mobile ? "min-h-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px]";
   const nothing = onShelf === 0 && mentioned === 0;
 
   return (
-    <div className="flex flex-col gap-6 px-1 pt-3 pb-4 font-sans">
+    <div className="flex flex-col gap-8 px-[20px] pb-8 font-sans">
       {nothing ? (
-        <div className="flex flex-col gap-3 px-3">
-          <p className="font-serif text-reading text-pretty">
+        <div className="flex flex-col gap-3 pt-2">
+          <p className="pb-2 font-serif text-reading text-pretty">
             {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
           </p>
           <PaperSlab variant="button" place={about} className="w-full" />
-          <Button variant={offered === false ? "default" : "raised"} size="xl" className="w-full" onClick={() => void write()}>
+          <Button variant={offered === false ? "paper" : "soft"} size="xl" className="w-full" onClick={() => void write()}>
             <PenLine aria-hidden />
             {t("notesHome.write")}
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-3 px-3">
+        <div className="flex flex-col items-start gap-5">
           <p className="text-phone text-muted-foreground">
             {[
               onShelf > 0 && t("notesHome.count", { count: onShelf }),
@@ -124,7 +123,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <Button variant="raised" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
+          <Button variant="soft" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
             <Plus aria-hidden />
             {t("notesHome.newNote")}
           </Button>
@@ -139,11 +138,11 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
             <section key={section} aria-labelledby={`${id}-${section}`}>
               <Heading id={`${id}-${section}`}>{heading[section]}</Heading>
               {list.length === 0 ? (
-                <p className="px-3 font-serif text-phone text-muted-foreground italic">
+                <p className="pt-1 font-serif text-phone text-muted-foreground">
                   {t(book === "PSA" ? "notesPanel.emptyPsalm" : "notesPanel.emptyChapter", { n: chapter })}
                 </p>
               ) : (
-                <ul className="flex flex-col">{list.map((n) => row(n, section))}</ul>
+                <ul className="-mx-[12px] flex flex-col">{list.map((n) => row(n, section))}</ul>
               )}
             </section>
           );
@@ -153,19 +152,17 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
         <section aria-labelledby={`${id}-topics`}>
           <Heading id={`${id}-topics`}>{t("notesHome.topics")}</Heading>
           {/* Links to the Notes page filtered by each */}
-          <ul className="flex flex-wrap gap-2 px-3 pt-1">
+          <ul className="flex flex-wrap gap-2 pt-2.5">
             {topics.map((topic) => (
               <li key={topic.id}>
-                <Chip to={`/notes?topic=${encodeURIComponent(topic.name)}`} className={cn("min-w-0 px-4", target)}>
-                  {topic.name}
-                </Chip>
+                <Chip to={`/notes?topic=${encodeURIComponent(topic.name)}`}>{topic.name}</Chip>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "self-start px-3")}>
+      <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "-ml-[12px] self-start px-[12px]")}>
         {t("notesHome.all")}
         <ChevronRight aria-hidden />
       </Link>
@@ -177,7 +174,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
 
 function Heading({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h3 id={id} className="px-3 pb-1 text-control font-semibold tracking-wide text-muted-foreground uppercase">
+    <h3 id={id} className="font-serif text-reading font-medium text-muted-foreground">
       {children}
     </h3>
   );
