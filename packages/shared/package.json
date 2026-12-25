@@ -13,6 +13,14 @@
       "types": "./dist/versification.d.ts",
       "default": "./dist/versification.js"
     },
+    "./reference-finder": {
+      "types": "./dist/reference-finder.d.ts",
+      "default": "./dist/reference-finder.js"
+    },
+    "./note-place": {
+      "types": "./dist/note-place.d.ts",
+      "default": "./dist/note-place.js"
+    },
     "./ota": {
       "types": "./dist/ota.d.ts",
       "default": "./dist/ota.js"

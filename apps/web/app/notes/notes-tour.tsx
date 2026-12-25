@@ -111,12 +111,13 @@ type TourProps = {
   kit: TourKit;
 };
 
-/** First note opened: write here → "+ Verse" → the verses overview. */
+/** First note opened: write here → what it is about → "+ Verse" → the verses overview. */
 export function NoteTour({ body, ...props }: TourProps & { body: string }) {
   return <Tour id="note" body={body} {...props} />;
 }
 
-/** First visit to the Notes page: search → sort → "+ New note" → mark. */
+/** First visit to the Notes page: a photo of a page → write → the books, or the
+ * notes' verses while there are few → search. */
 export function NotesPageTour(props: TourProps) {
   return <Tour id="notes" {...props} />;
 }

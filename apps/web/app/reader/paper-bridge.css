@@ -1,0 +1,11 @@
+/* The words a check asks about (paper-bridge.tsx), while the question is
+   answered elsewhere: painted, not selected, so focus and the phone's
+   keyboard stay where they are */
+::highlight(paper-check) {
+  background-color: color-mix(in oklab, var(--passage) 28%, transparent);
+  text-decoration: underline 2px var(--passage);
+}
+/* …and the whole line, in a browser without custom highlights */
+[data-paper-check] {
+  background-color: color-mix(in oklab, var(--passage) 18%, transparent);
+}

@@ -1,6 +1,19 @@
+import type {
+  BookLocale,
+  NoteAbout,
+  PaperCheck,
+  PaperErrorCode,
+  PaperLeftOut,
+  PaperPageState,
+  PaperReadingStatus,
+  PaperResult,
+  PaperTarget,
+  Scheme,
+} from '@biblestdy/shared';
 import {
   bigint,
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -82,6 +95,11 @@ export const note = pgTable('note', {
     .references(() => user.id, { onDelete: 'cascade' }),
   title: text('title').notNull().default(''),
   body: text('body').notNull().default(''),
+  /** What the note is about; all null = not chosen. Chapter and scheme (its
+   * numbering) come together. */
+  aboutBook: text('about_book'),
+  aboutChapter: integer('about_chapter'),
+  aboutScheme: text('about_scheme').$type<Scheme>(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   /** Soft delete (#64): anchors + tags stay attached so restore is exact. */
@@ -277,4 +295,121 @@ export const scriptureUpstreamCall = pgTable(
     calls: integer('calls').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.source] })],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/**
+ * Paper notes: 1–6 photographed pages read into one note. target 'new' makes
+ * a note with the reading's own id; 'insert' waits at 'ready' until the
+ * client has saved the text. A note's photos are its 'done' readings' pages.
+ */
+export const paperReading = pgTable(
+  'paper_reading',
+  {
+    /** Made by the client, so creating is idempotent. */
+    id: uuid('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    noteId: uuid('note_id').references(() => note.id, { onDelete: 'cascade' }),
+    target: text('target').$type<PaperTarget>().notNull(),
+    status: text('status')
+      .$type<PaperReadingStatus>()
+      .notNull()
+      .default('collecting'),
+    /** Only a process with this reader may work on it. */
+    readerKind: text('reader_kind').$type<'claude' | 'fake'>().notNull(),
+    place: jsonb('place').$type<NoteAbout>(),
+    translationId: text('translation_id').notNull(),
+    locale: text('locale').$type<BookLocale>().notNull(),
+    /** target 'insert' only: the text (and its checks) until it is applied. */
+    result: jsonb('result').$type<PaperResult & { checks: PaperCheck[] }>(),
+    checks: jsonb('checks').$type<PaperCheck[]>().notNull().default([]),
+    leftOut: jsonb('left_out').$type<PaperLeftOut[]>().notNull().default([]),
+    linked: integer('linked').notNull().default(0),
+    renumbered: boolean('renumbered').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('paper_reading_user_status_idx').on(t.userId, t.status),
+    index('paper_reading_note_id_idx').on(t.noteId),
+  ],
+);
+
+/** One photo and its place in the job queue. Never select `data` in lists. */
+export const paperPage = pgTable(
+  'paper_page',
+  {
+    /** Made by the client. */
+    id: uuid('id').primaryKey(),
+    readingId: uuid('reading_id')
+      .notNull()
+      .references(() => paperReading.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    state: text('state').$type<PaperPageState>().notNull().default('uploaded'),
+    /** The API process reading it, and its last sign of life. */
+    workerId: text('worker_id'),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+    errorCode: text('error_code').$type<PaperErrorCode>(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    /** The JPEG, metadata stripped. */
+    data: bytea('data').notNull(),
+    /** The same, small; null = none was sent. */
+    thumb: bytea('thumb'),
+    /** What the reader returned; nulled once the reading is done. */
+    raw: jsonb('raw').$type<unknown>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('paper_page_reading_idx').on(t.readingId, t.position),
+    index('paper_page_user_id_idx').on(t.userId),
+    index('paper_page_state_idx').on(t.state, t.createdAt),
+  ],
+);
+
+/** Who agreed to have their pages read, and to which wording. */
+export const paperConsent = pgTable('paper_consent', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * One row per reading attempt: the daily allowance and the spending limits.
+ * userId goes null with the account, so its spending still counts. Micros =
+ * millionths of a US dollar; costMicros null = the reservation counts.
+ */
+export const paperUsage = pgTable(
+  'paper_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    outcome: text('outcome').notNull(),
+    tokensIn: integer('tokens_in'),
+    tokensOut: integer('tokens_out'),
+    reservedMicros: integer('reserved_micros').notNull(),
+    costMicros: integer('cost_micros'),
+  },
+  (t) => [
+    index('paper_usage_at_idx').on(t.at),
+    index('paper_usage_user_at_idx').on(t.userId, t.at),
+  ],
 );

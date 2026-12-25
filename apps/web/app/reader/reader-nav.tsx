@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { usePwaInstall } from "~/hooks/use-pwa-install";
 import { cn, focusRing } from "~/lib/utils";
 import { AccountChip } from "./account-settings";
-import { PANEL_TOGGLE } from "./connections-panel";
+import { PANEL_TOGGLE } from "./book-notes";
 import { MoreSheet } from "./more-sheet";
 import { PaletteTrigger } from "../palette/palette-trigger";
 import { schemeOf } from "./chapter-nav";
@@ -102,7 +102,7 @@ export function ReaderNav({
             a worded "Search" button where it hasn't — never an icon alone */}
         <PaletteTrigger />
 
-        {/* Notes on this chapter, beside the text (#62): always worded
+        {/* Notes on this book, beside the text (#62): always worded
             (Birthe: no lone icons). The notes PAGE is "All notes" — never
             just "Notes". Phones reach it through the labelled More sheet. */}
         <Hint label={t("nav.connectionsLabel")} shortcut="mod+.">

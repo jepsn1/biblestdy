@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bookName, findBook, suggestBooks } from './books.js'
+import { asciiVariants, DANISH_BOOKS } from './book-names.js'
+import { bookAliases, bookName, findBook, suggestBooks } from './books.js'
 import { parseReference } from './reference.js'
 
 describe('Danish book names (#53)', () => {
@@ -30,6 +31,37 @@ describe('Danish book names (#53)', () => {
     expect(bookName('JHN')).toBe('John')
     expect(bookName('JHN', 'da')).toBe('Johannes')
     expect(bookName('XXX', 'da')).toBe('XXX')
+  })
+})
+
+describe('abbreviations people write', () => {
+  it('reads them', () => {
+    const written: [string, string][] = [
+      ['Høj', 'SNG'], ['hoj', 'SNG'], ['Ordspr', 'PRO'], ['Matth', 'MAT'], ['Johs', 'JHN'], ['1 Johannes', '1JN'],
+      ['1 Tess', '1TH'], ['2 Korinter', '2CO'], ['1 Peter', '1PE'], ['Filemon', 'PHM'], ['Dommerne', 'JDG'],
+    ]
+    for (const [name, id] of written) {
+      expect(findBook(name, 'da')?.id, name).toBe(id)
+      expect(findBook(name, 'en')?.id, name).toBe(id)
+    }
+  })
+
+  it('no Danish name means two books', () => {
+    const owner = new Map<string, string>()
+    for (const [id, names] of Object.entries(DANISH_BOOKS)) {
+      for (const name of names.map((n) => n.toLowerCase())) {
+        for (const spelling of [name, ...asciiVariants(name)]) {
+          expect(owner.get(spelling) ?? id, spelling).toBe(id)
+          owner.set(spelling, id)
+        }
+      }
+    }
+  })
+
+  it('the languages clash only where they always did', () => {
+    const da = bookAliases('da')
+    const clashes = [...bookAliases('en')].filter(([name, book]) => da.has(name) && da.get(name)!.id !== book.id)
+    expect(clashes.map(([name]) => name).sort()).toEqual(['es', 'ez'])
   })
 })
 

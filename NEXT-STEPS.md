@@ -1,5 +1,7 @@
 # Next steps
 
+2026-12-25: **Notes rebuilt around books + photos of paper notes — on branch `feat/photo-notes`, not deployed.** Spec `docs/paper-notes-spec.md`. Release order: **R1** books + redesign → **R2** paper on the web → **R3** app build with the camera (only after R2 is live: it changes the native fingerprint, so old installs stop getting updates). Before deploying: run migrations `2026-12-25-note-about.sql` + `2026-12-26-paper.sql` + `2026-12-27-paper-thumb.sql` on prod FIRST (the API selects the new columns; `make deploy` doesn't migrate, and stops while any is pending). Paper ships dark: `PAPER_READER` unset = off in prod. Turning it on is blocked on Marcus: licence question + the list in `docs/LICENSING.md` → "Paper notes". Try it with sample text: dev server on 5173 → http://localhost:4000/notes; walk it with `tools/review/paper-flow.mjs`. Open owner questions: spec §16.
+
 **2026-08-11: v1 COMPLETE.** All slices #1–#13 closed. Live at biblestdy.com — real NIV/WEB/NKJV (API.Bible), full annotation system, notes w/ multi-anchor + references, connections, tags/topics, i18n da+en, PWA + mobile (drawers, tap-select). Mobile + desktop selection both word-snapped. What's next = pick from: licensing follow-ups (`docs/LICENSING.md`), open product questions below, ideas (annotation layers), or v2 PRD.
 
 2026-08-11 (night): **DEPLOYED TO PROD** — `make deploy` (make installed on the box now), API container rebuilt to HEAD, SPA rebuilt; api healthy, real NIV/WEB/NKJV live at biblestdy.com, JHN 3 verified. Prod fully caught up: #8-#12 features + API.Bible + both migrations. Remaining: #13 phone check → close #13 + #1.
@@ -66,6 +68,7 @@ State as of 2026-07-08: #2 ✓ #3 ✓ #4 ✓ (auth: Better Auth magic-link + OTP
 
 ## Watch-outs
 
+- **Paper notes:** `ANTHROPIC_API_KEY` is already in prod `.env`; only `PAPER_READER=claude` turns Claude on. Several dev API processes share `biblestdy_dev`: a page is read by whichever process has the matching reader.
 - **Prod SPA is served from the live working tree** (`apps/web/build/client` via infra Caddy) — any dev-machine `pnpm web build` mutates prod frontend immediately, and can desync it from the older API container (seen 2026-08-11). Fix someday: build SPA into the container or a versioned release dir that deploy swaps atomically.
 
 - Anchor design: anchor to verse-relative word offsets, NOT rendered-DOM offsets; sections are never anchorable.

@@ -2,7 +2,7 @@ import type { Chapter, Note, NoteAnchor, NoteRef, Translation } from "@biblestdy
 import * as vz from "@biblestdy/shared/versification";
 import { describe, expect, it } from "vitest";
 import { makeLocalizer } from "./localizer";
-import { markReference, mergeRanges, noteMarksInChapter as marksWith, notesOnVerse, noteTouchesChapter, shortTitle, verseMarkers, writtenElsewhere, type NoteMark } from "./note-marks";
+import { aboutChapter, markReference, mergeRanges, noteMarksInChapter as marksWith, notesOnVerse, noteTouchesChapter, shortTitle, verseMarkers, writtenElsewhere, type NoteMark } from "./note-marks";
 
 const translations: Translation[] = ["BPH", "WEB", "NIV"].map((a) => ({ id: a, abbreviation: a, name: a, language: a === "BPH" ? "da" : "en" }));
 /** With the map loaded (the reader's steady state). */
@@ -55,6 +55,7 @@ const note = (over: Partial<Note> = {}): Note => ({
   body: "",
   anchors: [],
   refs: [],
+  about: null,
   updatedAt: "2026-11-16T00:00:00Z",
   ...over,
 });
@@ -207,10 +208,29 @@ describe("noteTouchesChapter / writtenElsewhere", () => {
 
   it("names the home translations only when none is the one being read", () => {
     const n = note({ anchors: [anchor(), anchor({ id: "a2", translationId: "NIV" }), anchor({ id: "a3", translationId: "BPH", chapter: 4 })] });
-    expect(writtenElsewhere(n, "BPH", "JHN", 3)).toEqual(["WEB", "NIV"]);
-    expect(writtenElsewhere(n, "WEB", "JHN", 3)).toEqual([]);
-    expect(writtenElsewhere(note({ refs: [ref()] }), "BPH", "JHN", 3)).toEqual([]);
+    const john3 = { book: "JHN", chapter: 3 };
+    expect(writtenElsewhere(n, "BPH", john3, null)).toEqual(["WEB", "NIV"]);
+    expect(writtenElsewhere(n, "WEB", john3, null)).toEqual([]);
+    expect(writtenElsewhere(note({ refs: [ref()] }), "BPH", john3, null)).toEqual([]);
+    // The whole book: the Danish one in chapter 4 counts
+    expect(writtenElsewhere(n, "BPH", { book: "JHN" }, null)).toEqual([]);
   });
+
+  it("places another translation's anchor by the reading translation's chapters", () => {
+    const n = note({ anchors: [anchor({ book: "MAL", chapter: 4, startVerse: 5, endVerse: 5 })] }); // WEB Mal 4:5 = BPH Mal 3,23
+    const localize = makeLocalizer(vz, translations, "BPH");
+    expect(writtenElsewhere(n, "BPH", { book: "MAL", chapter: 3 }, localize)).toEqual(["WEB"]);
+    expect(writtenElsewhere(n, "BPH", { book: "MAL", chapter: 4 }, localize)).toEqual([]);
+  });
+});
+
+describe("aboutChapter", () => {
+  it("says whose numbering the chapter is in", () => {
+    expect(aboutChapter("MAL", 3, "BPH")).toEqual({ book: "MAL", chapter: 3, scheme: "org" });
+    expect(aboutChapter("MAL", 4, "WEB")).toEqual({ book: "MAL", chapter: 4, scheme: "eng" });
+    expect(aboutChapter("MAL", 4, undefined)).toEqual({ book: "MAL", chapter: 4, scheme: "eng" });
+  });
+  it("is the book where that is its one chapter", () => expect(aboutChapter("JUD", 1, "BPH")).toEqual({ book: "JUD" }));
 });
 
 describe("naming a link (#211)", () => {

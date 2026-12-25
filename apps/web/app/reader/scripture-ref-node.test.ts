@@ -142,15 +142,45 @@ describe("a chip tagged with a mark (#216)", () => {
     expect(markdown().trim()).toBe(`See [Joh 3,16](bible:JHN.3.16 "mark:hl:${id}")`);
   });
 
-  it("JSON v2 carries the mark; a v1 node (no mark) still imports", async () => {
+  it("JSON carries the mark; a v1 node (no mark) still imports", async () => {
     const { editor } = editorWith(`[Joh 3,16](bible:JHN.3.16 "mark:hl:${id}")`);
     await settle();
     const json = editor.getEditorState().toJSON();
     const chip = JSON.stringify(json).match(/\{[^{}]*"type":"scripture-ref"[^{}]*\{[^{}]*\}[^{}]*\}/)?.[0];
-    expect(chip && JSON.parse(chip)).toMatchObject({ version: 2, href: "bible:JHN.3.16", mark: { kind: "highlight", id } });
+    expect(chip && JSON.parse(chip)).toMatchObject({ version: 3, href: "bible:JHN.3.16", mark: { kind: "highlight", id } });
     expect(marksIn(editor.parseEditorState(json))).toEqual([{ kind: "highlight", id }]);
     const v1 = editor.parseEditorState(JSON.stringify(json).replace(chip!, JSON.stringify({ ...JSON.parse(chip!), version: 1, mark: undefined })));
     expect(marksIn(v1)).toEqual([null]);
+  });
+});
+
+describe("a chip copied from paper", () => {
+  const BODY = 'See [v. 5](bible:LEV.14.5 "written") and [3 Mos 14,5](bible:LEV.14.5).';
+  const written = (state: EditorState) =>
+    state.read(() =>
+      $getRoot()
+        .getChildren()
+        .flatMap((b) => ($isParagraphNode(b) ? b.getChildren() : []))
+        .filter($isScriptureRefNode)
+        .map((n) => [n.getTextContent(), n.isWritten()]),
+    );
+
+  it("keeps its words and title byte for byte", async () => {
+    const { editor, markdown } = editorWith(BODY);
+    await settle();
+    expect(written(editor.getEditorState())).toEqual([
+      ["v. 5", true],
+      ["3 Mos 14,5", false],
+    ]);
+    expect(markdown().trim()).toBe(BODY);
+  });
+
+  it("through copy and paste; a v2 node is an ordinary chip", async () => {
+    const { editor } = editorWith(BODY);
+    await settle();
+    const json = JSON.stringify(editor.getEditorState().toJSON());
+    expect(written(editor.parseEditorState(json))[0]).toEqual(["v. 5", true]);
+    expect(written(editor.parseEditorState(json.replaceAll(',"written":true', "").replaceAll('"version":3', '"version":2')))[0]).toEqual(["v. 5", false]);
   });
 });
 

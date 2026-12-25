@@ -27,6 +27,7 @@ import { useViewportZoom, VIEWPORT_OPEN, VIEWPORT_PREPAINT } from "~/lib/viewpor
 import { usePrintLimit } from "~/lib/print-limit";
 import { ANNOUNCER_ID } from "~/lib/announce";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import { LazyPaperHost } from "~/paper/lazy-paper-host";
 import "./app.css";
 
 /** Reader style pre-paint (#45): Clean = .style-clean; Paper = none. */
@@ -94,6 +95,8 @@ export default function App() {
       {/* Tooltips (#62): ~300ms, then instant while moving between buttons */}
       <TooltipProvider delay={300}>
         <Outlet />
+        {/* The paper sheet outlives moving between the reader and Notes */}
+        <LazyPaperHost />
       </TooltipProvider>
       {/* No toasts (#257): routine feedback is read out (lib/announce);
           errors and Undo show inline next to the action (lib/notices) */}

@@ -1,9 +1,11 @@
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { operator } from "~/lib/app-info";
 import i18n from "~/lib/i18n";
 import { Logo } from "~/components/logo";
+import "../locales/trust";
 
 /** Public privacy policy (issue #17) — NO auth: the App Store listing and
  * curious visitors read it signed out. Support contact = the same mailto. */
@@ -12,10 +14,22 @@ export function meta() {
   return [{ title: i18n.t("privacy.metaTitle") }];
 }
 
+/** How long a photo is kept, one promise a line (locales/trust.ts). */
+const KEPT = ["note", "trash", "unread", "device", "backup", "count"] as const;
+
 const SUPPORT_EMAIL = "marcus@jepsn.com";
 
 export default function Privacy() {
   const { t } = useTranslation();
+  // From the paper sheet's consent or Settings: straight to that part, where
+  // a screen reader starts too
+  const { hash } = useLocation();
+  const paperTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (hash !== "#paper") return;
+    paperTitle.current?.scrollIntoView({ block: "start" });
+    paperTitle.current?.focus({ preventScroll: true });
+  }, [hash]);
 
   return (
     // Safe areas (#251): clear of the status bar and a landscape notch; the
@@ -29,21 +43,36 @@ export default function Privacy() {
 
           <h1 className="font-serif text-title font-medium">{t("privacy.title")}</h1>
           <p className="mt-1 font-mono text-meta text-muted-foreground">
-            {t("privacy.updated")} 2026-11-16
+            {t("privacy.updated")} 2026-12-25
           </p>
 
           <section className="mt-8">
             <h2 className="font-serif text-reading font-medium">{t("privacy.storeTitle")}</h2>
             <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-              {t("privacy.storeBody")}
+              {t("trust.storeBody")}
             </p>
           </section>
 
           <section className="mt-8">
             <h2 className="font-serif text-reading font-medium">{t("privacy.trackTitle")}</h2>
             <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-              {t("privacy.trackBody")}
+              {t("trust.trackBody")}
             </p>
+          </section>
+
+          <section className="mt-8">
+            <h2 ref={paperTitle} tabIndex={-1} className="scroll-mt-6 font-serif text-reading font-medium outline-none">
+              {t("trust.paper.title")}
+            </h2>
+            <p className="mt-2 text-control leading-relaxed text-foreground">{t("trust.paper.lead")}</p>
+            <p className="mt-2 text-control leading-relaxed text-muted-foreground">{t("trust.paper.consent")}</p>
+            <p className="mt-2 text-control leading-relaxed text-muted-foreground">{t("trust.paper.sent")}</p>
+            <h3 className="mt-4 text-control font-medium">{t("trust.paper.keptTitle")}</h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-control leading-relaxed text-muted-foreground">
+              {KEPT.map((k) => (
+                <li key={k}>{t(`trust.paper.kept.${k}`)}</li>
+              ))}
+            </ul>
           </section>
 
           <section className="mt-8">
@@ -59,7 +88,7 @@ export default function Privacy() {
           <section className="mt-8">
             <h2 className="font-serif text-reading font-medium">{t("privacy.deleteTitle")}</h2>
             <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-              {t("privacy.deleteBody")}
+              {t("trust.deleteBody")}
             </p>
           </section>
 

@@ -2,12 +2,12 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { formatScriptureHref } from '@biblestdy/shared';
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../db';
 import { user } from '../db/auth-schema';
 import { annotation, highlight } from '../db/schema';
 import { NotesService } from './notes.service';
-import { DrizzleNoteStore } from './notes.store';
+import { DrizzleNoteStore, insertNoteRows } from './notes.store';
 
 /**
  * DrizzleNoteStore against the DEV database (#216): the note_ref mark
@@ -112,5 +112,77 @@ describe.runIf(devDb)('Postgres note store: mark-tagged refs', () => {
       body: '[a](bible:JHN.3.16)',
     });
     expect(plain?.refs.map((r) => r.mark ?? null)).toEqual([null]);
+  });
+});
+
+describe.runIf(devDb)('Postgres note store: About and shared inserts', () => {
+  const me = randomUUID();
+  const svc = new NotesService(new DrizzleNoteStore());
+  const joel4 = { book: 'JOL', chapter: 4, scheme: 'org' } as const;
+
+  beforeAll(async () => {
+    await db
+      .insert(user)
+      .values({ id: me, name: 't', email: `${me}@test.invalid` });
+  });
+  afterAll(async () => {
+    await db.delete(user).where(eq(user.id, me));
+  });
+
+  it('stores, keeps, narrows and clears what a note is about', async () => {
+    const { id, about } = await svc.create(me, {
+      title: 'T',
+      body: '[Joh 3,16](bible:JHN.3.16)',
+      about: joel4,
+    });
+    expect(about).toEqual(joel4);
+    expect((await svc.update(me, id, { title: 'U' }))?.about).toEqual(joel4);
+    const [here] = await svc.listForChapter(me, 'WEB', 'JHN', 3);
+    expect(here.about).toEqual(joel4);
+    await svc.remove(me, id);
+    expect((await svc.listDeleted(me))[0].about).toEqual(joel4);
+    expect((await svc.restore(me, id))?.about).toEqual(joel4);
+    const book = await svc.update(me, id, { about: { book: 'JOL' } });
+    expect(book?.about).toEqual({ book: 'JOL' });
+    expect((await svc.update(me, id, { about: null }))?.about).toBeNull();
+    expect((await svc.listAll(me)).map((n) => n.about)).toEqual([null]);
+  });
+
+  it('saves on top of the version it was given only, once of two at a time', async () => {
+    // Made by the database: its clock counts finer than ours
+    const { id, updatedAt } = await svc.create(me, { body: 'one' });
+    const base = new Date(updatedAt);
+    const both = await Promise.allSettled([
+      svc.update(me, id, { body: 'two' }, base),
+      svc.update(me, id, { body: 'three' }, base),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const [note] = (await svc.listAll(me)).filter((n) => n.id === id);
+    const won = both.find((r) => r.status === 'fulfilled');
+    expect(note.body).toBe(won?.value?.body);
+    const lost = both.find((r) => r.status === 'rejected');
+    expect(lost?.reason).toMatchObject({ response: { note } });
+  });
+
+  it('writes a note under a given id once, with its refs and About', async () => {
+    const id = randomUUID();
+    const content = {
+      id,
+      userId: me,
+      title: 'From paper',
+      body: '[v. 5](bible:LEV.14.5 "written")',
+      about: { book: 'LEV' },
+    };
+    const first = await db.transaction((tx) => insertNoteRows(tx, content));
+    expect(first).toMatchObject({ id, title: 'From paper', aboutBook: 'LEV' });
+    const again = await db.transaction((tx) =>
+      insertNoteRows(tx, { ...content, title: 'Again' }),
+    );
+    expect(again).toBeNull();
+    const [note] = await svc.listForChapter(me, 'WEB', 'LEV', 14);
+    expect(note).toMatchObject({ id, title: 'From paper' });
+    expect(note.refs.map((r) => formatScriptureHref(r))).toEqual([
+      'bible:LEV.14.5',
+    ]);
   });
 });

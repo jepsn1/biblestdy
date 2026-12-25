@@ -9,7 +9,9 @@ import {
   safeToApply,
   type OtaChannel,
 } from "@biblestdy/shared/ota";
+import { updatesHeld } from "./ota-hold";
 import { verifyManifest } from "./ota-verify";
+import { setShellVersion } from "./shell-version";
 
 /**
  * Over-the-air web updates in the app shell (#19) — loaded only inside
@@ -119,13 +121,13 @@ async function flushSaves() {
 
 async function applyPending(reason: string): Promise<boolean> {
   const pending = usablePending();
-  if (!pending || applying) return false;
+  if (!pending || applying || updatesHeld()) return false;
   if (!safeToApply({ editing: editing(), touchedSinceForeground: touched })) return false;
   applying = true;
   try {
     await flushSaves();
     // Re-check after the flush's pause: a tap in it wins
-    if (!safeToApply({ editing: editing(), touchedSinceForeground: touched })) return false;
+    if (updatesHeld() || !safeToApply({ editing: editing(), touchedSinceForeground: touched })) return false;
     log(`switching to ${pending.version} (${reason})`);
     write(K.applying, pending.version);
     write(K.pending, null);
@@ -198,6 +200,10 @@ export function launch(): Promise<void> {
 }
 
 async function launchNow(): Promise<void> {
+  // Which installed build this is decides whether it may open the camera
+  const told = CapacitorUpdater.getBuiltinVersion()
+    .then((v) => setShellVersion(v.version))
+    .catch((e) => log("app version unknown", e));
   const outcome = bootOutcome(read<string>(K.applying), BUILD.version);
   if (outcome === "rolled-back") {
     const bad = read<string>(K.applying)!;
@@ -205,7 +211,7 @@ async function launchNow(): Promise<void> {
     write(K.failed, rememberFailed(read<string[]>(K.failed) ?? [], bad));
   }
   write(K.applying, null);
-  if (!usablePending()) return;
+  if (!usablePending()) return told;
   // This boot got this far: don't let the native side roll it back for
   // switching before it rendered
   await CapacitorUpdater.notifyAppReady();

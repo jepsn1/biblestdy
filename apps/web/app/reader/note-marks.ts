@@ -1,15 +1,18 @@
 import {
+  aboutChapterOf,
   type Anchor,
   refTouchesChapter,
   resolveInChapter,
   words,
   type Chapter,
   type Note,
+  type NoteAbout,
   type NoteAnchor,
   type Reference,
   type ScriptureRef,
 } from "@biblestdy/shared";
 import { noteTitle } from "../notes/note-list";
+import { schemeOf } from "./chapter-nav";
 import type { Localizer } from "./localizer";
 
 /**
@@ -61,10 +64,24 @@ export function needsMap(notes: Note[], translationId: string): boolean {
   return notes.some((n) => (n.refs?.length ?? 0) > 0 || n.anchors.some((a) => a.translationId !== translationId));
 }
 
-/** The translations (ids) a note's anchors here were written in, when none
- * is the one being read — the panel's "Written in WEB". Empty otherwise. */
-export function writtenElsewhere(note: Note, translationId: string, book: string, chapter: number): string[] {
-  const here = note.anchors.filter((a) => a.book === book && a.chapter === chapter);
+/** What a new note is about when it starts beside a chapter, in the reading
+ * translation's numbering. */
+export function aboutChapter(book: string, chapter: number, abbreviation: string | undefined): NoteAbout {
+  return aboutChapterOf(book, chapter, schemeOf(abbreviation));
+}
+
+/** The translations (ids) a note's anchors in this book (or this chapter of
+ * it, in the reading translation's numbering) were written in, when none is
+ * the one being read — the panel's "Written in WEB". Empty otherwise. */
+export function writtenElsewhere(
+  note: Pick<Note, "anchors">,
+  translationId: string,
+  { book, chapter }: { book: string; chapter?: number },
+  /** null while the map loads: chapters by their own number. */
+  localize: Localizer | null,
+): string[] {
+  const chapterHere = (a: NoteAnchor) => (localize ? localize.fromTranslation(anchorRef(a), a.translationId)?.ref.chapter : a.chapter);
+  const here = note.anchors.filter((a) => a.book === book && (chapter === undefined || chapterHere(a) === chapter));
   if (here.some((a) => a.translationId === translationId)) return [];
   return [...new Set(here.map((a) => a.translationId))];
 }

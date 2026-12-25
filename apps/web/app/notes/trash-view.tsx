@@ -15,6 +15,8 @@ import { api } from "~/lib/query";
 import { trashQuery } from "~/lib/trash";
 import { cn, focusRing } from "~/lib/utils";
 import { noteRefLabels, noteTitle } from "./note-list";
+import { useImageDrop } from "./use-image-drop";
+import { useShelves } from "./use-shelves";
 import { anchorReferenceLabel } from "../reader/copy-attribution";
 
 type Kind = "notes" | "highlights" | "annotations";
@@ -44,6 +46,8 @@ export function TrashView() {
   const locale = bookLocale(i18n.language);
   const qc = useQueryClient();
   const { data, isPending, isError, refetch } = useQuery({ ...trashQuery, staleTime: 0 });
+  const { shelves } = useShelves(); // verse numbers of the reading translation
+  useImageDrop(null);
   /** Restored rows, in their places: "Restored · Open". */
   const [restored, setRestored] = useState<Record<string, true>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export function TrashView() {
     let href: string;
     if (kind === "notes") {
       name = noteTitle(item, t("note.untitled"));
-      detail = noteRefLabels(item, nameOf, locale).join(" · ");
+      detail = noteRefLabels(item, nameOf, locale, shelves?.localizer).join(" · ");
       href = `/notes/${item.id}`;
     } else {
       const ref = anchorReferenceLabel(item, locale);

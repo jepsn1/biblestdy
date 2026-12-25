@@ -5,6 +5,7 @@ import type { Drawer, DrawerContent, DrawerTitle, preloadDrawer } from "~/compon
 import type { Popover, PopoverContent } from "~/components/ui/popover";
 import type { ScrollArea } from "~/components/ui/scroll-area";
 import type { spotlightsChip } from "~/lib/shortcuts";
+import type { PaperTextHandle } from "./paper-bridge";
 import type { VersePickerProps } from "./verse-picker";
 
 /**
@@ -53,6 +54,12 @@ export type RefContextValue = {
   page?: PagePlace;
   /** The note's refs as last saved: where a tagged chip's mark lives (#216). */
   noteRefs?: readonly NoteRef[];
+  /** The text's paper hands, once there is a text (null: it's gone). */
+  onPaperText?: (text: PaperTextHandle | null) => void;
+  /** The editor's markdown as the note's body (opened-body.ts). */
+  bodyOf?: (markdown: string) => string;
+  /** Photographs a page into this note; absent where that isn't possible. */
+  onFromPaper?: () => void;
 };
 
 export const ScriptureRefContext = createContext<RefContextValue>(null as unknown as RefContextValue);

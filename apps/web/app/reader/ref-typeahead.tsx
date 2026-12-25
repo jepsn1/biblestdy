@@ -37,7 +37,7 @@ import { useMarkKind, usePageMarks } from "./use-page-marks";
 type Option = { kind: "mark"; mark: PageMark } | VerseOption;
 
 /** A group's visible name ("In this chapter", "All verses"). */
-const groupHead = "px-2 pt-1 pb-0.5 font-sans text-meta font-medium text-muted-foreground";
+const groupHead = "px-2 pt-1 pb-0.5 font-sans text-control font-medium text-muted-foreground";
 
 /** The `@` being typed: where it sits and what follows it. */
 type Match = { query: string; start: number; nodeKey: NodeKey; id: string };
@@ -338,8 +338,8 @@ export function RefTypeahead() {
         onClick={() => choose(o)}
         onMouseMove={() => i !== active && setActive(i)}
         className={cn(
-          "flex min-h-8 cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-list pointer-coarse:min-h-11",
-          mobile && "min-h-11",
+          "flex min-h-10 cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-control pointer-coarse:min-h-[48px]",
+          mobile && "min-h-[48px]",
           i === active && "bg-accent text-accent-foreground",
         )}
       >
@@ -349,7 +349,7 @@ export function RefTypeahead() {
           <>
             <span className="font-sans font-medium whitespace-nowrap">{chipLabel(o.ref, locale)}</span>
             {/* On the active row's tint the muted grey falls short of 4.5:1 (#196) */}
-            {words && <span className={cn("min-w-0 truncate font-serif text-list", i === active ? "text-accent-foreground" : "text-muted-foreground")}>{words}</span>}
+            {words && <span className={cn("min-w-0 truncate font-serif text-control", i === active ? "text-accent-foreground" : "text-muted-foreground")}>{words}</span>}
           </>
         ) : (
           <span className="font-sans">{o.name}</span>
@@ -408,7 +408,7 @@ export function RefTypeahead() {
                 </div>
               </ScrollArea>
             ) : (
-              <p aria-hidden className="px-2 py-1.5 text-list text-muted-foreground">
+              <p aria-hidden className="px-2 py-1.5 text-control text-muted-foreground">
                 {announce}
               </p>
             )}

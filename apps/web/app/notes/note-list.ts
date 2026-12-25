@@ -3,6 +3,7 @@ import {
   formatScriptureHref,
   refsInMarkdown,
   resolveInChapter,
+  scriptureLinks,
   toScriptureRef,
   wordRangeInVerse,
   words,
@@ -18,6 +19,7 @@ import {
 } from "@biblestdy/shared";
 import { referenceLabel } from "~/lib/reference-label";
 import { plainText } from "~/lib/plain-text";
+import type { Localizer } from "../reader/localizer";
 
 /**
  * The Notes page's pure parts (notes plan, Phase 1): how a note is named and
@@ -56,16 +58,11 @@ export function compareAnchors(
   );
 }
 
-/** Bible order of a reference against an anchor-shaped place (a whole
- * chapter sorts before its verses). */
-function placeOf(r: ScriptureRef): Pick<Anchor, "book" | "chapter" | "startVerse" | "startWord"> {
-  return { book: r.book, chapter: r.chapter, startVerse: r.verse ?? 0, startWord: 0 };
-}
-
 /** One row of a note's references overview (#161). */
 export type OverviewRow =
   /** `ref.mark`: tagged with one of the reader's marks (#216). */
-  | { kind: "text"; key: string; ref: CitedRef }
+  /** `written`: only words from paper link it, never a chip with its number. */
+  | { kind: "text"; key: string; ref: CitedRef; written?: true }
   | { kind: "marked"; key: string; anchor: NoteAnchor };
 
 /**
@@ -74,11 +71,20 @@ export type OverviewRow =
  * reader selections in Bible order.
  */
 export function overviewRows(body: string, anchors: readonly NoteAnchor[]): OverviewRow[] {
-  const text = refsInMarkdown(body).map(
-    (ref): OverviewRow => ({ kind: "text", key: `t:${formatScriptureHref(ref) ?? ""}`, ref }),
-  );
+  const numbered = new Set(scriptureLinks(body).flatMap((l) => (l.written ? [] : [l.href])));
+  const text = refsInMarkdown(body).map((ref): OverviewRow => {
+    const href = formatScriptureHref(ref) ?? "";
+    return { kind: "text", key: `t:${href}`, ref, ...(!numbered.has(href) && { written: true }) };
+  });
   const marked = [...anchors].sort(compareAnchors).map((anchor): OverviewRow => ({ kind: "marked", key: `m:${anchor.id}`, anchor }));
   return [...text, ...marked];
+}
+
+/** The reference a row is headed by. A chip shows the number it was given,
+ * and so does its row; words from paper show none, so theirs has the number
+ * the reading translation prints beside it, not a second one. */
+export function headedBy(row: Extract<OverviewRow, { kind: "text" }>, local: { ref: ScriptureRef } | null | undefined): ScriptureRef {
+  return row.written && local ? local.ref : row.ref;
 }
 
 /** Where a row's snippet comes from: whole-verse refs quote the reading
@@ -171,15 +177,53 @@ export function refSnippet(
   return { text: cutSnippet(text, max), at };
 }
 
-/** Every reference a note has, as one list (overview order) — for the
- * Notes page's rows, search and Bible order. */
-export function noteRefLabels(note: Pick<Note, "body" | "anchors">, bookName: (id: string) => string, locale: BookLocale): string[] {
-  return overviewRows(note.body, note.anchors).map((r) =>
-    r.kind === "text" ? referenceLabel(r.ref, bookName, locale) : anchorLabel(r.anchor, bookName, locale),
-  );
+/** A row's place in the reading translation's numbers. The stored numbers
+ * where there is no counterpart, or before the numbering is known. */
+export function localPlace(row: OverviewRow, localizer: Localizer | null): ScriptureRef {
+  if (row.kind === "text") return localizer?.local(row.ref)?.ref ?? row.ref;
+  const { translationId, book, chapter, startVerse, endVerse } = row.anchor;
+  const ref: ScriptureRef = { book, chapter, verse: startVerse, ...(endVerse !== startVerse && { endVerse }) };
+  return localizer?.fromTranslation(ref, translationId)?.ref ?? ref;
 }
 
-export type NoteSort = "recent" | "bible";
+/** Every reference a note has, as one list (overview order), in the reading
+ * translation's numbers — for search and Recently deleted. */
+export function noteRefLabels(
+  note: Pick<Note, "body" | "anchors">,
+  bookName: (id: string) => string,
+  locale: BookLocale,
+  localizer: Localizer | null = null,
+): string[] {
+  return overviewRows(note.body, note.anchors).map((r) => referenceLabel(localPlace(r, localizer), bookName, locale));
+}
+
+const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** The lines after those that only say the title again, whole or part by
+ * part ("3 Mos 14" and "Rent og urent" under "3 Mos 14: Rent og urent"). */
+function afterTitle(title: string, lines: string[]): string[] {
+  let left = wordsOf(title);
+  let at = 0;
+  while (at < lines.length && left.length) {
+    const said = wordsOf(lines[at]!);
+    if (!said.length || said.some((w, i) => w !== left[i])) break;
+    left = left.slice(said.length);
+    at++;
+  }
+  return lines.slice(at);
+}
+
+/** The note's first lines under its title: its text, line by line, without
+ * what the title says already (or the line that stands in for a missing one). */
+export function notePreview(note: Pick<Note, "title" | "body">, max = 220): string {
+  const lines = note.body
+    .replace(/```[\s\S]*?```/g, "\n")
+    .split("\n")
+    .map(plainText)
+    .filter(Boolean);
+  const text = (note.title.trim() ? afterTitle(note.title, lines) : lines.slice(1)).join(" · ");
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
 
 /** Lowercase, accents and Danish letters folded, so "Nåde" finds "nade". */
 function fold(s: string): string {
@@ -191,40 +235,52 @@ function fold(s: string): string {
     .replace(/[̀-ͯ]/g, "");
 }
 
+/** Last edit first. */
+export function byRecent<N extends Pick<Note, "updatedAt">>(notes: readonly N[]): N[] {
+  return [...notes].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+}
+
+type SearchIn = { bookName: (id: string) => string; locale: BookLocale; localizer: Localizer | null };
+
+/** What a note is found by. Reading its references out of its text is the
+ * slow part of a search, and only the typed words change between letters: a
+ * note object is read once per language and numbering. */
+const folded = new WeakMap<Note, { locale: BookLocale; localizer: Localizer | null; text: string }>();
+function searchText(n: Note, { bookName, locale, localizer }: SearchIn): string {
+  const known = folded.get(n);
+  if (known?.locale === locale && known.localizer === localizer) return known.text;
+  const text = fold(
+    [
+      n.title,
+      plainText(n.body),
+      ...noteRefLabels(n, bookName, locale),
+      ...noteRefLabels(n, bookName, locale, localizer),
+      ...n.anchors.map((a) => `${a.book} ${a.chapter}:${a.startVerse}`),
+      ...refsInMarkdown(n.body).map((r) => `${r.book} ${r.chapter}:${r.verse ?? ""}`),
+      ...(n.about ? [referenceLabel({ book: n.about.book, chapter: n.about.chapter }, bookName, locale), bookName(n.about.book)] : []),
+      ...(n.tags ?? []).map((t) => t.name),
+    ].join(" \n "),
+  );
+  folded.set(n, { locale, localizer, text });
+  return text;
+}
+
 /**
- * The list as shown: notes with the topic (if one is chosen) whose title,
- * text, references (in either spelling the reader sees) or topics contain
- * every typed word; "recent" = last edit first (the API's order), "bible" =
- * by first reference (in the text or marked), notes without any last.
+ * The notes, in their order, whose title, text, topics, book or references
+ * contain every typed word. A reference is found by the stored numbers and by
+ * the reading translation's ("Mal 4" and "Mal 3,19" are one place).
  */
-export function filterNotes(
-  notes: Note[],
-  { query, topic, sort, bookName, locale }: { query: string; topic: string | null; sort: NoteSort; bookName: (id: string) => string; locale: BookLocale },
-): Note[] {
+export function searchNotes<N extends Note>(
+  notes: readonly N[],
+  query: string,
+  within: SearchIn,
+): N[] {
   const terms = fold(query).split(/\s+/).filter(Boolean);
-  const hits = notes.filter((n) => {
-    if (topic && !n.tags?.some((t) => t.name === topic)) return false;
-    if (terms.length === 0) return true;
-    const hay = fold(
-      [
-        n.title,
-        plainText(n.body),
-        ...noteRefLabels(n, bookName, locale),
-        ...n.anchors.map((a) => `${a.book} ${a.chapter}:${a.startVerse}`),
-        ...refsInMarkdown(n.body).map((r) => `${r.book} ${r.chapter}:${r.verse ?? ""}`),
-        ...(n.tags ?? []).map((t) => t.name),
-      ].join(" \n "),
-    );
-    return terms.every((t) => hay.includes(t));
-  });
-  if (sort === "recent") return hits;
-  // First place a note cites — in its text or marked in the Bible
-  const first = (n: Note) => [...n.anchors, ...refsInMarkdown(n.body).map(placeOf)].sort(compareAnchors)[0];
-  return [...hits].sort((x, y) => {
-    const a = first(x);
-    const b = first(y);
-    if (!a || !b) return a ? -1 : b ? 1 : 0;
-    return compareAnchors(a, b);
+  if (terms.length === 0) return [...notes];
+  return notes.filter((n) => {
+    const hay = searchText(n, within);
+    // A number is that number: "1 mosebog" isn't "3 Mosebog 14"
+    return terms.every((t) => (/^\d+$/.test(t) ? new RegExp(`(^|\\D)${t}(\\D|$)`).test(hay) : hay.includes(t)));
   });
 }
 

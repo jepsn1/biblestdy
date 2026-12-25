@@ -11,17 +11,39 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import type { Anchor, CitedRef } from '@biblestdy/shared';
+import {
+  refsInMarkdown,
+  type Anchor,
+  type CitedRef,
+  type NoteAbout,
+} from '@biblestdy/shared';
 import { db } from '../db';
 import { annotation, highlight, note, noteAnchor, noteRef } from '../db/schema';
+import { aboutColumns, type AboutColumns } from './about';
 
 /** A note row without its anchors. */
-export interface NoteRow {
+export interface NoteRow extends AboutColumns {
   id: string;
   userId: string;
   title: string;
   body: string;
   updatedAt: Date;
+}
+
+/** What a note says, apart from its anchors and refs. */
+export interface NoteContent {
+  title: string;
+  body: string;
+  about: NoteAbout | null;
+}
+
+/** A save written on top of a version that isn't the note's any more: another
+ * device saved since. `row` = the note as it is; nothing was changed. */
+export class NoteChanged extends Error {
+  constructor(readonly row: NoteRow) {
+    super('the note was changed since');
+    this.name = 'NoteChanged';
+  }
 }
 
 /** One anchor row of a note. */
@@ -52,26 +74,41 @@ export interface RefRow {
 /** Live notes only — soft-deleted ones (#64) are invisible to every read. */
 const live = isNull(note.deletedAt);
 
+/** The columns of a NoteRow. */
+const noteColumns = {
+  id: note.id,
+  userId: note.userId,
+  title: note.title,
+  body: note.body,
+  aboutBook: note.aboutBook,
+  aboutChapter: note.aboutChapter,
+  aboutScheme: note.aboutScheme,
+  updatedAt: note.updatedAt,
+};
+
 /**
  * Persistence primitives for the note↔anchor graph. The M:N rules (first
  * anchor on create, dedupe) live in NotesService — tests
  * run it against an in-memory store, production against Drizzle/Postgres.
  */
 export interface NoteStore {
-  /** With `inlineRefs`: the note's inline note_ref rows, same transaction. */
+  /** Writes the note and its inline note_ref rows in one transaction;
+   * `inlineRefs` defaults to the links in the body. */
   insertNote(
     userId: string,
-    data: { title: string; body: string },
+    data: NoteContent,
     inlineRefs?: CitedRef[],
   ): Promise<NoteRow>;
   getNote(userId: string, id: string): Promise<NoteRow | null>;
   /** With `inlineRefs`: REPLACES the note's origin='inline' rows (in text
-   * order → position) in the same transaction as the body write. */
+   * order → position) in the same transaction as the body write. With
+   * `base`: only if that is still the note's updatedAt, else NoteChanged. */
   updateNote(
     userId: string,
     id: string,
-    patch: { title?: string; body?: string },
+    patch: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ): Promise<NoteRow | null>;
   /** Soft delete (#64): the note leaves every read below; anchors and tags
    * stay attached so restoreNote brings it back exactly. */
@@ -103,20 +140,37 @@ export interface NoteStore {
   anchorsFor(noteIds: string[]): Promise<AnchorRow[]>;
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Writes a note with its inline refs, inside the caller's transaction (the
+ * paper worker saves a finished reading this way). With an `id`, a note that
+ * already has it is left alone, deleted or not: null, nothing written. */
+export async function insertNoteRows(
+  tx: Tx,
+  { about, ...data }: NoteContent & { userId: string; id?: string },
+  inlineRefs: CitedRef[] = refsInMarkdown(data.body),
+): Promise<NoteRow | null> {
+  const [row] = await tx
+    .insert(note)
+    .values({ ...data, ...aboutColumns(about) })
+    .onConflictDoNothing({ target: note.id })
+    .returning(noteColumns);
+  if (!row) return null;
+  if (inlineRefs.length > 0) {
+    await tx.insert(noteRef).values(inlineRefValues(row.id, inlineRefs));
+  }
+  return row;
+}
+
 export class DrizzleNoteStore implements NoteStore {
   async insertNote(
     userId: string,
-    data: { title: string; body: string },
+    data: NoteContent,
     inlineRefs?: CitedRef[],
   ): Promise<NoteRow> {
     return db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(note)
-        .values({ userId, ...data })
-        .returning();
-      if (inlineRefs?.length) {
-        await tx.insert(noteRef).values(inlineRefValues(row.id, inlineRefs));
-      }
+      const row = await insertNoteRows(tx, { userId, ...data }, inlineRefs);
+      if (!row) throw new Error('a new note id was already taken');
       return row;
     });
   }
@@ -132,13 +186,29 @@ export class DrizzleNoteStore implements NoteStore {
   async updateNote(
     userId: string,
     id: string,
-    patch: { title?: string; body?: string },
+    { about, ...patch }: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ): Promise<NoteRow | null> {
     return db.transaction(async (tx) => {
+      if (base) {
+        const [now] = await tx
+          .select(noteColumns)
+          .from(note)
+          .where(and(eq(note.id, id), eq(note.userId, userId), live))
+          .for('update');
+        // Compared as clients know it: to the millisecond
+        if (now && now.updatedAt.getTime() !== base.getTime()) {
+          throw new NoteChanged(now);
+        }
+      }
       const [row] = await tx
         .update(note)
-        .set({ ...patch, updatedAt: new Date() })
+        .set({
+          ...patch,
+          ...(about !== undefined && aboutColumns(about)),
+          updatedAt: new Date(),
+        })
         .where(and(eq(note.id, id), eq(note.userId, userId), live))
         .returning();
       if (!row) return null;
@@ -182,14 +252,7 @@ export class DrizzleNoteStore implements NoteStore {
     userId: string,
   ): Promise<(NoteRow & { deletedAt: Date })[]> {
     const rows = await db
-      .select({
-        id: note.id,
-        userId: note.userId,
-        title: note.title,
-        body: note.body,
-        updatedAt: note.updatedAt,
-        deletedAt: note.deletedAt,
-      })
+      .select({ ...noteColumns, deletedAt: note.deletedAt })
       .from(note)
       .where(and(eq(note.userId, userId), isNotNull(note.deletedAt)))
       .orderBy(desc(note.deletedAt));
@@ -248,13 +311,7 @@ export class DrizzleNoteStore implements NoteStore {
         ),
       );
     return db
-      .select({
-        id: note.id,
-        userId: note.userId,
-        title: note.title,
-        body: note.body,
-        updatedAt: note.updatedAt,
-      })
+      .select(noteColumns)
       .from(note)
       .where(
         and(

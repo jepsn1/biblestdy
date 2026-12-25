@@ -1,17 +1,21 @@
-import { describe, expect, it } from "vitest";
-import { bookName, parseReference, type Chapter, type Note, type ScriptureRef } from "@biblestdy/shared";
+import { describe, expect, it, vi } from "vitest";
+import { bookName, parseReference, type Chapter, type Note, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import * as vz from "@biblestdy/shared/versification";
+import { makeLocalizer } from "../reader/localizer";
 import {
   anchorForReference,
   anchorLabel,
+  byRecent,
   cutSnippet,
-  filterNotes,
   keepOrder,
+  notePreview,
   noteRefLabels,
   noteTitle,
+  headedBy,
   overviewRows,
   referenceLabel,
   refSnippet,
+  searchNotes,
   snippetChapters,
 } from "./note-list";
 
@@ -26,7 +30,7 @@ const anchor = (book: string, chapter: number, startVerse: number, endVerse = st
   endVerse,
   endWord: 3,
 });
-const note = (id: string, over: Partial<Note>): Note => ({ id, title: "", body: "", anchors: [], refs: [], updatedAt: T, ...over });
+const note = (id: string, over: Partial<Note>): Note => ({ id, title: "", body: "", anchors: [], refs: [], about: null, updatedAt: T, ...over });
 const da = (id: string) => bookName(id, "da");
 const en = (id: string) => bookName(id, "en");
 
@@ -91,35 +95,81 @@ describe("referenceLabel", () => {
   });
 });
 
-describe("filterNotes", () => {
+/** Reading a Danish Bible (BPH numbers the Old Testament the Hebrew way). */
+const bph = makeLocalizer(vz, [{ id: "BPH", abbreviation: "BPH" }, { id: "WEB", abbreviation: "WEB" }] as Translation[], "BPH");
+
+describe("byRecent", () => {
+  it("last edit first, the given list untouched", () => {
+    const list = [{ updatedAt: "2026-01-02" }, { updatedAt: "2026-03-01" }, { updatedAt: "2026-02-01" }];
+    expect(byRecent(list).map((n) => n.updatedAt)).toEqual(["2026-03-01", "2026-02-01", "2026-01-02"]);
+    expect(list[0].updatedAt).toBe("2026-01-02");
+  });
+});
+
+describe("searchNotes", () => {
   const notes = [
     note("a", { title: "Sermon: God so loved", anchors: [anchor("JHN", 3, 16), anchor("ROM", 5, 8)], tags: [{ id: "t1", name: "nåde" }] }),
     note("b", { title: "In the beginning", body: "John 1 echoes this", anchors: [anchor("GEN", 1, 1)] }),
-    note("c", { title: "Draft", body: "no passages yet" }),
+    note("c", { title: "Draft", body: "no passages yet", about: { book: "LEV", chapter: 14, scheme: "org" } }),
+    note("d", { title: "Elijah", body: "See [Mal 4:5](bible:MAL.4.5)" }),
   ];
-  const base = { query: "", topic: null, sort: "recent" as const, bookName: da, locale: "da" as const };
+  const find = (query: string) => searchNotes(notes, query, { bookName: da, locale: "da", localizer: bph }).map((n) => n.id);
 
-  it("finds and orders notes by the references in their text too", () => {
-    const withInline = [...notes, note("d", { title: "Psalm", body: "See [Sl 23,1](bible:PSA.23.1)" })];
-    expect(filterNotes(withInline, { ...base, query: "salme 23" }).map((n) => n.id)).toEqual(["d"]);
-    expect(filterNotes(withInline, { ...base, sort: "bible" }).map((n) => n.id)).toEqual(["b", "d", "a", "c"]);
+  it("keeps the given order, all of them with nothing typed", () => {
+    expect(find("  ")).toEqual(["a", "b", "c", "d"]);
   });
-  it("keeps the API's order (last edit first) with no filter", () => {
-    expect(filterNotes(notes, base).map((n) => n.id)).toEqual(["a", "b", "c"]);
-  });
-  it("finds words in title and text, every word, accents folded", () => {
-    expect(filterNotes(notes, { ...base, query: "echoes JOHN" }).map((n) => n.id)).toEqual(["b"]);
-    expect(filterNotes(notes, { ...base, query: "nade" }).map((n) => n.id)).toEqual(["a"]);
+  it("finds words in title, text and topics, every word, accents folded", () => {
+    expect(find("echoes JOHN")).toEqual(["b"]);
+    expect(find("nade")).toEqual(["a"]);
   });
   it("finds a note by its reference, in the reader's language", () => {
-    expect(filterNotes(notes, { ...base, query: "romerbrevet 5" }).map((n) => n.id)).toEqual(["a"]);
-    expect(filterNotes(notes, { ...base, query: "1 mosebog" }).map((n) => n.id)).toEqual(["b"]);
+    expect(find("romerbrevet 5")).toEqual(["a"]);
+    expect(find("1 mosebog")).toEqual(["b"]);
   });
-  it("filters by topic", () => {
-    expect(filterNotes(notes, { ...base, topic: "nåde" }).map((n) => n.id)).toEqual(["a"]);
+  it("reads a note once for all the letters of a search, again when it or the numbering changes", () => {
+    const text = vi.fn(() => "See [Mal 4:5](bible:MAL.4.5)");
+    const read = Object.defineProperty(note("e", {}), "body", { get: text, enumerable: true });
+    const search = (query: string, localizer: typeof bph | null = bph) => searchNotes([read], query, { bookName: da, locale: "da", localizer }).length;
+    expect(search("mal")).toBe(1);
+    const once = text.mock.calls.length;
+    expect([search("mala"), search("malak"), search("malak 3"), search("xx")]).toEqual([1, 1, 1, 0]);
+    expect(text).toHaveBeenCalledTimes(once);
+    expect(search("malak 3", null)).toBe(0);
+    expect(searchNotes([{ ...read, title: "Ny titel" }], "ny titel", { bookName: da, locale: "da", localizer: bph })).toHaveLength(1);
   });
-  it("Bible order: by first reference, notes without passages last", () => {
-    expect(filterNotes(notes, { ...base, sort: "bible" }).map((n) => n.id)).toEqual(["b", "a", "c"]);
+  it("finds a note by the book and chapter it is about", () => {
+    expect(find("3 mosebog")).toEqual(["c"]);
+    expect(find("3 mosebog 14")).toEqual(["c"]);
+  });
+  it("finds a verse by either numbering: English Mal 4:5 is Danish Mal 3,23", () => {
+    expect(find("mal 4:5")).toEqual(["d"]);
+    expect(find("malakias 3,23")).toEqual(["d"]);
+  });
+});
+
+describe("notePreview", () => {
+  it("is the text, markdown stripped", () => {
+    expect(notePreview({ title: "Birds", body: "* one <u>dead</u>\n* one **alive**" })).toBe("one dead · one alive");
+  });
+  it("keeps lines apart, so a verse and a list number don't run together", () => {
+    expect(notePreview({ title: "x", body: "The vine, [v. 5](bible:JHN.15.5 \"written\")\n\n1. abide\n2. bear fruit" })).toBe("The vine, v. 5 · 1. abide · 2. bear fruit");
+    expect(notePreview({ title: "x", body: "before\n\n```\ncode\n\nmore\n```\n\nafter" })).toBe("before · after");
+  });
+  it("doesn't say the title again", () => {
+    expect(notePreview({ title: "John 15", body: "[John 15](bible:JHN.15)\n\nThe vine" })).toBe("The vine");
+    expect(notePreview({ title: "Lev 14: Clean and unclean", body: "# Lev 14\n\nClean and unclean\n\nTwo birds" })).toBe("Two birds");
+    expect(notePreview({ title: "Grace", body: "**Grace.**" })).toBe("");
+  });
+  it("keeps a line that only begins like the title", () => {
+    expect(notePreview({ title: "God", body: "God is love" })).toBe("God is love");
+    expect(notePreview({ title: "Grace and peace", body: "Gracious words" })).toBe("Gracious words");
+  });
+  it("leaves out the line that stands in for a title", () => {
+    expect(notePreview({ title: " ", body: "\n# Two birds\nOne is set free" })).toBe("One is set free");
+    expect(notePreview({ title: "", body: "Two birds" })).toBe("");
+  });
+  it("is cut", () => {
+    expect(notePreview({ title: "x", body: "abcdef" }, 3)).toBe("abc…");
   });
 });
 
@@ -197,6 +247,15 @@ describe("overviewRows", () => {
     const rows = overviewRows(body, [anchor("JHN", 3, 16)]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
+  it("words from paper are headed by the number they are read with here; a chip's own number stays", () => {
+    const heads = (body: string, at: typeof bph | null = bph) =>
+      overviewRows(body, []).map((r) => (r.kind === "text" ? referenceLabel(headedBy(r, at?.local(r.ref)), da, "da") : ""));
+    const paper = '[v. 23](bible:MAL.4.5 "written")';
+    expect(heads(paper)).toEqual(["Malakias 3,23"]);
+    expect(heads("[Mal 4,5](bible:MAL.4.5)")).toEqual(["Malakias 4,5"]);
+    expect(heads(`${paper} og [Mal 4,5](bible:MAL.4.5)`)).toEqual(["Malakias 4,5"]);
+    expect(heads(paper, null)).toEqual(["Malakias 4,5"]);
+  });
   it("ignores refs inside code", () => {
     expect(overviewRows("`[a](bible:JHN.3.16)`", [])).toEqual([]);
   });
@@ -264,5 +323,9 @@ describe("refSnippet", () => {
 describe("noteRefLabels", () => {
   it("counts inline refs too (a note cited only in its text has passages)", () => {
     expect(noteRefLabels(note("a", { body: "[Joh 3,16](bible:JHN.3.16)" }), da, "da")).toEqual(["Johannes 3,16"]);
+  });
+  it("uses the reading translation's numbers, an anchor's from its own", () => {
+    const n = note("a", { body: "[Mal 4:5](bible:MAL.4.5)", anchors: [{ ...anchor("MAL", 4, 1, 2), translationId: "WEB" }, { ...anchor("MAL", 3, 23), id: "x", translationId: "BPH" }] });
+    expect(noteRefLabels(n, da, "da", bph)).toEqual(["Malakias 3,23", "Malakias 3,23", "Malakias 3,19–20"]);
   });
 });

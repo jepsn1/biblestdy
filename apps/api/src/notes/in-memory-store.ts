@@ -1,5 +1,13 @@
-import { type Anchor, type CitedRef } from '@biblestdy/shared';
-import type { AnchorRow, NoteRow, NoteStore, RefRow } from './notes.store';
+import { refsInMarkdown, type Anchor, type CitedRef } from '@biblestdy/shared';
+import { aboutColumns } from './about';
+import {
+  NoteChanged,
+  type AnchorRow,
+  type NoteContent,
+  type NoteRow,
+  type NoteStore,
+  type RefRow,
+} from './notes.store';
 import { refOf } from './notes.service';
 
 /** In-memory NoteStore: graph rules and panel assembly (NotesService,
@@ -30,12 +38,18 @@ export class InMemoryNoteStore implements NoteStore {
 
   insertNote(
     userId: string,
-    data: { title: string; body: string },
-    inlineRefs?: CitedRef[],
+    { about, ...data }: NoteContent,
+    inlineRefs: CitedRef[] = refsInMarkdown(data.body),
   ) {
-    const row = { id: this.nextId(), userId, ...data, updatedAt: this.stamp() };
+    const row = {
+      id: this.nextId(),
+      userId,
+      ...data,
+      ...aboutColumns(about),
+      updatedAt: this.stamp(),
+    };
     this.notes.push(row);
-    if (inlineRefs) this.replaceInline(row.id, inlineRefs);
+    this.replaceInline(row.id, inlineRefs);
     return Promise.resolve(row);
   }
 
@@ -77,12 +91,18 @@ export class InMemoryNoteStore implements NoteStore {
   async updateNote(
     userId: string,
     id: string,
-    patch: { title?: string; body?: string },
+    { about, ...patch }: Partial<NoteContent>,
     inlineRefs?: CitedRef[],
+    base?: Date,
   ) {
     const row = await this.getNote(userId, id);
     if (!row) return null;
-    Object.assign(row, patch, { updatedAt: this.stamp() });
+    if (base && row.updatedAt.getTime() !== base.getTime()) {
+      throw new NoteChanged(row);
+    }
+    Object.assign(row, patch, about !== undefined && aboutColumns(about), {
+      updatedAt: this.stamp(),
+    });
     if (inlineRefs) this.replaceInline(id, inlineRefs);
     return row;
   }

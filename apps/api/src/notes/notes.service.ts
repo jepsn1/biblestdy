@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   payloadAnchor,
   refsInMarkdown,
@@ -7,13 +7,24 @@ import {
   type Deleted,
   type NewNote,
   type Note,
+  type NoteConflict,
+  type NotePaperSummary,
   type NoteRef,
   type NoteRefOrigin,
   type ScriptureRef,
   type Tag,
 } from '@biblestdy/shared';
 import type { TagStore } from '../tags/tags.store';
-import type { AnchorRow, NoteRow, NoteStore, RefRow } from './notes.store';
+import { aboutOf } from './about';
+import {
+  NoteChanged,
+  type AnchorRow,
+  type NoteContent,
+  type NoteRow,
+  type NoteStore,
+  type RefRow,
+} from './notes.store';
+import { NO_PAPER, type PaperSummaries } from './paper-summaries';
 import { idIsAbbr, notesTouchingChapter, type AbbrOf } from './chapter-scope';
 
 /**
@@ -30,6 +41,8 @@ export class NotesService {
     private readonly tags?: TagStore,
     /** Translation id → abbreviation, for the versification map (#163). */
     private readonly abbrOf: AbbrOf = idIsAbbr,
+    /** Photos and open checks, on every live note we return. */
+    private readonly paper: PaperSummaries = NO_PAPER,
   ) {}
 
   /** Notes touching a chapter of the reading translation — an anchor there
@@ -51,20 +64,15 @@ export class NotesService {
       book,
       chapter,
     );
-    return rows.map((row) =>
-      toNote(
-        row,
-        anchors.filter((a) => a.noteId === row.id),
-        refs.filter((r) => r.noteId === row.id),
-      ),
-    );
+    const paper = await this.paper.forNotes(rows.map((r) => r.id));
+    return toNotes(rows, anchors, refs, paper);
   }
 
   /** All the user's notes (Notes page, attach-picker), most recently updated
    * first — each with its anchors and topics. */
   async listAll(userId: string): Promise<Note[]> {
     const rows = await this.store.listNotes(userId);
-    const notes = await this.withAnchors(rows);
+    const notes = await this.assemble(rows);
     if (!this.tags) return notes;
     const tags = await this.tags.tagsForNotes(rows.map((r) => r.id));
     return notes.map((n) => ({
@@ -78,34 +86,43 @@ export class NotesService {
   /** Creates a note — on its first anchor when made from a selection, with
    * no passage yet when written on the Notes page. */
   async create(userId: string, data: NewNote): Promise<Note> {
-    const { title = '', body = '', ...rest } = data;
+    const { title = '', body = '', about = null, ...rest } = data;
     const anchor = payloadAnchor(rest);
     if (anchor === 'partial') throw new Error('partial anchor'); // the controller refuses these
     const row = await this.store.insertNote(
       userId,
-      { title, body },
+      { title, body, about },
       refsInMarkdown(body),
     );
-    const refs = await this.store.refsFor([row.id]);
-    if (!anchor) return toNote(row, [], refs);
-    const a = await this.store.insertAnchor(row.id, anchor);
-    return toNote(row, [a], refs);
+    if (anchor) await this.store.insertAnchor(row.id, anchor);
+    return this.assembleOne(row);
   }
 
-  /** Updates title/body of a note the user owns; null if not found. A new
-   * body rebuilds the note's inline refs from its `bible:` links in the same
-   * write — the body is the one source of truth (#158). */
+  /** Updates title, body or About of a note the user owns (absent =
+   * unchanged, About null = not chosen); null if not found. A new body
+   * rebuilds the note's inline refs from its `bible:` links in the same
+   * write — the body is the one source of truth (#158). `base`: the version
+   * the text was written on top of; 409 with the note when it isn't the
+   * note's any more. */
   async update(
     userId: string,
     id: string,
-    patch: { title?: string; body?: string },
+    patch: Partial<NoteContent>,
+    base?: Date,
   ): Promise<Note | null> {
     const inline =
       patch.body === undefined ? undefined : refsInMarkdown(patch.body);
-    const row = await this.store.updateNote(userId, id, patch, inline);
-    if (!row) return null;
-    const [note] = await this.withAnchors([row]);
-    return note;
+    try {
+      const row = await this.store.updateNote(userId, id, patch, inline, base);
+      return row && (await this.assembleOne(row));
+    } catch (err) {
+      if (!(err instanceof NoteChanged)) throw err;
+      const now: NoteConflict = {
+        reason: 'changed',
+        note: await this.assembleOne(err.row),
+      };
+      throw new ConflictException(now);
+    }
   }
 
   /** Soft delete (#64) — restore() undoes it until the purge runs
@@ -117,19 +134,18 @@ export class NotesService {
   /** Undo a delete: the note returns with all its anchors (and tags). */
   async restore(userId: string, id: string): Promise<Note | null> {
     const row = await this.store.restoreNote(userId, id);
-    if (!row) return null;
-    const [note] = await this.withAnchors([row]);
-    return note;
+    return row && this.assembleOne(row);
   }
 
   /** Recently deleted (#261): the user's deleted notes still restorable,
-   * newest deletion first, each with its anchors. Blank ones (no title, no
-   * text — an abandoned "New note") aren't listed: nothing to bring back. */
+   * newest deletion first, each with its anchors but not its photos. Blank
+   * ones (no title, no text — an abandoned "New note") aren't listed:
+   * nothing to bring back. */
   async listDeleted(userId: string): Promise<Deleted<Note>[]> {
     const rows = (await this.store.listDeletedNotes(userId)).filter(
       (r) => r.title.trim() !== '' || r.body.trim() !== '',
     );
-    const notes = await this.withAnchors(rows);
+    const notes = toNotes(rows, ...(await this.graphOf(rows)));
     return notes.map((n, i) => ({
       ...n,
       deletedAt: rows[i].deletedAt.toISOString(),
@@ -146,15 +162,12 @@ export class NotesService {
     const row = await this.store.getNote(userId, id);
     if (!row) return null;
     const anchors = await this.store.anchorsFor([id]);
-    const refs = await this.store.refsFor([id]);
     if (anchors.some((a) => sameAnchor(a, anchor)))
-      return toNote(row, anchors, refs);
-    anchors.push(await this.store.insertAnchor(id, anchor));
+      return this.assembleOne(row);
+    await this.store.insertAnchor(id, anchor);
     // A new reference is an edit: the note rises in the Notes list
-    return toNote(
+    return this.assembleOne(
       (await this.store.updateNote(userId, id, {})) ?? row,
-      anchors,
-      refs,
     );
   }
 
@@ -170,24 +183,28 @@ export class NotesService {
     const anchors = await this.store.anchorsFor([id]);
     if (!anchors.some((a) => a.id === anchorId)) return null;
     await this.store.deleteAnchor(id, anchorId);
-    return toNote(
+    return this.assembleOne(
       (await this.store.updateNote(userId, id, {})) ?? row,
-      anchors.filter((a) => a.id !== anchorId),
-      await this.store.refsFor([id]),
     );
   }
 
-  private async withAnchors(rows: NoteRow[]): Promise<Note[]> {
+  /** Live notes as the client gets them. */
+  private async assemble(rows: NoteRow[]): Promise<Note[]> {
+    const [graph, paper] = await Promise.all([
+      this.graphOf(rows),
+      this.paper.forNotes(rows.map((r) => r.id)),
+    ]);
+    return toNotes(rows, ...graph, paper);
+  }
+
+  private async assembleOne(row: NoteRow): Promise<Note> {
+    const [note] = await this.assemble([row]);
+    return note;
+  }
+
+  private graphOf(rows: NoteRow[]): Promise<[AnchorRow[], RefRow[]]> {
     const ids = rows.map((r) => r.id);
-    const anchors = await this.store.anchorsFor(ids);
-    const refs = await this.store.refsFor(ids);
-    return rows.map((row) =>
-      toNote(
-        row,
-        anchors.filter((a) => a.noteId === row.id),
-        refs.filter((r) => r.noteId === row.id),
-      ),
-    );
+    return Promise.all([this.store.anchorsFor(ids), this.store.refsFor(ids)]);
   }
 }
 
@@ -218,16 +235,19 @@ function toNoteRef(r: RefRow): NoteRef {
   };
 }
 
-/** Assembles the wire Note from its rows (also used by ConnectionsService). */
+/** Assembles the wire Note from its rows. Without `paper` the note doesn't
+ * say whether it has photos. */
 export function toNote(
   row: NoteRow,
   anchors: AnchorRow[],
   refs: RefRow[],
+  paper?: NotePaperSummary,
 ): Note {
   return {
     id: row.id,
     title: row.title,
     body: row.body,
+    about: aboutOf(row),
     updatedAt: row.updatedAt.toISOString(),
     anchors: anchors.map((a) => ({
       id: a.id,
@@ -240,5 +260,24 @@ export function toNote(
       endWord: a.endWord,
     })),
     refs: refs.map(toNoteRef),
+    ...(paper && { paper }),
   };
+}
+
+/** The same for several notes, each picking its own anchors and refs (also
+ * used by ConnectionsService). With `paper`, every note says what it has. */
+export function toNotes(
+  rows: NoteRow[],
+  anchors: AnchorRow[],
+  refs: RefRow[],
+  paper?: ReadonlyMap<string, NotePaperSummary>,
+): Note[] {
+  return rows.map((row) =>
+    toNote(
+      row,
+      anchors.filter((a) => a.noteId === row.id),
+      refs.filter((r) => r.noteId === row.id),
+      paper && (paper.get(row.id) ?? { photos: [], openChecks: 0 }),
+    ),
+  );
 }

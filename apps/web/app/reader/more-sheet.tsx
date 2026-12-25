@@ -25,7 +25,7 @@ export const MORE_BELOW_REM = 36;
  * explanation, one extra tap — never icons alone (Freja, Birthe). Phones
  * always (a sheet); wider screens once the nav row is under 36rem (large
  * text, a narrow window: a small panel under the button), as the last step
- * of the row's shed order (reader-nav). It holds Notes on this chapter,
+ * of the row's shed order (reader-nav). It holds Notes on this book,
  * margin notes (scroll mode), All notes, install, Share with a friend (#182)
  * and Settings, under who is signed in (the account circle leaves the row
  * with Settings).

@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 
 /** Text colour tokens tuned to ≥ 4.5:1 on their background (app.css). */
 const TEXT_TOKENS =
-  "foreground|muted-foreground|primary|primary-foreground|secondary-foreground|accent-foreground|card-foreground|popover-foreground|destructive|destructive-foreground|sidebar-foreground|sidebar-primary|sidebar-accent-foreground";
+  "foreground|muted-foreground|primary|primary-foreground|secondary-foreground|accent-foreground|card-foreground|popover-foreground|destructive|destructive-foreground|sidebar-foreground|sidebar-primary|sidebar-accent-foreground|paper-accent|paper-accent-foreground";
 
 /** `text-primary/80`, `hover:text-muted-foreground/60` — opacity drops the token below AA. */
 const FADED_TEXT = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*text-(?:${TEXT_TOKENS})/\\d+`, "g");
@@ -61,7 +61,7 @@ const biblestdy = {
     "type-scale": classNameRule("Font sizes come from the type scale tokens", (text) =>
       [...text.matchAll(ARBITRARY_SIZE), ...text.matchAll(TAILWIND_SIZE)].map(
         ([m]) =>
-          `\`${m}\` is off the type scale — use text-meta/list/control/phone/reading/title/display (app.css).`,
+          `\`${m}\` is off the type scale — use text-meta/list/control/phone/reading/lead/title/display/hero (app.css).`,
       ),
     ),
     "safe-area-token": classNameRule("Safe-area insets come from the app.css tokens", (text) =>

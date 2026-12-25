@@ -1,4 +1,13 @@
-import { IsInt, IsOptional, IsString, Min, MaxLength } from 'class-validator';
+import {
+  IsISO8601,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  MaxLength,
+} from 'class-validator';
+import type { NoteAbout } from '@biblestdy/shared';
+import { IsNoteAbout } from './about';
 
 const MAX_TITLE = 200;
 const MAX_BODY = 100_000; // it's a document, but not a book
@@ -77,6 +86,11 @@ export class CreateNoteDto {
   @IsString()
   @MaxLength(MAX_BODY)
   body?: string;
+
+  /** Absent or null = not chosen. */
+  @IsOptional()
+  @IsNoteAbout()
+  about?: NoteAbout | null;
 }
 
 export class UpdateNoteDto {
@@ -89,4 +103,15 @@ export class UpdateNoteDto {
   @IsString()
   @MaxLength(MAX_BODY)
   body?: string;
+
+  /** Absent = unchanged; null = not chosen. */
+  @IsOptional()
+  @IsNoteAbout()
+  about?: NoteAbout | null;
+
+  /** The updatedAt of the version this title or body was written on top of:
+   * refused if the note was changed since. Absent (older apps) = never. */
+  @IsOptional()
+  @IsISO8601()
+  baseUpdatedAt?: string;
 }

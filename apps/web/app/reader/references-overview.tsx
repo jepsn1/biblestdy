@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { formatScriptureHref, type Anchor, type Chapter, type Note, type NoteAnchor, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ChevronUp, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -21,6 +21,7 @@ import {
   snippetChapters,
   type LocalizeRef,
   type OverviewRow,
+  headedBy,
 } from "../notes/note-list";
 import { canonicalRef, localRef } from "@biblestdy/shared/versification";
 import { makeLocalizer } from "./localizer";
@@ -85,8 +86,7 @@ export function ReferencesOverview({
   onInsertInText,
   onRemoveRef,
   locator,
-  collapsed = false,
-  onExpand,
+  bare = false,
   onNaturalHeight,
   mobile = false,
   page,
@@ -113,9 +113,9 @@ export function ReferencesOverview({
   onRemoveRef?: (ref: ScriptureRef) => void;
   /** The reader beside it: the rows' location tags. */
   locator?: RefLocator;
-  /** Phone, while writing: one line ("Verses (4)"), tap to open. */
-  collapsed?: boolean;
-  onExpand?: () => void;
+  /** Under the note's foot row, which counts them and has "+ Verse": no
+   * heading of its own. */
+  bare?: boolean;
   /** The content's natural height in px (heading + rows + credit, or the
    * empty line), for the pane to hug. */
   onNaturalHeight?: (px: number) => void;
@@ -223,7 +223,7 @@ export function ReferencesOverview({
     if (hadFocus) focusAfter(g?.next ?? null);
   }
   const ghostRow = (g: (typeof gone)[number]) => (
-    <li key={g.key} className={cn("flex min-h-8 items-center rounded px-1.5 font-sans text-list pointer-coarse:min-h-11", !stacked && "col-span-full")}>
+    <li key={g.key} className={cn("flex min-h-10 items-center rounded px-1.5 font-sans text-control pointer-coarse:min-h-[48px]", !stacked && "col-span-full")}>
       <UndoInPlace
         label={t("note.refRemoved", { ref: g.label })}
         focus={g.focus}
@@ -245,7 +245,7 @@ export function ReferencesOverview({
   const empty = rows.length === 0 && gone.length === 0;
   useLayoutEffect(() => {
     const section = sectionRef.current;
-    if (!section || collapsed || !onHeight.current) return;
+    if (!section || !onHeight.current) return;
     const parts = () => [...section.querySelectorAll<HTMLElement>("[data-measure]")];
     const measure = () => {
       const style = getComputedStyle(section);
@@ -256,7 +256,7 @@ export function ReferencesOverview({
     for (const el of parts()) ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [collapsed, empty]);
+  }, [bare, empty]);
 
   // A pane too narrow for one line per row (large text, a slim panel):
   // the phone's two lines. Narrower still (150–200% text, #235): the
@@ -281,7 +281,7 @@ export function ReferencesOverview({
   const [said, setSaid] = useState("");
 
   const heading = (
-    <h3 className="eyebrow min-w-0 whitespace-nowrap">
+    <h3 className="eyebrow min-w-0 text-control whitespace-nowrap">
       {t("note.references")}
       {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
     </h3>
@@ -295,12 +295,12 @@ export function ReferencesOverview({
       onClick={onAddVerse}
       className={cn(
         "inline-flex items-center gap-0.5 rounded-sm font-sans text-muted-foreground hover:text-foreground",
-        inline ? "-mx-0.5 px-0.5 align-baseline font-medium text-primary hover:text-primary hover:underline" : "h-7 px-1.5 text-meta",
+        inline ? "-mx-0.5 px-0.5 align-baseline font-medium text-primary hover:text-primary hover:underline" : "h-10 px-1.5 text-control",
         // Phones: the editor's toolbar has "+ Verse" (same dialog) — once is enough (#262, Freja)
-        !inline && (mobile ? "h-11 max-md:hidden" : "pointer-coarse:h-11"),
+        !inline && (mobile ? "h-[48px] max-md:hidden" : "pointer-coarse:h-[48px]"),
         // Tight (#235): icon alone, so the heading keeps its one line
         !inline && tight && "w-11 shrink-0 justify-center",
-        inline && (mobile ? "min-h-11" : "pointer-coarse:min-h-11"),
+        inline && (mobile ? "min-h-[48px]" : "pointer-coarse:min-h-[48px]"),
         focusRing,
       )}
     >
@@ -343,24 +343,6 @@ export function ReferencesOverview({
   const hovered = useRefHover();
   const pageHover = hovered?.from === "page" ? hovered.keys : null;
   useEffect(() => () => hoverRef(null), []);
-
-  if (collapsed)
-    return (
-      <button
-        type="button"
-        aria-expanded={false}
-        data-refs-collapsed=""
-        // Keeps the editor's focus (and the phone keyboard) while it opens
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onExpand}
-        className={cn("flex h-11 w-full items-center justify-between px-3 text-meta font-semibold tracking-[0.08em] text-muted-foreground uppercase", focusRing)}
-      >
-        <span className="tabular-nums">
-          {rows.length ? t("note.referencesCollapsed", { count: rows.length }) : t("note.references")}
-        </span>
-        <ChevronUp className="size-4" aria-hidden />
-      </button>
-    );
 
   const renderRow = (row: OverviewRow): ReactNode => {
     const c = snippetChapterOf(row, readingId, localize);
@@ -407,19 +389,20 @@ export function ReferencesOverview({
     let at: { book: string; chapter: number } | null = null;
 
     const actionClass = cn(
-      "rounded-sm px-1 text-meta font-medium whitespace-nowrap hover:underline",
+      "rounded-sm px-1 text-control font-medium whitespace-nowrap hover:underline",
       gold,
-      // Tight (#235): on their own line, 44px — 2.75rem would be 88px at 200%
-      tight ? "inline-flex min-h-[44px] items-center" : mobile ? "min-h-11" : "min-h-6 pointer-coarse:min-h-11",
+      // Tight (#235): on their own line, 48px — 3rem would be 96px at 200%
+      tight ? "inline-flex min-h-[48px] items-center" : mobile ? "min-h-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px]",
       focusRing,
     );
 
     if (row.kind === "text") {
       const r = row.ref;
-      label = chipLabel(r, locale);
-      full = referenceLabel(r, nameOf, locale);
       // undefined: not known yet; null: no counterpart here (Neh 7:68 in BPH)
       const local = loc ? loc.local(r) : undefined;
+      const head = headedBy(row, local);
+      label = chipLabel(head, locale);
+      full = referenceLabel(head, nameOf, locale);
       read = () => onReadRef?.(r, local?.ref ?? r, undefined, true);
       spotKey = refSpot(note.id, r);
       if (local) at = local.ref;
@@ -442,7 +425,7 @@ export function ReferencesOverview({
         const verses = printed && (printed.printedEnd > printed.printedStart ? `${printed.printedStart}–${printed.printedEnd}` : `${printed.printedStart}`);
         // "Joh 3,16 … = BPH 3,15–16": the reader's translation prints it so
         source =
-          printed && local && (printed.bridged || local.renumbered)
+          printed && local && (printed.bridged || (local.renumbered && head === r))
             ? t("note.bridgeNote", { abbr: readingAbbr, ref: `${local.ref.chapter}${sep}${verses}` })
             : readingAbbr;
       }
@@ -519,9 +502,9 @@ export function ReferencesOverview({
           className={cn(
             // A word, not a ×: × is the note's Close (#261 panel — a × here
             // one row under it read as the same thing)
-            "inline-flex items-center justify-center rounded px-1.5 font-sans text-list underline-offset-4 hover:text-destructive hover:underline",
+            "inline-flex items-center justify-center rounded px-1.5 font-sans text-control underline-offset-4 hover:text-destructive hover:underline",
             on ? "text-accent-foreground" : "text-muted-foreground",
-            tight ? "min-h-[44px] min-w-[44px]" : mobile ? "min-h-11 min-w-11" : "min-h-6 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+            tight ? "min-h-[48px] min-w-[48px]" : mobile ? "min-h-[48px] min-w-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px] pointer-coarse:min-w-[48px]",
             focusRing,
           )}
         >
@@ -559,18 +542,18 @@ export function ReferencesOverview({
       </span>
     );
 
-    const labelEl = <span className={cn("font-sans text-list font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
+    const labelEl = <span className={cn("font-sans text-phone font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
     // Quoted scripture: roman, never italic (Mads)
     const face = plain ? "font-sans" : "font-serif";
-    const snippetEl = <span className={cn("min-w-0 truncate text-list", muted, face)}>{snippet}</span>;
+    const snippetEl = <span className={cn("min-w-0 truncate text-phone", muted, face)}>{snippet}</span>;
     const sourceEl = (
-      <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-meta whitespace-nowrap", muted)}>
+      <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-control whitespace-nowrap", muted)}>
         {source}
         {tagEl}
       </span>
     );
 
-    // Tight (#235): actions under the words — 44px targets, the words get
+    // Tight (#235): actions under the words — 48px targets, the words get
     // the row's width (the passage, then two lines of its text)
     if (tight)
       return (
@@ -588,13 +571,13 @@ export function ReferencesOverview({
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
               {labelEl}
               {(source || tagEl) && (
-                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-meta", muted)}>
+                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-control", muted)}>
                   · {source}
                   {tagEl}
                 </span>
               )}
             </span>
-            {snippet && <span className={cn("line-clamp-2 min-w-0 text-list", muted, face)}>{snippet}</span>}
+            {snippet && <span className={cn("line-clamp-2 min-w-0 text-phone", muted, face)}>{snippet}</span>}
             <span className="sr-only">. {readName}</span>
           </button>
           <span className="flex items-center justify-end gap-1 pr-0.5">
@@ -615,18 +598,18 @@ export function ReferencesOverview({
           aria-pressed={pressed}
           onClick={read}
           {...hoverProps}
-          className={cn("flex h-13 min-w-0 flex-1 flex-col justify-center rounded px-1.5 text-left", focusRing)}
+          className={cn("flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded px-1.5 text-left", focusRing)}
         >
           <span className="flex min-w-0 items-baseline gap-1.5">
             {labelEl}
             {(source || tagEl) && (
-              <span data-mark-fallback={markLine || undefined} className={cn("truncate font-sans text-meta", muted)}>
+              <span data-mark-fallback={markLine || undefined} className={cn("truncate font-sans text-control", muted)}>
                 · {source}
                 {tagEl}
               </span>
             )}
           </span>
-          <span className={cn("block h-5 min-w-0 truncate text-list", muted, face)}>{snippet}</span>
+          <span className={cn("block h-6 min-w-0 truncate text-phone", muted, face)}>{snippet}</span>
           <span className="sr-only">. {readName}</span>
         </button>
         {showText}
@@ -645,7 +628,7 @@ export function ReferencesOverview({
           aria-pressed={pressed}
           onClick={read}
           {...hoverProps}
-          className={cn("col-span-3 grid h-8 grid-cols-subgrid content-center items-baseline rounded px-1.5 text-left pointer-coarse:h-11", focusRing)}
+          className={cn("col-span-3 grid h-10 grid-cols-subgrid content-center items-baseline rounded px-1.5 text-left pointer-coarse:h-[48px]", focusRing)}
         >
           {/* Named by what it shows (label, words, translation), then what
               it does */}
@@ -682,7 +665,7 @@ export function ReferencesOverview({
         aria-label={both ? title : undefined}
         className={cn(!stacked && "col-span-full grid grid-cols-subgrid")}
       >
-        {both && <h4 className="col-span-full px-1.5 pt-1.5 pb-0.5 font-sans text-meta text-muted-foreground">{title}</h4>}
+        {both && <h4 className="col-span-full px-1.5 pt-1.5 pb-0.5 font-sans text-control text-muted-foreground">{title}</h4>}
         {list}
       </div>
     );
@@ -691,18 +674,22 @@ export function ReferencesOverview({
   return (
     <section ref={sectionRef} className="flex h-full min-h-0 flex-col px-3 pt-1 pb-1.5">
       <div className="flex min-h-0 flex-1 flex-col">
-        <div data-measure="head" className="flex shrink-0 items-center justify-between gap-2 py-1">
-          {heading}
-          {rows.length > 0 && addVerse(false)}
-        </div>
+        {bare ? (
+          <h3 className="sr-only">{t("note.references")}</h3>
+        ) : (
+          <div data-measure="head" className="flex shrink-0 items-center justify-between gap-2 py-1">
+            {heading}
+            {rows.length > 0 && addVerse(false)}
+          </div>
+        )}
         {rows.length === 0 && gone.length === 0 ? (
-          <p data-measure="body" className="px-0.5 pb-1 font-sans text-meta text-muted-foreground">
+          <p data-measure="body" className="px-0.5 pb-1 font-sans text-control text-muted-foreground">
             {t("note.emptyBefore")} {addVerse(true)}
             {t("note.emptyAfter")}
           </p>
         ) : (
           <ScrollArea className="min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
-            <div data-measure="body" className={cn(stacked && "pr-2.5")}>
+            <div data-measure="body" className="pr-2.5">
               <div
                 className={cn(
                   !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)_auto_auto_auto] gap-x-2.5",

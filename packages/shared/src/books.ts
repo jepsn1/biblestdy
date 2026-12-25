@@ -31,15 +31,15 @@ export const BOOKS = [
   { id: '2SA', name: '2 Samuel', aliases: ['2sa', '2sam', '2 sam', '2 samuel', 'ii samuel'], chapters: 24 },
   { id: '1KI', name: '1 Kings', aliases: ['1ki', '1kgs', '1 kgs', '1 kings', 'i kings'], chapters: 22 },
   { id: '2KI', name: '2 Kings', aliases: ['2ki', '2kgs', '2 kgs', '2 kings', 'ii kings'], chapters: 25 },
-  { id: '1CH', name: '1 Chronicles', aliases: ['1ch', '1chr', '1 chr', '1 chronicles', 'i chronicles'], chapters: 29 },
-  { id: '2CH', name: '2 Chronicles', aliases: ['2ch', '2chr', '2 chr', '2 chronicles', 'ii chronicles'], chapters: 36 },
+  { id: '1CH', name: '1 Chronicles', aliases: ['1ch', '1chr', '1 chr', '1 chron', '1 chronicles', 'i chronicles'], chapters: 29 },
+  { id: '2CH', name: '2 Chronicles', aliases: ['2ch', '2chr', '2 chr', '2 chron', '2 chronicles', 'ii chronicles'], chapters: 36 },
   { id: 'EZR', name: 'Ezra', aliases: ['ezr', 'ez'], chapters: 10 },
   { id: 'NEH', name: 'Nehemiah', aliases: ['neh', 'ne'], chapters: 13 },
   { id: 'EST', name: 'Esther', aliases: ['est', 'es', 'esth'], chapters: 10 },
   { id: 'JOB', name: 'Job', aliases: ['job', 'jb'], chapters: 42 },
   { id: 'PSA', name: 'Psalms', aliases: ['psa', 'ps', 'psalm', 'pss', 'psm'], chapters: 150 },
   { id: 'PRO', name: 'Proverbs', aliases: ['pro', 'pr', 'prov', 'prv'], chapters: 31 },
-  { id: 'ECC', name: 'Ecclesiastes', aliases: ['ecc', 'ec', 'eccl', 'qoh'], chapters: 12 },
+  { id: 'ECC', name: 'Ecclesiastes', aliases: ['ecc', 'ec', 'eccl', 'eccles', 'qoh'], chapters: 12 },
   { id: 'SNG', name: 'Song of Solomon', aliases: ['sng', 'song', 'sos', 'song of songs', 'canticles'], chapters: 8 },
   { id: 'ISA', name: 'Isaiah', aliases: ['isa', 'is'], chapters: 66 },
   { id: 'JER', name: 'Jeremiah', aliases: ['jer', 'je', 'jr'], chapters: 52 },
@@ -70,16 +70,16 @@ export const BOOKS = [
   { id: 'EPH', name: 'Ephesians', aliases: ['eph', 'ep'], chapters: 6 },
   { id: 'PHP', name: 'Philippians', aliases: ['php', 'phil', 'philip'], chapters: 4 },
   { id: 'COL', name: 'Colossians', aliases: ['col'], chapters: 4 },
-  { id: '1TH', name: '1 Thessalonians', aliases: ['1th', '1thess', '1 thess', '1 thessalonians', 'i thessalonians'], chapters: 5 },
-  { id: '2TH', name: '2 Thessalonians', aliases: ['2th', '2thess', '2 thess', '2 thessalonians', 'ii thessalonians'], chapters: 3 },
+  { id: '1TH', name: '1 Thessalonians', aliases: ['1th', '1thess', '1 thess', '1 thes', '1 thessalonians', 'i thessalonians'], chapters: 5 },
+  { id: '2TH', name: '2 Thessalonians', aliases: ['2th', '2thess', '2 thess', '2 thes', '2 thessalonians', 'ii thessalonians'], chapters: 3 },
   { id: '1TI', name: '1 Timothy', aliases: ['1ti', '1tim', '1 tim', '1 timothy', 'i timothy'], chapters: 6 },
   { id: '2TI', name: '2 Timothy', aliases: ['2ti', '2tim', '2 tim', '2 timothy', 'ii timothy'], chapters: 4 },
   { id: 'TIT', name: 'Titus', aliases: ['tit', 'ti'], chapters: 3 },
   { id: 'PHM', name: 'Philemon', aliases: ['phm', 'phlm', 'philem'], chapters: 1 },
   { id: 'HEB', name: 'Hebrews', aliases: ['heb'], chapters: 13 },
   { id: 'JAS', name: 'James', aliases: ['jas', 'jm', 'jam'], chapters: 5 },
-  { id: '1PE', name: '1 Peter', aliases: ['1pe', '1pet', '1 pet', '1 peter', 'i peter'], chapters: 5 },
-  { id: '2PE', name: '2 Peter', aliases: ['2pe', '2pet', '2 pet', '2 peter', 'ii peter'], chapters: 3 },
+  { id: '1PE', name: '1 Peter', aliases: ['1pe', '1pet', '1 pet', '1 pt', '1 peter', 'i peter'], chapters: 5 },
+  { id: '2PE', name: '2 Peter', aliases: ['2pe', '2pet', '2 pet', '2 pt', '2 peter', 'ii peter'], chapters: 3 },
   { id: '1JN', name: '1 John', aliases: ['1jn', '1joh', '1 jn', '1 john', 'i john'], chapters: 5 },
   { id: '2JN', name: '2 John', aliases: ['2jn', '2joh', '2 jn', '2 john', 'ii john'], chapters: 1 },
   { id: '3JN', name: '3 John', aliases: ['3jn', '3joh', '3 jn', '3 john', 'iii john'], chapters: 1 },
@@ -128,6 +128,11 @@ export function findBook(nameOrAlias: string, prefer: BookLocale = 'en'): Book |
     }
   }
   return undefined
+}
+
+/** Every lowercase name and alias one language uses, with its book. */
+export function bookAliases(locale: BookLocale): ReadonlyMap<string, Book> {
+  return locale === 'da' ? byAliasDa : byAlias
 }
 
 export function getBook(id: string): Book | undefined {

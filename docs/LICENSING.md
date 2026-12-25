@@ -33,9 +33,27 @@ Facts that matter:
 | Call budget (Starter: 5,000 calls/month, one key for prod + dev) | Every upstream call is counted per UTC day in `scripture_upstream_call` and logged (`ScriptureCache: upstream call …`). Over the soft cap (`API_BIBLE_DAILY_SOFT_CAP` 150, `API_BIBLE_MONTHLY_SOFT_CAP` 4,000) the reader's read-ahead (`X-Scripture-Prefetch: 1`) gets 204 for uncached chapters; real visits always fetch. Read: `tools/scripture-calls.sh`. One key, one app — never a second account/app to stretch the free tier (§9.6). |
 | Copy/print ≤ 100 verses (§12) | `reader/copy-attribution.ts` `canCopy` + an inline notice (#257); `lib/print-limit.ts` blanks the text in print over 100; Compare translations: no copy at all since #253 (no Copy / Copy all buttons) and its text is not natively selectable |
 | Donations only as minor, non-intrusive links | support pop-up removed; quiet "Support biblestdy" links in Settings; "☕ Buy me a coffee" as plain muted text in the landing footer and the reader's running foot (end of the credit line where it fits, else its own third line under it — always shown, never displaces the credit or source; phones: own line under the chapter's foot) |
-| No AI/LLM/TTS on licensed text (§9) | none in the codebase (checked 2026-11-16). VISION's AI credits would break NIV/BPH/NKJV terms. |
+| No AI/LLM/TTS on licensed text (§9) | No text from API.Bible goes to a model: the paper reader is sent one photo and a fixed prompt, nothing else (2026-12-25). Whether having it at all is allowed is unanswered by API.Bible; owner accepted the risk for now (2026-12-25) — see "Paper notes" below. VISION's AI credits would break NIV/BPH/NKJV terms. |
 
 Open: highlight/annotation `quote` columns store marked words of licensed text in our DB (palette search) — not refreshed by the 30-day rule; ask API.Bible or recompute from the cache.
+
+## Paper notes: Claude reads photos (2026-12-25) — OFF in production until turned on
+
+A user photographs their own handwritten page; Claude (Anthropic, `claude-sonnet-5-5`) copies it into a note. Spec: `docs/paper-notes-spec.md` §7–9.
+
+**The gate.** Claude is used only with `PAPER_READER=claude` set. Unset = off in production, sample text in development. `ANTHROPIC_API_KEY` is already in both `.env` files; the key alone turns nothing on. The owner accepted the licence risk for now (2026-12-25); setting `PAPER_READER=claude` in production is still a separate go-ahead, after the list below.
+
+What speaks against:
+- The clause is wider than "don't send our text to a model": express licensing says *no AI/ML features* in the product (NIV, BPH), and NKJV's terms are read the same way. We send none of their text, but the app would have an AI feature.
+- A photo can show a printed, copyrighted Bible page. It goes to Anthropic and is stored with the note. The prompt only keeps that text out of the note; the consent tip asks people to photograph their own notes only.
+
+Ways out: a written yes from API.Bible/Biblica (and HarperCollins for NKJV), or dropping those translations, or leaving it off.
+
+Before turning it on, also:
+- [x] Owner accepts the risk for now, without asking API.Bible first (2026-12-25). Revisit if they object or the app goes commercial. Question to send then: "Users can photograph their own handwritten notes and an AI service transcribes them. No text from your API is sent. Does that break the no-AI terms for NIV, BPH, NKJV?"
+- [ ] Owner: check Anthropic's data processing agreement for this account, and how long they keep images. `/privacy` says nothing about their retention until then (`apps/web/app/locales/trust.ts`).
+- [ ] Someone who knows GDPR reads the consent text and `/privacy#paper` (notes can reveal religious belief: Art. 9, explicit consent).
+- [ ] Spend cap in the Anthropic console, on top of `PAPER_DAILY_BUDGET_USD` / `PAPER_MONTHLY_BUDGET_USD`.
 
 ## Third-party data (not Scripture)
 

@@ -33,7 +33,7 @@ import { useMeasure } from "./use-measure";
 import { ChapterSpill, type RunOn } from "./chapter-spill";
 import { ChapterText } from "./chapter-text";
 import { VERSE_FOCUS } from "./keyboard-selection";
-import { ConnectionsPanel } from "./connections-panel";
+import { BookNotes, bookNotesPanel } from "./book-notes";
 import { HighlightMarks } from "./highlight-marks";
 import { NOTE_OPENER, NotePanel } from "./note-panel";
 import { readHref } from "../notes/verse-resolver";
@@ -50,7 +50,7 @@ import { scrollsItself, wheelTurner } from "./wheel-turn";
 import { PEN_STYLES, TOOL_KEYS, ToolPalette, ToolStatus, type PenStyle, type ReaderTool, type ToolKind } from "./tool-palette";
 import { useLocalizer } from "./localizer";
 import { stepRef } from "./dialog-events";
-import { needsMap, noteMarksInChapter } from "./note-marks";
+import { aboutChapter, needsMap, noteMarksInChapter } from "./note-marks";
 import { NOTE_FULL, passageInset, peekPoint, returnsTo } from "./note-drawer";
 import { useSafeInsets } from "~/lib/safe-area";
 import { useAllNotesQuery, useNotes } from "./use-notes";
@@ -417,6 +417,7 @@ export function PaginatedChapter({
   // painted and the browser is idle, or at once when a note is about to open
   // (pointer over / focus on a note chip) — opening one then feels instant
   useEffect(() => preloadWhenIdle(noteEditor), []);
+  useEffect(() => preloadWhenIdle(bookNotesPanel), []);
   useEffect(() => {
     const onIntent = (e: Event) => {
       if ((e.target as Element | null)?.closest?.(`[${NOTE_OPENER}]`)) noteEditor.preload();
@@ -615,6 +616,8 @@ export function PaginatedChapter({
     return () => observer.disconnect();
   }, [scrollMode, textSize]);
   const sideInDrawer = scrollMode || (areaRem > 0 && areaRem < SIDE_BY_SIDE_MIN);
+  /** The Notes panel is beside the text. */
+  const notesBeside = !sideInDrawer && sideView === "connections" && !openNote;
   // Unmeasured (first paint): assume a roomy pane; the layout effect corrects
   // it before the browser paints.
   const paneRem = pane.width ? pane.width / pane.rem : 120;
@@ -650,8 +653,9 @@ export function PaginatedChapter({
   // Not while a load failed: "nothing yet" would be a guess
   const firstUseHint = loaded && !hasStudy && !hintDone && !marksFailed && !allNotesFailed;
 
-  async function addNote(anchor: Parameters<typeof notesApi.add>[0]) {
-    const created = await notesApi.add(anchor);
+  /** A note on the selected words, about the chapter they stand in. */
+  async function addNote(anchor: Anchor) {
+    const created = await notesApi.add({ ...anchor, about: aboutChapter(anchor.book, anchor.chapter, translation.abbreviation) });
     if (created) setOpenNoteId(created.id);
   }
 
@@ -1643,7 +1647,7 @@ export function PaginatedChapter({
       <ResizablePanel
         id="reader"
         minSize="35%"
-        defaultSize={openNote ? `${100 - noteSize}%` : "100%"}
+        defaultSize={openNote ? `${100 - noteSize}%` : notesBeside ? "72%" : "100%"}
         className="flex min-h-0 flex-col"
       >
       <div ref={paneRef} className="relative min-h-0 flex-1">
@@ -1872,11 +1876,11 @@ export function PaginatedChapter({
       {/* An open note takes the side slot; closing it brings connections back.
           Desktop: resizable side panels. Phone (#13): bottom drawers — the
           same content in its mobile build, app-sheet feel. */}
-      {!sideInDrawer && sideView === "connections" && !openNote && (
+      {notesBeside && (
         <>
           <ResizableHandle withHandle />
-          <ResizablePanel id="connections" defaultSize="24%" minSize="16rem" maxSize="40%">
-            <ConnectionsPanel
+          <ResizablePanel id="connections" defaultSize="28%" minSize="20rem" maxSize="40%">
+            <BookNotes
               translationId={chapter.translationId}
               translations={translations}
               book={chapter.book}
@@ -1891,7 +1895,8 @@ export function PaginatedChapter({
       {!sideInDrawer && openNote && (
         <>
           <ResizableHandle withHandle />
-          {/* min = what the editor toolbar needs in one row */}
+          {/* min = the editor toolbar in two rows; one from ~42rem. More would
+              crush the text on a 1024px screen */}
           <ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="35rem" maxSize="65%">
             <NotePanel
               // One panel per note: no text carries over to the next
@@ -1924,10 +1929,10 @@ export function PaginatedChapter({
           >
             {/* Content-sized (#62): short lists get a short sheet, capped at 92dvh */}
             <DrawerContent
-              aria-label={t("connections.title")}
+              aria-label={t("connections.title", { book: nameOf(chapter.book) })}
               className="[--drawer-content-max-height:92dvh]"
             >
-              <ConnectionsPanel
+              <BookNotes
                 translationId={chapter.translationId}
                 translations={translations}
                 book={chapter.book}

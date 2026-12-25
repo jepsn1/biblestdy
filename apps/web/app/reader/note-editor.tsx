@@ -1,29 +1,19 @@
 import {
   BlockTypeSelect,
   BoldItalicUnderlineToggles,
-  codeBlockPlugin,
-  codeMirrorPlugin,
   CreateLink,
-  headingsPlugin,
   InsertTable,
   InsertThematicBreak,
-  linkDialogPlugin,
-  linkPlugin,
-  listsPlugin,
   ListsToggle,
-  markdownShortcutPlugin,
   MDXEditor,
-  quotePlugin,
   Separator,
-  tablePlugin,
-  thematicBreakPlugin,
   toolbarPlugin,
   UndoRedo,
   type MDXEditorMethods,
 } from "@mdxeditor/editor";
 import "@mdxeditor/editor/style.css";
 import type { NoteRef } from "@biblestdy/shared";
-import { useEffect, useMemo, useRef, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { isNativeShell } from "~/lib/api-base";
 import { caretDelta, KEYBOARD_MS } from "~/lib/keyboard-native";
@@ -31,7 +21,10 @@ import { lightTap, preloadTap } from "~/lib/native-touch";
 import { editorIcon } from "./editor-icons";
 import { editorTranslation } from "./editor-strings";
 import { ScriptureRefContext, type EditorKit, type PagePlace, type ReadRef } from "./ref-context";
-import { scriptureRefPlugin } from "./scripture-ref-node";
+import { FromPaperTool } from "./from-paper-tool";
+import { notePlugins } from "./note-plugins";
+import { openedBody } from "./opened-body";
+import type { PaperTextHandle } from "./paper-bridge";
 import { DockBar } from "./dock-bar";
 import { VerseButton } from "./verse-button";
 
@@ -59,10 +52,11 @@ function caretToEnd(e: React.PointerEvent) {
   sel?.addRange(range);
 }
 
-/** The format bar's buttons (#273): a tap keeps the keyboard up — no
+/** The format bar's buttons (#273; the phone web's bar too, which goes when
+ * the writing does): a tap keeps the keyboard up — no
  * focus move, so iOS doesn't drop it with the editor's focus — and, in the
  * app, ticks under the finger. */
-const DOCK_TAPS = ".note-dock button, [data-dock-panel] button, [data-verse-row] button, [data-verse-option]";
+const DOCK_TAPS = ".note-dock button, .note-bar button, [data-dock-panel] button, [data-verse-row] button, [data-verse-option]";
 function keepFocus(e: React.MouseEvent) {
   if ((e.target as Element).closest(DOCK_TAPS)) e.preventDefault();
 }
@@ -103,19 +97,25 @@ export function NoteEditor({
   placeholder,
   dark,
   mobile,
+  tight = false,
   onReadRef,
   kit,
   page,
   noteRefs,
+  onPaperText,
+  onFromPaper,
 }: {
   editorRef: Ref<MDXEditorMethods>;
   markdown: string;
+  /** Only for what the user did: opening a text is never a change. */
   onChange: (markdown: string) => void;
   /** After mount: the panel can hand focus over now. */
   onReady?: () => void;
   placeholder: string;
   dark: boolean;
   mobile: boolean;
+  /** Large text on a desktop: one row of tools. */
+  tight?: boolean;
   /** A chip's "Show in Bible" (in another translation for "Read in WEB"). */
   onReadRef?: ReadRef;
   /** Dialogs, popovers, tooltips — from the panel (see EditorKit). */
@@ -124,6 +124,10 @@ export function NoteEditor({
   page?: PagePlace;
   /** The note's saved refs: where tagged chips' marks live (#216). */
   noteRefs?: readonly NoteRef[];
+  /** Paper's hands in the text while it is open; keep it stable. */
+  onPaperText?: (text: PaperTextHandle | null) => void;
+  /** Photographs a page into the note; absent where that isn't possible. */
+  onFromPaper?: () => void;
 }) {
   const { i18n } = useTranslation();
   const translation = useMemo(() => editorTranslation(i18n.language, mobile), [i18n.language, mobile]);
@@ -163,6 +167,8 @@ export function NoteEditor({
       vv.removeEventListener("resize", settle);
     };
   }, [dock, translation]);
+  const [asBody] = useState(() => openedBody(markdown));
+  const bodyOf = useCallback((value: string) => asBody(value, false), [asBody]);
   const refs = useMemo(
     () => ({
       onRead: onReadRef,
@@ -170,8 +176,11 @@ export function NoteEditor({
       kit,
       page: pageTid && pageBook && pageCh ? { translationId: pageTid, book: pageBook, chapter: pageCh } : undefined,
       noteRefs,
+      onPaperText,
+      bodyOf,
+      onFromPaper,
     }),
-    [onReadRef, mobile, kit, pageTid, pageBook, pageCh, noteRefs],
+    [onReadRef, mobile, kit, pageTid, pageBook, pageCh, noteRefs, onPaperText, bodyOf, onFromPaper],
   );
   useEffect(() => {
     onReady?.();
@@ -183,33 +192,27 @@ export function NoteEditor({
     <ScriptureRefContext value={refs}>
     {/* contents: no box of its own, the editor's layout is unchanged */}
     {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- listens only: the bar's buttons are the controls */}
-    <div ref={wrap} className="contents" onPointerUp={caretToEnd} onMouseDown={dock ? keepFocus : undefined} onClick={dock ? tick : undefined}>
+    <div ref={wrap} className="contents" onPointerUp={caretToEnd} onMouseDown={mobile ? keepFocus : undefined} onClick={dock ? tick : undefined}>
     <MDXEditor
       ref={editorRef}
       iconComponentFor={editorIcon}
       markdown={markdown}
-      onChange={onChange}
+      onChange={(value, opening) => {
+        const body = asBody(value, opening);
+        if (!opening) onChange(body);
+      }}
       placeholder={placeholder}
       translation={translation}
       // relative: the `@` menu's place outside a note panel (ref-typeahead)
       className={`relative min-h-0 flex-1 ${dock ? "note-docked" : "overflow-y-auto"} ${dark ? "dark-theme" : ""}`}
-      contentEditableClassName="font-serif text-control leading-relaxed [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-medium [&_h2]:mb-1.5 [&_h2]:text-title [&_h2]:font-medium [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-medium [&_h4]:font-medium [&_hr]:my-3 [&_hr]:border-border [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
+      // A readable line (38rem) in a wide panel; the area stays all its width
+      contentEditableClassName="font-serif text-reading leading-relaxed [&>*]:max-w-[38rem] [&_a]:underline [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-medium [&_h2]:mb-1.5 [&_h2]:text-lead [&_h2]:font-medium [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-bold [&_h4]:font-medium [&_hr]:my-3 [&_hr]:border-border [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
       plugins={[
-        headingsPlugin(),
-        listsPlugin(),
-        quotePlugin(),
-        // Before linkPlugin: `bible:` links become chips, not blanked links
-        scriptureRefPlugin(),
-        linkPlugin(),
-        linkDialogPlugin(),
-        tablePlugin(),
-        thematicBreakPlugin(),
-        codeBlockPlugin({ defaultCodeBlockLanguage: "" }),
-        codeMirrorPlugin({ codeBlockLanguages: { "": "Plain", js: "JavaScript" } }),
-        markdownShortcutPlugin(),
+        ...notePlugins(),
         toolbarPlugin({
           toolbarPosition: dock ? "bottom" : "top",
-          toolbarClassName: dock ? "note-dock" : "",
+          // Desktop: every tool in sight, on two rows where the panel is narrow
+          toolbarClassName: dock ? "note-dock" : mobile ? "note-bar" : tight ? "note-bar-row" : "!flex-wrap !overflow-visible",
           toolbarContents: () =>
             dock ? (
               // On the keyboard (#277 panel): Aa · Verse ··· ↶ ↷ · ⌄
@@ -227,6 +230,7 @@ export function NoteEditor({
               <>
                 <UndoRedo />
                 <VerseButton />
+                <FromPaperTool />
                 <Separator />
                 <BoldItalicUnderlineToggles />
                 <BlockTypeSelect />

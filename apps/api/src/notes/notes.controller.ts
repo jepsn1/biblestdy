@@ -67,12 +67,18 @@ export class NotesController {
   async update(
     @Req() req: AuthedRequest,
     @Param('id') id: string,
-    @Body() dto: UpdateNoteDto,
+    @Body() { baseUpdatedAt, ...patch }: UpdateNoteDto,
   ): Promise<Note> {
-    if (dto.title === undefined && dto.body === undefined) {
+    const text = patch.title !== undefined || patch.body !== undefined;
+    if (!text && patch.about === undefined) {
       throw new BadRequestException('nothing to update');
     }
-    const updated = await this.notes.update(req.user.id, id, dto);
+    const updated = await this.notes.update(
+      req.user.id,
+      id,
+      patch,
+      text && baseUpdatedAt ? new Date(baseUpdatedAt) : undefined,
+    );
     if (!updated) throw new NotFoundException();
     return updated;
   }

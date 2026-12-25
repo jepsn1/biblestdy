@@ -53,6 +53,9 @@ const translationsQuery = {
  * highlight's swatch or the pen's stroke as the mark is now; a broken ring
  * when it can't follow (erased, another translation), said in its name and
  * the preview.
+ *
+ * Copied from paper (`written`): it shows the words as they stand on the
+ * page; the full reference is in its name and its preview.
  */
 export function ScriptureChip({
   editor,
@@ -60,19 +63,21 @@ export function ScriptureChip({
   href,
   text,
   mark = null,
+  written = false,
 }: {
   editor: LexicalEditor;
   nodeKey: NodeKey;
   href: string;
   text: string;
   mark?: MarkLink | null;
+  written?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const nameOf = useBookName();
   const ref = useMemo(() => parseScriptureHref(href), [href]);
   const canonical = useMemo(() => (ref && formatScriptureHref(ref)) ?? null, [ref]);
-  const label = ref ? chipLabel(ref, locale) : text;
+  const label = ref && !written ? chipLabel(ref, locale) : text;
   const full = ref ? referenceLabel(ref, nameOf, locale) : text;
   const [selected, setSelected] = useState(false);
   const [open, setOpen] = useState(false);
@@ -310,7 +315,10 @@ export function ScriptureChip({
           // Mads (#160): sans 500 at 0.875em (12px floor); #213: the note's
           // ink — transparent, a 45% hairline, --note-ink-text (4.5:1 in
           // both themes); lines never spread or break
-          "cursor-pointer rounded-sm px-[0.3em] select-none font-sans text-[max(12px,0.875em)] leading-[inherit] font-medium whitespace-nowrap text-(--note-ink-text) not-italic",
+          "cursor-pointer rounded-sm px-[0.3em] select-none font-sans text-[max(14px,0.875em)] leading-[inherit] font-medium text-(--note-ink-text) not-italic",
+          // Our label never breaks, nor does "v. 5"; words from paper may run
+          // to any length
+          written && label.length > 16 ? "box-decoration-clone" : "whitespace-nowrap",
           "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--note-ink)_45%,transparent)]",
           "hover:bg-(--link-wash)",
           // Spotlit in the Bible: the strong wash, as on the page
@@ -332,6 +340,7 @@ export function ScriptureChip({
           ))}
         <span aria-hidden>{label}</span>
         <span className="sr-only">
+          {written && `${text}, `}
           {stateWords ? t("note.refChipMark", { ref: full, state: stateWords }) : t("note.refChipName", { ref: full })}
         </span>
       </span>
@@ -341,7 +350,7 @@ export function ScriptureChip({
           onClosed={closed}
           anchor={chipRef}
           scripture={ref}
-          label={label}
+          written={written}
           markState={markState}
           onClose={close}
           onRemove={() => {
@@ -395,7 +404,7 @@ function RefPreview({
   onClosed,
   anchor,
   scripture,
-  label,
+  written,
   markState,
   onClose,
   onRemove,
@@ -406,7 +415,8 @@ function RefPreview({
   onClosed: () => void;
   anchor: React.RefObject<HTMLSpanElement | null>;
   scripture: ScriptureRef;
-  label: string;
+  /** Copied from paper: named by the reading translation's own numbers. */
+  written: boolean;
   /** Tagged with a mark (#216): its state, said when it can't follow. */
   markState: RefMarkState | null;
   onClose: (restore: boolean) => void;
@@ -454,14 +464,16 @@ function RefPreview({
   const sep = locale === "da" ? "," : ":";
   // Numbered differently here, or a bridge: say where ("· i BPH 3,20")
   const where =
-    resolved && local && (resolved.bridged || local.renumbered)
+    resolved && local && (resolved.bridged || (local.renumbered && !written))
       ? `${local.ref.chapter}${sep}${resolved.printedEnd > resolved.printedStart ? `${resolved.printedStart}–${resolved.printedEnd}` : resolved.printedStart}`
       : null;
   const verses = resolved && chapter.data ? chapter.data.verses.filter((v) => v.verse >= resolved.startVerse && v.verse <= resolved.endVerse) : [];
 
   // Phones (#281 panel, Freja/Sofie/Birthe): the book's full name in the
   // drawer — where a reader finds out what "Sl" is; the chip stays short
-  const named = mobile ? referenceLabel(scripture, nameOf, locale) : label;
+  const shown = (written && local?.ref) || scripture;
+  const label = chipLabel(shown, locale);
+  const named = mobile ? referenceLabel(shown, nameOf, locale) : label;
   const title = (
     <>
       {/* One unit, never broken at its dash (#281 panel) */}
@@ -486,11 +498,11 @@ function RefPreview({
     </span>
   ));
   const status = notHere ? (
-    <p className="text-list text-muted-foreground">{t("note.refNotIn", { ref: referenceLabel(scripture, nameOf, locale), abbr })}</p>
+    <p className="text-control text-muted-foreground">{t("note.refNotIn", { ref: referenceLabel(scripture, nameOf, locale), abbr })}</p>
   ) : chapter.isError ? (
-    <p className="text-list text-muted-foreground">{t("note.refPreviewFailed")}</p>
+    <p className="text-control text-muted-foreground">{t("note.refPreviewFailed")}</p>
   ) : !resolved ? (
-    <p className="text-list text-muted-foreground">{t("note.refLoading")}</p>
+    <p className="text-control text-muted-foreground">{t("note.refLoading")}</p>
   ) : null;
   const read = () => {
     onClose(false);
@@ -505,7 +517,7 @@ function RefPreview({
 
   if (mobile) return <RefDrawer {...{ open, onClosed, kit, title, ariaLabel: spoken, closeName: named, markState, status, verseText, readRef, onClose, onRemove }} read={notHere ? (elsewhere ? readElsewhere : null) : read} readLabel={notHere && elsewhere ? t("note.readIn", { abbr: elsewhere.abbreviation }) : t("note.readHere")} />;
 
-  const actionClass = cn("inline-flex min-h-7 items-center gap-1 rounded-sm px-1.5 text-list font-medium", focusRing);
+  const actionClass = cn("inline-flex min-h-7 items-center gap-1 rounded-sm px-1.5 text-control font-medium", focusRing);
   return (
     <Popover open onOpenChange={(o, details) => !o && onClose(details.reason !== "outside-press")}>
       <PopoverContent
@@ -517,11 +529,11 @@ function RefPreview({
         aria-label={ariaLabel}
         className="w-max max-w-[min(22rem,calc(100vw-2rem))] gap-2 px-3.5 py-3 motion-reduce:animate-none"
       >
-        <p className="text-list">{title}</p>
+        <p className="text-control">{title}</p>
         {markState && <MarkStateLine state={markState} />}
         {status ?? (
           <p
-            className="overflow-hidden font-serif text-control leading-[1.6] text-foreground"
+            className="overflow-hidden font-serif text-phone leading-[1.6] text-foreground"
             style={{
               maxHeight: PREVIEW_MAX,
               maskImage: `linear-gradient(to bottom, black calc(${PREVIEW_MAX} - 2.5em), transparent ${PREVIEW_MAX})`,
@@ -682,7 +694,7 @@ function MarkStateLine({ state }: { state: RefMarkState }) {
   const translations = useQuery(translationsQuery).data;
   if (state.state === "live")
     return (
-      <p className="flex items-center gap-1.5 font-sans text-meta text-muted-foreground">
+      <p className="flex items-center gap-1.5 font-sans text-control text-muted-foreground">
         <MarkGlyph kind={state.kind} />
         {words(state)}
       </p>
@@ -693,5 +705,5 @@ function MarkStateLine({ state }: { state: RefMarkState }) {
       : state.state === "elsewhere"
         ? t("note.refMarkElsewhere", { abbr: translations?.find((tr) => tr.id === state.translationId)?.abbreviation ?? state.translationId })
         : "";
-  return text ? <p className="font-sans text-meta text-muted-foreground">{text}</p> : null;
+  return text ? <p className="font-sans text-control text-muted-foreground">{text}</p> : null;
 }

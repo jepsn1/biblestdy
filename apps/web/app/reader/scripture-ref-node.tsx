@@ -7,7 +7,7 @@ import {
   realmPlugin,
   type NodeRef,
 } from "@mdxeditor/editor";
-import { formatMarkTitle, parseMarkTitle, parseScriptureHref, type MarkLink, type ScriptureRef } from "@biblestdy/shared";
+import { formatMarkTitle, isWrittenTitle, parseMarkTitle, parseScriptureHref, WRITTEN_TITLE, type MarkLink, type ScriptureRef } from "@biblestdy/shared";
 import {
   $createNodeSelection,
   $createRangeSelection,
@@ -36,6 +36,7 @@ import { ScriptureRefKeys } from "./ref-keys";
 import { RefBridge } from "./ref-bridge";
 import { RefRemovalNotice } from "./ref-removal";
 import { RefTypeahead } from "./ref-typeahead";
+import { PaperTextBridge } from "./paper-bridge";
 
 /**
  * An inline scripture reference in a note body (#160): `[Joh 3,16](bible:JHN.3.16)`
@@ -48,39 +49,55 @@ import { RefTypeahead } from "./ref-typeahead";
  * `[Joh 3,16](bible:JHN.3.16 "mark:hl:<uuid>")` — never the href, so
  * anything that doesn't know titles (an older tab, a saved body) still
  * reads the verse; it only drops the tag.
+ *
+ * Copied from paper: the title "written", `[v. 5](bible:LEV.14.5 "written")`
+ * — the chip shows the words as they stand on the page, not a label of ours.
  */
 
-/** v1 had no mark; v2 adds it (null = a plain reference). */
-export type SerializedScriptureRefNode = Spread<{ href: string; text: string; mark?: MarkLink | null }, SerializedLexicalNode>;
+/** v1 had no mark; v2 adds it (null = a plain reference); v3 adds `written`. */
+export type SerializedScriptureRefNode = Spread<
+  { href: string; text: string; mark?: MarkLink | null; written?: boolean },
+  SerializedLexicalNode
+>;
 
 export class ScriptureRefNode extends DecoratorNode<ReactNode> {
   __href: string;
   __text: string;
   __mark: MarkLink | null;
+  __written: boolean;
 
   static getType(): string {
     return "scripture-ref";
   }
 
   static clone(node: ScriptureRefNode): ScriptureRefNode {
-    return new ScriptureRefNode(node.__href, node.__text, node.__mark, node.__key);
+    return new ScriptureRefNode(node.__href, node.__text, node.__mark, node.__written, node.__key);
   }
 
   static importJSON(json: SerializedScriptureRefNode): ScriptureRefNode {
     // A v1 node (no mark), or a mark that isn't one: a plain reference
     const mark = json.mark ? parseMarkTitle(formatMarkTitle(json.mark)) : null;
-    return $createScriptureRefNode(json.href, json.text, mark);
+    return $createScriptureRefNode(json.href, json.text, mark, json.written === true);
   }
 
-  constructor(href = "", text = "", mark: MarkLink | null = null, key?: NodeKey) {
+  constructor(href = "", text = "", mark: MarkLink | null = null, written = false, key?: NodeKey) {
     super(key);
     this.__href = href;
     this.__text = text;
     this.__mark = mark;
+    this.__written = written;
   }
 
   exportJSON(): SerializedScriptureRefNode {
-    return { ...super.exportJSON(), type: ScriptureRefNode.getType(), version: 2, href: this.__href, text: this.__text, mark: this.__mark };
+    return {
+      ...super.exportJSON(),
+      type: ScriptureRefNode.getType(),
+      version: 3,
+      href: this.__href,
+      text: this.__text,
+      mark: this.__mark,
+      written: this.__written,
+    };
   }
 
   createDOM(): HTMLElement {
@@ -127,13 +144,20 @@ export class ScriptureRefNode extends DecoratorNode<ReactNode> {
     return this.getLatest().__mark;
   }
 
+  /** Its text is shown as written (copied from paper). */
+  isWritten(): boolean {
+    return this.getLatest().__written;
+  }
+
   decorate(editor: LexicalEditor): ReactNode {
-    return <ScriptureChip editor={editor} nodeKey={this.__key} href={this.__href} text={this.__text} mark={this.__mark} />;
+    return (
+      <ScriptureChip editor={editor} nodeKey={this.__key} href={this.__href} text={this.__text} mark={this.__mark} written={this.__written} />
+    );
   }
 }
 
-export function $createScriptureRefNode(href: string, text: string, mark: MarkLink | null = null): ScriptureRefNode {
-  return new ScriptureRefNode(href, text, mark);
+export function $createScriptureRefNode(href: string, text: string, mark: MarkLink | null = null, written = false): ScriptureRefNode {
+  return new ScriptureRefNode(href, text, mark, written);
 }
 
 export function $isScriptureRefNode(node: LexicalNode | null | undefined): node is ScriptureRefNode {
@@ -158,12 +182,13 @@ export const MdastScriptureRefVisitor: ImportVisitor = {
   visitNode({ mdastNode, lexicalParent }) {
     const link = mdastNode as MdNode;
     if ($isElementNode(lexicalParent))
-      lexicalParent.append($createScriptureRefNode(link.url ?? "", textOf(link), parseMarkTitle(link.title)));
+      lexicalParent.append($createScriptureRefNode(link.url ?? "", textOf(link), parseMarkTitle(link.title), isWrittenTitle(link.title)));
   },
   priority: 100,
 };
 
-/** Chip → `[text](href)`, as it came in; a tagged one `[text](href "mark:…")`. */
+/** Chip → `[text](href)`, as it came in; a tagged one `[text](href "mark:…")`,
+ * one from paper `[text](href "written")`. */
 export const LexicalScriptureRefVisitor: ExportVisitor = {
   testLexicalNode: $isScriptureRefNode,
   visitLexicalNode({ lexicalNode, mdastParent, actions }) {
@@ -172,7 +197,7 @@ export const LexicalScriptureRefVisitor: ExportVisitor = {
     actions.appendToParent(mdastParent, {
       type: "link",
       url: chip.getHref(),
-      title: mark ? formatMarkTitle(mark) : null,
+      title: mark ? formatMarkTitle(mark) : chip.isWritten() ? WRITTEN_TITLE : null,
       children: [{ type: "text", value: chip.getTextContent() }],
     } as never);
   },
@@ -188,7 +213,7 @@ export const scriptureRefPlugin = realmPlugin({
       [addLexicalNode$]: ScriptureRefNode,
       [addImportVisitor$]: MdastScriptureRefVisitor,
       [addExportVisitor$]: LexicalScriptureRefVisitor,
-      [addComposerChild$]: [ScriptureRefKeys, RefTypeahead, RefRemovalNotice, RefBridge],
+      [addComposerChild$]: [ScriptureRefKeys, RefTypeahead, RefRemovalNotice, RefBridge, PaperTextBridge],
     });
   },
 });
