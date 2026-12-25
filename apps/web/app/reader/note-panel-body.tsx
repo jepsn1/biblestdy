@@ -52,6 +52,7 @@ import { usePaperCompare } from "../paper/use-paper-compare";
 import type { PaperTextHandle } from "./paper-bridge";
 import { NOTE_OPENER, TOUR_KIT, type NotePanelProps } from "./note-panel";
 import { TitleField } from "./title-field";
+import { useKeyboardCover } from "../tabs/bar-state";
 import { usePaperBridge } from "./use-paper-bridge";
 
 /** "+ Verse"'s dialog/drawer: its own chunk, fetched when idle. */
@@ -801,6 +802,10 @@ export function NotePanelBody({
     return () => ro.disconnect();
   }, [mobile, hug]);
 
+  // A browser that shrinks the page for its keyboard, instead of laying it over
+  // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
+  const shrunk = useKeyboardCover() === 0 && mobile && !peek;
+
   const aboutRow = extras && (
     <extras.AboutRow
       about={about}
@@ -812,7 +817,7 @@ export function NotePanelBody({
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
-    <aside ref={asideRef} data-note-sheet="" className="@container relative flex h-full w-full flex-col bg-background">
+    <aside ref={asideRef} data-note-sheet="" data-kb={shrunk ? "" : undefined} className="@container relative flex h-full w-full flex-col bg-background">
       {/* Panel heading (h2; its sections are h3) — the visible title is the
           field. Focusable from code: a note just made from paper opens on it,
           the phone's keyboard down */}
@@ -827,7 +832,7 @@ export function NotePanelBody({
         back={page && mobile}
         closeLabel={t(page && mobile ? "note.closeToList" : "note.close")}
         closeText={page && mobile ? t("notes.title") : t("note.closeShort")}
-        className={cn("note-head gap-1 border-b-0", peek && "hidden")}
+        className={cn("note-head gap-1 border-b-0", page && mobile && "note-caps", peek && "hidden")}
         actions={
           // Delete lives here, away from the thumb (#261 panel Q2), last and
           // the only red item; "Open in Notes" with it (a lone ⤢ next to

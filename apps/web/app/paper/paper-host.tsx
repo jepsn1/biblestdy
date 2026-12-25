@@ -137,9 +137,9 @@ function Host({ userId }: { userId: string }) {
   }, [qc]);
 
   const openNote = useCallback(
-    (noteId: string, replace = false) => {
+    (noteId: string) => {
       const list = window.location.pathname.startsWith("/notes") ? window.location.search : "";
-      void navigate(`/notes/${noteId}${list}`, { replace });
+      void navigate(`/notes/${noteId}${list}`);
     },
     [navigate],
   );
@@ -148,17 +148,15 @@ function Host({ userId }: { userId: string }) {
     (noteId: string) => {
       leaving.current = true;
       landOn(noteId);
-      const replace = leaveOpen(); // Back from the note: where the sheet was opened
       close();
-      openNote(noteId, replace);
+      leaveOpen(() => openNote(noteId)); // Back from the note: where the sheet was opened
     },
     [close, openNote],
   );
 
   const toOthers = useCallback(() => {
-    const replace = leaveOpen();
     close();
-    void navigate("/notes", { replace });
+    leaveOpen(() => void navigate("/notes"));
   }, [close, navigate]);
 
   const refreshNotes = useCallback(() => {

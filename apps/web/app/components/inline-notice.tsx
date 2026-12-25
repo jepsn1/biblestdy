@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { modKey } from "~/components/hint";
 import { dismissNotice, mountPlace, type Notice, type Place, useNotice } from "~/lib/notices";
 import { cn, focusRing } from "~/lib/utils";
+import { useTabPhone } from "../tabs/bar-state";
 
 /**
  * The one inline notice (#257, panel 2026-11-21): a single line in the
@@ -18,7 +19,10 @@ import { cn, focusRing } from "~/lib/utils";
  * - If focus was inside when it goes, focus moves to `focusAfter`.
  *
  * `children` is what the slot shows when there's no notice (the support
- * line, the phone's chapter bar): the notice takes its place, same box.
+ * line): the notice takes its place, same box.
+ *
+ * Below 640 the "page" place is the line over the tabs (tabs/tab-message.tsx),
+ * whatever the page: there this one shows only its `children`.
  */
 export function InlineNotice({
   place,
@@ -36,8 +40,10 @@ export function InlineNotice({
   focusAfter?: () => HTMLElement | null;
   children?: React.ReactNode;
 }) {
+  const away = useTabPhone() && place === "page";
   const notice = useNotice(place);
-  useEffect(() => mountPlace(place), [place]);
+  useEffect(() => (away ? undefined : mountPlace(place)), [away, place]);
+  if (away) return children;
   return (
     <NoticeLine notice={notice} className={className} lineClassName={lineClassName} oneLine={oneLine} focusAfter={focusAfter}>
       {children}
@@ -53,6 +59,8 @@ export function NoticeLine({
   lineClassName,
   oneLine,
   focusAfter,
+  closable,
+  style,
   children,
 }: {
   notice: Notice | null;
@@ -62,6 +70,9 @@ export function NoticeLine({
   lineClassName?: string;
   oneLine?: boolean;
   focusAfter?: () => HTMLElement | null;
+  /** × on every kind, not only errors (it floats over the text). */
+  closable?: boolean;
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -95,6 +106,7 @@ export function NoticeLine({
       onFocus={() => setHeld(true)}
       onBlur={(e) => !ref.current?.contains(e.relatedTarget as Node | null) && setHeld(false)}
       className={className}
+      style={style}
     >
       <span role="status" className="sr-only">
         {notice && !error ? notice.message : ""}
@@ -139,7 +151,7 @@ export function NoticeLine({
               </button>
             </>
           )}
-          {error && (
+          {(error || closable) && (
             <button
               type="button"
               aria-label={t("notice.close")}

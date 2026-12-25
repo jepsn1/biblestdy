@@ -13,6 +13,7 @@ Ways in: a code (or link) by e-mail, e-mail + password, Google, Apple, passkeys 
 4. Adding a way in (Google, Apple, passkey) needs a session younger than a day. Older: the page asks for an e-mailed code first.
 5. The e-mailed code always works, so it is the way in nobody can remove. Exception: an address from Apple's "Hide My Email" depends on Apple, so Apple can't be disconnected from such an account.
 6. No message says whether an address has an account.
+7. Tries are limited per IP (`rate-limit.ts`) and per address (`attempts.ts`), the latter because an attacker can have thousands of IPs. After 20 password tries in an hour the password rests until the hour is over; a code still works, and opens it again. After 5 wrong codes in a day the codes sent to that address have ten digits instead of six. So a stranger's guessing locks nobody out.
 
 ## 2. What the server offers: `GET /api/sign-in-options`
 
@@ -26,7 +27,7 @@ Public, no session.
 }
 ```
 
-`google` / `apple` is `null` while its keys are missing: no button anywhere. `web: false` = the redirect can't run, but the app's native sign-in can. `rpId` = the domain passkeys belong to. The website shows passkeys only on that domain (not on biblestdy.com); the app shows them when the bridge has `passkey`.
+`google` / `apple` is `null` while its keys are missing: no button anywhere. `web: false` = the redirect can't run, but the app's native sign-in can. In the app, Google shows only when that system's id is there: `iosClientId` on iOS, `webClientId` on Android. `rpId` = the domain passkeys belong to. The website shows passkeys only on that domain (not on biblestdy.com); the app shows them when the bridge has `passkey`.
 
 ## 3. The phone app
 
@@ -111,7 +112,7 @@ Production: root `.env`. Development: `apps/api/.env`. A restart of the API pick
    - `http://localhost:5173/api/auth/callback/google` (development)
 
    Gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-5. *Create client → iOS*: bundle id `com.biblestdy.app`. Gives `GOOGLE_IOS_CLIENT_ID`. Its reversed form (`com.googleusercontent.apps.…`) goes into the app as a URL scheme.
+5. *Create client → iOS*: bundle id `com.biblestdy.app`. Gives `GOOGLE_IOS_CLIENT_ID`.
 6. *Create client → Android*: package `com.biblestdy.app` and the signing certificate's SHA-1. Gives `GOOGLE_ANDROID_CLIENT_ID`.
 
 ### Apple (developer.apple.com → Certificates, Identifiers & Profiles)
@@ -125,4 +126,20 @@ Production: root `.env`. Development: `apps/api/.env`. A restart of the API pick
 3. *Keys → +*: name "Well-Worn Bible sign-in", tick **Sign in with Apple**, configure with the primary App ID. Download the `.p8` file (possible **once**; keep it safe). Gives `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`. The Team ID stands top right on the page: `APPLE_TEAM_ID`.
 4. *Services → Sign in with Apple for Email Communication → Configure*: add the domain `biblestdy.com` and the address `auth@biblestdy.com`. Without this, people who hide their address from us never get our e-mails.
 
+Then: put the values in the root `.env`, add the two Caddy blocks from section 3, restart the API.
+
 Apple doesn't allow `localhost`, so its website sign-in can only be tried on the real domains.
+
+## 6. The demo account (Apple's reviewer)
+
+An ordinary account with e-mail and password, filled with example notes, highlights and margin notes. Nothing in the app knows about it. The script makes it, or puts it back as it was; it refuses an address that belongs to a real account. Choose an address you own, so a code can reach you.
+
+```sh
+docker exec -e DEMO_EMAIL=… -e DEMO_PASSWORD=… biblestdy-api node apps/api/tools/demo-account.mjs
+```
+
+Run it again before each review: the reviewer may have tried "Delete account". `--delete` removes it. In App Store Connect write the address and the password under *App Review Information → Sign-in required*, and: "Tap **Password** on the sign-in screen."
+
+## 7. Trying it without keys
+
+Codes stand in the API's log when `RESEND_API_KEY` is empty. `auth/sign-in.spec.ts` runs the real set-up with Google's and Apple's servers stood in for. Passkeys work on `localhost`, also with Chrome's virtual authenticator.

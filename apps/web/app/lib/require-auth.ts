@@ -23,6 +23,13 @@ export async function requireAuth({
   cached = false,
   next,
 }: { cached?: boolean; next?: string } = {}): Promise<SessionData> {
+  const session = await sessionIfAny({ cached });
+  if (!session) throw redirect(next ? signinHref(next) : "/signin");
+  return session;
+}
+
+/** For a page that also works signed out (Settings): null = nobody. */
+export async function sessionIfAny({ cached = false }: { cached?: boolean } = {}): Promise<SessionData | null> {
   const known = authClient.$store.atoms.session?.get() as
     | { data: SessionData | null; isPending: boolean }
     | undefined;
@@ -33,7 +40,7 @@ export async function requireAuth({
     // the error page and its retry, not sign-in
     if (error && error.status !== 401) throw sessionUnknown(error.status);
     setSignedInUser(null);
-    throw redirect(next ? signinHref(next) : "/signin");
+    return null;
   }
   return signedIn(data);
 }

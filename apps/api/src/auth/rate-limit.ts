@@ -20,6 +20,20 @@ export const AUTH_RATE_RULES = {
   // Verifying: code typos / re-clicked links need some slack.
   '/sign-in/email-otp': { window: HOUR, max: 10 },
   '/magic-link/verify': { window: HOUR, max: 10 },
+  // Guessing passwords: room for typos, not for a list.
+  '/sign-in/email': { window: HOUR, max: 15 },
+  '/change-password': { window: HOUR, max: 10 },
+  // Google and Apple: starting (or the app's whole sign-in), and coming back.
+  '/sign-in/social': { window: HOUR, max: 30 },
+  '/link-social': { window: HOUR, max: 20 },
+  '/unlink-account': { window: HOUR, max: 20 },
+  '/callback/*': { window: HOUR, max: 60 },
+  // Passkeys: nothing to guess, but each start writes a row.
+  '/passkey/generate-authenticate-options': { window: HOUR, max: 60 },
+  '/passkey/verify-authentication': { window: HOUR, max: 60 },
+  '/passkey/generate-register-options': { window: HOUR, max: 30 },
+  '/passkey/verify-registration': { window: HOUR, max: 30 },
+  '/passkey/delete-passkey': { window: HOUR, max: 30 },
 } satisfies Record<string, { window: number; max: number }>;
 
 export const AUTH_RATE_LIMIT = {
@@ -27,10 +41,17 @@ export const AUTH_RATE_LIMIT = {
   enabled: true,
   // Postgres `rate_limit` table: survives restarts/deploys.
   storage: 'database',
-  // Everything else under /api/auth (session polling etc.): loose.
-  window: 60,
+  // Better Auth forgets every bucket idle for longer than THIS window, also
+  // the ones above and those per address (attempts.ts): with a minute here an
+  // hour's limit lasted a minute.
+  window: 24 * HOUR,
   max: 100,
-  customRules: AUTH_RATE_RULES,
+  customRules: {
+    ...AUTH_RATE_RULES,
+    // Everything else under /api/auth (session polling etc.): loose. Last:
+    // the first rule that fits wins.
+    '/**': { window: 60, max: 100 },
+  },
 } as const;
 
 /** Better Auth reads the client IP from the header we stamp with `req.ip`. */

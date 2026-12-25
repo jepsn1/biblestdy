@@ -2,8 +2,8 @@ import type { Translation } from "@biblestdy/shared";
 import { bookName } from "@biblestdy/shared";
 import type { Chapter } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { data, type ShouldRevalidateFunctionArgs, useNavigate, useRevalidator, useSearchParams } from "react-router";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { data, type ShouldRevalidateFunctionArgs, useLocation, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { announce } from "~/lib/announce";
 import { APP_NAME } from "~/lib/app-info";
@@ -29,7 +29,7 @@ import { ReaderError } from "../reader/reader-error";
 import { chapterQuery, loadChapter, prefetchNeighbours, readingPausedFor, retryWhenLimited } from "../reader/chapter-cache";
 import { ChapterSkeleton } from "../reader/chapter-skeleton";
 import { ReadingLimited, readingLimitRouteError } from "../reader/reading-limit";
-import { ReaderNav } from "../reader/reader-nav";
+import { loadWideNav, ReaderNav } from "../reader/reader-nav";
 import { referenceLabel } from "../notes/note-list";
 import { OPEN_COLOR_NAMES, OPEN_COMPARE, OPEN_SHORTCUTS, type CompareAnchor, type CompareRequest } from "../reader/dialog-events";
 import { compareDialog, type CompareKit } from "../reader/compare-loader";
@@ -42,7 +42,11 @@ import { showVerses } from "~/lib/print-limit";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
 import { compareTargetOr } from "../reader/compare-target";
+import { loadSplit, useSplit } from "../reader/split";
+import { keepNotesOpen, notesOpenAtStart } from "../reader/notes-kept-open";
 import { SkipToText } from "../reader/skip-link";
+import { keptHref } from "../tabs/tab-memory";
+import { memory, saveSoon } from "../tabs/use-tab-spot";
 import { LazyCommandPalette } from "../palette/lazy-palette";
 import { OPEN_PALETTE } from "../palette/open-palette";
 import { pushRecent } from "~/lib/recent-passages";
@@ -146,6 +150,8 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     loadTextSize(session.user.id),
     loadHighlightLabels(session.user.id),
     loadSingleKeys(session.user.id),
+    loadSplit(),
+    loadWideNav(),
   ]);
   const translation = await readingTranslation(translations, i18n.language, loadMarkedTranslationId);
   // From memory when already read or prefetched (chapter-cache.ts). Turning
@@ -186,6 +192,8 @@ function noteVisit(chapter: Chapter) {
 }
 
 type ReadData = Route.ComponentProps["loaderData"];
+
+const MARGIN_NOTES_KEY = "marginNotes";
 
 /**
  * The chapter, or — while it waits out the reading quota — a skeleton sheet
@@ -235,6 +243,12 @@ function ChapterPending({ loaderData, book, chapter }: { loaderData: ReadData; b
 function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } }) {
   const { chapter, translation, translations, needsStyleChoice, userId } = loaderData;
   const [styleChosen, setStyleChosen] = useState(false);
+  // What the Read tab leads back to: only a chapter that is really there
+  const { pathname, search } = useLocation();
+  useLayoutEffect(() => {
+    memory.visit("read", keptHref("read", { pathname, search }));
+    saveSoon();
+  }, [pathname, search]);
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -325,18 +339,20 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   // Connections open/closed is the sticky ambient preference; a note borrows
   // the slot and closing it falls back to that preference.
   const [sideView, setSideView] = useState<string | null>(() =>
-    typeof localStorage !== "undefined" && localStorage.getItem("connectionsOpen") === "1"
-      ? "connections"
-      : null,
+    notesOpenAtStart() ? "connections" : null,
   );
-  // Mobile annotation layer (#15): default OFF — reading shows only
-  // highlights/scribbles; the nav toggle reveals the boxes. Not persisted.
-  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(false);
+  // Margin notes where the text scrolls (#15): off until switched on — then
+  // the boxes stand under their verses, on the next visit too
+  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(() => localStorage.getItem(MARGIN_NOTES_KEY) === "1");
+  function toggleMarginNotes() {
+    localStorage.setItem(MARGIN_NOTES_KEY, annotationBoxesOpen ? "0" : "1");
+    setAnnotationBoxesOpen(!annotationBoxesOpen);
+  }
   function toggleConnections() {
     setSideView((view) => {
       // From a note, Waypoints switches BACK to connections (never closes)
       const next = view === "connections" ? null : "connections";
-      localStorage.setItem("connectionsOpen", next ? "1" : "0");
+      keepNotesOpen(next !== null);
       return next;
     });
   }
@@ -388,7 +404,9 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
       return false as const;
     }
     if (back?.isConnected) return back;
-    return document.getElementById("chapter-text") ?? (false as const);
+    // Focused here: the dialog's own way would scroll the text to its start
+    document.getElementById("chapter-text")?.focus({ preventScroll: true });
+    return false as const;
   };
 
   useEffect(() => {
@@ -432,6 +450,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   // The paged sheet heads its text with the chapter strip
   const chapterStrip = useChapterStrip();
   const scrollMode = useScrollMode();
+  const split = useSplit();
   // The last chapter the spread shows when chapters run on (#146), per chapter
   const [spread, setSpread] = useState<{ key: string; end: number | null }>({ key: "", end: null });
   const chapterKey = `${chapter.book}.${chapter.chapter}`;
@@ -451,12 +470,14 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           connectionsOpen={sideView === "connections"}
           onToggleConnections={toggleConnections}
           annotationBoxesOpen={annotationBoxesOpen}
-          onToggleAnnotationBoxes={() => setAnnotationBoxesOpen((v) => !v)}
+          onToggleAnnotationBoxes={toggleMarginNotes}
           chapterInStrip={chapterStrip}
           chapterTo={spreadEnd}
           scrollMode={scrollMode}
         />
         <PaginatedChapter
+          // A narrow window made wide: its text moves into the panels
+          key={split ? "split" : "plain"}
           chapter={chapter}
           translation={translation}
           translations={translations}
@@ -468,6 +489,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           annotationBoxesOpen={annotationBoxesOpen}
           placeRef={placeRef}
           onSpreadEnd={onSpreadEnd}
+          split={split}
         />
       </main>
       {d && (
@@ -487,7 +509,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           switchTranslation,
           toggleConnections,
           connectionsOpen: sideView === "connections",
-          toggleMarginNotes: () => setAnnotationBoxesOpen((v) => !v),
+          toggleMarginNotes,
           marginNotesOpen: annotationBoxesOpen,
           prevHref: prevChapter ? chapterHref(prevChapter) : null,
           nextHref: nextChapter ? chapterHref(nextChapter) : null,

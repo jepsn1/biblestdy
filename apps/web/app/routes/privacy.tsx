@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { BackLink, PageTitle } from "~/components/page-header";
 import { ProsePage } from "~/components/prose-page";
 import { operator } from "~/lib/app-info";
@@ -23,7 +23,7 @@ export default function Privacy() {
   const { t } = useTranslation();
   // From the paper sheet's consent or Settings: straight to that part, where
   // a screen reader starts too
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
   const paperTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (hash !== "#paper") return;
@@ -31,14 +31,35 @@ export default function Privacy() {
     paperTitle.current?.focus({ preventScroll: true });
   }, [hash]);
 
+  // Followed from Settings' page: back there, named (as on /copyright)
+  const navigate = useNavigate();
+  const from = (state as { from?: unknown } | null)?.from;
+
   return (
     <ProsePage
-      back={<BackLink to="/">{t("privacy.backToApp")}</BackLink>}
-      title={<PageTitle count={`${t("privacy.updated")} 2026-12-25`}>{t("privacy.title")}</PageTitle>}
+      back={
+        typeof from === "string" ? (
+          <BackLink onBack={() => void navigate(-1)}>{t("copyright.backTo", { ref: from })}</BackLink>
+        ) : (
+          <BackLink to="/">{t("privacy.backToApp")}</BackLink>
+        )
+      }
+      title={<PageTitle count={`${t("privacy.updated")} 2026-12-26`}>{t("privacy.title")}</PageTitle>}
     >
       <section className="prose-part">
         <h2>{t("privacy.storeTitle")}</h2>
         <p>{t("trust.storeBody")}</p>
+      </section>
+
+      <section className="prose-part">
+        <h2>{t("trust.signIn.title")}</h2>
+        <p>{t("trust.signIn.lead")}</p>
+        <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-muted-foreground">
+          {(["password", "google", "apple", "passkey"] as const).map((way) => (
+            <li key={way}>{t(`trust.signIn.ways.${way}`)}</li>
+          ))}
+        </ul>
+        <p>{t("trust.signIn.end")}</p>
       </section>
 
       <section className="prose-part">

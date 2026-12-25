@@ -7,6 +7,9 @@ export default [
   route("read/:book", "routes/read-book.tsx"),
   // /notes/deleted = Recently deleted (#261, notes/trash-view.tsx)
   route("notes/:id?", "routes/notes.tsx"),
+  // The phone's other two tabs (tabs/tab-bar.tsx); pages of their own on wide screens too
+  route("search", "routes/search.tsx"),
+  route("settings", "routes/settings.tsx"),
   // Old topic links land on the Notes page filtered by the topic
   route("topic/:name", "routes/topic.tsx"),
   route("signin", "routes/signin.tsx"),

@@ -24,9 +24,7 @@ export function openPalette(from?: HTMLElement | null) {
 }
 
 /**
- * A tap on a Søg button — the header's, the phone chapter bar's (#242) —
- * the one way in for both (#243, spec 7): the same search screen, keyboard
- * up at once. iOS opens the keyboard only for a focus inside the tap
+ * A tap on the header's Search button (#243): the keyboard is up at once. iOS opens the keyboard only for a focus inside the tap
  * itself, so the hidden proxy takes focus now and the palette's input
  * takes over (type-ahead kept). The button, not the proxy, is where focus
  * comes back on close (Safari doesn't focus a tapped button).

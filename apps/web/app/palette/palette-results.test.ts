@@ -95,6 +95,14 @@ function ctx(over: Partial<PaletteContext> = {}): PaletteContext {
 const ids = (input: string, c = ctx()) => buildResults(input, c).map((i) => i.id);
 
 describe("palette results", () => {
+  it("the Search page, nothing typed: every place read lately by its name, then where to start, no commands", () => {
+    const rows = buildResults("", ctx({ phone: true, page: true }));
+    expect(rows.map((r) => r.id)).toEqual(["recent:JHN/3", "recent:PSA/23", "start:GEN/1", "start:PSA/23", "start:MRK/1", "start:JHN/1"]);
+    expect(rows[0].label).toBe("John 3");
+    // Typed, it is the same search as the dialog's
+    expect(ids("dark", ctx({ phone: true, page: true }))).toEqual(ids("dark"));
+  });
+
   it("a typed reference is the first row and links to the verse", () => {
     const [first] = buildResults("rom 8:28", ctx());
     expect(first).toMatchObject({ group: "passage", label: "Romans 8:28", href: "/read/ROM/8?v=28", complete: "Romans 8:28" });

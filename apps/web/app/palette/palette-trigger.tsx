@@ -9,9 +9,8 @@ import { openPalette as open, openPaletteFromTap, palette, PALETTE_PROXY } from 
 /**
  * The nav's "Search or go to…" (replaces the jump box, #53). A worded
  * field where the nav row (a container, `@container/nav`) has room, a
- * worded "Search" button where it hasn't; on phones the magnifier alone
- * (#262 panel: a universal glyph, named, 44px — the bottom bar keeps the
- * word "Søg"). Both show the keys: ⌘K / Ctrl+K first (on a
+ * worded "Search" button where it hasn't; below 768 the magnifier alone
+ * (#262 panel: a universal glyph, named, 44px). Below 640 Search is a tab. Both show the keys: ⌘K / Ctrl+K first (on a
  * Danish keyboard "/" is Shift+7), then `/`. Owns the keys: ⌘K / Ctrl+K
  * from anywhere (bubble phase, so the note editor's own ⌘K link dialog still
  * wins inside notes), `/` when not typing. The field only takes what the
@@ -40,8 +39,7 @@ export function PaletteTrigger() {
         <Button
           variant="ghost"
           size="compact"
-          // Phones (#262 panel P3, 5–1): the magnifier alone, a 44px round
-          // chip; the bottom bar's worded "Søg" keeps the word on the page
+          // Below 768 (#262 panel P3, 5–1): the magnifier alone, a 44px round chip
           className="ml-auto @min-[48rem]/nav:hidden nav-chip"
           aria-label={t("palette.open")}
           aria-haspopup="dialog"
@@ -50,7 +48,7 @@ export function PaletteTrigger() {
           onPointerEnter={palette.preload}
           onPointerDown={palette.preload}
           onFocus={palette.preload}
-          // Phone: the shared way in (#243) — the proxy keeps the iOS keyboard up
+          // Touch: the proxy (#243) keeps the iOS keyboard up
           onClick={(e) => openPaletteFromTap(e.currentTarget)}
         >
           <Search aria-hidden />

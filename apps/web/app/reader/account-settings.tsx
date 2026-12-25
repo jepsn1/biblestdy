@@ -9,17 +9,18 @@ import { useIsMobile } from "~/hooks/use-mobile";
 import { authClient } from "~/lib/auth-client";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import { cn } from "~/lib/utils";
+import { backFromConnecting } from "./connecting";
 import { OPEN_SHORTCUTS, openColorNames } from "./dialog-events";
+import { useHoldNav } from "./nav-hold";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 
 /** The rows + confirms (settings-panel.tsx): their own chunk, fetched once
  * the reader is idle, or when the chip is pointed at, focused or opened. */
 const panel = lazyModule(() => import("./settings-panel"));
 
-/** Event name: phones open the settings from the More sheet (the chip
- * leaves the one-row nav below sm); `detail` = the element focus goes back
- * to when they close. */
-export const OPEN_SETTINGS = "biblestdy:settings";
+/** Event name: the More panel opens the settings where the row has no room
+ * for the chip; `detail` = the element focus goes back to when they close. */
+const OPEN_SETTINGS = "biblestdy:settings";
 export function openSettings(returnTo?: HTMLElement | null) {
   window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: returnTo ?? null }));
 }
@@ -30,7 +31,8 @@ const chipClass =
 const KEEP_PLACE = { side: "none", align: "none", fallbackAxisSide: "none" } as const;
 
 /** Account chip at the end of the reader nav (issue #17): opens the settings
- * surface. Popover on desktop, content-sized bottom drawer on phones; both
+ * surface. Popover on desktop, content-sized bottom drawer from 640 to 768 (below
+ * 640 they are a page: routes/settings.tsx); both
  * share the PanelHeader (#62). Delete account is an AlertDialog owned here,
  * outside the popover/drawer, so closing those never unmounts it. */
 export function AccountChip() {
@@ -43,8 +45,7 @@ export function AccountChip() {
   // Where focus lands when the settings (or a dialog they open) close: the
   // chip, or the More trigger when opened from the More sheet
   const returnTo = useRef<HTMLElement | null>(null);
-  // (More is only CSS-hidden from sm: after a rotate/resize across it, the
-  // chip is the visible way back)
+  // (More is only CSS-hidden: after a resize the chip is the visible way back)
   const backTo = () => {
     const el = returnTo.current;
     return el?.isConnected && el.checkVisibility?.() !== false ? el : chipRef.current;
@@ -89,6 +90,11 @@ export function AccountChip() {
     return () => window.removeEventListener(OPEN_SETTINGS, show);
   }, []);
 
+  // Back from connecting Google or Apple: where the reader left off
+  useEffect(() => {
+    if (backFromConnecting()) setOpen(true);
+  }, []);
+
   /** Opened from the chip itself: focus comes back to it. */
   function openFromChip(next: boolean) {
     if (next) returnTo.current = null;
@@ -98,13 +104,17 @@ export function AccountChip() {
   /** A dialog a row asks for opens once the settings have closed and given the
    * focus back: at once, they took it again from the open dialog. */
   const next = useRef<(() => void) | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  useHoldNav(open || leaving || deleteOpen || signOutOpen);
   const closeThen = (then: () => void) => () => {
     next.current = then;
+    setLeaving(true);
     setOpen(false);
   };
   const afterClose = (isOpen: boolean) => {
     const go = next.current;
     next.current = null;
+    setLeaving(false);
     if (!isOpen) go?.();
   };
 
@@ -117,7 +127,7 @@ export function AccountChip() {
   const content = ui ? (
     <ui.SettingsContent
       email={email}
-      // Confirmed first: to sign in again takes a new e-mail code
+      // Confirmed first
       onSignOut={closeThen(() => setSignOutOpen(true))}
       onDelete={closeThen(() => setDeleteOpen(true))}
       onColorNames={closeThen(() => openColorNames(backTo()))}
@@ -141,14 +151,13 @@ export function AccountChip() {
     <>
       {isMobile ? (
         <>
-          {/* Below sm (or a row under 36rem) the chip leaves the nav; More's
-              Settings row opens this same drawer. Worded here too (#144:
-              no lone initial between sm and md) */}
+          {/* In a row under 36rem the chip leaves the nav; More's Settings row
+              opens this same drawer. Worded here too (#144) */}
           <button
             ref={chipRef}
             type="button"
             aria-label={t("settings.open")}
-            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
+            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current @min-[36rem]/nav:flex"
             onPointerEnter={want}
             onFocus={want}
             onClick={() => openFromChip(true)}
@@ -183,10 +192,8 @@ export function AccountChip() {
                   onPointerEnter={want}
                   onFocus={want}
                   className={cn(
-                    // hidden below sm here too: the first render (isMobile
-                    // not known yet) mustn't show, or measure, the chip
-                    // …and under a 36rem row, where More holds Settings (#144)
-                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
+                    // Not in a row under 36rem, where More holds Settings (#144)
+                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current @min-[36rem]/nav:flex",
                   )}
                 />
               }

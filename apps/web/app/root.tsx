@@ -28,6 +28,9 @@ import { usePrintLimit } from "~/lib/print-limit";
 import { ANNOUNCER_ID } from "~/lib/announce";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { LazyPaperHost } from "~/paper/lazy-paper-host";
+import { TabBar } from "./tabs/tab-bar";
+// Hears the browser's one offer to install the app, for Settings to pass on
+import "~/hooks/use-pwa-install";
 import "./app.css";
 
 /** Reader style pre-paint (#45): Clean = .style-clean; Paper = none. */
@@ -95,6 +98,8 @@ export default function App() {
       {/* Tooltips (#62): ~300ms, then instant while moving between buttons */}
       <TooltipProvider delay={300}>
         <Outlet />
+        {/* A phone's bottom row and its message line; stands still between pages */}
+        <TabBar />
         {/* The paper sheet outlives moving between the reader and Notes */}
         <LazyPaperHost />
       </TooltipProvider>

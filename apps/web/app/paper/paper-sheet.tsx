@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { useBackCloses } from "~/lib/back-closes";
+import { useHideTabBar } from "../tabs/bar-state";
 import { holdUpdates } from "~/lib/ota-hold";
 import { onShellVersion } from "~/lib/shell-version";
 import { cn } from "~/lib/utils";
@@ -206,6 +207,7 @@ export function PaperSheet({
     onClose();
   }
   useBackCloses(open && mobile, requestClose);
+  useHideTabBar(open && mobile);
   async function deletePages() {
     setAsking(false);
     if (!(await session.discard())) return;

@@ -31,7 +31,7 @@ export function viewportContent(matches: readonly Match[], native = false): stri
 
 /** Paths whose routes carry `zoomLockHandle` — only for the pre-paint script
  * below; the handle stays the source of truth once the router runs. */
-export const LOCKED_PATH = /^\/(read|notes)(\/|$)/;
+export const LOCKED_PATH = /^\/(read|notes|search|settings)(\/|$)/;
 
 /** root.tsx inline script: lock before first paint on a direct load of an app
  * route or in the native shell, so there is no zoomable window before the

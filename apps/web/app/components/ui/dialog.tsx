@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import { useBackClosesPhone } from "~/lib/back-closes"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
@@ -9,7 +10,14 @@ import { ScrollArea } from "~/components/ui/scroll-area"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+function Dialog({
+  backCloses = true,
+  ...props
+}: DialogPrimitive.Root.Props & {
+  /** false: it keeps its own history entry (the command palette). */
+  backCloses?: boolean
+}) {
+  useBackClosesPhone(backCloses && props.open, props)
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 

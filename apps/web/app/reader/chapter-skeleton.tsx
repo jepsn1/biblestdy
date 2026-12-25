@@ -58,7 +58,7 @@ export function SkeletonLines({
 export function ChapterSkeleton({ limited }: { limited: boolean }) {
   return (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="mx-auto w-full max-w-[38rem] px-6 pt-10 pb-16 font-serif text-reading">
+      <div className="mx-auto w-full max-w-[38rem] px-6 pt-[calc(2.5rem+var(--bar-top))] pb-16 font-serif text-reading">
         <Skeleton aria-hidden className="mb-8 h-[1.8em] w-[40%] rounded-sm" />
         <SkeletonLines lines={WIDTHS.length} limited={limited} />
       </div>

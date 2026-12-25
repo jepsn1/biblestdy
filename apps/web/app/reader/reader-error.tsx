@@ -8,6 +8,8 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { useBookName } from "~/lib/book-name";
 import { describeRouteError } from "~/lib/route-error";
 import { cn } from "~/lib/utils";
+import { useTabPhone } from "../tabs/bar-state";
+import { PhoneTop } from "./phone-top";
 import { PlaceChooser } from "./place-chooser";
 import { adjacentChapter, chapterHref, readingHref, type ChapterRef } from "./chapter-nav";
 
@@ -24,6 +26,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
   const { pathname } = useLocation();
   const book = getBook(params.book.toUpperCase());
   const chapter = Number(params.chapter);
+  const phone = useTabPhone();
   const online = typeof navigator === "undefined" || navigator.onLine;
   const { kind, detail } = describeRouteError(error, online);
   const label = (ref: ChapterRef) => `${nameOf(ref.book)} ${ref.chapter}`;
@@ -112,21 +115,27 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
     );
   }
 
+  const place = <PlaceChooser book={book?.id ?? ""} chapter={Number.isInteger(chapter) && chapter > 0 ? chapter : 1} />;
+
   return (
     <div className="flex h-dvh overflow-hidden">
       <main className="relative flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden bg-page">
         {/* The reader's nav bar, minus what needs a loaded chapter */}
+        {phone ? (
+          <PhoneTop label={t("nav.label")}>{place}</PhoneTop>
+        ) : (
         <nav
           aria-label={t("nav.label")}
           // Safe areas (#251), as the reader's own nav
           className="relative shrink-0 border-b border-hair bg-page pt-[calc(var(--safe-top)+1px)] pr-(--safe-right) pl-(--safe-left)"
         >
           <div className="nav-row flex min-h-12 items-center gap-2 px-3 py-2 sm:px-4">
-            <PlaceChooser book={book?.id ?? ""} chapter={Number.isInteger(chapter) && chapter > 0 ? chapter : 1} />
+            {place}
           </div>
         </nav>
+        )}
         <ScrollArea className="min-h-0 flex-1">
-          <div className="short-column">
+          <div className="short-column reader-short">
             <ErrorMessage title={title} message={message}>
               {actions}
             </ErrorMessage>
