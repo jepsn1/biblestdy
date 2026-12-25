@@ -5,6 +5,7 @@ import i18n from "~/lib/i18n";
 import { queryClient } from "~/lib/query";
 import { fetchScripture } from "~/lib/scripture-fetch";
 import type { ChapterRef } from "./chapter-nav";
+import { describeRouteError } from "~/lib/route-error";
 import { parseLimit, readingLimitMessage, ReadingLimited } from "./reading-limit";
 import { annotationsQuery } from "./use-annotations";
 import { highlightsQuery } from "./use-highlights";
@@ -135,6 +136,21 @@ export function useChapterText(translationId: string, ref: ChapterRef | null, ne
     pending: !q.data && q.fetchStatus === "fetching",
     limited: !q.data && (q.failureReason instanceof ReadingLimited || readingPausedFor() > 0),
   };
+}
+
+/** Its text is here already: opening it shows it at once. */
+export function chapterHere(translationId: string, ref: ChapterRef): boolean {
+  return !!queryClient.getQueryData(chapterQuery(translationId, ref).queryKey);
+}
+
+/** A chapter that didn't come, asked for at the end of another: worth another
+ * try right there (no connection, a failed load). Anything else its own page
+ * says better: not in this translation, sign in again, wait for the quota. */
+export function failsInPlace(err: unknown, online: boolean): boolean {
+  if (err instanceof Response || err instanceof ReadingLimited) return false;
+  // `data()` as loadChapter throws it: only a route's boundary gets it unwrapped
+  if ((err as { init?: ResponseInit | null } | null)?.init?.status === 404) return false;
+  return !["notFound", "limit"].includes(describeRouteError(err, online).kind);
 }
 
 /** Wait (briefly) for a chapter that is already on its way; never fetches. */

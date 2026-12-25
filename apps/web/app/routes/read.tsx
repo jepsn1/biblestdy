@@ -29,7 +29,7 @@ import { ReaderError } from "../reader/reader-error";
 import { chapterQuery, loadChapter, prefetchNeighbours, readingPausedFor, retryWhenLimited } from "../reader/chapter-cache";
 import { ChapterSkeleton } from "../reader/chapter-skeleton";
 import { ReadingLimited, readingLimitRouteError } from "../reader/reading-limit";
-import { ReaderNav } from "../reader/reader-nav";
+import { loadWideNav, ReaderNav } from "../reader/reader-nav";
 import { referenceLabel } from "../notes/note-list";
 import { OPEN_COLOR_NAMES, OPEN_COMPARE, OPEN_SHORTCUTS, type CompareAnchor, type CompareRequest } from "../reader/dialog-events";
 import { compareDialog, type CompareKit } from "../reader/compare-loader";
@@ -42,6 +42,7 @@ import { showVerses } from "~/lib/print-limit";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
 import { compareTargetOr } from "../reader/compare-target";
+import { loadSplit, useSplit } from "../reader/split";
 import { SkipToText } from "../reader/skip-link";
 import { LazyCommandPalette } from "../palette/lazy-palette";
 import { OPEN_PALETTE } from "../palette/open-palette";
@@ -146,6 +147,8 @@ export async function clientLoader({ params, request }: Route.ClientLoaderArgs) 
     loadTextSize(session.user.id),
     loadHighlightLabels(session.user.id),
     loadSingleKeys(session.user.id),
+    loadSplit(),
+    loadWideNav(),
   ]);
   const translation = await readingTranslation(translations, i18n.language, loadMarkedTranslationId);
   // From memory when already read or prefetched (chapter-cache.ts). Turning
@@ -186,6 +189,16 @@ function noteVisit(chapter: Chapter) {
 }
 
 type ReadData = Route.ComponentProps["loaderData"];
+
+const MARGIN_NOTES_KEY = "marginNotes";
+
+/** The Notes panel comes back by itself beside the text. On a phone it is a
+ * drawer over it: there it only opens when asked for. */
+function keepsNotesOpen(): boolean {
+  if (!window.matchMedia("(width < 640px)").matches) return true;
+  localStorage.setItem("connectionsOpen", "0");
+  return false;
+}
 
 /**
  * The chapter, or — while it waits out the reading quota — a skeleton sheet
@@ -325,13 +338,17 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   // Connections open/closed is the sticky ambient preference; a note borrows
   // the slot and closing it falls back to that preference.
   const [sideView, setSideView] = useState<string | null>(() =>
-    typeof localStorage !== "undefined" && localStorage.getItem("connectionsOpen") === "1"
+    keepsNotesOpen() && localStorage.getItem("connectionsOpen") === "1"
       ? "connections"
       : null,
   );
-  // Mobile annotation layer (#15): default OFF — reading shows only
-  // highlights/scribbles; the nav toggle reveals the boxes. Not persisted.
-  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(false);
+  // Margin notes where the text scrolls (#15): off until switched on — then
+  // the boxes stand under their verses, on the next visit too
+  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(() => localStorage.getItem(MARGIN_NOTES_KEY) === "1");
+  function toggleMarginNotes() {
+    localStorage.setItem(MARGIN_NOTES_KEY, annotationBoxesOpen ? "0" : "1");
+    setAnnotationBoxesOpen(!annotationBoxesOpen);
+  }
   function toggleConnections() {
     setSideView((view) => {
       // From a note, Waypoints switches BACK to connections (never closes)
@@ -432,6 +449,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   // The paged sheet heads its text with the chapter strip
   const chapterStrip = useChapterStrip();
   const scrollMode = useScrollMode();
+  const split = useSplit();
   // The last chapter the spread shows when chapters run on (#146), per chapter
   const [spread, setSpread] = useState<{ key: string; end: number | null }>({ key: "", end: null });
   const chapterKey = `${chapter.book}.${chapter.chapter}`;
@@ -451,12 +469,14 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           connectionsOpen={sideView === "connections"}
           onToggleConnections={toggleConnections}
           annotationBoxesOpen={annotationBoxesOpen}
-          onToggleAnnotationBoxes={() => setAnnotationBoxesOpen((v) => !v)}
+          onToggleAnnotationBoxes={toggleMarginNotes}
           chapterInStrip={chapterStrip}
           chapterTo={spreadEnd}
           scrollMode={scrollMode}
         />
         <PaginatedChapter
+          // A narrow window made wide: its text moves into the panels
+          key={split ? "split" : "plain"}
           chapter={chapter}
           translation={translation}
           translations={translations}
@@ -468,6 +488,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           annotationBoxesOpen={annotationBoxesOpen}
           placeRef={placeRef}
           onSpreadEnd={onSpreadEnd}
+          split={split}
         />
       </main>
       {d && (
@@ -487,7 +508,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
           switchTranslation,
           toggleConnections,
           connectionsOpen: sideView === "connections",
-          toggleMarginNotes: () => setAnnotationBoxesOpen((v) => !v),
+          toggleMarginNotes,
           marginNotesOpen: annotationBoxesOpen,
           prevHref: prevChapter ? chapterHref(prevChapter) : null,
           nextHref: nextChapter ? chapterHref(nextChapter) : null,

@@ -4,7 +4,6 @@ import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS, translationInfo, type Anchor
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { Drawer, DrawerContent } from "~/components/lazy-drawer";
 import { authClient } from "~/lib/auth-client";
@@ -27,7 +26,7 @@ import {
   type VerseRange,
   type WantedPage,
 } from "./chapter-nav";
-import { chapterArriving, prefetchNeighbours, useChapterText, warmChapter } from "./chapter-cache";
+import { chapterArriving, chapterHere, failsInPlace, loadChapter, prefetchNeighbours, useChapterText, warmChapter } from "./chapter-cache";
 import { SkeletonLines } from "./chapter-skeleton";
 import { useMeasure } from "./use-measure";
 import { ChapterSpill, type RunOn } from "./chapter-spill";
@@ -42,7 +41,11 @@ import { preloadWhenIdle } from "~/lib/lazy-module";
 import { boxesFitLane, crossingSlide, LANE, PAD, pagedFits, RAIL, sheetLayout, stripFits, type Span } from "./sheet-layout";
 import { AnnotationMarks } from "./annotation-marks";
 import { MarksLoadError, useMarksLoad } from "./marks-load-error";
-import { ChapterBar, CreditParts, PageFoot, SupportLine, type BarButton, type FootButton } from "./page-foot";
+import { ChapterEnd, type EndState, type EndStep } from "./chapter-end";
+import { PlainGroup, PlainPane, type SplitUi } from "./split";
+import { CreditParts, PageFoot, SupportLine, type FootButton } from "./page-foot";
+import { InlineNotice } from "~/components/inline-notice";
+import { announce } from "~/lib/announce";
 import { API_BIBLE_URL } from "~/lib/app-info";
 import { ChapterStrip } from "./chapter-strip";
 import { notePage } from "~/lib/recent-passages";
@@ -63,7 +66,10 @@ import { ColourKey } from "./colour-key";
 import { turnStill } from "./turn-still";
 import { revealColor, setHighlightFilter, useHighlightFilter } from "~/lib/highlight-filter";
 import { useAnnotations } from "./use-annotations";
-import { useHideTabBar } from "../tabs/bar-state";
+import { barSpace, useHideTabBar, useTabPhone } from "../tabs/bar-state";
+import { useTabSpot } from "../tabs/use-tab-spot";
+import { useReadingSpot } from "./reading-spot";
+import { scrollWithin } from "~/lib/scroll-within";
 
 /** Which page an element is on, for a whole scan: the content box is read
  * once, not per element. */
@@ -165,6 +171,7 @@ export function PaginatedChapter({
   annotationBoxesOpen,
   placeRef,
   onSpreadEnd,
+  split,
 }: {
   chapter: Chapter;
   translation: Translation;
@@ -184,6 +191,8 @@ export function PaginatedChapter({
   /** Out (#146): the last chapter this spread shows when chapters run on
    * (Salme 23's last spread also holds 24 → 24), else null. */
   onSpreadEnd?: (lastChapter: number | null) => void;
+  /** The panels beside the text; not on a phone (split.tsx). */
+  split?: SplitUi;
 }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
@@ -699,22 +708,24 @@ export function PaginatedChapter({
     return pageReader(contentRef.current, pageStride)?.(el) ?? null;
   }
 
-  /** Phones: scroll an element to the upper third of the pane — near its
-   * top when the note peeks over the lower part (`peek`, #215). Not
+  /** Phones: scroll an element to the upper third of what is seen between the
+   * floating rows — near its top when the note peeks over the lower part (`peek`, #215). Not
    * scrollIntoView: it would also scroll the locked body. */
   function scrollToEl(el: Element, behavior: ScrollBehavior, peek = notePeek && !!openNoteId): number | null {
     const vp = viewportOf();
     if (!vp) return null;
     const top = el.getBoundingClientRect().top - vp.getBoundingClientRect().top + vp.scrollTop;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const to = Math.min(Math.max(0, top - passageInset(vp.clientHeight, peek, rem)), vp.scrollHeight - vp.clientHeight);
+    const bars = barSpace();
+    const inset = bars.top + passageInset(vp.clientHeight - bars.top - bars.bottom, peek, rem);
+    const to = Math.min(Math.max(0, top - inset), vp.scrollHeight - vp.clientHeight);
     vp.scrollTo({ top: to, behavior });
     return to;
   }
 
   /** First word of a stored verse. */
   const verseEl = (verse: number) =>
-    mainRef.current?.querySelector(`[data-verse="${verse}"][data-word]`) ?? null;
+    (mainRef.current ?? contentRef.current)?.querySelector(`[data-verse="${verse}"][data-word]`) ?? null;
 
   /** References-table click on a selection: spotlight it (click again to
    * end). Same chapter jumps in place, another chapter navigates with the
@@ -866,6 +877,11 @@ export function PaginatedChapter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapterKey]);
 
+  // …unless its tab, Back or opening the app led here: then where it was left.
+  // After the effect above, before the verse jump below (a link wins)
+  const readTab = useTabSpot("read");
+  const landed = useReadingSpot({ on: useTabPhone() && scrollMode, chapterKey, textRef: contentRef, viewportOf, tab: readTab, textSize, placeRef });
+
   // Layout effect: measured + resolved before paint, so arriving on page 3
   // (or the last page) never flashes page 1 first
   useLayoutEffect(() => {
@@ -921,7 +937,10 @@ export function PaginatedChapter({
     setVerseTick((t) => t + 1);
     if (scrollMode) {
       const el = verseEl(target.start);
-      if (el) scrollToEl(el, "auto");
+      if (el) {
+        scrollToEl(el, "auto");
+        landed(el, target.start);
+      }
       // Phones have no ?p to normalize to: just drop ?v
       setSearchParams(
         (params) => {
@@ -1066,6 +1085,8 @@ export function PaginatedChapter({
     if (seq !== turnSeq.current) return; // the reader went on meanwhile
     const go = () => navigate(href, { state: state ?? null });
     const slide =
+      // A phone's text lies under floating rows: it changes at once
+      !window.matchMedia(SCROLL_MODE_QUERY).matches &&
       typeof document.startViewTransition === "function" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!slide) {
@@ -1112,6 +1133,42 @@ export function PaginatedChapter({
     if (turnFrom.current && box && !scrollMode) setTurnGeometry({ left: box.left, right: box.right });
     wanted.resolve();
   });
+
+  // The end of a chapter that scrolls (ChapterEnd): the step stays where it is
+  // and says so while its chapter is on its way, or when it didn't come
+  const [endState, setEndState] = useState<EndState>(null);
+  const endSeq = useRef(0);
+  const steppedTo = useRef<string | null>(null);
+  async function stepFromEnd(target: ChapterRef, dir: "prev" | "next") {
+    const seq = ++endSeq.current;
+    if (!chapterHere(chapter.translationId, target)) {
+      setEndState({ dir, failed: false });
+      try {
+        await loadChapter(chapter.translationId, target, chapterHref(target));
+      } catch (err) {
+        if (seq !== endSeq.current) return;
+        // Else its own page says why (not in this translation, sign in, wait)
+        if (failsInPlace(err, navigator.onLine)) return setEndState({ dir, failed: true });
+      }
+      if (seq !== endSeq.current) return; // the reader went elsewhere meanwhile
+    }
+    steppedTo.current = `${chapter.translationId}/${target.book}.${target.chapter}`;
+    void crossTo(target, dir);
+  }
+  // Arrived: the focus was on a button at the end of the page before
+  useEffect(() => {
+    if (steppedTo.current === chapterKey) {
+      focusText()?.focus({ preventScroll: true });
+      announce(refLabel(chapter));
+    }
+    steppedTo.current = null;
+    return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter: the latest is meant
+      endSeq.current++;
+      setEndState(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterKey]);
 
   function goPrev() {
     userTurn.current = true;
@@ -1206,50 +1263,41 @@ export function PaginatedChapter({
   // Running foot ends: just "‹ Previous" / "Next ›" — crossing into the
   // next chapter is one more page turn (the accessible name says where it
   // lands). Leaving the BOOK is news (#147): "Next: John 1" in words, its
-  // name the same. Phones: the ChapterBar's "‹ Kapitel 2" · "Kapitel 4 ›".
+  // name the same.
   const crossName = (dir: "prev" | "next", target: ChapterRef) =>
-    t(scrollMode ? `reader.${dir}ChapterTo` : `reader.${dir}Into`, { ref: refLabel(target) });
+    t(`reader.${dir}Into`, { ref: refLabel(target) });
   const pagedLabel = (dir: "prev" | "next", target: ChapterRef | null) =>
     target && target.book !== chapter.book ? crossName(dir, target) : t(`reader.${dir}`);
-  // A note with verses open (#213): [ / ] step its verses, so the phone's
-  // chapter buttons don't claim them
+  // A note with verses open (#213): [ / ] step its verses, so the buttons at
+  // the chapter's end don't claim them
   const keysStepRefs = !!openNote && (openNote.refs?.length ?? 0) + openNote.anchors.length > 0;
-  const chapterShortcut = (k: string) => (keysStepRefs ? "" : k);
+  const endStep = (dir: "prev" | "next", target: ChapterRef | null): EndStep | null =>
+    target && {
+      ref: refLabel(target),
+      newBook: target.book !== chapter.book,
+      hintKey: keysStepRefs ? "" : dir === "prev" ? "[" : "]",
+      onClick: () => void stepFromEnd(target, dir),
+    };
   const prevLabel = pagedLabel("prev", prevTarget);
   const nextLabel = pagedLabel("next", nextTarget);
   const prevButton: FootButton = {
     label: prevLabel,
-    name: prevTarget
-      ? crossName("prev", prevTarget)
-      : t(scrollMode ? "reader.prevChapter" : "reader.prevPage"),
-    hintKey: scrollMode ? chapterShortcut("[") : "←",
-    keys: scrollMode ? chapterShortcut("[") : "ArrowLeft PageUp",
+    name: prevTarget ? crossName("prev", prevTarget) : t("reader.prevPage"),
+    hintKey: "←",
+    keys: "ArrowLeft PageUp",
     disabled: onFirstPage && !prevTarget,
     onClick: goPrev,
     place: placeIn(prevLabel, prevTarget),
   };
   const nextButton: FootButton = {
     label: nextLabel,
-    name: nextTarget
-      ? crossName("next", nextTarget)
-      : t(scrollMode ? "reader.nextChapter" : "reader.nextPage"),
-    hintKey: scrollMode ? chapterShortcut("]") : "→",
-    keys: scrollMode ? chapterShortcut("]") : "ArrowRight PageDown",
+    name: nextTarget ? crossName("next", nextTarget) : t("reader.nextPage"),
+    hintKey: "→",
+    keys: "ArrowRight PageDown",
     disabled: onLastPage && !nextTarget,
     onClick: goNext,
     place: placeIn(nextLabel, nextTarget),
   };
-
-  /** Phones' chapter bar (#242): "‹ Kapitel 2" — the book only in the name. */
-  const barButton = (dir: "prev" | "next", button: FootButton, target: ChapterRef | null): BarButton => ({
-    chapter: target?.chapter ?? null,
-    name: target ? t(dir === "prev" ? "reader.barPrev" : "reader.barNext", { n: target.chapter, ref: refLabel(target) }) : button.name,
-    tip: button.name,
-    hintKey: button.hintKey,
-    keys: button.keys,
-    disabled: button.disabled,
-    onClick: button.onClick,
-  });
 
   /** Desktop: jump to a page (Home/End). */
   function goToPage(target: number) {
@@ -1419,6 +1467,18 @@ export function PaginatedChapter({
     };
   });
 
+  // One scrolling column: focus moved by a key is never behind a floating row
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content || !scrollMode) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (el !== content && el.matches(":focus-visible")) scrollWithin(el, "nearest");
+    };
+    content.addEventListener("focusin", onFocusIn);
+    return () => content.removeEventListener("focusin", onFocusIn);
+  }, [scrollMode]);
+
   // Reading place (#66): the first verse on the page the reader chose. A
   // reflow (panel opened/closed, pane resized, text size, annotations laid
   // in) turns to the page that now holds it instead of keeping the page
@@ -1512,12 +1572,21 @@ export function PaginatedChapter({
     if (focused) first.focus({ preventScroll: true });
   }, [page, stride, pageCount, scrollMode, chapterKey, layout.columns, textSize, fontTick]);
 
-  /** End of chapter, phones: the attribution right after the last verse
-   * (their foot has no credit line). The foot's Next goes on. */
+  /** The end of a chapter that scrolls: the way on, then the attribution
+   * and the support line. */
   const chapterEnd = (
-    <p className="mt-10 font-sans text-meta text-muted-foreground">
-      <CreditParts parts={credit} link={creditLink} source={source} ownLine />
-    </p>
+    <ChapterEnd
+      label={t("reader.chapterEnd")}
+      prev={endStep("prev", prevChapter)}
+      next={endStep("next", nextChapter)}
+      state={endState}
+      onNear={() => prefetchNeighbours(chapter.translationId, [nextChapter], { needed: true })}
+    >
+      <p className="font-sans text-meta text-muted-foreground">
+        <CreditParts parts={credit} link={creditLink} source={source} ownLine />
+      </p>
+      <SupportLine phone className="mt-3 font-sans" />
+    </ChapterEnd>
   );
 
   const chapterText = (
@@ -1634,20 +1703,19 @@ export function PaginatedChapter({
     </div>
   );
 
+  const Group = split?.ResizablePanelGroup ?? PlainGroup;
+  const Pane = split?.ResizablePanel ?? PlainPane;
+
   return (
     // Not <main>: SidebarInset already is the page's one main landmark
     // Safe areas (#251): a landscape notch's sides; the paged sheet also
-    // clears the home indicator (phones: the chapter bar below does)
+    // clears the home indicator (text that scrolls runs on beneath it)
     <div
       ref={areaRef}
       className={cn("flex min-h-0 w-full flex-1 flex-col pr-(--safe-right) pl-(--safe-left)", !scrollMode && "pb-(--safe-bottom)")}
     >
-      <ResizablePanelGroup
-        orientation="horizontal"
-        className="min-h-0 w-full flex-1"
-        onLayoutChanged={onSplitChange}
-      >
-      <ResizablePanel
+      <Group orientation="horizontal" className="min-h-0 w-full flex-1" onLayoutChanged={onSplitChange}>
+      <Pane
         id="reader"
         minSize="35%"
         defaultSize={openNote ? `${100 - noteSize}%` : notesBeside ? "72%" : "100%"}
@@ -1657,16 +1725,22 @@ export function PaginatedChapter({
         {scrollMode ? (
           /* Phone: one ragged-right column, scrolled vertically. The ink
              layers share the region's box, so they scroll with the text. */
-          <ScrollArea ref={scrollRef} data-chapter-sheet className="h-full">
+          <ScrollArea
+            ref={scrollRef}
+            data-chapter-sheet
+            className="h-full"
+            viewportClassName="max-sm:scroll-pt-[calc(8px+var(--bar-top))] max-sm:scroll-pb-[calc(8px+var(--bar-bottom))]"
+          >
             <div ref={regionRef} data-chapter-region className="relative isolate">
               <div
                 ref={contentBoxRef}
-                className="relative px-4 pt-8 pb-16"
+                // Clear of the floating rows (0 where there are none)
+                className="tab-page relative px-4 pt-[calc(2rem+var(--bar-top))]"
                 // An open note's peek covers the lower 45%: the chapter's
                 // last verses can still scroll up above it (#215)
                 style={noteDrawer ? { paddingBottom: "calc(45dvh + 4rem)" } : undefined}
               >
-                {/* Phones: the foot is at the chapter's end — say it up top */}
+                {/* The way on is at the chapter's end — say it up top */}
                 <MarksLoadError
                   failed={marksFailed}
                   onRetry={retryMarks}
@@ -1682,11 +1756,9 @@ export function PaginatedChapter({
                   className="@container mx-auto max-w-[65ch] touch-manipulation text-left font-serif text-reading leading-[1.6] text-foreground outline-none"
                 >
                   {chapterText}
-                  {chapterEnd}
                 </div>
-                {/* The chapter ends with the support line; Previous / Next
-                    chapter wait in the bar below the pane (#238) */}
-                <SupportLine phone className="mx-auto mt-6 max-w-[65ch]" />
+                {/* As wide as the text: its face and size set the 65ch */}
+                <div className="@container mx-auto max-w-[65ch] font-serif text-reading">{chapterEnd}</div>
                 {wordInk}
               </div>
               {inkLayers}
@@ -1854,14 +1926,13 @@ export function PaginatedChapter({
           </>
         )}
       </div>
-      {/* Phones: always in reach, under the text — never in the sheet,
-          so a chapter crossing never slides it (#238) */}
-      {scrollMode && (
-        <ChapterBar
-          label={t("reader.chapterBar")}
-          prev={barButton("prev", prevButton, prevChapter)}
-          next={barButton("next", nextButton, nextChapter)}
-          hidden={noteDrawer}
+      {/* Errors and Undo on a wide screen with very large text: a line under
+          the text, which gets shorter, never covered. Below 640 the tabs'
+          message line has them; under a note's drawer, the note */}
+      {scrollMode && !noteDrawer && (
+        <InlineNotice
+          place="page"
+          lineClassName="min-h-11 justify-start bg-page px-4 pt-1 pb-[max(var(--corner-bottom),4px)] text-left shadow-dock"
         />
       )}
 
@@ -1874,15 +1945,15 @@ export function PaginatedChapter({
       <p role="status" className="sr-only">
         {spotLabel ? t("reader.spotAnnounce", { ref: spotLabel }) : ""}
       </p>
-      </ResizablePanel>
+      </Pane>
 
       {/* An open note takes the side slot; closing it brings connections back.
           Desktop: resizable side panels. Phone (#13): bottom drawers — the
           same content in its mobile build, app-sheet feel. */}
-      {notesBeside && (
+      {split && notesBeside && (
         <>
-          <ResizableHandle withHandle />
-          <ResizablePanel id="connections" defaultSize="28%" minSize="20rem" maxSize="40%">
+          <split.ResizableHandle withHandle />
+          <split.ResizablePanel id="connections" defaultSize="28%" minSize="20rem" maxSize="40%">
             <BookNotes
               translationId={chapter.translationId}
               translations={translations}
@@ -1891,16 +1962,16 @@ export function PaginatedChapter({
               onOpenNote={setOpenNoteId}
               onClose={closeConnections}
             />
-          </ResizablePanel>
+          </split.ResizablePanel>
         </>
       )}
 
-      {!sideInDrawer && openNote && (
+      {split && !sideInDrawer && openNote && (
         <>
-          <ResizableHandle withHandle />
+          <split.ResizableHandle withHandle />
           {/* min = the editor toolbar in two rows; one from ~42rem. More would
               crush the text on a 1024px screen */}
-          <ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="35rem" maxSize="65%">
+          <split.ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="35rem" maxSize="65%">
             <NotePanel
               // One panel per note: no text carries over to the next
               key={openNote.id}
@@ -1918,10 +1989,10 @@ export function PaginatedChapter({
               locator={refLocator}
               onClose={closeNote}
             />
-          </ResizablePanel>
+          </split.ResizablePanel>
         </>
       )}
-      </ResizablePanelGroup>
+      </Group>
 
       {sideInDrawer && (
         <>
