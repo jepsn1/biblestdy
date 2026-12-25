@@ -92,7 +92,6 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
       placeholder={t("note.insertVersePlaceholder")}
       previewKey="note.insertPreview"
       submitLabel={t("note.insert")}
-      mobile={mobile}
     />
   );
   // Focus goes back to the note by the editor's own hand (verse-button)

@@ -98,9 +98,8 @@ export default function SignIn() {
                   aria-label={t("signin.email")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="max-sm:h-12"
                 />
-                <Button type="submit" className="mt-3 w-full max-sm:h-12 max-sm:text-phone" disabled={busy}>
+                <Button type="submit" size="touch" className="mt-3 w-full" disabled={busy}>
                   {busy ? t("signin.sending") : t("signin.send")}
                 </Button>
                 {error && <p className="mt-3 text-meta text-destructive">{error}</p>}
@@ -122,9 +121,9 @@ export default function SignIn() {
                   aria-label={t("signin.code")}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  className="text-center font-mono text-reading tracking-[0.5em] max-sm:h-12"
+                  className="text-center font-mono text-reading tracking-[0.5em]"
                 />
-                <Button type="submit" className="mt-3 w-full max-sm:h-12 max-sm:text-phone" disabled={busy}>
+                <Button type="submit" size="touch" className="mt-3 w-full" disabled={busy}>
                   {busy ? t("signin.verifying") : t("signin.verify")}
                 </Button>
                 {error && <p className="mt-3 text-meta text-destructive">{error}</p>}

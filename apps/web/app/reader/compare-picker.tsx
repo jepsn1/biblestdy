@@ -135,7 +135,6 @@ export function ComparePicker({
                   boxes()[0]?.focus();
                 }
               }}
-              className="pointer-coarse:h-11"
             />
           </div>
         )}

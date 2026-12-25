@@ -73,7 +73,7 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="flex min-h-0 flex-col gap-6">
         <ul className="flex flex-col gap-2">
           {HIGHLIGHT_COLORS.map((c) => (
-            <li key={c} className="flex items-center gap-3">
+            <li key={c} className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span
                 aria-hidden
                 className="size-5 shrink-0 rounded-full ring-1 ring-foreground/15"
@@ -91,7 +91,8 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
                 autoComplete="off"
                 aria-describedby={`${ids}-hint`}
                 onChange={(e) => setDraft((d) => ({ ...d, [c]: e.target.value }))}
-                className="h-9 max-sm:h-11"
+                // Large text on a phone: under its colour, not squeezed beside it
+                className="flex-[1_1_9rem]"
               />
             </li>
           ))}

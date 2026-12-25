@@ -203,7 +203,7 @@ function WordForm({ check, busy, onGive }: { check: PaperCheck; busy: boolean; o
       <label htmlFor={id} className="text-phone font-medium">
         {t("paper.check.writeLabel")}
       </label>
-      <Input ref={input} id={id} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className="h-12 text-reading md:text-reading" />
+      <Input ref={input} id={id} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="paper" size="touch" disabled={!text.trim()}>
           {t("paper.check.save")}

@@ -38,7 +38,7 @@ export function SearchField({
         }}
         placeholder={label}
         autoComplete="off"
-        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-[10px] pl-[calc(1.25rem+24px)] text-phone text-ellipsis placeholder:text-ellipsis hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
+        className={cn("pr-[10px] pl-[calc(1.25rem+24px)] focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
       />
       {value && (
         <button

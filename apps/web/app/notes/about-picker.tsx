@@ -184,7 +184,7 @@ function Books({ onBook }: { onBook: (id: string) => void }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-[14px] size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           value={query}
@@ -197,7 +197,7 @@ function Books({ onBook }: { onBook: (id: string) => void }) {
           aria-label={t("noteEditor.filter")}
           placeholder={t("noteEditor.filter")}
           autoComplete="off"
-          className="h-auto min-h-[48px] pl-10 text-phone"
+          className="pl-[calc(1.25rem+24px)]"
         />
       </div>
       {groups.length === 0 && (

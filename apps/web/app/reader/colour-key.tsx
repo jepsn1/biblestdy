@@ -394,7 +394,7 @@ function NamesForm({ titleId, onDone }: { titleId: string; onDone: (saved: boole
                 maxLength={HIGHLIGHT_LABEL_MAX}
                 autoComplete="off"
                 onChange={(e) => setDraft((d) => ({ ...d, [c]: e.target.value }))}
-                className="h-8 px-2"
+                className="h-8 rounded-control px-2 md:text-control"
               />
             </li>
           );
