@@ -1,10 +1,12 @@
-# biblestdy design manifest
+# Well-Worn Bible: design manifest
 
-biblestdy looks like good paper on a tidy desk. The page is a calm, warm cream. What belongs together lies on slightly lighter sheets with rounded corners, a hair-thin edge and a soft shadow, so you can see that they lie *on* something. The names of books and notes are set in a book typeface; buttons and small facts are in a plain, modern one. There is one strong colour, and it marks the one thing you most likely came to do. Everything you can press answers softly when you point at it. From Notion we take the finish: quiet surfaces, faint grey-brown tints instead of boxes, few lines, small tidy icons, space doing the work of dividers. We are deliberately not Notion in five ways: warm paper instead of white, a book typeface for content, lists on raised cards instead of a flat page, bigger things to press, and buttons with words on them.
+(The repo is still called biblestdy.)
 
-**Read this before any UI change.** The plan for the screens that don't look like this yet is `docs/design-rollout.md`.
+Well-Worn Bible looks like good paper on a tidy desk. The page is a calm, warm cream. What belongs together lies on slightly lighter sheets with rounded corners, a hair-thin edge and a soft shadow, so you can see that they lie *on* something. The names of books and notes are set in a book typeface; buttons and small facts are in a plain, modern one. There is one strong colour, and it marks the one thing you most likely came to do. Everything you can press answers softly when you point at it. From Notion we take the finish: quiet surfaces, faint grey-brown tints instead of boxes, few lines, small tidy icons, space doing the work of dividers. We are deliberately not Notion in five ways: warm paper instead of white, a book typeface for content, lists on raised cards instead of a flat page, bigger things to press, and buttons with words on them.
 
-**The reference** is the live Notes home, a book's page, a topic's page and the search on `/notes`. The open note and the reader's notes panel got only part of the look: don't copy from them.
+**Read this before any UI change.** How the rest of the site got this look, package by package, is in `docs/design-rollout.md`.
+
+**The reference** is the live Notes home, a book's page, a topic's page and the search on `/notes`. Since the rollout (December 2026) every screen follows these rules; when two disagree, the reference is right.
 
 | | |
 |---|---|
@@ -38,7 +40,7 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 | `bg-page` | a screen of lists, settings, forms | #f6f3eb | #f6f6f7 | #120f0b | #09090b |
 | `bg-background` | "the sheet": Scripture and the open note, read or written at length | #f6f3eb | #ffffff | #120f0b | #09090b |
 | `bg-raised` | card; a field with focus | #fdfbf6 | #ffffff | #1f1b16 | #19191c |
-| `bg-door` | the one card a screen points you to | #fef9ed | #ffffff | #241e15 | `oklch(0.235 0.006 286)` |
+| `bg-door` | the one card a screen points you to; the card a link led to (with `shadow-lift`, because it is white in Clean light) | #fef9ed | #ffffff | #241e15 | `oklch(0.235 0.006 286)` |
 | `bg-over` | that card with a file held over it | #fbf2db | `oklch(0.955 0.002 286)` | #322817 | `oklch(0.255 0.006 286)` |
 | `bg-button` | the `raised` button | as raised | as raised | #2e2922 | #27272b |
 | `bg-float` | menu, popover, dialog, drawer | as raised | as raised | `oklch(0.25 0.013 78)` | `oklch(0.245 0.006 286)` |
@@ -53,7 +55,7 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 |---|---|
 | `shadow-rest` | cards |
 | `shadow-control` | `raised` button at rest; a toolbar that floats |
-| `shadow-lift` | `raised` button hovered; the door card with a file over it |
+| `shadow-lift` | `raised` button hovered; the door card with a file over it; the card a link led to |
 | `shadow-press` | a button held down |
 | `shadow-dock` | a bar fixed to the bottom; a drawer (its shadow falls upwards) |
 | `shadow-accent` | the filled button |
@@ -207,7 +209,7 @@ The 8 + 12 split lets the hover tint reach past the text, as in Notion. Never `p
 
 - New touch targets are 48. 44 is the floor, only where 48 can't fit.
 - **Heights are minimums** (`min-h`), so labels can wrap at large text.
-- **Side padding in px, not rem** (`px-[12px]`, card `p-[8px]`, page `px-[40px]`): it must not double at 200% text. (The reader's Notes panel still uses rem until package 10.)
+- **Side padding in px, not rem** (`px-[12px]`, card `p-[8px]`, page `px-[40px]`): it must not double at 200% text.
 
 ## 5. Layout
 
@@ -218,7 +220,8 @@ The 8 + 12 split lets the hover tint reach past the text, as in Notion. Never `p
 - **Header:** back link (or the logo, when there is nowhere to go back to: same 48 high row), 4, title, 4, count or one line of text. One tool may stand at the title's right (`flex flex-wrap items-end justify-between gap-x-8 gap-y-4`) and wraps under it when tight.
 - **Columns:** container queries, never `lg:`. `@min-[60rem]`: two columns with 32 between, or an 11rem margin holding the group heading beside its card. `@min-[40rem]` on a row: details move up to the title's line. `max-md:` and `useIsMobile` only choose the phone or desktop shell.
 - Two columns: `items-start`. A short card ends early.
-- **Short pages** (sign-in, not found): the same left-aligned header, not centred text. On desktop the column starts `18dvh` down and grows downward, so the title stands still from step to step. On phones it starts at the top like any page. Always inside `ScrollArea`.
+- **Short pages** (sign-in, not found): the same left-aligned header, not centred text. On desktop the column starts `18dvh` down and grows downward, so the title stands still from step to step. On phones it starts at the top like any page. Always inside `ScrollArea`. Built: `ShortPage` and `LogoRow` in `components/short-page.tsx`.
+- **Long text about the app** (privacy, copyright): `ProsePage` in `components/prose-page.tsx`. Way back left, logo right, title, parts 40 apart, the way back again at the end.
 - **Phone:** main buttons stacked, full width, 12 apart; one card for the whole list; column labels `sr-only`.
 - **Beside open content:** 24rem `bg-pane`, padding 20, no cards, rows `-mx-[12px]` so text meets the title's line.
 - **200% text:** columns become one, drawings go first, nothing scrolls sideways at 390 wide.
@@ -267,16 +270,17 @@ Every other text field looks the same, 14 inside padding: `ui/input.tsx` is the 
 ### Chips: `Chip` and `SplitChip` in `components/chip.tsx`
 
 - **Topic:** 48 high, `rounded-full`, `px-4.5`, 16px. **Verse:** 32 high, `rounded-chip`, `px-2.5`, 14px, touch area by `after:-inset-y-2`.
+- A verse chip that can't be pressed on its own (the reader's Notes panel, where a tap opens the note) is 24 high and doesn't answer.
 - Both step fill → press → down. A chip with a cross is two halves, each with its own fill.
 - **Blue** (`--link-wash`, `--note-ink-text`) is the note's ink: a link inside a note or a mark in the Bible text. Verse buttons in lists stay neutral.
 
 ### Headings: `PageTitle` and `BackLink` in `components/page-header.tsx`, `TitledGroup` in `components/titled-group.tsx`
 
-The back link is named by where it goes ("‹ Noter"), never "Back". Pressed, it turns full ink. A list without a visible heading gets an `sr-only` one.
+The back link is named by where it goes ("‹ Noter"), never "Back". Pressed, it turns full ink. `onBack` instead of `to` makes it a step back within the page ("Use a different email"): it wraps and is never cut. A list without a visible heading gets an `sr-only` one.
 
 ### Text links
 
-In running text: the text's own colour, `underline underline-offset-4`. A quiet link alone on a page ("Recently deleted"): the same, muted, 48 high, full ink on hover. A row of small links at the foot of a page (language, privacy): 14 muted, no underline, 48 high, on the edge line. Never gold or blue (blue is for Bible references).
+In running text: the text's own colour, `underline underline-offset-4`. A quiet link alone on a page ("Recently deleted"): the same, muted, 48 high, full ink on hover. A row of small links at the foot of a page (language, privacy): 14 muted, no underline, 48 high, on the edge line (`foot-link`). Never gold or blue (blue is for Bible references).
 
 ### Lead card
 
@@ -294,6 +298,7 @@ Phone only, when the main buttons have scrolled away. `bg-page shadow-dock`, 4 +
 - **Loading:** a skeleton with the shape and *surface* of what comes: `CardSkeleton` (`of` names or notes) for a card, `ListSkeleton` for a flat panel. It stands still under reduced motion.
 - **A part didn't load:** the same kind of sentence with a `raised touch` Retry, `role="alert"`. Not red, no box.
 - **A whole page is an error** (not found, crash): a short page. `h1` 32, one serif sentence, then `paper xl` for the best way on and `raised xl` for the other. No card, no picture.
+- **Several things failed at once** (unreadable paper pages): only the first has a filled button.
 - **Deleted:** `UndoInPlace` in the row's place (a chapter's topic uses the page's notice line). Never a toast (`lib/no-toasts.test.ts`).
 
 ## 7. Icons, drawing, motion
@@ -355,7 +360,7 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 
 ## 11. Rules for what the Notes pages don't have
 
-Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2), segmented control, switch, checkbox (package 3). Notice line (package 5). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
+Decided from an audit of every screen, and built. Where the building taught us something, the rule says so.
 
 ![Mock-ups: settings, sign-in, a menu, a dialog](design/mock-floats.jpg)
 
@@ -368,24 +373,33 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 **Menu, select.** `surface-float rounded-field`, 6 padding, at least 208 wide, 4 from its button; the button stays `bg-wash-current` while it is open.
 - Rows: 36 with 14px text on desktop, 48 with 16px on touch (44 where the menu may fill only half the screen). Side padding 10 (12 on touch), icon 16 (20) muted, 10 to the text, `rounded-chip`.
 - Hover *and* keyboard highlight: `bg-wash`; text is full ink, a deletion stays red.
-- Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last.
+- An icon on every row or on none. Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last.
+- A menu about words in the text never covers them: it opens below, or above when there is no room (`menuTop` in `reader/ink-geometry.ts`).
 - Shortcuts: plain muted text at the end.
 
 **Dialog.** `surface-float`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content; when that is more than the screen (large text) all of it scrolls inside. `variant="frame"` gives the surface alone, for a dialog with its own edges and scroller (search, compare, photo).
 - Serif title 24, left; 4; text 16 muted; 24; buttons.
 - Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. Where the keyboard is always up (a note in the margin) two halves of one line instead. No footer band or line.
 - A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save". It stands still while the text scrolls under it.
+- A notice inside a dialog is `bg-button shadow-rest`: `bg-raised` is darker than a dialog in dark.
+- **A dialog opened from a panel or drawer opens after that has closed**, or the closing panel takes the focus. Focus goes back to the button that opened the panel.
 - Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
 
-**Drawer (phone).** As a dialog but `shadow-dock`, padding 20; its colour runs on below the screen's edge by itself, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
+**Drawer (phone).** As a dialog but `shadow-dock`, padding 20; its colour runs on below the screen's edge by itself, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right (`PanelHeader`, or `showCloseButton` on `DrawerContent`). No × where the drawer has "Cancel", or is a menu. The verse card and full-screen steps (search, paper, photo) have the word "Luk" / "Annullér" instead: older readers didn't see a lone ×. A drawer of cards ends with `sheet-end`, so the last card isn't cut by an empty strip. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
 
-**Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 8 under the header, 16 from the screen's right edge and bottom, never flipped, scrolling inside; × 36. (Its place is built; the cards are package 8.) The header gets its hairline once scrolled.
+**Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 8 under the header, 16 from the screen's right edge and bottom, never flipped, scrolling inside; × 36. The header gets its hairline once scrolled. `edge-above` and `edge-below` do that for anything over or under a scroller.
 
-**Toolbar.** Floating (reader tools): one `bg-raised shadow-control` strip, 36 targets, `rounded-control`, no lines between tools, 8 more space between groups. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it.
+**Toolbar.** Floating (reader tools): one `tool-strip` (`bg-raised shadow-control`, corner = the button's + 5) of `tool-button`s, 36 targets, no lines between tools, 8 more space between groups. The chosen tool is a tint; the chosen colour a tint and a tick on the colour. The pen's styles are 28 high, or they would cover the first line. The colour key is `key-row`s on the same strip. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it. On a phone the dock is 48, on washes, with `shadow-dock`.
 
 **"This one."** One look for tool on, current chapter, chosen row, open item: `bg-wash-current` and full ink. In a list of choices also a check at the end. Never an underline, outline or solid accent.
 
-**Choice cards** (style, big either/or): `shadow-rest`; chosen gets a 2px accent ring and a check. **Choice grids** (chapters): no box per cell, 48 cells (40 with a mouse), hover `bg-wash`, chosen as above.
+**Choice cards** (style, big either/or): `shadow-rest`; chosen gets a 2px accent ring and a check. **Choice grids** (chapters): no box per cell, 48 cells (40 with a mouse), hover `bg-wash`, chosen as above. The pick itself is `pick-answers`; in the book picker `place-chapters`.
+
+**Pickers.** Books stand in level columns (`place-columns`, `place-row`): 32 high with a mouse so nearly all 66 show at once, 48 on touch, one column on a phone at 200%. Testaments are serif headings, groups 14/600 labels; no label is sticky. The book or translation you are in is `bg-wash-current` with *all* its text in full ink.
+
+**Search.** A group is its name and its rows, 24 between groups, no icons, counts or lines (`palette-list`, `palette-row`). On a phone each group lies on a card (`palette-cards`), as on the Notes home. The row Enter takes is `bg-wash-current`.
+
+**Tours.** The hole has its target's corners and stands 4 outside it (8, rounded, round bare words). The tip is a float; Next is `soft compact`.
 
 **Segmented control** (`components/segmented.tsx`). Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch (56 at large text), 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts (the label beside it has `grow-[999]`). At large text five parts stand three and two, in equal columns, never one alone. Icons go when the `@container` is under 16rem.
 
@@ -395,17 +409,19 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Keys.** Plain muted text at the end of a row, in the sans. Only in the list of shortcuts, where the keys are the content, each has a `bg-wash-fill rounded-chip`; never a line round it.
 
-**Settings row.** At least 56 high, label 16 regular, hint 14 muted under it, control at the right (a button is `soft compact`); 2 between rows, no hairlines. One card per group, a 14/600 label above, 32 between groups. A row that opens something has a chevron; one that leaves the app has `ExternalLink`, 16. "Delete account" is a red row on a last card of its own, without a label. Questions that open (FAQ) are the same row with a turning chevron; the answer opens inside the card.
+**Settings row.** At least 56 high, label 16 regular, hint 14 muted under it, control at the right (a button is `soft compact`); 2 between rows, no hairlines. One card per group, a 14/600 label above, 32 between groups. A row that opens something has a chevron; one that leaves the app has `ExternalLink`, 16. "Delete account" is a red row on a last card of its own, without a label. Questions that open (FAQ) are the same row with a turning chevron; the answer opens inside the card. Built: `panel-row` on a `Card`.
 
-**Row actions.** With a mouse they appear on hover *and* on keyboard focus, muted. On touch one 48 "…" per row. Never in the accent colour.
+**Row actions.** With a mouse they appear on hover *and* on keyboard focus, muted. On touch, and in a very narrow pane, one 48 "…" per row. Never in the accent colour. (Built on the verses under a note, `reader/references-overview.tsx`; there they take the translation's place.)
 
-**Notice line, "delete this?" strip.** (`InlineNotice`; built so on Recently deleted, 48 high; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action. Between the header and the first card, so the title stands still, and `sticky top-2`; text on the text line (20), × at the right end.
+**Notice line, "delete this?" strip.** (`InlineNotice`, 48 high; the delete question is `reader/delete-confirm.tsx`.) `bg-raised shadow-rest rounded-field`, one line, one action. Between the header and the first card, so the title stands still, and `sticky top-2`; text on the text line (20), × at the right end.
 
 **Tooltip.** Stays dark (`bg-foreground`), `rounded-chip`, 12px, keys as plain text.
 
-**Reader chrome.** Scripture is the page: never a card, shadow or tint behind it. Controls rise around it. Header on `bg-page` with one hairline, `compact` buttons, no gradient. Side panels: `bg-pane`, flat lists, header line only when scrolled. Sizes that set the page breaks (header, tool strip, chapter strip, foot, note chips) stay to the pixel.
+**Reader chrome.** Scripture is the page: never a card, shadow or tint behind it. Controls rise around it. Header on `bg-page` with one hairline, `compact` buttons, no gradient. Side panels: `bg-pane`, flat lists, header line only when scrolled. The search in the header is a field without a border (`nav-search`). A note's chip beside the text is `note-chip`: the note's ink on its wash, no outline, the same on phone and desktop; solid only while its note is open. Sizes that set the page breaks (header, tool strip, chapter strip, foot, note chips) stay to the pixel.
 
-**A photo** lies on `bg-pane` with 16 around it, `rounded-chip shadow-rest`.
+**The open note.** One 42rem column for title, tools, text, verses and topics; only an open photo widens it. `--note-edge` is what stands on both sides of it. A flat sheet on `bg-background`; the verses and topics lie on `bg-pane` below it, without a line. Questions about the note (delete, checks, notices) are raised cards in that column. In a check the likely answer is the filled button. The link form is our own (`reader/link-dialog.tsx`), a float at the words.
+
+**A photo** lies on `bg-pane` with 16 around it (24 beside a note on desktop), `rounded-chip shadow-rest`. One to be judged before it is read lies on `bg-track`, in the dialog.
 
 **Public pages.** Same surfaces. Sections 96 apart (64 on phone), `max-w-[64rem]`, hero 44, section titles 32. No full-width bands, no rules.
 

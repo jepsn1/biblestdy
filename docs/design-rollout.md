@@ -1,6 +1,6 @@
 # Design rollout: the rest of the site
 
-The Notes pages have the look the owner approved. This is the plan for giving it to everything else. How it should look is in `docs/DESIGN.md`; this file only says what to do, in which order, and what to watch. It rests on an audit of every screen (2026-12-25, about 280 screenshots). Paths are under `apps/web/app/`.
+The Notes pages have the look the owner approved. This was the plan for giving it to everything else; all of it is built. How it should look is in `docs/DESIGN.md`; this file only says what to do, in which order, and what to watch. It rests on an audit of every screen (2026-12-25, about 280 screenshots). Paths are under `apps/web/app/`.
 
 **What the audit found, in one line:** every screen outside Notes still uses the older palette: thin outlines on same-coloured fills, "cards" darker than the page, stock grey shadows, capital labels, gold used for five different things, and "selected" shown in five different ways.
 
@@ -13,20 +13,20 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 | 3 | Base controls: field, switch, segments, small button. **Done 2026-12-25** | M | 1 | forms and settings look made on purpose |
 | 4 | Landing bugs. **Done 2026-12-25** | S | – | four visible faults gone |
 | 5 | Recently deleted. **Done 2026-12-25** | S | 1 | first whole page outside the reference |
-| 6 | Sign-in and error pages | S | 1, 3 | the front door |
-| 7 | Privacy and copyright | S | 1 | readable legal pages |
-| 8 | Settings, More, account dialogs | M | 2, 3 | grouped cards instead of one long list |
-| 9 | Small dialogs, style chooser, tours | M | 2, 3 | About grid without 27 boxes |
-| 10 | Reader's Notes panel | S | 1 | matches the list beside an open note |
-| 11 | Reader's header, phone bar, tools | M | 2, 3 | the screen people look at most |
-| 12 | Selection menu, pill, share, verse card | M | 2 | |
-| 13 | Book and translation pickers | L | 2, 3 | |
-| 14 | Search (command palette) | M | 2, 3 | |
-| 15 | Paper sheet and photo viewer | M | 2, 3 | |
-| 16 | Open note: frame, photo, checks | M | 1, 3 | |
-| 17 | Editor toolbar and block menu | M | 2, 16 | |
-| 18 | Verses and topics under a note | L | 16 | |
-| 19 | Note chips, chapter strip, page foot | M | 11 | |
+| 6 | Sign-in and error pages. **Done 2026-12-25** | S | 1, 3 | the front door |
+| 7 | Privacy and copyright. **Done 2026-12-25** | S | 1 | readable legal pages |
+| 8 | Settings, More, account dialogs. **Done 2026-12-25** | M | 2, 3 | grouped cards instead of one long list |
+| 9 | Small dialogs, style chooser, tours. **Done 2026-12-25** | M | 2, 3 | About grid without 27 boxes |
+| 10 | Reader's Notes panel. **Done 2026-12-25** | S | 1 | matches the list beside an open note |
+| 11 | Reader's header, phone bar, tools. **Done 2026-12-25** | M | 2, 3 | the screen people look at most |
+| 12 | Selection menu, pill, share, verse card. **Done 2026-12-25** | M | 2 | |
+| 13 | Book and translation pickers. **Done 2026-12-25** | L | 2, 3 | |
+| 14 | Search (command palette). **Done 2026-12-25** | M | 2, 3 | |
+| 15 | Paper sheet and photo viewer. **Done 2026-12-25** | M | 2, 3 | |
+| 16 | Open note: frame, photo, checks. **Done 2026-12-25** | M | 1, 3 | |
+| 17 | Editor toolbar and block menu. **Done 2026-12-25** | M | 2, 16 | |
+| 18 | Verses and topics under a note. **Done 2026-12-25** | L | 16 | |
+| 19 | Note chips, chapter strip, page foot. **Done 2026-12-25** | M | 11 | |
 | 20 | Landing page | L | all | its pictures of the app show the finished app |
 
 1, then 2 and 3, come first. After that most packages can go in parallel, except where "Needs" says otherwise; two agents must not both edit `reader/note-panel-body.tsx` (16, 18) or `app.css`. One package = one pull request.
@@ -217,10 +217,10 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 Until he does, use the default.
 
 1. **Clean look:** the main button. **Answered 2026-12-25: black everywhere** (light with dark words in Clean dark), red only for deleting. Built: `--paper-accent` is `--primary` in all looks.
-2. **Chosen tool in the reader:** a quiet tint, or keep solid gold? *Default: tint.*
-3. **Phone reader:** Search is both at the top and at the bottom. Drop one? *Default: keep both.*
-4. **Verse rows under a note:** actions hidden until you point at the row? *Default: yes, "…" on phones.*
-5. **Editor:** drop heading levels 4 to 6 from the menu? *Default: keep.*
+2. **Chosen tool in the reader:** a quiet tint, or keep solid gold? *Default: tint.* Built so.
+3. **Phone reader:** Search is both at the top and at the bottom. Drop one? *Default: keep both.* Built so.
+4. **Verse rows under a note:** actions hidden until you point at the row? *Default: yes, "…" on phones.* Built so; the owner hasn't seen it yet.
+5. **Editor:** drop heading levels 4 to 6 from the menu? *Default: keep.* Built so.
 6. **Landing:** show "photograph your paper notes"? It is on for everyone since 2026-12-25. *Default: yes, in package 20.*
 
 ## Evidence
