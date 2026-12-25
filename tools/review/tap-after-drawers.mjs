@@ -56,14 +56,12 @@ for (const ua of (process.env.UAS ?? "ios,android").split(",")) {
   const letGo = async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); };
   const pillMore = () => p.locator("[role=group][data-selection-ui] button", { hasText: "More" }).tap();
   const navBtn = (name) => p.getByRole("button", { name }).first().tap();
-  const inMore = async (name) => { await navBtn(/^More$/); await p.waitForTimeout(800); await p.getByRole("dialog").getByRole("button", { name }).tap(); };
+  const inChapter = async (name) => { await navBtn(/^This chapter$/); await p.waitForTimeout(800); await p.getByRole("dialog").getByRole("button", { name }).tap(); };
   const DRAWERS = {
     book: () => navBtn(/choose book and chapter/),
     translation: () => navBtn(/^Translation:/),
-    search: () => navBtn(/^Search or go to/),
-    more: () => navBtn(/^More$/),
-    account: () => inMore(/^Settings/),
-    notesPanel: () => inMore(/^Notes/),
+    thisChapter: () => navBtn(/^This chapter$/),
+    notesPanel: () => inChapter(/^Notes/),
     selection: async () => { await tapWord(7, 2); await pillMore(); },
     compare: async () => { await tapWord(7, 2); await pillMore(); await p.waitForTimeout(800); await p.getByRole("button", { name: "Compare translations" }).tap(); await p.waitForTimeout(1200); },
     note: async () => { const b = p.getByRole("button", { name: /^Open note/ }).first(); await b.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await b.tap(); await p.waitForTimeout(1500); },

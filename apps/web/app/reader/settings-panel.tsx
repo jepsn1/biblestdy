@@ -281,7 +281,8 @@ export function SettingsContent({
   ];
 
   return (
-    <div className="@container text-control">
+    // Large text on a small phone: a long word breaks, the page never scrolls sideways
+    <div className={cn("@container text-control", page && "*:@max-[18rem]:hyphens-auto *:wrap-anywhere")}>
       {/* A setting that didn't save says so here (#257), naming what's in effect.
           On a phone's long page this may be far away: the line over the tabs has it */}
       {!(page && phone) && (

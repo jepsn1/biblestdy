@@ -9,7 +9,7 @@ export function SkipLink({ onSkip, children }: { onSkip: () => void; children: R
       type="button"
       onClick={onSkip}
       className={cn(
-        "sr-only rounded-control bg-primary px-3 py-2 text-control font-medium text-primary-foreground shadow-accent focus:not-sr-only focus:fixed focus:top-[calc(0.5rem+var(--safe-top))] focus:left-[calc(0.5rem+var(--safe-left))] focus:z-[60]",
+        "sr-only rounded-control bg-primary text-control font-medium text-primary-foreground shadow-accent focus:not-sr-only focus:fixed focus:px-3 focus:py-2 focus:top-[calc(0.5rem+var(--safe-top))] focus:left-[calc(0.5rem+var(--safe-left))] focus:z-[60]",
         focusRing,
       )}
     >

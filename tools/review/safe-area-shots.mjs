@@ -123,8 +123,9 @@ export const SURF = {
   selection: { path: R, steps: (p) => tap(p, word(1, 2)) },
   palette: { path: R, steps: async (p) => { const b = p.locator("[data-tab=search]"); if (await b.count() && await b.first().isVisible()) await b.first().click(); else await p.keyboard.press("Control+k"); await p.waitForTimeout(1200); } },
   compare: { path: R, steps: async (p, s) => { if (s.w < 640) { await tap(p, word(1, 2)); await p.getByRole("button", { name: /^More$/ }).last().click(); await p.waitForTimeout(800); await p.getByRole("menuitem", { name: /^Compare/ }).or(p.getByRole("button", { name: /^Compare/ })).first().click(); } else { await p.keyboard.press("Control+k"); await p.waitForTimeout(800); await p.keyboard.type("compare"); await p.waitForTimeout(800); await p.getByRole("option", { name: /^Compare/ }).first().click(); } await p.waitForTimeout(1800); } },
-  settings: { path: R, steps: async (p) => { const chip = p.getByRole("button", { name: /Account & settings/i }).first(); if (await chip.isVisible()) { await chip.click(); } else { await p.getByRole("button", { name: /^More$/ }).first().click(); await p.waitForTimeout(800); await p.getByRole("button", { name: /^Settings/ }).first().click(); } await p.waitForTimeout(1000); } },
-  more: { path: R, steps: btn(/^(More|Mere)$/) },
+  settings: { path: R, steps: async (p) => { const tab = p.locator("[data-tab=settings]"); await (await tab.isVisible() ? tab : p.getByRole("button", { name: /Account & settings/i }).first()).click(); await p.waitForTimeout(1000); } },
+  // The phone's This chapter drawer; a wider row has its rows in the bar itself
+  chapter: { path: R, steps: async (p, s) => { if (s.w < 640) await tap(p, "[data-chapter-menu]"); } },
   translation: { path: R, steps: btn(/^Translation:/i) },
   signin: { path: "/signin", auth: false },
   landing: { path: "/", auth: false },
