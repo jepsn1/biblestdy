@@ -1,7 +1,7 @@
 import type { Anchor, WordPos } from "@biblestdy/shared";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
-import { barSpace } from "../tabs/bar-state";
-import { edgeScroll } from "./held-selection";
+import { clearView } from "./clear-view";
+import { edgeScroll, startsScroll } from "./held-selection";
 import type { Rect } from "./ink-geometry";
 import {
   dragRange,
@@ -22,6 +22,7 @@ import {
 } from "./selection-geometry";
 import Loupe from "./selection-loupe";
 import { SELECTION_UI_ATTR } from "./selection-ui";
+import { TAP_SLOP_PX } from "./tap-rule";
 import { sameData, useMeasure } from "./use-measure";
 import { letterRects, wordRects } from "./word-rects";
 
@@ -43,6 +44,22 @@ function measurePage(root: HTMLElement, origin: { left: number; top: number }): 
     else words.push({ pos, first: rects[0], last: rects.at(-1)! });
   }
   return { words, line: parseFloat(getComputedStyle(root).lineHeight) || 30 };
+}
+
+/** The click a finger leaves behind when it lets go here: not a tap on what it
+ * lies on (it would drop the selection, or open its drawer). */
+function swallowClick() {
+  const swallow = (e: Event) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    end();
+  };
+  const end = () => {
+    window.clearTimeout(timer);
+    window.removeEventListener("click", swallow, true);
+  };
+  window.addEventListener("click", swallow, true);
+  const timer = window.setTimeout(end, 60);
 }
 
 const endsOf = (first: Rect, last: Rect, line: number): Ends => ({
@@ -138,14 +155,20 @@ export function SelectionHandles({
       d.y = e.clientY;
       follow(d);
     };
-    const up = (e: PointerEvent) => e.pointerId === d.pointerId && stop.current();
-    // Held near the edge of the text in sight (a floating row, or past it), it
-    // scrolls on under the finger
-    const bars = barSpace();
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== d.pointerId) return;
+      if (e.type === "pointerup") swallowClick();
+      stop.current();
+    };
+    // Moved near the edge of the text in sight (a floating row, a drawer, or
+    // past it), it scrolls on under the finger
+    const y0 = d.y;
+    let free = false;
     let frame = requestAnimationFrame(function step() {
-      const r = vp?.getBoundingClientRect();
-      const by = r ? edgeScroll(d.y, r.top + bars.top, r.bottom - bars.bottom) : 0;
-      if (vp && by) {
+      const view = vp && clearView(vp);
+      const by = view ? edgeScroll(d.y, view.top, view.bottom) : 0;
+      free ||= startsScroll(d.y - y0, by, TAP_SLOP_PX);
+      if (vp && by && free) {
         const was = vp.scrollTop;
         vp.scrollBy(0, by);
         if (vp.scrollTop !== was) follow(d);

@@ -36,7 +36,9 @@ export function TabBar() {
     markTrail(pathname + search);
     if (!place) return;
     started();
-    if (isOpenNote(pathname)) return;
+    // Read says itself which chapter it shows (routes/read.tsx): a wrong
+    // address must not take the tab over
+    if (place === "read" || isOpenNote(pathname)) return;
     memory.visit(place, keptHref(place, { pathname, search }));
     saveSoon();
   }, [place, pathname, search]);

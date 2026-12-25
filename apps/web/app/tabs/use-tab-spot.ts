@@ -34,9 +34,10 @@ export function started() {
  * reached by its tab, by Back or by opening the app; null when a link led here
  * (a link opens where it points) or nothing is kept. It is read once per page:
  * use it as the page mounts or changes address. `save` keeps the spot, as often
- * as you like. Phones only: a wide page starts afresh, so `back` is null there.
+ * as you like; `kept` is the one kept now, whatever led here. Phones
+ * only: a wide page starts afresh, so `back` is null there.
  */
-export function useTabSpot<T extends Tab>(tab: T): { back: Spots[T] | null; save: (spot: Spots[T]) => void } {
+export function useTabSpot<T extends Tab>(tab: T): { back: Spots[T] | null; save: (spot: Spots[T]) => void; kept: () => Spots[T] | null } {
   const location = useLocation();
   const arrived = useNavigationType();
   const address = spotAddress(tab, location);
@@ -54,5 +55,6 @@ export function useTabSpot<T extends Tab>(tab: T): { back: Spots[T] | null; save
     },
     [tab, address],
   );
-  return { back, save };
+  const kept = useCallback(() => memory.recall(tab, address), [tab, address]);
+  return { back, save, kept };
 }

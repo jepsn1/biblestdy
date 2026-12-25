@@ -732,6 +732,13 @@
   & > span.flex-1 > span + span {
     @apply text-control text-muted-foreground;
   }
+  /* Large text on a small phone: a long word breaks, never under the switch */
+  @media (width < 640px) {
+    & > span.flex-1 {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+  }
   &[aria-expanded="true"] {
     background-color: var(--wash-current);
   }
@@ -2963,6 +2970,10 @@ main[data-kb] [data-notes-editor] > div {
   .reader-top > button {
     border: 1px solid;
     background-color: Canvas;
+  }
+  /* Gradients are dropped here */
+  .reader-status {
+    background: Canvas;
   }
 }
 @media print {

@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSafeInsets } from "~/lib/safe-area";
 import { cn, focusRing } from "~/lib/utils";
-import { barSpace } from "../tabs/bar-state";
-import { pillLeft, pillSide, pillTop, type PillSide } from "./held-selection";
+import { useTabMessage, useTabPhone } from "../tabs/bar-state";
+import { clearView } from "./clear-view";
+import { clearScroll, pillLeft, pillSide, pillTop, type PillSide } from "./held-selection";
+import { HANDLE_HIT } from "./selection-geometry";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 
@@ -60,28 +62,37 @@ export function SelectionPill({
   const [at, setAt] = useState<{ side: PillSide; left: number; top: number } | null>(null);
   const side = useRef<PillSide | null>(null);
   const safe = useSafeInsets();
-  const place = (settled: boolean) => {
+  const phone = useTabPhone();
+  const message = useTabMessage();
+  /** Scrolling the words clear by itself: its place is already the last one. */
+  const gliding = useRef(false);
+  const place = (settled: boolean, clear = false) => {
     const el = ref.current;
     const sel = ends();
-    const vp = host.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+    const vp = host.closest('[data-slot="scroll-area-viewport"]');
     if (!el || !sel || !vp) return;
-    // Between the phone's floating rows, above any open drawer (the note's
-    // Back-to-note bar included)
-    const bars = barSpace();
-    const tops = [...document.querySelectorAll('[data-slot="drawer-popup"]')]
-      .map((d) => d.getBoundingClientRect().top)
-      .filter((top) => top > 0);
-    const view = { left: vp.left, right: vp.right, top: vp.top + bars.top, bottom: Math.min(vp.bottom, window.innerHeight - Math.max(safe.bottom, bars.bottom), ...tops) };
-    const next = pillSide(side.current, sel.start, sel.end, el.offsetHeight, view, settled);
+    const screen = vp.getBoundingClientRect();
+    const view = clearView(vp, safe.bottom);
+    // A word taken beside or under a floating row comes out from there
+    const wanted = clear && phone ? clearScroll(sel.start, sel.end, view, screen, HANDLE_HIT) : 0;
+    const by = Math.max(-vp.scrollTop, Math.min(wanted, vp.scrollHeight - vp.clientHeight - vp.scrollTop));
+    const moved = (r: Rect): Rect => ({ ...r, top: r.top - by, bottom: r.bottom - by });
+    const start = moved(sel.start);
+    const end = moved(sel.end);
+    const origin = host.getBoundingClientRect();
+    if (Math.abs(by) >= 1) {
+      gliding.current = true;
+      vp.scrollBy({ top: by, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+    const next = pillSide(side.current, start, end, el.offsetHeight, view, settled, screen);
     if (!next || (next === side.current && next !== "edge")) return;
     if (side.current) el.animate({ opacity: [0, 1] }, 120);
     side.current = next;
     // In the text's own space: from here on it scrolls by itself
-    const o = host.getBoundingClientRect();
     setAt({
       side: next,
-      left: pillLeft(sel.start, sel.end, el.offsetWidth, view) - o.left,
-      top: pillTop(next, sel.start, sel.end, el.offsetHeight, view) - o.top,
+      left: pillLeft(start, end, el.offsetWidth, view) - origin.left,
+      top: pillTop(next, start, end, el.offsetHeight, view) - (origin.top - by),
     });
   };
   const latest = useRef(place);
@@ -90,14 +101,25 @@ export function SelectionPill({
   });
   useLayoutEffect(() => {
     side.current = null;
-    latest.current(true);
+    latest.current(true, true);
   }, [anchor, safe]);
+  // A message line came over the tabs, or went: the words stay
+  const hadMessage = useRef(message);
+  useLayoutEffect(() => {
+    if (hadMessage.current === message) return;
+    hadMessage.current = message;
+    side.current = null;
+    latest.current(true);
+  }, [message]);
   useEffect(() => {
     let settle = 0;
     const onScroll = () => {
-      latest.current(false);
+      if (!gliding.current) latest.current(false);
       window.clearTimeout(settle);
-      settle = window.setTimeout(() => latest.current(true), 150);
+      settle = window.setTimeout(() => {
+        gliding.current = false;
+        latest.current(true);
+      }, 150);
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {

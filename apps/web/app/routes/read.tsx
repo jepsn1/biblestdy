@@ -2,8 +2,8 @@ import type { Translation } from "@biblestdy/shared";
 import { bookName } from "@biblestdy/shared";
 import type { Chapter } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { data, type ShouldRevalidateFunctionArgs, useNavigate, useRevalidator, useSearchParams } from "react-router";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { data, type ShouldRevalidateFunctionArgs, useLocation, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { announce } from "~/lib/announce";
 import { APP_NAME } from "~/lib/app-info";
@@ -43,7 +43,10 @@ import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
 import { compareTargetOr } from "../reader/compare-target";
 import { loadSplit, useSplit } from "../reader/split";
+import { keepNotesOpen, notesOpenAtStart } from "../reader/notes-kept-open";
 import { SkipToText } from "../reader/skip-link";
+import { keptHref } from "../tabs/tab-memory";
+import { memory, saveSoon } from "../tabs/use-tab-spot";
 import { LazyCommandPalette } from "../palette/lazy-palette";
 import { OPEN_PALETTE } from "../palette/open-palette";
 import { pushRecent } from "~/lib/recent-passages";
@@ -192,14 +195,6 @@ type ReadData = Route.ComponentProps["loaderData"];
 
 const MARGIN_NOTES_KEY = "marginNotes";
 
-/** The Notes panel comes back by itself beside the text. On a phone it is a
- * drawer over it: there it only opens when asked for. */
-function keepsNotesOpen(): boolean {
-  if (!window.matchMedia("(width < 640px)").matches) return true;
-  localStorage.setItem("connectionsOpen", "0");
-  return false;
-}
-
 /**
  * The chapter, or — while it waits out the reading quota — a skeleton sheet
  * that says so politely and loads it once the wait is over (retried after
@@ -248,6 +243,12 @@ function ChapterPending({ loaderData, book, chapter }: { loaderData: ReadData; b
 function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } }) {
   const { chapter, translation, translations, needsStyleChoice, userId } = loaderData;
   const [styleChosen, setStyleChosen] = useState(false);
+  // What the Read tab leads back to: only a chapter that is really there
+  const { pathname, search } = useLocation();
+  useLayoutEffect(() => {
+    memory.visit("read", keptHref("read", { pathname, search }));
+    saveSoon();
+  }, [pathname, search]);
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -338,9 +339,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   // Connections open/closed is the sticky ambient preference; a note borrows
   // the slot and closing it falls back to that preference.
   const [sideView, setSideView] = useState<string | null>(() =>
-    keepsNotesOpen() && localStorage.getItem("connectionsOpen") === "1"
-      ? "connections"
-      : null,
+    notesOpenAtStart() ? "connections" : null,
   );
   // Margin notes where the text scrolls (#15): off until switched on — then
   // the boxes stand under their verses, on the next visit too
@@ -353,7 +352,7 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
     setSideView((view) => {
       // From a note, Waypoints switches BACK to connections (never closes)
       const next = view === "connections" ? null : "connections";
-      localStorage.setItem("connectionsOpen", next ? "1" : "0");
+      keepNotesOpen(next !== null);
       return next;
     });
   }
@@ -405,7 +404,9 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
       return false as const;
     }
     if (back?.isConnected) return back;
-    return document.getElementById("chapter-text") ?? (false as const);
+    // Focused here: the dialog's own way would scroll the text to its start
+    document.getElementById("chapter-text")?.focus({ preventScroll: true });
+    return false as const;
   };
 
   useEffect(() => {

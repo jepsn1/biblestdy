@@ -69,6 +69,7 @@ import { useAnnotations } from "./use-annotations";
 import { barSpace, useHideTabBar, useTabPhone } from "../tabs/bar-state";
 import { useTabSpot } from "../tabs/use-tab-spot";
 import { useReadingSpot } from "./reading-spot";
+import { keepNotesOpen, notesKeptOpen } from "./notes-kept-open";
 import { scrollWithin } from "~/lib/scroll-within";
 
 /** Which page an element is on, for a whole scan: the content box is read
@@ -369,7 +370,7 @@ export function PaginatedChapter({
   const setOpenNoteId = (id: string | null) => {
     setNotePeek(false);
     onSideViewChange(
-      id ?? (localStorage.getItem("connectionsOpen") === "1" ? "connections" : null),
+      id ?? (notesKeptOpen() ? "connections" : null),
     );
   };
   /** Open a note from its mark on the page (margin label, the marked words,
@@ -825,6 +826,8 @@ export function PaginatedChapter({
     setSearchParams(
       (params) => {
         params.delete("mark");
+        // Both came at once: these params are as old as the verse jump's
+        if (scrollMode) params.delete("v");
         return params;
       },
       { replace: true, state: flowState },
@@ -834,7 +837,7 @@ export function PaginatedChapter({
 
 
   function closeConnections() {
-    localStorage.setItem("connectionsOpen", "0");
+    keepNotesOpen(false);
     onSideViewChange(null);
   }
 
@@ -880,7 +883,20 @@ export function PaginatedChapter({
   // …unless its tab, Back or opening the app led here: then where it was left.
   // After the effect above, before the verse jump below (a link wins)
   const readTab = useTabSpot("read");
-  const landed = useReadingSpot({ on: useTabPhone() && scrollMode, chapterKey, textRef: contentRef, viewportOf, tab: readTab, textSize, placeRef });
+  // Also turned on its side, while its text is too large for pages. (A place
+  // from before this mount: the box for the panels was put around it, read.tsx)
+  const fromPhone = useRef(placeRef?.current != null);
+  if (useTabPhone()) fromPhone.current = true;
+  const landed = useReadingSpot({ on: scrollMode && fromPhone.current, chapterKey, textRef: contentRef, viewportOf, tab: readTab, textSize, placeRef });
+  // Turned on its side: the page with the verse that was being read
+  useLayoutEffect(() => {
+    const verse = placeRef?.current;
+    if (scrollMode || verse == null) return;
+    readingPlace.current = { verse, word: 0 };
+    wantedVerse.current = verse;
+    setVerseTick((t) => t + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the layout changes
+  }, [scrollMode]);
 
   // Layout effect: measured + resolved before paint, so arriving on page 3
   // (or the last page) never flashes page 1 first
@@ -1473,7 +1489,15 @@ export function PaginatedChapter({
     if (!content || !scrollMode) return;
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target as HTMLElement;
-      if (el !== content && el.matches(":focus-visible")) scrollWithin(el, "nearest");
+      if (el === content || !el.matches(":focus-visible")) return;
+      // A verse's number stands for the whole verse
+      const verse = el.getAttribute(VERSE_FOCUS);
+      const last = verse && [...content.querySelectorAll(`[data-verse="${verse}"][data-word]`)].at(-1);
+      if (!last) return scrollWithin(el, "nearest");
+      const whole = document.createRange();
+      whole.setStartBefore(el);
+      whole.setEndAfter(last);
+      scrollWithin(el, "nearest", whole);
     };
     content.addEventListener("focusin", onFocusIn);
     return () => content.removeEventListener("focusin", onFocusIn);

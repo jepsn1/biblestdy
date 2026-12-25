@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstBelow, landingTop } from "./reading-spot";
+import { firstBelow, landingTop, turnedSpot } from "./reading-spot";
 
 describe("the first word in sight", () => {
   // Three words a line, a line each 30
@@ -25,5 +25,17 @@ describe("where it lands again", () => {
   it("never behind the top row, nor in the lower half of a lower screen", () => {
     expect(landingTop(20, { top: 99 }, 844)).toBe(99);
     expect(landingTop(600, { top: 60 }, 360)).toBe(210);
+  });
+});
+
+describe("upright again after reading by pages", () => {
+  const left = { verse: 27, word: 4, top: 130 };
+  it("is the very word it was left at", () => {
+    expect(turnedSpot(left, 27, 1)).toBe(left);
+  });
+  it("or the verse the pages were turned to", () => {
+    expect(turnedSpot(left, 31, 1)).toEqual({ verse: 31, top: 0 });
+    expect(turnedSpot(null, 31, 1)).toEqual({ verse: 31, top: 0 });
+    expect(turnedSpot(left, 1, 1)).toEqual({ verse: 1 }); // the very start
   });
 });

@@ -33,6 +33,7 @@ export type PillSide = "above" | "below" | "edge";
  * long as it is wholly in view; crossing the edge it goes to the other side,
  * if there is room. Above comes first, as iOS's own menu. null = nowhere
  * better: leave it (while scrolling, or with the selection out of sight).
+ * `screen`: the text's whole box, where a word shows beside a floating row.
  */
 export function pillSide(
   now: PillSide | null,
@@ -41,8 +42,9 @@ export function pillSide(
   height: number,
   view: Box,
   settled: boolean,
+  screen: { top: number; bottom: number } = view,
 ): PillSide | null {
-  const seen = start.top < view.bottom && end.bottom > view.top;
+  const seen = start.top < screen.bottom && end.bottom > screen.top;
   if (!seen) return null;
   const fits = (side: PillSide) => {
     if (side === "edge") return false;
@@ -67,6 +69,22 @@ export function pillLeft(start: Box, end: Box, width: number, view: Box): number
   return Math.max(view.left + PILL_EDGE, Math.min(centre, view.right - PILL_EDGE - width));
 }
 
+/**
+ * How far the text scrolls once the finger is up, so both handles of a new
+ * selection stand clear of what floats (`reach` from a line's middle: a handle's
+ * touch area). Longer than the screen: the end in sight that is covered. 0 = clear.
+ */
+export function clearScroll(start: Box, end: Box, view: Box, screen: { top: number; bottom: number }, reach: number): number {
+  const first = (start.top + start.bottom) / 2;
+  const last = (end.top + end.bottom) / 2;
+  const up = first - reach - view.top;
+  const down = last + reach - view.bottom;
+  if (up >= 0 && down <= 0) return 0;
+  if (last - first + 2 * reach <= view.bottom - view.top) return down > 0 ? down : up;
+  if (down > 0 && last < screen.bottom) return down;
+  return up < 0 && first > screen.top ? up : 0;
+}
+
 /** Within this far (px) of the text's top or bottom edge, a handle drag scrolls. */
 export const EDGE_ZONE = 48;
 
@@ -77,4 +95,10 @@ export function edgeScroll(y: number, top: number, bottom: number): number {
   if (y < top + EDGE_ZONE) return -ramp(y - top);
   if (y > bottom - EDGE_ZONE) return ramp(bottom - y);
   return 0;
+}
+
+/** A finger that hardly moves scrolls nothing, wherever it lies: it first goes
+ * `moved` px (down = more) towards the edge that scrolls `by`, or away from it. */
+export function startsScroll(moved: number, by: number, slop: number): boolean {
+  return Math.abs(moved) > slop && moved * by >= 0;
 }

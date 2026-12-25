@@ -31,6 +31,13 @@ export function landingTop(top: number, bars: { top: number }, height: number): 
   return Math.max(bars.top, Math.min(top, bars.top + (height - bars.top) / 2));
 }
 
+/** Upright again after pages: the word it was left at, or, read on meanwhile,
+ * the verse the page stood at. `first`: the chapter's first verse. */
+export function turnedSpot(left: Spot | null, paged: number | null, first: number): Spot | null {
+  if (paged === null || left?.verse === paged) return left;
+  return paged === first ? { verse: paged } : { verse: paged, top: 0 };
+}
+
 /** A word's line starts this much above its letters, at most (px): one just
  * under the top row counts as in sight. */
 const SLACK = 4;
@@ -54,7 +61,7 @@ export function useReadingSpot({
   chapterKey: string;
   textRef: RefObject<HTMLElement | null>;
   viewportOf: () => HTMLElement | null;
-  tab: { back: Spot | null; save: (spot: Spot) => void };
+  tab: { back: Spot | null; save: (spot: Spot) => void; kept: () => Spot | null };
   textSize: number;
   /** Out: the verse the reader is at. */
   placeRef?: { current: number | null };
@@ -97,18 +104,30 @@ export function useReadingSpot({
     own.current = vp.scrollTop;
   }
 
+  /** Read by pages meanwhile (on its side), here or before this mount. */
+  const paged = useRef(placeRef?.current != null);
   // Once per arrival: a new translation of the same chapter lands by its verse
   const used = useRef<{ back: Spot | null; key: string }>({ back: null, key: "" });
   useLayoutEffect(() => {
-    if (!on) return;
+    if (!on) {
+      paged.current = true;
+      return;
+    }
+    const held = used.current.key === chapterKey ? spot.current : null;
+    const verse = placeRef?.current ?? null;
+    const turned = paged.current && verse !== null;
+    paged.current = false;
     spot.current = null;
     if (placeRef) placeRef.current = null;
     const { back } = tab;
     const mine = used.current.back !== back || used.current.key === chapterKey;
     used.current = { back, key: chapterKey };
-    if (!back || !mine) return;
-    keep(back);
-    put(back);
+    const first = Number(textRef.current?.querySelector<HTMLElement>(WORDS)?.dataset.verse);
+    const to = turned ? turnedSpot(held ?? tab.kept(), verse, first) : (held ?? (mine ? back : null));
+    if (!to) return;
+    keep(to);
+    put(to);
+    if (turned) save.current(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `back` is read as the chapter arrives
   }, [on, chapterKey]);
 

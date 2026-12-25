@@ -25,6 +25,11 @@ export function FilterNotice() {
   const mine = useRef<number | null>(null);
   const last = useRef<number | null>(null);
 
+  const closed = useRef(false);
+
+  useEffect(() => {
+    closed.current = false;
+  }, [filter]);
   useEffect(() => {
     mine.current = null;
     if (!filter || covered) return;
@@ -34,8 +39,9 @@ export function FilterNotice() {
   }, [filter, covered]);
 
   useEffect(() => {
-    const step = noticeStep({ on: !!filter && !covered, shown, mine: mine.current, last: last.current });
+    const step = noticeStep({ on: !!filter && !covered, shown, mine: mine.current, last: last.current, closed: closed.current });
     last.current = shown;
+    if (step === "closed") closed.current = true;
     if (step !== "post" || !filter) return;
     const color = HIGHLIGHT_COLORS.filter((c) => isShown(filter, c)).map(name).join(", ");
     mine.current = postNotice("page", {
