@@ -26,6 +26,14 @@ export function insertion(result: PaperResult, note: { title: string; body: stri
   return { markdown: repeated ? rest.join("\n").replace(/^\n+/, "") : result.markdown, title: result.title };
 }
 
+/** Whether the note holds a finished page: all of it in the text, or, in a
+ * note that was blank, its heading as the title and the rest in the text. */
+export function holdsPage(note: { title: string; body: string }, result: PaperResult): boolean {
+  if (holdsText(note.body, result.markdown)) return true;
+  const { markdown, title } = insertion(result, { title: "", body: "" });
+  return !!title && wordsOf(note.title) === wordsOf(title) && holdsText(note.body, markdown);
+}
+
 /** Typed words as markdown that shows just them. */
 export function plainMarkdown(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/[\\`*_[\]<>{}~#|]/g, "\\$&");

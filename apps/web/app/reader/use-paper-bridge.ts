@@ -27,9 +27,10 @@ function plainText(body: () => string): PaperTextHandle {
 
 /** What the bridge needs of the note panel; read when called, never stale. */
 export type PaperBridgeHost = {
+  title: () => string;
   body: () => string;
-  /** The text now is this; saved like anything typed. */
-  put: (body: string) => void;
+  /** The text (and title, when given) now is this; saved like anything typed. */
+  put: (body: string, title?: string) => void;
   save: () => Promise<Note>;
   setAbout: (about: NoteAbout | null) => Promise<Note>;
   pickAbout: () => Promise<NoteAbout | null | undefined>;
@@ -45,15 +46,29 @@ export function usePaperBridge(text: PaperTextHandle | null, plain: boolean, hos
   return useMemo(() => {
     const hands = text ?? (plain ? plainText(() => now.current.body()) : null);
     if (!hands) return null;
+    /** The title the last page gave a blank note, and whether it had text. */
+    let named: { title: string; words: boolean } | null = null;
     /** The editor tells the panel by itself; the text is put again, so a
      * change it kept quiet about is still seen and saved. */
-    const put = (body: string | null) => {
-      if (body !== null) now.current.put(body);
+    const put = (body: string | null, title?: string) => {
+      if (body !== null) now.current.put(body, title);
       return body;
     };
     return {
-      insert: (markdown) => put(hands.insert(markdown)),
-      undoInsert: () => put(hands.undoInsert()) !== null,
+      insert(markdown, title) {
+        // A page of nothing but a heading: the title is all there is
+        const words = !!markdown.trim();
+        const body = words ? hands.insert(markdown) : now.current.body();
+        if (body !== null) named = title === undefined ? null : { title, words };
+        return put(body, title);
+      },
+      undoInsert() {
+        const given = named;
+        named = null;
+        const body = given && !given.words ? now.current.body() : hands.undoInsert();
+        // The title goes too, unless it was changed since
+        return put(body, given && now.current.title() === given.title ? "" : undefined) !== null;
+      },
       select: hands.select,
       replace: (check, markdown) => put(hands.replace(check, markdown)) !== null,
       save: () => now.current.save(),

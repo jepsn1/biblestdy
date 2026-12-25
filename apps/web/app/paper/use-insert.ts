@@ -5,7 +5,7 @@ import { lightTap } from "~/lib/native-touch";
 import { readDraft, writeDraft } from "~/lib/note-drafts";
 import { insertExpected } from "./arrivals";
 import type { PaperBridge } from "./contracts";
-import { holdsText, insertion } from "./insert-text";
+import { holdsPage, insertion } from "./insert-text";
 import { checkDone, detailsKey } from "./note-cache";
 import { PAPER_READINGS_KEY } from "./open-paper";
 import { finishCheck, noteDetails, paperApi, problemOf } from "./paper-api";
@@ -66,7 +66,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
       const draft = readDraft(noteId);
       const live = { title: draft?.title ?? known.title, body: draft?.body ?? known.body };
       const { markdown, title } = insertion(result, live);
-      const body = markdown.trim() ? bridge.insert(markdown, title) : live.body;
+      const body = bridge.insert(markdown, title);
       if (body === null) {
         setStep({ at: "offered", id, failed: true });
         return;
@@ -78,7 +78,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
       lightTap();
       try {
         const saved = await bridge.save();
-        if (taken.current.has(id) && holdsText(saved.body, markdown)) await tell(id);
+        if (taken.current.has(id) && holdsPage(saved, result)) await tell(id);
       } catch {
         // The panel says it isn't saved, and tries again; so do we, below
       }
@@ -99,7 +99,7 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
     if (!ready?.result || !bridge || undone.current.has(ready.id)) return;
     if (taken.current.has(ready.id)) {
       // Went in during this visit: told once a save holds it
-      if (holdsText(note.body, ready.result.markdown)) void tell(ready.id);
+      if (holdsPage(note, ready.result)) void tell(ready.id);
       return;
     }
     if (insertExpected(ready.id) && started.current !== ready.id) {
@@ -108,9 +108,9 @@ export function useInsert(note: Note, bridge: PaperBridge | null, readings: read
       return;
     }
     if (settled !== ready.id || started.current === ready.id) return;
-    if (holdsText(note.body, ready.result.markdown)) void tell(ready.id);
+    if (holdsPage(note, ready.result)) void tell(ready.id);
     else setStep((s) => (s?.id === ready.id ? s : { at: "offered", id: ready.id }));
-  }, [ready, bridge, note.body, settled, insert, tell]);
+  }, [ready, bridge, note, settled, insert, tell]);
 
   // "The page is added · Undo" goes with the first word typed
   const inserted = step?.at === "inserted";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsText, insertion, plainMarkdown } from "./insert-text";
+import { holdsPage, holdsText, insertion, plainMarkdown } from "./insert-text";
 
 describe("holdsText", () => {
   const page = '## Renhed\n\n* rene fugle, jf. [v. 5](bible:LEV.14.5 "written")\n* <u>blod</u> → vand';
@@ -23,6 +23,19 @@ describe("insertion", () => {
   });
   it("keeps a first heading that says something else", () => {
     expect(insertion({ ...result, title: "3 Mos 14" }, { title: "", body: "" }).markdown).toBe(result.markdown);
+  });
+});
+
+describe("holdsPage", () => {
+  const result = { title: "Renhed", markdown: "## Renhed\n\nTo fugle." };
+  it("finds the heading in the text, or as a once blank note's title", () => {
+    expect(holdsPage({ title: "Min", body: "Før.\n\n## Renhed\n\nTo fugle." }, result)).toBe(true);
+    expect(holdsPage({ title: "Renhed", body: "To fugle." }, result)).toBe(true);
+    expect(holdsPage({ title: "Renhed", body: "" }, { ...result, markdown: "## Renhed" })).toBe(true);
+  });
+  it("misses a page that is only partly there", () => {
+    expect(holdsPage({ title: "Min", body: "To fugle." }, result)).toBe(false);
+    expect(holdsPage({ title: "Renhed", body: "" }, result)).toBe(false);
   });
 });
 

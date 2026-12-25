@@ -663,13 +663,15 @@ export function NotePanelBody({
   const fromPaper = useCallback(() => openPaper({ target: "insert", noteId: note.id }), [note.id]);
   const [paperText, setPaperText] = useState<PaperTextHandle | null>(null);
   const bridge = usePaperBridge(paperText, !!editorError && !editorLive, {
+    title: () => latest.current.title,
     body: () => latest.current.body,
-    put(next) {
+    put(next, nextTitle = latest.current.title) {
       setBody(next);
+      setTitle(nextTitle);
       // Saved or closed before the next render: with this text
       const l = latest.current;
-      latest.current = { ...l, body: next, dirty: l.title !== note.title || next !== note.body };
-      if (latest.current.dirty) writeDraft(note.id, { title: l.title, body: next, base: note.updatedAt });
+      latest.current = { ...l, title: nextTitle, body: next, dirty: nextTitle !== note.title || next !== note.body };
+      if (latest.current.dirty) writeDraft(note.id, { title: nextTitle, body: next, base: note.updatedAt });
     },
     save() {
       const l = latest.current;
