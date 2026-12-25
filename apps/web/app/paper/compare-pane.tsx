@@ -19,6 +19,8 @@ function Pane({ photos, compare, mobile }: Pick<ComparePaneProps, "compare" | "m
   const at = indexOf(photos, compare.pageId);
   const photo = photos[at]!;
   const zoom = useZoom(photo, "width");
+  // Its pane shows round the photo (app.css: --note-edge on every side)
+  const edges = mobile ? 40 : 48;
   useBackCloses(mobile, compare.hide);
   // A phone: the button that opened it is away (or behind this), so the focus
   // goes to the one that closes it
@@ -27,9 +29,9 @@ function Pane({ photos, compare, mobile }: Pick<ComparePaneProps, "compare" | "m
     hide.current?.focus({ preventScroll: true }); // only a phone has it
   }, []);
   return (
-    <section aria-label={t("paper.photo.label")} data-paper-compare="" className="flex size-full min-h-0 flex-col bg-muted">
-      <PhotoView photo={photo} zoom={zoom} alt={t("paper.note.photo", { n: at + 1, total: photos.length })} className="flex-1" />
-      <div className="flex shrink-0 flex-wrap items-center justify-between border-t border-border bg-background px-1">
+    <section aria-label={t("paper.photo.label")} data-paper-compare="" className="flex size-full min-h-0 flex-col bg-pane">
+      <PhotoView photo={photo} zoom={{ ...zoom, width: Math.max(0, zoom.width - edges) }} alt={t("paper.note.photo", { n: at + 1, total: photos.length })} className="flex-1" />
+      <div className="flex shrink-0 flex-wrap items-center justify-between px-[10px] pb-1">
         {photos.length > 1 && <Pager photos={photos} at={at} onGo={compare.show} brief={mobile} />}
         <span className="flex flex-wrap items-center">
           <ZoomButtons zoom={zoom} quiet />

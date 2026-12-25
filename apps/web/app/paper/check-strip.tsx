@@ -106,10 +106,9 @@ export function CheckQuestion({
           {answersOf(check, found).map((a, i) => (
             <Button
               key={label(a)}
-              variant="outline"
+              // The likely one leads
+              variant={i === 0 && a.kind !== "pickBook" ? "paper" : "soft"}
               size="touch"
-              // The likely one, marked by its edge: a grey fill reads as off
-              className={cn(i === 0 && a.kind !== "pickBook" && "border-paper-accent bg-paper-accent/10 hover:bg-paper-accent/20 dark:border-paper-accent dark:bg-paper-accent/15 dark:hover:bg-paper-accent/25")}
               disabled={CHANGES[a.kind] && !checks.ready}
               aria-disabled={busy}
               onClick={() => checks.answer(a)}
@@ -130,7 +129,7 @@ export function CheckQuestion({
         )}
         {total > 1 && (
           // Stays when there is no next: the focus may be on it
-          <Button ref={next} variant={done && !last ? "default" : "ghost"} size="touch" className={done && !last ? "px-4" : "px-2"} aria-disabled={last} onClick={() => !last && checks.go(at + 1)}>
+          <Button ref={next} variant={done && !last ? "paper" : "ghost"} size="touch" className={done && !last ? "px-4" : "px-2"} aria-disabled={last} onClick={() => !last && checks.go(at + 1)}>
             {t("paper.check.next")}
           </Button>
         )}
@@ -139,7 +138,7 @@ export function CheckQuestion({
             {t("paper.note.see")}
           </Button>
         )}
-        <Button ref={finish} variant={last && done ? "default" : "ghost"} size="touch" className={cn("ml-auto", last && done ? "px-4" : "px-2")} onClick={onDone}>
+        <Button ref={finish} variant={last && done ? "paper" : "ghost"} size="touch" className={cn("ml-auto", last && done ? "px-4" : "px-2")} onClick={onDone}>
           {t("paper.check.done")}
         </Button>
       </div>

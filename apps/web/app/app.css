@@ -752,6 +752,9 @@
 .mdxeditor.mdxeditor {
   --baseBg: transparent;
 }
+.mdxeditor-root-contenteditable :is([contenteditable="true"], [class*="_placeholder_"]) {
+  padding-inline: var(--note-edge, 12px);
+}
 /* A quote in the note's own ink, its bar in --note-mark (hashed class: by its
    stem, as below) */
 .mdxeditor [class*="_quote_"] {
@@ -1860,4 +1863,74 @@ main[data-kb] [data-notes-editor] > div {
   mask:
     linear-gradient(#000, #000) top / 100% calc(100% - var(--last)) no-repeat,
     linear-gradient(to right, #000 60%, transparent) bottom / 100% var(--last) no-repeat;
+}
+
+/* ── The open note (reader/note-panel-body.tsx) ───────────────────────────
+   A flat sheet with one text column: 42rem on a wide screen, wherever the
+   note is opened; the screen's edge or the panel's on a narrow one. Beside
+   its photo the text takes what is left. `--note-edge` is what stands on
+   both sides of that column, `.note-edge` puts it there. */
+[data-note-sheet] {
+  --note-edge: 20px;
+}
+@media (width >= 48rem) {
+  [data-note-sheet] {
+    --note-edge: max(24px, (100cqw - 42rem) / 2);
+  }
+  [data-note-sheet]:has([data-paper-compare]) {
+    --note-edge: 24px;
+  }
+}
+/* In a drawer the sheet is the drawer's own: lighter than the page behind */
+[data-slot="drawer-popup"] [data-note-sheet] {
+  --background: var(--surface-float);
+}
+/* …and what shows under it, down to the glass, is the note's foot */
+[data-slot="drawer-content"]:has([data-note-sheet]) {
+  background-color: var(--surface-pane);
+}
+.note-edge {
+  padding-inline: var(--note-edge);
+}
+/* Close and More: their words and signs on the column's two edges */
+.note-head {
+  padding-inline: calc(var(--note-edge) - 8px);
+}
+/* A line about the note, with what can be done: a small raised sheet */
+.note-strip {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 8px 6px 20px;
+  border-radius: var(--radius-field);
+  background-color: var(--surface-raised);
+  box-shadow: var(--depth-rest);
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  color: var(--muted-foreground);
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+/* The foot is a tone lower than the sheet: that is its line. The grip shows
+   where it can be dragged */
+.note-handle {
+  background-color: transparent;
+  & > div {
+    background-color: var(--wash-down);
+    transition: background-color 120ms ease-out;
+  }
+  &:hover > div,
+  &:active > div {
+    background-color: var(--muted-foreground);
+  }
+}
+/* The photo lies on its pane, on the title's line (compare-pane.tsx knows how
+   much is left for it) */
+[data-paper-compare] img {
+  margin: var(--note-edge);
+  border-radius: var(--radius-chip);
+  box-shadow: var(--depth-rest);
 }
