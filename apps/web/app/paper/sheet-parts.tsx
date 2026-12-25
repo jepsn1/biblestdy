@@ -18,12 +18,37 @@ export function SheetTitle({ children, className }: { children: ReactNode; class
   );
 }
 
+/** The scroller of a step that is as tall as what it says: on desktop the
+ * dialog closes round it, and only what is too tall scrolls. */
+export const FORM = { className: "flex min-h-0 flex-1 flex-col", viewportClassName: "h-auto min-h-0 flex-1" };
+
 /** A page's photo in the sheet, whole, in the room it is given. */
 export function PagePhoto({ page, alt, className }: { page: SheetPage; alt: string; className?: string }) {
   const { url } = usePhoto(onServerOnly(page) ? page.id : null, page.jpeg);
-  if (!url) return <span aria-hidden className={cn("block size-full animate-pulse bg-muted motion-reduce:animate-none", className)} />;
+  if (!url) return <span aria-hidden className={cn("block size-full animate-pulse bg-wash-fill motion-reduce:animate-none", className)} />;
   return <img src={url} alt={alt} draggable={false} className={cn("size-full object-contain", className)} />;
 }
+
+/** The same as a sheet of paper: exactly the photo's own box, as large as it
+ * fits, for its edge and shadow (and what is laid over it) to follow it. */
+export function PageSheet({ page, alt, children }: { page: SheetPage; alt: string; children?: ReactNode }) {
+  const shape = page.width && page.height ? page.width / page.height : 0.75;
+  return (
+    <div className="[container-type:size] flex size-full items-center justify-center">
+      <div
+        className="relative overflow-hidden rounded-chip shadow-rest"
+        style={{ aspectRatio: shape, width: `min(100cqw, calc(100cqh * ${shape}))` }}
+      >
+        <PagePhoto page={page} alt={alt} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** One line about something that went wrong, on the sheet: a card lighter than
+ * a dialog, in dark too. */
+export const NOTICE = "rounded-field bg-button shadow-rest forced-colors:border px-[16px] py-2 text-phone";
 
 export type ProblemLine = { text: string; retry: boolean; write: boolean; /** The pages in the way can be seen on Notes. */ others?: boolean };
 
@@ -69,7 +94,9 @@ export function ProblemNote({
   onRetry,
   onWrite,
   onOthers,
+  className,
 }: {
+  className?: string;
   problem: PaperProblem | null;
   pagesLeft: number;
   onRetry: () => void;
@@ -83,22 +110,22 @@ export function ProblemNote({
   const said = problem && line(problem, pagesLeft);
   return (
     // Always there, so what comes into it is read out
-    <div role="alert">
+    <div role="alert" className={className}>
       {said && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-muted px-4 py-2">
-          <p className="min-w-0 flex-1 basis-52 py-1 text-phone">{said.text}</p>
+        <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", NOTICE)}>
+          <p className="min-w-0 flex-1 basis-52 py-1 text-pretty">{said.text}</p>
           {said.retry && (
-            <Button variant="outline" size="touch" onClick={onRetry}>
+            <Button variant="soft" size="touch" onClick={onRetry}>
               {t("paper.problem.retry")}
             </Button>
           )}
           {said.others && onOthers && (
-            <Button variant="outline" size="touch" className="h-auto min-h-[48px] py-1.5 whitespace-normal" onClick={onOthers}>
+            <Button variant="soft" size="touch" onClick={onOthers}>
               {t("paper.problem.others")}
             </Button>
           )}
           {said.write && onWrite && (
-            <Button variant="outline" size="touch" onClick={onWrite}>
+            <Button variant="soft" size="touch" onClick={onWrite}>
               {t("paper.problem.write")}
             </Button>
           )}
@@ -120,7 +147,7 @@ export function Ask({
   open: boolean;
   title: string;
   body?: string;
-  choices: { label: string; onChoose: () => void; variant?: "paper" | "destructive" | "outline" | "ghost" }[];
+  choices: { label: string; onChoose: () => void; variant?: "paper" | "destructive" | "soft" | "ghost" }[];
   onClose: () => void;
 }) {
   const mobile = useIsMobile();

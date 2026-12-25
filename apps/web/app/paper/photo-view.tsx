@@ -116,7 +116,7 @@ export function PhotoView({ photo, zoom, alt, className }: { photo: PaperPhoto; 
         {failed ? (
           <div role="alert" className="flex max-w-xs flex-col items-center gap-3 p-6 text-center text-phone">
             <p>{t("paper.photo.failed")}</p>
-            <Button variant="outline" size="touch" onClick={retry}>
+            <Button variant="raised" size="touch" onClick={retry}>
               {t("paper.photo.retry")}
             </Button>
           </div>
@@ -148,11 +148,11 @@ export function ZoomButtons({ zoom, quiet = false }: { zoom: Zoom; quiet?: boole
     );
   return (
     <>
-      <Button variant="outline" size="touch" className="px-3" aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
+      <Button variant="soft" size="touch" className="px-3" aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
         <Minus aria-hidden />
         {t("paper.photo.smaller")}
       </Button>
-      <Button variant="outline" size="touch" className="px-3" aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
+      <Button variant="soft" size="touch" className="px-3" aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
         <Plus aria-hidden />
         {t("paper.photo.larger")}
       </Button>
