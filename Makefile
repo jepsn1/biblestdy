@@ -2,6 +2,8 @@
 deploy:
 	git pull
 	pnpm install --frozen-lockfile
+	@# Stops here, with the old version still live, while the database lacks a migration
+	DATABASE_URL="$$(grep '^DATABASE_URL=' .env | cut -d= -f2- | sed 's/@infra-postgres:/@localhost:/')" node apps/api/migrations/run.mjs --check
 	pnpm --filter @biblestdy/shared build
 	pnpm --filter @biblestdy/web build
 	docker compose up -d --build
