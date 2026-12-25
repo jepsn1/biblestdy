@@ -19,6 +19,14 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
   - Large text (a screen under 40rem high): title at 24, two lines; About with the verses; the paper row scrolls sideways.
 - **A9. No save over newer text (2026-12-25).** `PATCH /api/notes/:id` takes an optional `baseUpdatedAt` with title or body, and answers 409 `{ reason: 'changed', note }` when the note was saved since. An open note with nothing unsaved loads the newer text; with unsaved words the person chooses in a row above the text, and until then nothing is saved and no page goes in (`reader/note-sync.ts`).
 - **A10. Doubtful references.** "Dan 3 gange", "I Joh": a name and a number that may be plain words are linked only when the reader marked them as a reference too. What the reader disputes becomes a check without a suggested answer.
+- **A11. After the interface review (2026-12-25; wins over A8 and sections 5–6 where they differ).**
+  - *Large text* (a window under 40rem high, phone or desktop): title at most two lines and fading where it is cut; the photo's row has no thumbnail and short words ("Se siden", "Tjek 3", its full name for screen readers) and wraps, never scrolls sideways; its remarks wait for the questions. On a desktop also one row of tools, scrolled sideways, and About, verses and topics behind the one row under the text.
+  - *Questions:* where there is little room, a doubtful or unreadable word is asked about with the photo, its line shown and the word typed there. Nothing moves on by itself.
+  - *About* from a heading: its first reference that is no look elsewhere ("jf.", brackets); several chapters, or a book's name and nothing else = the whole book; else the starting place. A book the heading only mentions is offered first. A book of one chapter never has a chapter in About.
+  - *Taken again:* a hard page photographed again becomes a new note; the first stays until the person deletes it there (with Undo). "Behold den" puts the offer away.
+  - *A page as two photos:* the next photo goes right behind it. "Skriv selv" beside pages that were read skips the page and opens their note.
+  - *Back* on a phone closes the sheet, the photo and its questions one at a time (`lib/back-closes.ts`).
+  - *Small copies:* `paper_page.thumb`, at `/api/paper/photos/:id/thumb`; migration `2026-12-27-paper-thumb.sql`, before deploying.
 
 # SPEC: Notes, rebuilt around books and paper
 
