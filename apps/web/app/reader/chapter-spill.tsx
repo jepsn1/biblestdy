@@ -12,7 +12,7 @@ import type { ReaderTool } from "./tool-palette";
 import { useAnnotations } from "./use-annotations";
 import { useHighlights } from "./use-highlights";
 import { useLocalizer } from "./localizer";
-import { needsMap, noteMarksInChapter } from "./note-marks";
+import { aboutChapter, needsMap, noteMarksInChapter } from "./note-marks";
 import { useNotes } from "./use-notes";
 
 /** Most verses ever tried on one page (the rest can't fit anyway). */
@@ -184,7 +184,7 @@ export function ChapterSpill({
     return highlightsApi.recolor(id, color);
   }
   async function addNote(anchor: Anchor) {
-    const created = await notesApi.add(anchor);
+    const created = await notesApi.add({ ...anchor, about: aboutChapter(anchor.book, anchor.chapter, translationAbbreviation) });
     if (!created) return;
     // The note panel finds it among all notes straight away
     qc.setQueryData<Note[]>(["notes", "all"], (list = []) => [...list.filter((x) => x.id !== created.id), created]);

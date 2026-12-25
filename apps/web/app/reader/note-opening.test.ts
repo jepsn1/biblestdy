@@ -1,5 +1,6 @@
 import { $getRoot } from "lexical";
 import { describe, expect, it } from "vitest";
+import composed from "../../../api/src/paper/fixtures/composed.json";
 import { headlessNote } from "./headless-note";
 import { openedBody } from "./opened-body";
 
@@ -28,6 +29,12 @@ describe("opening a note", () => {
     expect(errors).toEqual([]);
     const opened = openedBody(body);
     for (const c of changes) expect(opened(c.markdown, c.opening)).toBe(body);
+  });
+
+  it.each(Object.entries(composed))("keeps what a photo became, letter for letter: %s", async (_name, { markdown }) => {
+    const { changes, errors } = await headlessNote(markdown);
+    expect(errors).toEqual([]);
+    for (const c of changes) expect(c.markdown).toBe(markdown);
   });
 
   it.each(BODIES)("the first word typed is heard: %j", async (body) => {
