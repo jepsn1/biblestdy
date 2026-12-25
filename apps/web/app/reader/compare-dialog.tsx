@@ -300,7 +300,7 @@ export function CompareDialog({
           aria-label={t("compare.close")}
           onClick={() => onOpenChange(false)}
         >
-          <X className="size-[min(1.25rem,24px)]" aria-hidden />
+          <X className="size-5" aria-hidden />
         </Button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

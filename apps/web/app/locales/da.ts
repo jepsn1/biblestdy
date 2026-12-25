@@ -571,7 +571,7 @@ const da: typeof en = {
       },
       private: {
         q: "Hvem kan se mine noter?",
-        a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Ingen andre kan læse det, og vi sælger eller deler aldrig data.",
+        a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Andre brugere kan ikke se det, og vi sælger aldrig dine data. Tager du et billede af en side, sendes billedet til Anthropic i USA, hvor Claude læser det. Vi spørger dig først.",
       },
       phone: {
         q: "Virker det på min telefon eller iPad?",

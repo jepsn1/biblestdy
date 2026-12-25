@@ -29,8 +29,10 @@ export function InkUnderline({ children }: { children: React.ReactNode }) {
     // Also runs when the font lands, the language or the text size changes:
     // each gives the box another size
     const observer = new ResizeObserver(() => {
-      const at = box.current!.getBoundingClientRect();
-      const rects = [...words.current!.getClientRects()];
+      // Can still fire once after the page is left
+      if (!box.current || !words.current) return;
+      const at = box.current.getBoundingClientRect();
+      const rects = [...words.current.getClientRects()];
       setLines(rects.map((r, i) => ({ x: r.left - at.left, y: (at.height / rects.length) * (i + 1), width: r.width })));
     });
     observer.observe(box.current!);

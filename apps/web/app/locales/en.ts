@@ -532,7 +532,7 @@ export default {
       },
       private: {
         q: "Who can see my notes?",
-        a: "Only you. We store your email and what you write yourself, tied to your account so it follows you between devices. Nobody else can read it, and we never sell or share data.",
+        a: "Only you. We store your email and what you write yourself, tied to your account so it follows you between devices. Other users can’t see it, and we never sell your data. If you photograph a page, the photo is sent to Anthropic in the US, where Claude reads it. We ask you first.",
       },
       phone: {
         q: "Does it work on my phone or iPad?",
