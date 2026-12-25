@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AccountModule } from './account/account.module';
 import { AnnotationsModule } from './annotations/annotations.module';
+import { SignInController } from './auth/sign-in.controller';
 import { ConnectionsModule } from './connections/connections.module';
 import { FumsModule } from './fums/fums.module';
 import { HighlightsModule } from './highlights/highlights.module';
@@ -28,7 +29,7 @@ import { TrashModule } from './trash/trash.module';
     PreferencesModule,
     TrashModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, SignInController],
   providers: [{ provide: APP_FILTER, useClass: QuietErrorsFilter }],
 })
 export class AppModule {}

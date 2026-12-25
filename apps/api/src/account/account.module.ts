@@ -5,6 +5,7 @@ import { DrizzleTagStore } from '../tags/tags.store';
 import { AccountController } from './account.controller';
 import { AccountService } from './account.service';
 import { DrizzleAccountStore } from './account.store';
+import { cutAppleTie } from './apple-tie';
 
 @Module({
   controllers: [AccountController],
@@ -17,6 +18,7 @@ import { DrizzleAccountStore } from './account.store';
           new DrizzleNoteStore(),
           new DrizzleTagStore(),
           new DrizzlePaperStore(),
+          cutAppleTie,
         ),
     },
   ],

@@ -54,7 +54,13 @@ function testAuth() {
         body: JSON.stringify(body),
       }),
     );
-  return { post, sent };
+  const get = (path: string, ip: string) =>
+    auth.handler(
+      new Request(`http://localhost:5173/api/auth${path}`, {
+        headers: { [CLIENT_IP_HEADER]: ip },
+      }),
+    );
+  return { post, get, sent };
 }
 
 /** Fire `n` requests sequentially; return status codes. */
@@ -107,6 +113,20 @@ describe('auth rate limiting (per IP)', () => {
       expect(other.status).not.toBe(429);
     });
   }
+
+  it('an hour lasts an hour: Better Auth prunes by the global window', () => {
+    const longest = Math.max(
+      ...Object.values(AUTH_RATE_LIMIT.customRules).map((r) => r.window),
+    );
+    expect(AUTH_RATE_LIMIT.window).toBeGreaterThanOrEqual(longest);
+  });
+
+  it('everything without a rule of its own keeps the loose one', async () => {
+    const { get } = testAuth();
+    const codes = await hammer(101, () => get('/get-session', '198.51.100.7'));
+    expect(codes.slice(0, 100)).not.toContain(429);
+    expect(codes[100]).toBe(429);
+  });
 
   it('a 429 on OTP send sends no mail', async () => {
     const { post, sent } = testAuth();

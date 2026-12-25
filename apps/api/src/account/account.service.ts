@@ -19,12 +19,18 @@ export class AccountService {
     private readonly notes: NoteStore,
     private readonly tags: TagStore,
     private readonly paper: Pick<PaperStore, 'deleteAllFor'>,
+    /** Revokes "Sign in with Apple" at Apple. Must not throw. */
+    private readonly cutAppleTie: (userId: string) => Promise<void> = () =>
+      Promise.resolve(),
   ) {}
 
   /** Deletes the user and all their data. False = no such user (e.g. already
    * deleted) — nothing touched. */
   async deleteAccount(userId: string): Promise<boolean> {
     if (!(await this.accounts.userExists(userId))) return false;
+
+    // First: the token goes with the user row (as do password and passkeys)
+    await this.cutAppleTie(userId);
 
     // Photos of paper notes, unfinished readings included. What reading them
     // cost stays in the spending limits, without the user's name.
