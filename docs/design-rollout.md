@@ -218,7 +218,7 @@ Until he does, use the default.
 3. **Phone reader:** Search is both at the top and at the bottom. Drop one? *Default: keep both.*
 4. **Verse rows under a note:** actions hidden until you point at the row? *Default: yes, "…" on phones.*
 5. **Editor:** drop heading levels 4 to 6 from the menu? *Default: keep.*
-6. **Landing:** show "photograph your paper notes"? Only once it is switched on for everyone. *Default: leave out.*
+6. **Landing:** show "photograph your paper notes"? It is on for everyone since 2026-12-25. *Default: yes, in package 20.*
 
 ## Evidence
 
