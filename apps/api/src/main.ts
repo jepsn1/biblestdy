@@ -46,6 +46,8 @@ async function bootstrap() {
   app.use(urlencoded({ extended: true }));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
+  // SIGTERM (a deploy): pages being read are handed back at once
+  app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001);
 }
 void bootstrap();
