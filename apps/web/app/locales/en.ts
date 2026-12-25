@@ -413,7 +413,6 @@ export default {
     signOutTitle: "Log out?",
     signOutWarning: "To sign in again you\u2019ll need a new code from your email.",
     signOutCancel: "Stay logged in",
-    groups: { account: "Account", reading: "Reading", notes: "Notes", help: "Help" },
     theme: "Theme",
     style: "Style",
     textSize: "Text size",

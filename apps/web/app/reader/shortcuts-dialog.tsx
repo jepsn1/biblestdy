@@ -157,21 +157,21 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
     .filter((g) => g.rows.length > 0);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("shortcuts.title")}</DialogTitle>
           <DialogDescription>{t(singleKeys ? "shortcuts.intro" : "shortcuts.offIntro")}</DialogDescription>
         </DialogHeader>
-        <SingleKeysSwitch className="rounded-control bg-wash px-3" />
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        <SingleKeysSwitch className="px-0 py-0" />
+        <div className="grid gap-x-[32px] gap-y-[24px] sm:grid-cols-2">
           {groups.map((g) => (
             <section key={g.title} className={g.rows.length > 6 ? "sm:row-span-2" : undefined}>
-              <h3 className="eyebrow mb-1.5">
+              <h3 className="label mb-1.5">
                 {g.title}
               </h3>
-              <dl className="flex flex-col gap-1 text-control">
+              <dl className="flex flex-col text-control">
                 {g.rows.map((r) => (
-                  <div key={r.label} className="flex items-center justify-between gap-3">
+                  <div key={r.label} className="flex min-h-[28px] items-center justify-between gap-3">
                     <dt>{r.label}</dt>
                     <dd>
                       <Keys keys={r.keys} />

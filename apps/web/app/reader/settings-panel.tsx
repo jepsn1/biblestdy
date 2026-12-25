@@ -192,7 +192,7 @@ export function SettingsContent({
       {/* A setting that didn't save says so here (#257), naming what's in effect */}
       <InlineNotice place="settings" lineClassName="mb-5 min-h-[48px] justify-start surface-card rounded-field px-[20px] py-[10px] text-left" />
       <div className="flex flex-col gap-[32px]">
-        <Group title={t("settings.groups.account")}>
+        <Group title={t("trust.groups.account")}>
           <div className="panel-row flex-wrap gap-y-2">
             <span className="min-w-0 grow">
               <span className="block text-control text-muted-foreground">{t("settings.signedInAs")}</span>
@@ -205,7 +205,7 @@ export function SettingsContent({
           </div>
         </Group>
 
-        <Group title={t("settings.groups.reading")}>
+        <Group title={t("trust.groups.reading")}>
           <SettingRow label={t("settings.theme")} labelId={`${ids}-theme`}>
             <Segmented
               value={theme}
@@ -252,7 +252,7 @@ export function SettingsContent({
           </SettingRow>
         </Group>
 
-        <Group title={t("settings.groups.notes")}>
+        <Group title={t("trust.groups.notes")}>
           {/* Highlight colours: the reader's own names ("blue = God speaking") */}
           <SettingRow label={t("colorNames.setting")} labelId={`${ids}-colors`}>
             <Button
@@ -285,7 +285,7 @@ export function SettingsContent({
           </Link>
         </Group>
 
-        <Group title={t("settings.groups.help")}>
+        <Group title={t("trust.groups.help")}>
           {onShortcuts && (
             <button type="button" className="panel-row row-answers" onClick={onShortcuts}>
               <span className="flex-1">{t("nav.shortcuts")}</span>

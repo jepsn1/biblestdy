@@ -1,15 +1,15 @@
 import { BOOKS, type NoteAbout } from "@biblestdy/shared";
 import { numberingOf, schemeChapterCount } from "@biblestdy/shared/versification";
-import { ChevronRight, Search } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SearchField } from "~/components/search-field";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "~/components/ui/drawer";
-import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { useTranslations } from "../reader/localizer";
 import { canonGroups, filterPlaces } from "../reader/place-filter";
 import "../locales/note-editor";
@@ -47,7 +47,7 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()} showSwipeHandle>
       <DrawerContent ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
-        <DrawerHeader className="pt-[12px] pb-4">
+        <DrawerHeader className="edge-above pt-[12px] pb-3">
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{help}</DrawerDescription>
         </DrawerHeader>
@@ -56,8 +56,8 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent variant="frame" className="max-h-[min(44rem,calc(100dvh-32px))] gap-4 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl">
-        <DialogHeader className="shrink-0 px-[24px]">
+      <DialogContent variant="frame" className="max-h-[min(44rem,calc(100dvh-32px))] gap-0 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl">
+        <DialogHeader className="shrink-0 edge-above px-[24px] pb-3">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
@@ -66,8 +66,6 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
     </Dialog>
   );
 }
-
-const CHOSEN = "border-ring bg-accent font-semibold text-accent-foreground";
 
 function Choices({
   about,
@@ -94,17 +92,17 @@ function Choices({
   return (
     <>
       <ScrollArea key={book ?? ""} className="min-h-0 flex-1" viewportClassName="max-h-[min(30rem,55dvh)]">
-        <div ref={top} className="px-[20px] pb-5 md:px-[24px]">
+        <div ref={top} className="px-[20px] pt-1 pb-5 md:px-[24px]">
           {book ? <OneBook book={book} about={about} place={place} onPick={onPick} /> : <Books onBook={go} />}
         </div>
       </ScrollArea>
-      <div className="flex shrink-0 flex-wrap gap-2 px-[20px] pt-2 pb-[20px] md:px-[24px]">
+      <div className="edge-below flex shrink-0 flex-wrap gap-[12px] px-[20px] pt-[12px] pb-[20px] md:px-[24px] md:pb-[24px]">
         {book && (
           <Button variant="soft" size="touch" onClick={() => go(null)}>
             {t("notesHome.anotherBook")}
           </Button>
         )}
-        <Button variant="ghost" size="touch" aria-pressed={about === null} onClick={() => onPick(null)}>
+        <Button variant="ghost" size="touch" className="first:-ml-4 aria-pressed:ml-0 aria-pressed:bg-wash-current" aria-pressed={about === null} onClick={() => onPick(null)}>
           {t("notesHome.noParticularBook")}
         </Button>
         <span className="sr-only" role="status">
@@ -134,23 +132,24 @@ function OneBook({
   const choice = (to: NoteAbout, label: string) => {
     const on = chosen === (to.chapter ?? "whole");
     return (
-      <Button variant="outline" size="xl" aria-pressed={on} onClick={() => onPick(to)} className={cn("justify-start text-left", on && CHOSEN)}>
-        {label}
-      </Button>
+      <button type="button" aria-pressed={on} onClick={() => onPick(to)} className="pick-answers flex min-h-14 items-center gap-[12px] px-[12px] py-1.5 text-left font-serif text-lead font-medium">
+        <span className="min-w-0 flex-1 break-words hyphens-auto">{label}</span>
+        {on && <Check aria-hidden className="size-5 shrink-0" />}
+      </button>
     );
   };
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col items-stretch gap-2">
+    <div className="-mx-[12px] flex flex-col gap-4">
+      <div className="flex flex-col gap-0.5">
         {here && choice({ book, chapter: here, scheme }, `${nameOf(book)}, ${chapterHeading(t, book, here).toLocaleLowerCase()}`)}
         {choice({ book }, t("notesHome.wholeOf", { book: nameOf(book) }))}
       </div>
       {count > 1 && (
         <section aria-labelledby={headId}>
-          <h3 id={headId} className="pb-2 text-control text-muted-foreground">
+          <h3 id={headId} className="label px-[12px] pb-1.5">
             {t(book === "PSA" ? "noteEditor.psalms" : "noteEditor.chapters")}
           </h3>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(max(48px,3rem),1fr))] gap-1.5">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(max(48px,2.25rem),1fr))] gap-0.5">
             {Array.from({ length: count }, (_, i) => {
               const to: NoteAbout = { book, chapter: i + 1, scheme };
               const on = chosen === i + 1;
@@ -161,11 +160,7 @@ function OneBook({
                     aria-label={chapterHeading(t, book, i + 1)}
                     aria-pressed={on}
                     onClick={() => onPick(to)}
-                    className={cn(
-                      "flex min-h-[48px] w-full items-center justify-center rounded-md border border-border text-phone tabular-nums hover:bg-accent",
-                      on && CHOSEN,
-                      focusRing,
-                    )}
+                    className="pick-answers flex min-h-[48px] w-full items-center justify-center text-phone tabular-nums pointer-fine:min-h-[40px]"
                   >
                     {i + 1}
                   </button>
@@ -188,41 +183,37 @@ function Books({ onBook }: { onBook: (id: string) => void }) {
   const found = useMemo(() => filterPlaces(query, locale), [query, locale]);
   const groups = canonGroups(query.trim() ? found.books : BOOKS.map((b) => b.id));
   return (
-    <div className="flex flex-col gap-4">
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-[14px] size-5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.nativeEvent.isComposing || !found.best) return;
-            e.preventDefault();
-            onBook(found.best);
-          }}
-          aria-label={t("noteEditor.filter")}
-          placeholder={t("noteEditor.filter")}
-          autoComplete="off"
-          className="pl-[calc(1.25rem+24px)]"
-        />
-      </div>
+    <div className="flex flex-col gap-6">
+      {/* Enter opens the best match */}
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing || !found.best) return;
+          e.preventDefault();
+          onBook(found.best);
+        }}
+        label={t("noteEditor.filter")}
+        clearLabel={t("notesHome.clearSearch")}
+        className="**:[input]:focus-visible:bg-transparent"
+      />
       {groups.length === 0 && (
-        <p role="status" className="text-phone text-muted-foreground">
+        <p role="status" className="font-serif text-reading text-muted-foreground">
           {t("noteEditor.noBooks", { q: query.trim() })}
         </p>
       )}
       {groups.map((testament) => (
         <section key={testament.testament} aria-labelledby={`${ids}-${testament.testament}`}>
-          <h3 id={`${ids}-${testament.testament}`} className="pb-1 text-control text-muted-foreground">
+          <h3 id={`${ids}-${testament.testament}`} className="label pb-1.5">
             {t(testament.testament === "old" ? "notesHome.oldTestament" : "notesHome.newTestament")}
           </h3>
-          <ul className="grid sm:grid-cols-2 sm:gap-x-4">
+          <ul className="-mx-[12px] grid gap-y-0.5 sm:grid-cols-2">
             {testament.groups.flatMap((g) => g.ids).map((id) => (
               <li key={id}>
                 <button
                   type="button"
                   onClick={() => onBook(id)}
-                  className={cn("flex min-h-[48px] w-full items-center justify-between gap-2 rounded-md px-2 text-left font-serif text-reading hover:bg-accent", focusRing)}
+                  className="row-answers flex min-h-[48px] w-full items-center justify-between gap-2 rounded-control px-[12px] text-left font-serif text-reading font-medium"
                 >
                   <span className="min-w-0 hyphens-auto">{nameOf(id)}</span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />

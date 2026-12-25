@@ -89,35 +89,35 @@ export function ComparePicker({
       <PopoverTrigger
         render={
           <Button
-            variant="outline"
-            size="sm"
+            variant="soft"
+            size="compact"
             aria-label={t("compare.pickerName", { count })}
-            className={cn("max-w-full gap-1.5 pointer-coarse:px-3", className)}
+            className={className}
           />
         }
       >
-        <span className="truncate">{t("compare.picker")}</span>
-        <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta font-semibold tabular-nums text-foreground">{count}</span>
-        <ChevronDown className="size-4 shrink-0" aria-hidden />
+        {t("compare.picker")}
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+        <ChevronDown className="text-muted-foreground" aria-hidden />
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align="end"
         // Touch: never raise the keyboard on open (it would cover the list)
         initialFocus={() => (filtering && !window.matchMedia("(pointer: coarse)").matches ? filterRef.current : boxes()[0]) ?? true}
-        className="w-[min(22rem,calc(100vw-2rem))] gap-0 p-0"
+        className="w-[min(22rem,calc(100vw-40px))] gap-[8px] rounded-field p-[6px]"
       >
         <PopoverTitle className="sr-only">{t("compare.title")}</PopoverTitle>
         {/* The reading translation: always shown, so ticked and fixed */}
-        <label className="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-2 text-control pointer-coarse:min-h-11">
+        <label className="menu-row pointer-events-none items-start **:[svg]:text-primary-foreground">
           {/* Fixed, not switched off: full strength, like the other ticks */}
-          <Checkbox checked disabled className="data-disabled:cursor-default data-disabled:opacity-100" />
+          <Checkbox checked disabled className="mt-0.5 data-disabled:cursor-default data-disabled:opacity-100" />
           <span className="min-w-0 flex-1">
             <span className="font-semibold">{current.abbreviation}</span> · {translationTitle(current)}
-            <span className="block text-meta text-muted-foreground">{t("compare.readingNote")}</span>
+            <span className="block text-control text-muted-foreground">{t("compare.readingNote")}</span>
           </span>
         </label>
         {filtering && (
-          <div className="border-b border-border p-2">
+          <div>
             <label htmlFor={`${ids}-filter`} className="sr-only">
               {t("compare.filter")}
             </label>
@@ -144,7 +144,7 @@ export function ComparePicker({
             {t("compare.group")}
           </span>
           <ScrollArea viewportClassName="max-h-[min(18rem,40dvh,calc(var(--available-height)-9rem))]">
-            <div ref={listRef} className="flex flex-col p-1">
+            <div ref={listRef} className="flex flex-col">
               {shown.map((tr) => {
                 const on = picks.includes(tr.id);
                 const off = !on && atCap;
@@ -153,22 +153,22 @@ export function ComparePicker({
                   <label
                     key={tr.id}
                     className={cn(
-                      "flex min-h-10 cursor-pointer items-start gap-2.5 rounded-md px-2 py-2 text-control hover:bg-accent has-[:focus-visible]:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring pointer-coarse:min-h-12",
-                      off && "cursor-not-allowed opacity-60 hover:bg-transparent",
+                      "menu-row cursor-pointer items-start **:[svg]:text-primary-foreground has-[:focus-visible]:bg-wash has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset",
+                      off && "pointer-events-none opacity-60",
                     )}
                   >
                     <Checkbox className="mt-0.5" checked={on} disabled={off} onCheckedChange={(checked) => onToggle(tr.id, checked)} />
                     <span className="min-w-0 flex-1">
                       <span className="font-semibold">{tr.abbreviation}</span> · {translationTitle(tr)}
-                      {info && <span className="block text-meta text-muted-foreground">{info}</span>}
+                      {info && <span className="block text-control text-muted-foreground">{info}</span>}
                     </span>
                   </label>
                 );
               })}
-              {shown.length === 0 && <p className="px-2 py-3 text-control text-muted-foreground">{t("compare.noMatch")}</p>}
+              {shown.length === 0 && <p className="px-[10px] py-3 font-serif text-phone text-muted-foreground">{t("compare.noMatch")}</p>}
             </div>
           </ScrollArea>
-          {cap < others.length && <p className="border-t border-border px-3 py-2 text-meta text-muted-foreground">{t("compare.cap", { n: cap })}</p>}
+          {cap < others.length && <p className="px-[10px] pt-[8px] pb-[4px] text-control text-muted-foreground">{t("compare.cap", { n: cap })}</p>}
         </div>
         {/* A filter that finds nothing is said, not just shown */}
         <span role="status" className="sr-only">

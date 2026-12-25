@@ -17,6 +17,8 @@ export type TourStep = {
   /** A pane, not a control: its ring sits inside its edge (a pane's edge is
    * its scroll box's, which would clip a ring outside it). */
   inset?: boolean;
+  /** Bare words: the ring stands clear of them. */
+  bare?: boolean;
   /** Inserting a reference moves this step on (it never waits for one). */
   advancesOnInsert?: boolean;
   /** The card points at the end of the text, not under the whole pane: a
@@ -37,7 +39,7 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
       inset: true,
       atTextEnd: true,
     },
-    { id: "about", text: "tour.note.about", target: '[data-tour="note-about"]', side: "bottom", align: "start" },
+    { id: "about", text: "tour.note.about", target: '[data-tour="note-about"]', side: "bottom", align: "start", bare: true },
     { id: "verse", text: "tour.note.verse", target: '[data-tour="note-verse"]', side: "bottom", align: "start", advancesOnInsert: true },
     { id: "refs", text: "tour.note.refs", target: '[data-tour="note-refs"]', side: "top", align: "start", inset: true },
   ],
@@ -90,8 +92,9 @@ export function isTypingKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey"
 type Box = { left: number; top: number; width: number; height: number };
 
 /** How far the scrim's hole reaches past the target: round a control's
- * ring (2px, 2px out), a pane's edge (its ring is inside). */
-export const holePad = (step: Pick<TourStep, "inset">) => (step.inset ? 0 : 6);
+ * ring (2px, 2px out) and no further, a pane's edge (its ring is inside). Its corners
+ * are the target's own, that much wider. */
+export const holePad = (step: Pick<TourStep, "inset" | "bare">) => (step.inset ? 0 : step.bare ? 8 : 4);
 
 /**
  * The scrim (#192): the whole viewport, with a rounded hole round the

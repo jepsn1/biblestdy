@@ -14,7 +14,7 @@ import {
 } from "~/components/ui/dialog";
 import { STYLE_CLASS, saveReaderStyle, useReaderStyle } from "~/lib/reader-style";
 import { notifyError } from "~/lib/notify";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 
 /** One-time onboarding (#45): the same verse in each reader style, one tap
  * picks. Pre-selects the style the page behind already shows (#52), so the
@@ -52,7 +52,7 @@ export function StyleChooser({ verse, onDone }: { verse?: Verse; onDone: () => v
           value={picked}
           onValueChange={(v) => setPicked(v as ReaderStyle)}
           aria-label={t("readerStyle.choose")}
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-[12px] sm:grid-cols-2"
         >
           {READER_STYLES.map((style) => (
             <PreviewCard key={style} style={style} verse={verse} selected={picked === style} />
@@ -68,7 +68,8 @@ export function StyleChooser({ verse, onDone }: { verse?: Verse; onDone: () => v
   );
 }
 
-/** A preview card = one radio: selected gets ring-2 + a check (#62). */
+/** A preview card = one radio, in its own style: the chosen one gets a ring in
+ * its accent and a check (#62). */
 function PreviewCard({
   style,
   verse,
@@ -87,31 +88,22 @@ function PreviewCard({
       aria-labelledby={nameId}
       className={cn(
         STYLE_CLASS[style],
-        "relative flex cursor-pointer flex-col gap-2 rounded-xl border bg-background p-4 text-left text-foreground shadow-sm transition-shadow",
-        selected ? "border-primary ring-2 ring-primary" : "hover:border-foreground/30",
-        focusRing,
+        "relative flex cursor-pointer flex-col gap-2 rounded-card bg-background p-[16px] text-left text-foreground shadow-rest answers-depth focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring forced-colors:border",
+        selected ? "ring-2 ring-paper-accent" : "hover:shadow-lift",
       )}
     >
-      <span className="flex items-center justify-between font-sans text-control font-medium">
+      <span className="flex min-h-6 items-center justify-between gap-2 font-sans text-phone font-medium">
         <span id={nameId}>{t(`readerStyle.${style}`)}</span>
-        <Radio.Indicator
-          keepMounted
-          className="flex size-5 items-center justify-center rounded-full border border-border data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground"
-        >
-          {selected && <Check className="size-3.5" strokeWidth={3} />}
+        <Radio.Indicator className="flex size-6 items-center justify-center rounded-full bg-paper-accent text-paper-accent-foreground">
+          <Check aria-hidden className="size-4" strokeWidth={2.5} />
         </Radio.Indicator>
       </span>
       {verse && (
-        <span className="line-clamp-4 block font-serif text-phone leading-relaxed">
+        <span className="line-clamp-4 block font-serif text-phone">
           <sup className="mr-1 font-sans text-meta text-muted-foreground">{verse.verse}</sup>
           {verse.text}
         </span>
       )}
-      <span className="mt-1 flex gap-1.5" aria-hidden>
-        <span className="h-1.5 w-8 rounded-full bg-primary" />
-        <span className="h-1.5 w-5 rounded-full bg-muted" />
-        <span className="h-1.5 w-5 rounded-full" style={{ background: "var(--hl-gold)" }} />
-      </span>
     </Radio.Root>
   );
 }

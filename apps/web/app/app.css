@@ -705,6 +705,37 @@
   }
 }
 
+/* One of a few to pick, a flat row or a cell: answers like a row, and the
+   chosen one (`aria-pressed`) stays the strongest */
+@utility pick-answers {
+  @apply row-answers rounded-control;
+  &[aria-pressed="true"],
+  &[aria-pressed="true"]:hover {
+    background-color: var(--wash-current);
+  }
+  &[aria-pressed="true"] {
+    font-weight: 500;
+  }
+  &:active,
+  &[aria-pressed="true"]:active {
+    background-color: var(--wash-press);
+  }
+}
+/* What stands over or under a scroller: its hairline comes once the content
+   goes on beneath it */
+@utility edge-above {
+  border-bottom: 1px solid transparent;
+  &:has(+ [data-overflow-y-start]) {
+    border-color: var(--hair);
+  }
+}
+@utility edge-below {
+  border-top: 1px solid transparent;
+  [data-overflow-y-end] + & {
+    border-color: var(--hair);
+  }
+}
+
 /* A drawer of cards runs on to the screen's edge: its scroller's own end
    (`sheet-end`) clears the rounded glass, not an empty strip under a card cut
    in two */
@@ -776,6 +807,15 @@
 }
 [data-tour-active="inset"] {
   outline-offset: -2px;
+}
+[data-tour-active="bare"] {
+  outline-offset: 6px;
+}
+/* One without corners of its own gets some, for the ring and the hole */
+@layer base {
+  [data-tour-active] {
+    border-radius: 10px;
+  }
 }
 
 /* MDXEditor (full-note panel): sit on our tokens instead of its defaults.
