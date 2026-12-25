@@ -1,6 +1,6 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about a minute and reads about 15 pages of the user's 30 a day.
+// Takes about a minute and reads about 16 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
@@ -367,6 +367,97 @@ const flows = {
     await ctx.close();
   },
 
+  /** The note stands open here while another device writes in it: its words are never saved over. */
+  async devices() {
+    const { id } = await newNote("Paper flow: two devices", "Written here.");
+    const ctx = await contextFor();
+    const p = await openNote(ctx, id);
+    const there = (body) => call("PATCH", `/notes/${id}`, { body });
+    await there("Written here.\n\nFrom the phone.");
+    // Something else of the note is saved here, and its answer has the new text
+    await button(p, "What is this note about?").click();
+    await button(p.getByRole("dialog"), /^Genesis/).click();
+    await button(p.getByRole("dialog"), "All of Genesis").click();
+    await editor(p).getByText("From the phone.").waitFor();
+    must((await noteOf(id)).about?.book === "GEN", "About isn't saved");
+    // Words here that aren't saved, and newer ones there: the person chooses
+    const type = async (words) => {
+      await editor(p).getByText("Written here.").click();
+      await p.keyboard.press("End");
+      await p.keyboard.type(words);
+      await p.getByText(/^Newer text from .* on another device$/).first().waitFor();
+    };
+    await there("Written here.\n\nFrom the phone, twice.");
+    await type(" Mine");
+    must((await noteOf(id)).body.includes("twice"), "the other device's words are gone");
+    await button(p, "Use newer").click();
+    await editor(p).getByText("From the phone, twice.").waitFor();
+    await there("Written here.\n\nFrom the phone, again.");
+    await type(" Mine");
+    await button(p, "Keep current").click();
+    await until(async () => (await noteOf(id)).body.includes("Mine"), "the words kept are saved");
+    await p.goto(`${BASE}/notes`);
+    must(!(await noteOf(id)).body.includes("again"), "both were kept");
+    await ctx.close();
+  },
+
+  /** A page is ready for a note that also has older unsaved words here: first which text, then the page. */
+  async undecided() {
+    const { id, updatedAt } = await newNote("Paper flow: undecided", "Written here.");
+    const ctx = await contextFor({ fixture: "no-verses" });
+    const p = await openNote(ctx, id);
+    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read and add").click();
+    await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
+    await p.close();
+    await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status === "ready"), "the page is read", 15_000);
+    await call("PATCH", `/notes/${id}`, { body: "Written elsewhere." });
+    const { user } = await call("GET", "/auth/get-session");
+    const draft = JSON.stringify({ title: "Paper flow: undecided", body: "Unsaved here.", base: updatedAt, at: Date.now() });
+    const again = await ctx.newPage();
+    await again.addInitScript(([key, value]) => sessionStorage.getItem("kept") ?? (sessionStorage.setItem("kept", "1"), localStorage.setItem(key, value)), [`noteDraft:${user.id}:${id}`, draft]);
+    await again.goto(`${BASE}/notes/${id}`);
+    await button(again, "Use newer").waitFor({ timeout: 20_000 });
+    await again.waitForTimeout(1500);
+    must(!(await again.getByRole("button", { name: "Insert", exact: true }).count()), "the page is offered to a text that may be turned down");
+    must((await noteOf(id)).body.trim() === "Written elsewhere.", "the page went in before the choice");
+    await button(again, "Use newer").click();
+    await again.getByRole("button", { name: "Insert", exact: true }).click();
+    const saved = await until(async () => {
+      const now = await noteOf(id);
+      return now.paper?.photos.length && now;
+    }, "the page is saved, with its photo");
+    must(/^Unsaved here\.\n\n\S/.test(saved.body), "the words chosen and the page aren't both there");
+    await ctx.close();
+  },
+
+  /** A photo that never left the device, for a note deleted since: Notes has it, for a new note. */
+  async held() {
+    const { id } = await newNote("Paper flow: held", "A line.");
+    const ctx = await contextFor();
+    const p = await openNote(ctx, id);
+    await ctx.route("**/api/paper/readings**", (r) => (r.request().method() === "GET" ? r.fallback() : r.abort()));
+    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
+    await choosePages(p, PAGES[0]);
+    await sheet(p).getByText(/No connection/).waitFor();
+    await p.close();
+    await ctx.unroute("**/api/paper/readings**");
+    await call("DELETE", `/notes/${id}`);
+    made.notes.delete(id);
+    const again = await home(ctx);
+    const row = again.locator("li", { hasText: "1 photo on this device isn't sent yet" });
+    await row.waitFor();
+    await button(row, "Continue").click();
+    await button(sheet(again), "Read 1 page").waitFor();
+    await closeAndDelete(again);
+    await again.reload();
+    await again.locator('[data-tour="notes-new"]').first().waitFor();
+    await again.waitForTimeout(500);
+    must(!(await row.count()), "it is still held");
+    await ctx.close();
+  },
+
   /** Leaving while a page is read is safe: Notes says so, also after a reload. */
   async leave() {
     const ctx = await contextFor({ fixture: "slow" });
@@ -483,7 +574,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 16, `${status.pagesLeft} pages left today, about 15 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 17, `${status.pagesLeft} pages left today, about 16 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen

@@ -17,6 +17,8 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
   - With the photo or a question open, a phone's title moves up into the header. The photo's bar is one row of words: pages, Mindre, Større, Skjul siden.
   - "Din note er gemt. Læs den igennem." stands in the header for 20 seconds, then "Gemt": no row of its own.
   - Large text (a screen under 40rem high): title at 24, two lines; About with the verses; the paper row scrolls sideways.
+- **A9. No save over newer text (2026-12-25).** `PATCH /api/notes/:id` takes an optional `baseUpdatedAt` with title or body, and answers 409 `{ reason: 'changed', note }` when the note was saved since. An open note with nothing unsaved loads the newer text; with unsaved words the person chooses in a row above the text, and until then nothing is saved and no page goes in (`reader/note-sync.ts`).
+- **A10. Doubtful references.** "Dan 3 gange", "I Joh": a name and a number that may be plain words are linked only when the reader marked them as a reference too. What the reader disputes becomes a check without a suggested answer.
 
 # SPEC: Notes, rebuilt around books and paper
 
@@ -471,7 +473,7 @@ A note's photos are the pages of its `done` readings. List queries never select 
 | `PATCH /api/paper/notes/:noteId/checks/:checkId` | `{ done: true }` |
 | `GET, DELETE /api/paper/photos/:pageId` | bytes (`private, no-store`, `nosniff`); remove |
 
-Errors: 403 `consent_required`; 413 `too_big`; 415 `not_jpeg`; 409 `busy`; 429 `{ reason: 'user', retryAfterSeconds }` plus `Retry-After`; 503 `unavailable | budget | storage`. No custom request headers (shell CORS refuses them).
+Errors: 403 `consent_required`; 413 `too_big`; 415 `not_jpeg`; 409 `busy`; 409 `photos_full` (300 photos stored); 429 `{ reason: 'user', retryAfterSeconds }` plus `Retry-After`; 503 `unavailable | budget | storage`. No custom request headers (shell CORS refuses them).
 
 ### Job
 - In-process worker, two pages at a time. Pages are claimed with `FOR UPDATE SKIP LOCKED`, and only by a process whose reader matches `reader_kind`.
@@ -500,7 +502,7 @@ There is no "already inserted" marker in localStorage. A marker could outlive lo
 - `/privacy` says that photos go to Anthropic, that they may include printed Bible text visible on the page, and how long they are kept. Do not state an Anthropic deletion period until the owner's account terms are verified.
 - Images: client bakes rotation, strips metadata, JPEG 0.85, long edge ≤2576px and ≤4,784 visual tokens (`ceil(w/28)*ceil(h/28)`; a 3:4 photo becomes 1659×2212). Server accepts JPEG only, max 4 MB, checks magic bytes and dimensions, strips APP1 and COM segments itself.
 - Deletion: note purge (30 days) cascades to readings and pages; "Fjern billedet" deletes at once; unfinished readings are purged after 7 days, and their row says so; account deletion calls `PaperStore.deleteAllFor(userId)` explicitly. Backups are kept 14 days and mirrored, so `/privacy` says "gone from backups within about 14 days".
-- IndexedDB pages: scoped by user, removed when uploaded, on sign-out, on account deletion and after 7 days. Sign-out cleanup goes beside the two `clearAllDrafts()` calls in `reader/settings-panel.tsx`.
+- IndexedDB pages: scoped by user, removed when uploaded, on sign-out, on account deletion and, once 7 days old, the next time the app is opened, signed in or not. Photos the server refused stay listed on Notes with the days left: go on (in a new note if theirs is gone) or delete. Sign-out cleanup goes beside the two `clearAllDrafts()` calls in `reader/settings-panel.tsx`.
 
 | Limit | Value |
 |---|---|
@@ -639,7 +641,7 @@ WP0 ─┬─ WP1 ─┐
 - R1 hides paper entries because no paper API exists.
 - **R2 ships dark because `PAPER_READER` is unset in production.** The next `make deploy` will put the existing key into the API container, so the key's absence protects nothing.
 - Demonstrate with the fake reader through the laptop tunnel: dev server on 5173 as `marcus`, opened at http://localhost:4000. `dev.biblestdy.com` is currently disabled in Caddy; trying it on a real phone needs that site re-enabled.
-- Every release: run migrations on production first; `make deploy` does not.
+- Every release: run migrations on production first; `make deploy` runs none, and stops before anything goes live while one is pending (`run.mjs --check`).
 - Checkpoint commits after each green step. Update the CLAUDE.md terminology entry: *paper page*, *reading*, *About*, *check*.
 
 **Done when:** all five owner requests work on phone and desktop with the fake reader, and live photos work in the installed R3 build; opening an existing note leaves it byte-identical and unsaved; gates are green; axe is clean; and turning on real reading takes only `PAPER_READER=claude` in the root `.env` (the key is already there) plus `docker compose up -d`.

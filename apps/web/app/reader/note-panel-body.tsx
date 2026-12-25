@@ -900,7 +900,7 @@ export function NotePanelBody({
           )}
           {paperHere && (
             <div data-kb-hide="" className={folded ? "hidden" : "min-w-0 @min-[42rem]:contents"}>
-              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs} onAsking={setAsking} />
+              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} onAsking={setAsking} />
             </div>
           )}
         </div>
