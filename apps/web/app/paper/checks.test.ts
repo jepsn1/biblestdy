@@ -1,6 +1,6 @@
 import type { PaperCheck } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { answersOf, firstOpen, hardToRead, questionOf, remarksPlace } from "./checks";
+import { answersOf, asksThePhoto, firstOpen, hardToRead, questionOf, remarksPlace } from "./checks";
 
 const check = (over: Partial<PaperCheck>): PaperCheck => ({
   id: "c", kind: "word", pageId: "p", quote: "fuglen", before: "", after: "", alternatives: [], done: false, ...over,
@@ -11,6 +11,10 @@ describe("remarksPlace", () => {
   it("says what was left out on the visit the page came in, until seen", () => {
     expect(remarksPlace({ asking: false, first: true, seen: false })).toBe("row");
     expect(remarksPlace({ asking: false, first: true, seen: true })).toBeNull();
+  });
+  it("waits for the questions where the row has no room", () => {
+    expect(remarksPlace({ asking: false, first: true, seen: false, waits: true })).toBeNull();
+    expect(remarksPlace({ asking: true, first: true, seen: false, waits: true })).toBe("question");
   });
   it("later stands with the questions, never over a note at rest", () => {
     expect(remarksPlace({ asking: false, first: false, seen: false })).toBeNull();
@@ -48,6 +52,12 @@ describe("a check's question and answers", () => {
       expect(kinds(check({ kind }), false)).toEqual(["done"]);
     }
   });
+});
+
+it("a phone asks under the photo about words, not about books and verses", () => {
+  const kinds = (["word", "unreadable", "verse", "book"] as const).filter((kind) => asksThePhoto(check({ kind })));
+  expect(kinds).toEqual(["word", "unreadable"]);
+  expect(asksThePhoto(undefined)).toBe(false);
 });
 
 it("starts at the first one not answered", () => {

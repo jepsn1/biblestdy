@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
+import { useBackCloses } from "~/lib/back-closes";
 import "../locales/paper";
 import type { ComparePaneProps } from "./contracts";
 import { indexOf, Pager } from "./pager";
@@ -18,10 +19,12 @@ function Pane({ photos, compare, mobile }: Pick<ComparePaneProps, "compare" | "m
   const at = indexOf(photos, compare.pageId);
   const photo = photos[at]!;
   const zoom = useZoom(photo, "width");
-  // The button that opened it is away: the focus goes to the one that closes it
+  useBackCloses(mobile, compare.hide);
+  // A phone: the button that opened it is away (or behind this), so the focus
+  // goes to the one that closes it
   const hide = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) hide.current?.focus({ preventScroll: true });
+    hide.current?.focus({ preventScroll: true }); // only a phone has it
   }, []);
   return (
     <section aria-label={t("paper.photo.label")} data-paper-compare="" className="flex size-full min-h-0 flex-col bg-muted">

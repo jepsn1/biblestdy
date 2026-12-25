@@ -47,7 +47,7 @@ export interface NotePaperProps {
    * changed yet. */
   bridge: PaperBridge | null;
   mobile: boolean;
-  /** A phone with large text: the photo's row stays one, sideways. */
+  /** Little room (large text): the photo's row is words only, and few. */
   tight?: boolean;
   compare: PaperCompare;
   /** The person is asked which of two texts to go on with: nothing goes into

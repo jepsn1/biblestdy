@@ -1,12 +1,14 @@
 import { bookName, type PaperCheck } from "@biblestdy/shared";
 import { Check } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { useBackCloses } from "~/lib/back-closes";
 import { bookLocale } from "~/lib/book-name";
 import { lazyModule, useLazyModule } from "~/lib/lazy-module";
+import { cn } from "~/lib/utils";
 import { answersOf, questionOf, type Answer } from "./checks";
 import type { Checks } from "./use-checks";
 
@@ -20,21 +22,54 @@ const CHANGES: Record<Answer["kind"], boolean> = {
 
 /** One question and its answers, the same under the note's title and under
  * the photo. */
-export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: Checks; mobile: boolean; onSeePage?: () => void; onDone: () => void }) {
+export function CheckQuestion({
+  checks,
+  mobile,
+  underPhoto = false,
+  onSeePage,
+  onDone,
+}: {
+  checks: Checks;
+  mobile: boolean;
+  /** The photo is over the text: the question brings its line with it, and a
+   * word is typed right here, with the photo in view. */
+  underPhoto?: boolean;
+  onSeePage?: () => void;
+  onDone: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const { check, at, found, busy } = checks;
   const total = checks.checks.length;
   const next = useRef<HTMLButtonElement>(null);
+  const finish = useRef<HTMLButtonElement>(null);
+  const question = useRef<HTMLParagraphElement>(null);
   const done = check?.done === true;
+  const last = at === total - 1;
+  const typing = underPhoto && checks.asking === "word";
+  useBackCloses(mobile && typing, () => checks.giveWord());
+
+  // Asked for, or moved to or from the photo: what was pressed is gone, and
+  // the question is what comes next. (Later: showing its words in the text
+  // moves the selection there.)
+  useEffect(() => {
+    const timer = window.setTimeout(() => question.current?.focus({ preventScroll: true }), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // The answer just pressed is gone: the focus goes to the way on
   const was = useRef({ id: check?.id, done });
   useEffect(() => {
     const before = was.current;
     was.current = { id: check?.id, done };
-    if (before.id === check?.id && done && !before.done) next.current?.focus({ preventScroll: true });
-  }, [check?.id, done]);
+    if (before.id === check?.id && done && !before.done) (last ? finish : next).current?.focus({ preventScroll: true });
+  }, [check?.id, done, last]);
+  // …and so is the word field, when it is given up
+  const wasTyping = useRef(false);
+  useEffect(() => {
+    if (wasTyping.current && !typing && !done) question.current?.focus({ preventScroll: true });
+    wasTyping.current = typing;
+  }, [typing, done]);
 
   if (!check) return null;
   const q = questionOf(check, found);
@@ -48,14 +83,18 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
         return t(`paper.check.${a.kind}`);
     }
   };
-  const last = at === total - 1;
   return (
     <div className="flex flex-col gap-2 @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4">
-      <p role="status" className="text-reading text-pretty">
+      <p ref={question} tabIndex={-1} role="status" data-check-question="" className="text-reading text-pretty outline-none">
         {total > 1 && <span className="mr-2 text-control text-muted-foreground tabular-nums">{t("paper.check.step", { n: at + 1, total })}</span>}
         {t(`paper.check.${q.key}`, { quote: q.quote, label: q.label })}
       </p>
-      {done ? (
+      {underPhoto && !typing && q.key !== "book" && q.key !== "lost" && (
+        <InItsLine check={check}>{check.kind !== "unreadable" && check.quote}</InItsLine>
+      )}
+      {typing ? (
+        <WordForm key={check.id} check={check} busy={busy} onGive={checks.giveWord} />
+      ) : done ? (
         <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground">
           <Check aria-hidden className="size-5" />
           {t("paper.check.answered")}
@@ -65,8 +104,10 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
           {answersOf(check, found).map((a, i) => (
             <Button
               key={label(a)}
-              variant={i === 0 && a.kind !== "pickBook" ? "secondary" : "outline"}
+              variant="outline"
               size="touch"
+              // The likely one, marked by its edge: a grey fill reads as off
+              className={cn(i === 0 && a.kind !== "pickBook" && "border-paper-accent bg-paper-accent/10 hover:bg-paper-accent/20 dark:border-paper-accent dark:bg-paper-accent/15 dark:hover:bg-paper-accent/25")}
               disabled={CHANGES[a.kind] && !checks.ready}
               aria-disabled={busy}
               onClick={() => checks.answer(a)}
@@ -81,12 +122,13 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
       </p>
       <div className="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-1 @min-[42rem]:ml-auto">
         {total > 1 && (
-          <Button variant="ghost" size="touch" className="px-2" aria-disabled={at === 0} onClick={() => checks.go(at - 1)}>
+          <Button variant="ghost" size="touch" className="px-2" aria-disabled={at === 0} onClick={() => at > 0 && checks.go(at - 1)}>
             {t("paper.check.previous")}
           </Button>
         )}
-        {!last && (
-          <Button ref={next} variant="ghost" size="touch" className="px-2" onClick={() => checks.go(at + 1)}>
+        {total > 1 && (
+          // Stays when there is no next: the focus may be on it
+          <Button ref={next} variant={done && !last ? "default" : "ghost"} size="touch" className={done && !last ? "px-4" : "px-2"} aria-disabled={last} onClick={() => !last && checks.go(at + 1)}>
             {t("paper.check.next")}
           </Button>
         )}
@@ -95,11 +137,11 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
             {t("paper.note.see")}
           </Button>
         )}
-        <Button ref={last ? next : undefined} variant={last && done ? "default" : "ghost"} size="touch" className="ml-auto px-2" onClick={onDone}>
+        <Button ref={finish} variant={last && done ? "default" : "ghost"} size="touch" className={cn("ml-auto", last && done ? "px-4" : "px-2")} onClick={onDone}>
           {t("paper.check.done")}
         </Button>
       </div>
-      <WordDialog key={check.id} check={check} open={checks.asking === "word"} onGive={checks.giveWord} />
+      {!underPhoto && <WordDialog check={check} mobile={mobile} open={checks.asking === "word"} busy={busy} onGive={checks.giveWord} />}
       <VerseDialog open={checks.asking === "verse"} mobile={mobile} onGive={checks.giveVerse} />
     </div>
   );
@@ -107,49 +149,67 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
 
 /** The verse picker of the note's own "+ Verse". */
 function VerseDialog({ open, mobile, onGive }: { open: boolean; mobile: boolean; onGive: Checks["giveVerse"] }) {
+  useBackCloses(open && mobile, () => onGive());
   const { value } = useLazyModule(versePicker, open);
   return value ? <value.VersePicker open={open} mobile={mobile} onClose={(ref) => onGive(ref)} /> : null;
 }
 
-/** Typing a word that was misread, or couldn't be read, with its line around it. */
-function WordDialog({ check, open, onGive }: { check: PaperCheck; open: boolean; onGive: Checks["giveWord"] }) {
+/** The words asked about with those around them, as the note has them. */
+function InItsLine({ check, children }: { check: PaperCheck; children: ReactNode }) {
+  if (!check.before && !check.after) return null;
+  return (
+    <p data-check-line="" className="font-serif text-reading text-pretty break-words">
+      {check.before && `…${check.before}`}
+      <span className="border-b-2 border-foreground px-1">{children || "\u2003\u2003\u2003"}</span>
+      {check.after && `${check.after}…`}
+    </p>
+  );
+}
+
+/** Typing a word that was misread, or couldn't be read, in a dialog. */
+function WordDialog({ check, mobile, open, busy, onGive }: { check: PaperCheck; mobile: boolean; open: boolean; busy: boolean; onGive: Checks["giveWord"] }) {
   const { t } = useTranslation();
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(check.kind === "word" ? check.quote : "");
+  const box = useRef<HTMLDivElement>(null);
+  useBackCloses(open && mobile, () => onGive());
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onGive()}>
       {/* High up: a phone's keyboard takes the lower half */}
-      <DialogContent showCloseButton={false} aria-describedby={undefined} initialFocus={input} className="top-[10%] translate-y-0 gap-4 p-5 sm:top-[25%] sm:max-w-md">
+      <DialogContent ref={box} showCloseButton={false} aria-describedby={undefined} initialFocus={() => box.current?.querySelector("input") ?? true} className="top-[10%] translate-y-0 gap-4 p-5 sm:top-[25%] sm:max-w-md">
         <DialogTitle className="font-serif">{t("paper.check.writeTitle")}</DialogTitle>
-        {(check.before || check.after) && (
-          <p className="font-serif text-reading text-pretty">
-            {check.before && `…${check.before}`}
-            <span className="border-b-2 border-foreground px-1">{text || "      "}</span>
-            {check.after && `${check.after}…`}
-          </p>
-        )}
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim()) onGive(text);
-          }}
-        >
-          <label htmlFor={id} className="text-phone font-medium">
-            {t("paper.check.writeLabel")}
-          </label>
-          <Input ref={input} id={id} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className="h-12 text-reading md:text-reading" />
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="touch" disabled={!text.trim()}>
-              {t("paper.check.save")}
-            </Button>
-            <Button type="button" variant="outline" size="touch" onClick={() => onGive()}>
-              {t("paper.check.cancel")}
-            </Button>
-          </div>
-        </form>
+        <WordForm key={check.id} check={check} busy={busy} onGive={onGive} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Its line, growing with what is typed, and the field. */
+function WordForm({ check, busy, onGive }: { check: PaperCheck; busy: boolean; onGive: Checks["giveWord"] }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [text, setText] = useState(check.kind === "word" ? check.quote : "");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus({ preventScroll: true }), []);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim() && !busy) onGive(text);
+      }}
+    >
+      <InItsLine check={check}>{text}</InItsLine>
+      <label htmlFor={id} className="text-phone font-medium">
+        {t("paper.check.writeLabel")}
+      </label>
+      <Input ref={input} id={id} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className="h-12 text-reading md:text-reading" />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="touch" disabled={!text.trim()}>
+          {t("paper.check.save")}
+        </Button>
+        <Button type="button" variant="outline" size="touch" onClick={() => onGive()}>
+          {t("paper.check.cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }

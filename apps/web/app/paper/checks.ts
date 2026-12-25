@@ -64,6 +64,12 @@ export function answersOf(check: PaperCheck, found: boolean): Answer[] {
     : [{ kind: "pickVerse" }, { kind: "leave" }];
 }
 
+/** A word nobody can guess from the text around it: the photo is needed to
+ * answer, so a phone, which has no room for both, asks under the photo. */
+export function asksThePhoto(check: PaperCheck | undefined): boolean {
+  return check?.kind === "word" || check?.kind === "unreadable";
+}
+
 /** The one to show first. */
 export function firstOpen(checks: readonly PaperCheck[]): number {
   return Math.max(0, checks.findIndex((c) => !c.done));
@@ -81,8 +87,9 @@ export function hardToRead(details: Pick<PaperDetails, "checks">, body: string):
  * Where a page's remarks ("Printed Bible text was left out.") stand: in the
  * photo's row the first time, until seen; later with the questions only, so
  * a note at rest is its text. `first`: the page came in on this visit.
+ * `waits`: no room for them in the row, and there are questions to come.
  */
-export function remarksPlace({ asking, first, seen }: { asking: boolean; first: boolean; seen: boolean }): "row" | "question" | null {
+export function remarksPlace({ asking, first, seen, waits = false }: { asking: boolean; first: boolean; seen: boolean; waits?: boolean }): "row" | "question" | null {
   if (asking) return "question";
-  return first && !seen ? "row" : null;
+  return first && !seen && !waits ? "row" : null;
 }

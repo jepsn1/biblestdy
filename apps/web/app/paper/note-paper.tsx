@@ -1,15 +1,17 @@
-import type { Note, PaperReading } from "@biblestdy/shared";
+import type { Note, PaperCheck, PaperReading } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { announce } from "~/lib/announce";
 import { lightTap } from "~/lib/native-touch";
 import { cn, focusRing } from "~/lib/utils";
 import "../locales/paper";
-import { isLanding, landed, noteOnScreen } from "./arrivals";
+import { useAllNotes, useNoteActions } from "../reader/use-notes";
+import { isLanding, landed, noteOnScreen, replaceAnswered, replacedBy } from "./arrivals";
 import { CheckQuestion } from "./check-strip";
-import { hardToRead, remarksPlace } from "./checks";
+import { asksThePhoto, firstOpen, hardToRead, remarksPlace } from "./checks";
 import type { NotePaperProps } from "./contracts";
 import { detailsKey } from "./note-cache";
 import { openPaper, resumePaper, useOpenReadings, usePaperOffered } from "./open-paper";
@@ -72,29 +74,63 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
     // (Braces: newer Chromium's scrollTo returns a promise, no cleanup)
     card.current?.scrollTo(0, 0);
   }, [checks.check?.id]);
-  function startChecks() {
-    if (mobile) compare.hide(); // the question opens the photo itself
-    checks.start();
-  }
   const insert = useInsert(note, bridge, readings, undecided);
 
   /** The viewer: opened from a photo, or with a check's question under it. */
   const [viewing, setViewing] = useState<{ pageId: string; asking: boolean } | null>(null);
-  const checkPhoto = checks.check && photos.find((p) => p.id === checks.check!.pageId);
-  const seeCheck = checkPhoto && (() => (mobile ? setViewing({ pageId: checkPhoto.id, asking: true }) : compare.show(checkPhoto.id)));
+  const photoOf = (check: PaperCheck | undefined) => photos.find((p) => p.id === check?.pageId);
+  const checkPhoto = photoOf(checks.check);
+  /** Beside the text already: nothing to open. */
+  const inPane = !mobile && compare.open && checkPhoto?.id === (compare.pageId ?? photos[0]?.id);
+  const seeCheck = checkPhoto && !inPane ? () => (mobile ? setViewing({ pageId: checkPhoto.id, asking: true }) : compare.show(checkPhoto.id)) : undefined;
+  /** It was opened for a question: that is where the focus goes back to. */
+  const asked = useRef(false);
+  if (viewing) asked.current = viewing.asking;
   const viewed = viewing && photos.some((p) => p.id === viewing.pageId) ? viewing : null;
+  /** A phone asks about a word under its photo; there already, it stays
+   * while the questions have photos. */
+  function showFor(check: PaperCheck | undefined, under = false) {
+    const photo = mobile && (under || asksThePhoto(check)) ? photoOf(check) : undefined;
+    setViewing(photo ? { pageId: photo.id, asking: true } : null);
+  }
+  const openChecked = details?.checks.filter((c) => !c.done) ?? [];
+  function startChecks() {
+    if (mobile) compare.hide(); // the question opens the photo itself
+    checks.start();
+    showFor(openChecked[firstOpen(openChecked)]);
+  }
+  const go = (to: number, under = false) => {
+    checks.go(to);
+    if (mobile) showFor(checks.checks[to], under);
+  };
 
   const [seen, setSeen] = useState(false);
-  const openChecks = details?.checks.filter((c) => !c.done).length ?? 0;
-  const place = remarksPlace({ asking, first: fresh || !!insert.inserted, seen });
+  const openChecks = openChecked.length;
+  const place = remarksPlace({ asking, first: fresh || !!insert.inserted, seen, waits: tight && openChecks > 0 });
   const remarks = details && place ? [...details.leftOut.map((k) => t(`paper.leftOut.${k}`)), ...(details.renumbered ? [t("paper.renumbered")] : [])] : [];
-  const hard = !!details && fresh && !seen && offered && hardToRead(details, note.body);
+  const [kept, setKept] = useState(false);
+  const hard = !!details && fresh && !kept && offered && hardToRead(details, note.body);
+  const first = useReplaced(note.id);
   const pending = readings.find((r) => r.target === "insert" && r.noteId === note.id && r.status !== "ready" && r.status !== "done" && r.pages.length > 0);
 
-  const strips = checks.open || openChecks > 0 || remarks.length > 0 || hard || pending || insert.offered || insert.inserted;
+  const strips = checks.open || openChecks > 0 || remarks.length > 0 || hard || first.note || pending || insert.offered || insert.inserted;
 
   // A phone's photo takes this row's place: the focus comes back with it
   const see = useRef<HTMLButtonElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const toRow = () => start.current ?? see.current;
+  const toRowSoon = () => void window.setTimeout(() => toRow()?.focus({ preventScroll: true }), 0);
+  // The questions put away: back to what asks them, or else shows the page
+  const wasAsking = useRef(asking);
+  useEffect(() => {
+    if (wasAsking.current && !asking) toRowSoon();
+    wasAsking.current = asking;
+  });
+  // Said, not made a live region: its buttons would be read out with it
+  const inserted = insert.inserted?.undo;
+  useEffect(() => {
+    if (inserted !== undefined) announce([t("paper.note.inserted"), ...(inserted ? [t("paper.note.insertedUndo")] : [])].join(". "));
+  }, [inserted, t]);
   const wasOpen = useRef(compare.open);
   useEffect(() => {
     const closed = wasOpen.current && !compare.open;
@@ -113,57 +149,102 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
     <div ref={root} data-note-paper="" className={cn(photos.length || strips ? "flex flex-col gap-2 pb-1.5 @min-[42rem]:contents" : "hidden")}>
       {/* One row: the photos, the way to see them, and what to check */}
       {!(mobile && asking) && (
-        <Row sideways={tight}>
+        <div className="flex flex-auto flex-wrap items-center gap-2 empty:hidden">
           {photos.length > 0 && (
             <>
-              <Thumb
-                photo={photos[0]!}
-                count={photos.length}
-                label={t("paper.note.openPhoto", { n: 1, total: photos.length })}
-                settle={arrived}
-                onOpen={() => setViewing({ pageId: photos[0]!.id, asking: false })}
-              />
-              <Button ref={see} variant="outline" size="touch" aria-expanded={compare.open} onClick={() => (compare.open ? compare.hide() : compare.show())}>
+              {/* Large text: the words have the row; "See the page" shows it */}
+              {!tight && (
+                <Thumb
+                  photo={photos[0]!}
+                  count={photos.length}
+                  label={t("paper.note.openPhoto", { n: 1, total: photos.length })}
+                  settle={arrived}
+                  onOpen={() => setViewing({ pageId: photos[0]!.id, asking: false })}
+                />
+              )}
+              <Button ref={see} variant="outline" size="touch" className={cn(tight && "px-3")} aria-expanded={compare.open} onClick={() => (compare.open ? compare.hide() : compare.show())}>
                 {t(compare.open ? "paper.note.hide" : "paper.note.see")}
               </Button>
             </>
           )}
           {openChecks > 0 && !checks.open && (
-            <Button variant="outline" size="touch" className="border-paper-accent/60 dark:border-paper-accent/60" onClick={startChecks}>
-              {t("paper.check.start", { count: openChecks })}
+            <Button
+              ref={start}
+              variant="outline"
+              size="touch"
+              data-check-start=""
+              className={cn("border-paper-accent/60 dark:border-paper-accent/60", tight && "px-3")}
+              aria-label={tight ? t("paper.check.start", { count: openChecks }) : undefined}
+              onClick={startChecks}
+            >
+              {tight ? t("paper.check.startShort", { count: openChecks }) : t("paper.check.start", { count: openChecks })}
             </Button>
           )}
           {lines && place === "row" && (
-            <div className="flex min-w-0 flex-1 basis-72 items-center in-data-sideways:basis-auto in-data-sideways:shrink-0 gap-x-2">
+            <div className="flex min-w-0 flex-1 basis-72 items-center gap-x-2">
               {lines}
               <Button variant="ghost" size="touch" className="px-3" onClick={() => setSeen(true)}>
                 {t("paper.ok")}
               </Button>
             </div>
           )}
-        </Row>
+        </div>
       )}
 
       {pending && <PendingPage reading={pending} />}
       {insert.offered && <InsertOffer failed={insert.offered.failed} ready={bridge !== null} onInsert={insert.insert} onDiscard={insert.discard} />}
-      <div role="status" className="empty:hidden @min-[42rem]:basis-full">
-        {insert.inserted && (
-          <Strip text={t("paper.note.inserted")}>
-            {insert.inserted.undo && (
-              <Button variant="outline" size="touch" onClick={insert.undo}>
-                {t("paper.note.undo")}
-              </Button>
-            )}
-            <Button variant="ghost" size="touch" onClick={insert.dismiss}>
-              {t("paper.note.dismiss")}
+      {insert.inserted && (
+        <Strip text={t("paper.note.inserted")}>
+          {insert.inserted.undo && (
+            <Button variant="outline" size="touch" onClick={insert.undo}>
+              {t("paper.note.undo")}
             </Button>
-          </Strip>
-        )}
-      </div>
+          )}
+          <Button variant="ghost" size="touch" onClick={insert.dismiss}>
+            {t("paper.note.dismiss")}
+          </Button>
+        </Strip>
+      )}
       {hard && (
         <Strip text={t("paper.hard")}>
-          <Button variant="outline" size="touch" onClick={() => openPaper({ target: "insert", noteId: note.id })}>
+          {/* A note of its own: this one, and what was written in it, stays
+              until the person says otherwise there */}
+          <Button variant="outline" size="touch" onClick={() => openPaper({ target: "new", replaces: note.id, ...(note.about && { place: note.about }) })}>
             {t("paper.takeAgain")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="touch"
+            onClick={() => {
+              setKept(true);
+              toRowSoon();
+            }}
+          >
+            {t("paper.keepIt")}
+          </Button>
+        </Strip>
+      )}
+      {first.note && (
+        <Strip text={t("paper.replaces.said")}>
+          <Button
+            variant="outline"
+            size="touch"
+            onClick={() => {
+              first.remove();
+              toRowSoon();
+            }}
+          >
+            {t("paper.replaces.remove")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="touch"
+            onClick={() => {
+              first.keep();
+              toRowSoon();
+            }}
+          >
+            {t("paper.replaces.keep")}
           </Button>
         </Strip>
       )}
@@ -173,7 +254,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
           {/* Never more than the text it asks about can spare (large text) */}
           <ScrollArea viewportRef={card} viewportClassName="max-h-[45dvh]">
             <div className="flex flex-col gap-1 px-3 pt-2 pb-1">
-              <CheckQuestion checks={checks} mobile={mobile} onSeePage={seeCheck} onDone={checks.close} />
+              <CheckQuestion checks={{ ...checks, go }} mobile={mobile} onSeePage={seeCheck} onDone={checks.close} />
               {lines}
             </div>
           </ScrollArea>
@@ -186,7 +267,11 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
         pageId={viewed?.pageId ?? null}
         mobile={mobile}
         onShow={(pageId) => setViewing((v) => ({ pageId, asking: v?.asking ?? false }))}
-        onClose={() => setViewing(null)}
+        onClose={() => {
+          if (checks.asking === "word") checks.giveWord(); // not asked again beside the text
+          setViewing(null);
+        }}
+        returnFocus={() => (asked.current ? (root.current?.querySelector<HTMLElement>("[data-check-question]") ?? toRow()) : null)}
       >
         {viewed?.asking && checks.open && (
           <CheckQuestion
@@ -197,13 +282,10 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
                 if (a.kind === "otherBook" || a.kind === "pickBook") setViewing(null);
                 checks.answer(a);
               },
-              go: (to) => {
-                checks.go(to);
-                const next = checks.checks[to]?.pageId;
-                if (next && photos.some((p) => p.id === next)) setViewing({ pageId: next, asking: true });
-              },
+              go: (to) => go(to, true),
             }}
             mobile={mobile}
+            underPhoto
             onDone={() => {
               setViewing(null);
               checks.close();
@@ -215,16 +297,25 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
   );
 }
 
-/** The photo's row; `sideways` keeps it one line, scrolled across. */
-function Row({ sideways, children }: { sideways: boolean; children: ReactNode }) {
-  if (!sideways) return <div className="flex flex-auto flex-wrap items-center gap-2 empty:hidden">{children}</div>;
-  return (
-    <ScrollArea orientation="horizontal" className="-mx-3" viewportClassName="overscroll-x-contain">
-      <div data-sideways="" className="flex w-max items-center gap-2 px-3 py-0.5">
-        {children}
-      </div>
-    </ScrollArea>
-  );
+/** The note whose page this one is a better photo of, while it still exists
+ * and nobody has said what becomes of it. */
+function useReplaced(noteId: string) {
+  const [first, setFirst] = useState(() => replacedBy(noteId));
+  const note = useAllNotes(first !== null).find((n) => n.id === first);
+  const actions = useNoteActions();
+  const answer = () => {
+    replaceAnswered(noteId);
+    setFirst(null);
+  };
+  return {
+    note,
+    keep: answer,
+    /** With Undo, and kept in Recently deleted like any other. */
+    remove: () => {
+      answer();
+      if (note) void actions.remove(note.id);
+    },
+  };
 }
 
 /** The first photo, and how many there are; the viewer has them all. */
