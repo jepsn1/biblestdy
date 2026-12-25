@@ -37,7 +37,7 @@ export function NoteRows({
       {notes.map((note) => (
         <li
           key={note.id}
-          className="@container/note relative min-w-0 not-first:mt-[9px] not-first:before:absolute not-first:before:inset-x-3 not-first:before:-top-[5px] not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']"
+          className="@container/note relative min-w-0 not-first:mt-[9px] not-first:before:absolute not-first:before:inset-x-3 not-first:before:-top-[5px] not-first:before:h-px not-first:before:bg-hair not-first:before:content-[''] has-[[aria-current]]:before:hidden [&:has([aria-current])+li]:before:hidden"
         >
           {ghost?.note.id === note.id ? (
             <GhostLine ghost={ghost} />
@@ -80,7 +80,7 @@ export function NoteGroup({ title, chips = false, children }: { title: string; c
   const { layout } = useNoteList();
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid grid-cols-1 gap-x-8 gap-y-2.5 @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)]">
+    <section aria-labelledby={id} className={cn("grid grid-cols-1 gap-x-8 @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)]", layout === "pane" && !chips ? "gap-y-0" : "gap-y-2.5")}>
       <h2 id={id} className={cn("font-serif text-reading font-medium text-muted-foreground", layout !== "pane" && "@min-[60rem]:pl-5", chips ? "@min-[60rem]:pt-2.5" : "@min-[60rem]:pt-5")}>
         {title}
       </h2>

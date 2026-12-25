@@ -833,7 +833,7 @@ export function NotePanelBody({
           // Close read as "maybe this closes it")
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" aria-label={t("note.moreLabel")} className="tab-label h-11 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-10" />}
+              render={<Button variant="ghost" aria-label={t("note.moreLabel")} className="tab-label h-12 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-10" />}
             >
               <Ellipsis aria-hidden className="size-[1.125rem]" />
               <span>{t("note.more")}</span>
@@ -885,7 +885,11 @@ export function NotePanelBody({
 
       {/* The peek is the text above it and the references; the rest waits.
           Written in, a phone keeps the title's first line only */}
-      <div className={cn("shrink-0 border-b border-hair px-3 pb-2", (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
+      <div className={cn(
+        "shrink-0 px-3 pb-2",
+        // On its own a desktop's tools draw the line, under themselves
+        (mobile || besidePhoto) && "border-b border-hair",
+        (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
         <TitleField
           ref={titleRef}
           value={title}

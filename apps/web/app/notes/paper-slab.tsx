@@ -59,17 +59,18 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       )}
       onClick={() => start(place)}
     >
-      <Camera aria-hidden className="size-[28px]" />
+      <Camera aria-hidden className="size-7" />
       <span className="relative z-10 flex max-w-full min-w-0 flex-col break-words hyphens-auto">
         <span className="text-lead font-semibold">{t("notesHome.slab")}</span>
         <span className="text-phone font-normal">{t("notesHome.slabSub")}</span>
       </span>
-      {/* The page, slid in from below. Large text needs its room */}
+      {/* The page, slid in from below, as wide as the words leave room for.
+          Large text needs all of it */}
       <PaperDrawing
         onAccent
         className={cn(
           "absolute",
-          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "top-[18px] right-0 [--w:7.5rem] @max-[17rem]:hidden",
+          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "right-0 bottom-[calc(var(--w)*-0.34)] [--w:min(7.125rem,calc(100cqw+20px-13.5rem))] @max-[17rem]:hidden @min-[30rem]:right-6 @min-[30rem]:[--w:10.5rem]",
         )}
       />
     </Button>
@@ -107,7 +108,7 @@ export function PaperBand({
       data-tour="notes-paper"
       data-paper-over={over || undefined}
       className={cn(
-        "answers-depth relative flex items-center rounded-card px-6 py-8 @min-[36rem]:pr-[20rem] @min-[60rem]:pl-10",
+        "answers-depth relative flex items-center rounded-card px-6 py-8 @min-[36rem]:pr-[13.5rem] @min-[60rem]:pr-[20rem] @min-[60rem]:pl-10",
         large ? "min-h-[clamp(300px,40dvh,380px)]" : "min-h-[216px]",
         over
           ? "bg-over shadow-lift ring-2 ring-paper-accent"
@@ -116,7 +117,7 @@ export function PaperBand({
     >
       {/* Its foot is behind the card's edge; its head may rise past the top */}
       <span aria-hidden className="paper-pocket absolute inset-0 [clip-path:inset(-4rem_0_0_0_round_0_0_1rem_1rem)] @max-[36rem]:hidden">
-        <PaperDrawing className={cn("absolute right-8 @min-[60rem]:right-14", large ? "top-11 [--w:21.5rem]" : "top-6 [--w:15rem]")} />
+        <PaperDrawing className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
       </span>
       <div className="relative flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex flex-col gap-1">

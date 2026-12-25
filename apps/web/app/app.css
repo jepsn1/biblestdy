@@ -355,7 +355,7 @@
   --hair: color-mix(in oklch, var(--foreground) 9%, transparent);
   --wash: color-mix(in oklch, var(--wash-ink) 6%, transparent);
   --wash-fill: color-mix(in oklch, var(--wash-ink) 8%, transparent);
-  --wash-current: color-mix(in oklch, var(--wash-ink) 10%, transparent);
+  --wash-current: color-mix(in oklch, var(--wash-ink) 9%, transparent);
   --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
   --depth-rest:
     inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 1px 2px oklch(var(--shade) / 5%), 0 4px 8px -2px oklch(var(--shade) / 4%),
@@ -377,10 +377,11 @@
 }
 .style-clean {
   /* White cards need a page that isn't: a breath of grey under them */
-  --surface-page: oklch(0.982 0.001 286);
-  --surface-pane: oklch(0.975 0.001 286);
+  --surface-page: oklch(0.984 0.001 286);
+  --surface-pane: oklch(0.979 0.001 286);
   --surface-raised: oklch(1 0 0);
   --surface-over: oklch(0.972 0.014 35);
+  --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
   --wash-ink: var(--foreground);
   --shade: 0.21 0.006 286;
 }
@@ -391,6 +392,7 @@
   --surface-raised: oklch(0.225 0.012 78);
   --surface-over: oklch(0.285 0.032 80);
   --wash-ink: oklch(0.92 0.03 88);
+  --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
   --shade: 0 0 0;
   --hair: color-mix(in oklch, var(--foreground) 10%, transparent);
   --depth-rest:

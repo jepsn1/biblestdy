@@ -7,11 +7,13 @@ import { useNavigate } from "react-router";
 import { Button } from "~/components/ui/button";
 import { announce } from "~/lib/announce";
 import { notifyError } from "~/lib/notify";
+import { cn } from "~/lib/utils";
 import { deviceHeldPages } from "../paper/held-pages";
 import { continueHeld, useHeldReadings, type HeldReading } from "../paper/held-readings";
 import { PAPER_HELD_KEY, resumeHeld, resumePaper, useOpenReadings, usePaperRequest, usePaperStatus } from "../paper/open-paper";
 import { paperApi } from "../paper/paper-api";
 import "../locales/notes-home";
+import { CARD } from "./note-rows";
 import { daysUntil, leftList, pendingState } from "./pending-readings";
 
 /**
@@ -72,7 +74,7 @@ export function PendingReadings({
       <h2 id={id} className="sr-only">
         {t("notesHome.fromPaper")}
       </h2>
-      <ul className="flex flex-col gap-2">
+      <ul className={cn("flex flex-col p-2", CARD.always)}>
         {finished.map((noteId) => (
           <Row key={noteId} text={t("notesHome.ready")}>
             <Button variant="soft" size="touch" onClick={() => navigate(noteHref(noteId))}>
@@ -185,7 +187,7 @@ function HeldRow({ held: { reading, pages, expiresAt } }: { held: HeldReading })
 
 function Row({ text, detail, working = false, children }: { text: string; detail?: string; working?: boolean; children: ReactNode }) {
   return (
-    <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-raised py-2 pr-2 pl-5 shadow-rest">
+    <li className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 py-2 pr-1 pl-3 not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:h-px not-first:before:bg-hair not-first:before:content-['']">
       <FileText aria-hidden className={working ? "size-5 shrink-0 animate-pulse text-paper-accent motion-reduce:animate-none" : "size-5 shrink-0 text-paper-accent"} />
       <span className="flex min-w-0 flex-1 basis-40 flex-col">
         <span className="text-phone font-medium">{text}</span>

@@ -37,7 +37,7 @@ function IndexRow({ to, name, count, book, hugs = false }: { to: string; name: s
       <NotePile count={count} />
       {/* The number goes under a name that needs the line (large text) */}
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-        <span className={cn("min-w-0 flex-1 font-serif text-lead font-medium break-words hyphens-auto", hugs ? "basis-40 @min-[60rem]:basis-auto" : "basis-40")}>{name}</span>
+        <span className={cn("min-w-0 flex-1 font-serif text-lead font-medium break-words hyphens-auto", hugs ? "basis-32 @min-[60rem]:basis-auto" : "basis-32")}>{name}</span>
         <span className="shrink-0 text-control whitespace-nowrap text-muted-foreground tabular-nums group-active/line:text-foreground">
           {t("notesHome.count", { count })}
         </span>

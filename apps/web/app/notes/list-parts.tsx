@@ -68,7 +68,7 @@ export function SearchField({ value, onChange, className }: { value: string; onC
         }}
         placeholder={t("notesHome.search")}
         autoComplete="off"
-        className="answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-12 pl-12 text-phone hover:bg-wash-current focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden"
+        className={cn("answers h-[max(48px,3rem)] rounded-field border-transparent bg-wash pr-4 pl-12 text-phone hover:bg-wash-current hover:placeholder:text-foreground focus-visible:bg-raised md:text-phone dark:bg-wash dark:hover:bg-wash-current dark:focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-12")}
       />
       {value && (
         <button
