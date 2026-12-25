@@ -263,12 +263,12 @@ export function PaperSheet({
             add(files, "library");
           }}
         >
-          <header className="flex min-h-14 shrink-0 items-center gap-3 py-1 pr-2 pl-5">
+          <header className="flex min-h-14 shrink-0 items-center gap-[12px] py-1 pr-[8px] pl-[20px]">
             <DialogTitle className="font-sans text-phone leading-normal font-medium text-muted-foreground">{t("paper.title")}</DialogTitle>
             {status?.sample && (
-              <span className="rounded-full border border-border px-2.5 py-0.5 text-control text-muted-foreground">{t("paper.sample")}</span>
+              <span className="min-w-0 rounded-full border border-border px-[10px] py-0.5 text-control text-muted-foreground">{t("paper.sample")}</span>
             )}
-            <Button variant="ghost" size="touch" className="ml-auto" onClick={requestClose}>
+            <Button variant="ghost" size="touch" className="ml-auto shrink-0 px-[16px]" onClick={requestClose}>
               {t("paper.close")}
             </Button>
           </header>

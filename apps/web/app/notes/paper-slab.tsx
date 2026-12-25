@@ -60,7 +60,8 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       size="door"
       data-tour="notes-paper"
       className={cn(
-        "@container relative overflow-visible",
+        // px: large text needs the width more than the edges do
+        "@container relative overflow-visible px-[20px]",
         SIZE[variant],
         variant === "empty" && "flex-col items-stretch justify-between gap-6 p-6",
         className,

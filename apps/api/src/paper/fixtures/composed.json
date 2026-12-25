@@ -193,5 +193,72 @@
     ],
     "linked": 1,
     "renumbered": false
+  },
+  "hard": {
+    "title": "Aften",
+    "markdown": "Lampen i gangen \\[ulæseligt] og olien er dyr",
+    "about": null,
+    "checks": [
+      {
+        "id": "p1-book",
+        "kind": "book",
+        "pageId": "p1",
+        "quote": "",
+        "before": "",
+        "after": "",
+        "alternatives": [],
+        "books": [],
+        "done": false
+      },
+      {
+        "id": "p1-1",
+        "kind": "word",
+        "pageId": "p1",
+        "quote": "Lampen",
+        "before": "",
+        "after": " i gangen [ulæseligt] og",
+        "alternatives": [
+          "Lammet"
+        ],
+        "done": false
+      },
+      {
+        "id": "p1-2",
+        "kind": "word",
+        "pageId": "p1",
+        "quote": "gangen",
+        "before": "Lampen i ",
+        "after": " [ulæseligt] og olien er",
+        "alternatives": [
+          "gaven"
+        ],
+        "done": false
+      },
+      {
+        "id": "p1-3",
+        "kind": "unreadable",
+        "pageId": "p1",
+        "quote": "[ulæseligt]",
+        "before": "Lampen i gangen ",
+        "after": " og olien er dyr",
+        "alternatives": [],
+        "done": false
+      },
+      {
+        "id": "p1-4",
+        "kind": "word",
+        "pageId": "p1",
+        "quote": "olien",
+        "before": "i gangen [ulæseligt] og ",
+        "after": " er dyr",
+        "alternatives": [
+          "ordet"
+        ],
+        "done": false
+      }
+    ],
+    "leftOut": [],
+    "linked": 0,
+    "renumbered": false
   }
 }

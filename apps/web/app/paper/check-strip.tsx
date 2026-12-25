@@ -49,26 +49,28 @@ export function CheckQuestion({
   const typing = underPhoto && checks.asking === "word";
   useBackCloses(mobile && typing, () => checks.giveWord());
 
-  // Asked for, or moved to or from the photo: what was pressed is gone, and
-  // the question is what comes next. (Later: showing its words in the text
-  // moves the selection there.)
-  useEffect(() => {
-    const timer = window.setTimeout(() => question.current?.focus({ preventScroll: true }), 0);
+  /** Later: what was pressed is gone, and until then the photo's dialog, or
+   * the words shown in the text, take the focus for themselves. */
+  const focusSoon = (what: { current: HTMLElement | null }) => {
+    const timer = window.setTimeout(() => what.current?.focus({ preventScroll: true }), 30);
     return () => window.clearTimeout(timer);
-  }, []);
+  };
+  // Asked for, or moved to or from the photo: the question is what comes next
+  useEffect(() => focusSoon(question), []);
 
-  // The answer just pressed is gone: the focus goes to the way on
+  // Answered: the way on
   const was = useRef({ id: check?.id, done });
   useEffect(() => {
     const before = was.current;
     was.current = { id: check?.id, done };
-    if (before.id === check?.id && done && !before.done) (last ? finish : next).current?.focus({ preventScroll: true });
+    if (before.id === check?.id && done && !before.done) return focusSoon(last ? finish : next);
   }, [check?.id, done, last]);
-  // …and so is the word field, when it is given up
+  // The word field given up: the question again
   const wasTyping = useRef(false);
   useEffect(() => {
-    if (wasTyping.current && !typing && !done) question.current?.focus({ preventScroll: true });
+    const before = wasTyping.current;
     wasTyping.current = typing;
+    if (before && !typing && !done) return focusSoon(question);
   }, [typing, done]);
 
   if (!check) return null;

@@ -126,6 +126,13 @@ Sl 23,4: <u>med mig</u>, ikke "for mig"`,
   left_out: ['printed_text', 'crossed_out', 'drawing'],
 });
 
+/** Mostly guesses: better photographed again. */
+const hard = page({
+  legibility: 'partial',
+  heading: 'Aften',
+  markdown: `⟦Lampen|Lammet⟧ i ⟦gangen|gaven⟧ ⟦?⟧ og ⟦olien|ordet⟧ er dyr`,
+});
+
 export const FIXTURES: Readonly<Record<string, Fixture | undefined>> = {
   leviticus: { pages: [leviticus] },
   'danish-numbers': { pages: [danishNumbers] },
@@ -133,6 +140,7 @@ export const FIXTURES: Readonly<Record<string, Fixture | undefined>> = {
   'two-pages': { pages: twoPages },
   'no-verses': { pages: [noVerses] },
   printed: { pages: [printed] },
+  hard: { pages: [hard] },
   blank: { pages: [page({ legibility: 'blank' })] },
   unreadable: { pages: [page({ legibility: 'unreadable' })] },
   refused: { fails: 'refused' },

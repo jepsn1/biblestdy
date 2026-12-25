@@ -84,7 +84,7 @@ describe('FakeReader', () => {
     const reading = new FakeReader('slow', 1000).read({ jpeg }, stop.signal);
     stop.abort();
     expect((await reading).ok).toBe(false);
-    expect(Object.keys(FIXTURES)).toHaveLength(12);
+    expect(Object.keys(FIXTURES)).toHaveLength(13);
   });
 });
 
