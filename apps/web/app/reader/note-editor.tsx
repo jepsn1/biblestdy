@@ -77,7 +77,8 @@ function revealCaret(box: HTMLElement | null) {
   const line = node instanceof Element ? node : node?.parentElement;
   const r = rects.length ? rects[rects.length - 1] : line && line !== box ? line.getBoundingClientRect() : null;
   if (!r) return;
-  const d = caretDelta(r, box.getBoundingClientRect());
+  // Clear of the fade over a phone's tools (app.css: the box's scroll padding)
+  const d = caretDelta(r, box.getBoundingClientRect(), parseFloat(getComputedStyle(box).scrollPaddingBottom) || undefined);
   if (d) box.scrollTop += d;
 }
 
@@ -161,7 +162,15 @@ export function NoteEditor({
       frame = requestAnimationFrame(() => revealCaret(box));
     });
     ro.observe(box);
+    // As you type Lexical brings the caret just inside the box: on out of the fade
+    const moved = () => {
+      if (!window.getSelection()?.isCollapsed) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => revealCaret(box));
+    };
+    document.addEventListener("selectionchange", moved);
     return () => {
+      document.removeEventListener("selectionchange", moved);
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
       ro.disconnect();

@@ -9,6 +9,9 @@ const PHONE = "(max-width: 639.98px)";
 let query: MediaQueryList | undefined;
 const phoneQuery = () => (query ??= window.matchMedia(PHONE));
 
+/** Below 640 wide, now. */
+export const isTabPhone = () => phoneQuery().matches;
+
 /** Below 640 wide, live. */
 export function useTabPhone(): boolean {
   return useSyncExternalStore(

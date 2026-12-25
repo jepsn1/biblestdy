@@ -67,7 +67,8 @@ export function useKeptPlace(viewport: RefObject<HTMLDivElement | null>) {
  * Where the reader is in the list, page by page: the index comes back as it
  * was left, a page reached by a link starts at its top, Back returns to the
  * place. So does its tab, and opening the app again (`spot`: tabs/use-tab-spot,
- * the words searched for with it). A link that is gone takes focus with it: it
+ * the words searched for with it). Behind a phone's open note it waits for the
+ * note to close. A link that is gone takes focus with it: it
  * goes to the row come from, else to the new page's title.
  */
 export function useListPlace(
@@ -78,6 +79,8 @@ export function useListPlace(
   const arrived = useNavigationType();
   const from = useRef(viewKey);
   const key = `${layout}${viewKey}`;
+  const shown = useRef<string | null>(null);
+  const away = layout === "phone" && noteOpen;
   const latest = useRef({ words, noteOpen, save, still: false });
   latest.current = { ...latest.current, words, noteOpen, save };
   const keep = (top: number) => {
@@ -89,7 +92,10 @@ export function useListPlace(
     const el = viewport.current;
     if (!el) return;
     latest.current.still = false;
-    const back = viewKey === "" || arrived === "POP";
+    if (away) return;
+    // The same list, out from behind its note: as it was, however that closed
+    const back = shown.current === key || viewKey === "" || arrived === "POP";
+    shown.current = key;
     const top = (back ? places.current.get(key) : undefined) ?? kept?.top ?? 0;
     const stop = settleAt(el, top, () => (latest.current.still = true));
     const onScroll = () => {
@@ -104,7 +110,7 @@ export function useListPlace(
       el.removeEventListener("scroll", onScroll);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- how the page was reached, not a page of its own
-  }, [key, viewport]);
+  }, [key, away, viewport]);
   useEffect(() => {
     if (viewport.current?.clientHeight) keep(viewport.current.scrollTop);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words changed; scrolling keeps itself

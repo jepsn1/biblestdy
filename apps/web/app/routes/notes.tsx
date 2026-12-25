@@ -1,6 +1,6 @@
 import { formatScriptureHref, type Note, type NoteAbout, type NoteAnchor, type Tag } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { InlineNotice } from "~/components/inline-notice";
@@ -12,9 +12,9 @@ import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { APP_NAME } from "~/lib/app-info";
 import { bookLocale, useBookName } from "~/lib/book-name";
-import i18n from "~/lib/i18n";
+import i18next from "~/lib/i18n";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
-import { postNotice } from "~/lib/notices";
+import { postNotice, undoMs } from "~/lib/notices";
 import { api } from "~/lib/query";
 import { loadReaderStyle } from "~/lib/reader-style";
 import { chipLabel } from "~/lib/reference-label";
@@ -49,17 +49,17 @@ import { readingHref, readingPlace } from "../reader/chapter-nav";
 import { noteEditor } from "../reader/note-editor-loader";
 import { NotePanel, TOUR_KIT } from "../reader/note-panel";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
-import { useTabAgain, useTabPhone } from "../tabs/bar-state";
+import { isTabPhone, useTabAgain, useTabPhone } from "../tabs/bar-state";
 import { goUp } from "../tabs/tab-history";
 import { isOpenNote } from "../tabs/tabs";
-import { useTabSpot } from "../tabs/use-tab-spot";
+import { memory, useTabSpot } from "../tabs/use-tab-spot";
 import type { Route } from "./+types/notes";
 
 // App route: zoom locked (#61) — the in-app Text size setting enlarges text
 export const handle = zoomLockHandle;
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${i18n.t(params.id === TRASH_ID ? "notes.trashTitle" : "notes.title")} — ${APP_NAME}` }];
+  return [{ title: `${i18next.t(params.id === TRASH_ID ? "notes.trashTitle" : "notes.title")} — ${APP_NAME}` }];
 }
 
 /** /notes/deleted: Recently deleted (#261), not a note. */
@@ -107,7 +107,11 @@ function NotesPage({ params }: Route.ComponentProps) {
   const view = parseListView(searchParams);
   const viewKey = listQuery(view);
   const phone = useTabPhone();
-  const spot = useTabSpot("notes");
+  const tabSpot = useTabSpot("notes");
+  // Opened on a note (a reload, Back from the Bible): the list behind it was
+  // left somewhere too
+  const [behind] = useState(() => (params.id && isTabPhone() ? { viewKey, spot: memory.recall("notes", notesHref(view)) } : null));
+  const spot = { ...tabSpot, back: tabSpot.back ?? (behind?.viewKey === viewKey ? behind.spot : null) };
   const [typed, setTyped] = useState(spot.back?.words ?? "");
   const searchable = view.kind === "home" || view.kind === "all";
   // The field first, then the list: a letter never waits for the search
@@ -141,7 +145,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   const [seenId, setSeenId] = useState<string | null>(null);
   /** A deleted note, in its row's place: "Note “…” deleted · Undo" (#257
    * panel D4) until its time is up. */
-  const [removed, setRemoved] = useState<{ note: Note; at: number; undo: () => Promise<unknown>; focus: boolean } | null>(null);
+  const [removed, setRemoved] = useState<{ note: Note; at: number; undo: () => Promise<unknown>; focus: boolean; until: number } | null>(null);
   const showsRemoved = removed && !notes.some((n) => n.id === removed.note.id) ? removed : null;
   const withRemoved = showsRemoved
     ? [...ordered.slice(0, showsRemoved.at), showsRemoved.note, ...ordered.slice(showsRemoved.at)]
@@ -168,8 +172,25 @@ function NotesPage({ params }: Route.ComponentProps) {
     if (!note) return;
     // Deleted from the open note: focus was there — it goes to the Undo
     const focus = !!document.activeElement?.closest("[data-notes-editor]");
-    void actions.remove(id, (undo) => setRemoved({ note, at, undo, focus }));
+    void actions.remove(id, (undo) => setRemoved({ note, at, undo, focus, until: Date.now() + undoMs() }));
   }
+  // Another tab while its Undo stands here: it goes along, on the message line
+  const waiting = useRef(removed);
+  useEffect(() => {
+    waiting.current = removed;
+  });
+  useLayoutEffect(
+    () => () => {
+      const left = waiting.current;
+      // Focus holds the line past its time: then a moment more
+      const held = document.querySelector("[data-undo-in-place]") ? 5000 : 0;
+      const ms = left ? Math.max(left.until - Date.now(), held) : 0;
+      if (!left || ms <= 0 || !isTabPhone()) return;
+      const message = i18next.t("notes.deleted", { title: noteTitle(left.note, i18next.t("note.untitled")) });
+      postNotice("page", { kind: "undo", message, action: { label: i18next.t("notice.undo"), run: left.undo }, ms });
+    },
+    [],
+  );
 
   const open = params.id ? notes.find((n) => n.id === params.id) : undefined;
   /** A phone writing here: the page fits the part above the keyboard, as
@@ -329,10 +350,9 @@ function NotesPage({ params }: Route.ComponentProps) {
         "relative flex min-h-0 min-w-0 flex-col",
         layout === "pane" ? "w-[24rem] shrink-0 border-r border-hair bg-pane" : "flex-1 bg-page",
         params.id && "max-md:hidden",
-        "status-fade",
       )}
     >
-      <ScrollArea viewportRef={viewport} className="min-h-0 flex-1">
+      <ScrollArea viewportRef={viewport} className="status-fade min-h-0 flex-1">
         <ScrollContent
           className={cn(
             "@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2",
