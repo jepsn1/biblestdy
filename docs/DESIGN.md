@@ -14,7 +14,7 @@ biblestdy looks like good paper on a tidy desk. The page is a calm, warm cream. 
 
 (The drop card now says "Slip billede af din note her" / "Drop note image here"; in the pictures it has older words. For words, `locales/*.ts` is right.)
 
-**How to read the rules.** Values are px at 100% text size. Paths are under `apps/web/app/`. "Notion" means general knowledge of Notion, not something measured. **[NEW]** = decided here but not in the code yet; `design-rollout.md` says which package adds it. Don't use a [NEW] name before it exists.
+**How to read the rules.** Values are px at 100% text size. Paths are under `apps/web/app/`. "Notion" means general knowledge of Notion, not something measured.
 
 ## 1. Principles
 
@@ -98,7 +98,7 @@ Never between one-line rows, groups, or a heading and its content.
 
 | Class | px | For |
 |---|---|---|
-| `rounded-chip` | 6 | verse chip, menu row, key hint |
+| `rounded-chip` | 6 | verse chip, menu row, checkbox, key in the shortcuts list |
 | `rounded-control` | 10 | button, row in a card |
 | `rounded-field` | 12 | text field, menu |
 | `rounded-card` | 16 | card, popover panel, dialog, top of a drawer |
@@ -197,7 +197,7 @@ The 8 + 12 split lets the hover tint reach past the text, as in Notion. Never `p
 | 56 | page buttons (`xl`), one-line rows (`min-h-14`) |
 | 48 | `touch` buttons, fields, topic chips, back link, phone menu rows |
 | 36 | desktop menu rows, tool buttons |
-| 32 | verse chip (touch area 48), `compact` [NEW] desktop button |
+| 32 | verse chip (touch area 48), `compact` button with a mouse (44 on touch) |
 | 76 / 64 | smallest note row / status row (real note rows are 104 to 202) |
 
 - New touch targets are 48. 44 is the floor, only where 48 can't fit.
@@ -229,21 +229,21 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat |
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
-| `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press` [NEW] (now the old grey, corner 8) |
-| `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red; corner 10 and `answers-depth` [NEW] |
+| `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
+| `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
 | `default`, `outline`, `secondary`, `link` | older look | replace when you rework a screen |
 
-- Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` [NEW] (32 desktop, 44 touch, 14px text) in toolbars, headers and tour tips. `xs` to `lg` and `icon*` are older.
+- Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. `default`, `sm`, `lg` and `icon*` are older. All corners are 10 and all buttons move by `answers-depth`.
 - Icon first, then the word. The icon takes its size from the button.
 - Busy: same size and place, `aria-disabled`, the word says what goes on ("Sender…").
 - Disabled is 50%. Use `aria-disabled` (the handler checks it) when focus must stay.
 - Pressed is *one* darkening. On touch, `app.css` lays 8% ink on anything pressed that has no pressed step of its own (no `active:bg-…`, no `row-answers`); `data-no-press` opts out. The 1px nudge is the mouse's only.
 
-### Field: `SearchField` in `components/search-field.tsx`; `TextField` [NEW] for forms
+### Field: `SearchField` in `components/search-field.tsx`; `TextField` in `components/text-field.tsx` for forms
 
 48 high, `rounded-field`, 16px text, no border or shadow. `bg-wash` → hover `bg-wash-current` → focus: the 2px inner edge in `--ring`, filled with the surface *around* it (`bg-raised` on a page; transparent on a card or in a dialog). A field that has focus from the start shows the edge too. Search: 20px icon left; a clear button only when filled; Escape clears; 352 wide on desktop (`w-[22rem]`), full width on phone.
 
-Every other text field looks the same, 14 inside padding. Label above in 14/600, 8 between; error below in 14px red, 8 between, `role="alert"` and tied with `aria-describedby`; the field itself doesn't turn red. A code from an e-mail is an ordinary field with `tabular-nums`: not mono, not spaced out.
+Every other text field looks the same, 14 inside padding: `ui/input.tsx` is the bare field (transparent with focus; add `focus-visible:bg-raised` on a page), `TextField` has the label and the error. Label above in 14/600, 8 between; error below in 14px red, 8 between, `role="alert"` and tied with `aria-describedby`; the field itself doesn't turn red. A code from an e-mail is an ordinary field with `tabular-nums`: not mono, not spaced out.
 
 **A form on a page:** title and one line of text stand on the page; under them (28) one card, padding 20, with the fields and one full-width `paper touch` button. The same on phone and desktop. "Use another e-mail" is the back link, not a second button.
 
@@ -327,7 +327,7 @@ Everyday words, short, calm. Sentence case. Buttons start with a verb. No exclam
 ## 9. Accessibility
 
 - In all four looks: text at least 4.5:1; focus rings and marks that carry a state (switch, checkbox, check) at least 3:1. Hairlines and field fills are quieter than that on purpose: the label and the words carry the meaning.
-- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text and red, in all four looks and for a look shown inside another page. A new surface goes on its list.
+- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text and red (4.5:1), the switch, the tick and the focus ring (3:1), in all four looks and for a look shown inside another page. A new surface goes on its list.
 - In dark, muted *text* on `bg-button` is too weak once tinted: button labels are full ink, only the icon is muted.
 - Focus: `focusRing` from `lib/utils.ts` (2px, full `--ring`), inset on rows. Never `outline-none` alone, never the accent.
 - Never colour alone. Result counts are `aria-live="polite"`.
@@ -350,7 +350,7 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 
 ## 11. Rules for what the Notes pages don't have
 
-Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
+Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2), segmented control, switch, checkbox (package 3). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
 
 ![Mock-ups: settings, sign-in, a menu, a dialog](design/mock-floats.jpg)
 
@@ -382,9 +382,13 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Choice cards** (style, big either/or): `shadow-rest`; chosen gets a 2px accent ring and a check. **Choice grids** (chapters): no box per cell, 48 cells (40 with a mouse), hover `bg-wash`, chosen as above.
 
-**Segmented control.** Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch, 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts. Icons only where there is room.
+**Segmented control** (`components/segmented.tsx`). Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch, 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts (the label beside it has `grow-[999]`). At large text it may take two lines. Icons go when the `@container` is under 16rem.
 
-**Switch.** One component (`ui/switch.tsx`; `.tgl` goes). 36×20, thumb `bg-background` with a small shadow, on = `bg-primary`, off dark enough to see (3:1). The switch alone shows the state; the row isn't tinted too.
+**Switch.** One look, `switch-look` in `app.css`: `ui/switch.tsx`, or a bare mark in a row that is itself the toggle button. 36×20, growing with the text to 54×30, thumb `bg-background` with a small shadow, on = `bg-primary`, off dark enough to see (3:1). The switch alone shows the state; the row isn't tinted too.
+
+**Checkbox.** 18, corner 6, edge in muted ink; ticked = `bg-primary`. Its words are its label and tick it too. Switch and checkbox show focus as an outline 2 away from them, because on Paper the ring has the colour of "on".
+
+**Keys.** Plain muted text at the end of a row, in the sans. Only in the list of shortcuts, where the keys are the content, each has a `bg-wash-fill rounded-chip`; never a line round it.
 
 **Settings row.** At least 56 high, label 16 regular, hint 14 muted under it, control at the right (a button is `soft compact`); 2 between rows, no hairlines. One card per group, a 14/600 label above, 32 between groups. A row that opens something has a chevron; one that leaves the app has `ExternalLink`, 16. "Delete account" is a red row on a last card of its own, without a label. Questions that open (FAQ) are the same row with a turning chevron; the answer opens inside the card.
 
