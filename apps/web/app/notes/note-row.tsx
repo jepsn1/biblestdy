@@ -97,7 +97,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
         // With room for it the date stands at the end of the title's line
         list
           ? "min-h-[76px] p-[12px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
-          : "min-h-[56px] justify-center p-3",
+          : "min-h-[56px] justify-center p-[12px]",
         current ? "answers bg-wash-current" : "row-answers",
       )}
     >
@@ -128,7 +128,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
       {verses.length > 0 && (
         <div data-tour={list ? "notes-verses" : undefined} className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 self-start @min-[40rem]/note:col-span-2 pointer-coarse:gap-y-4">
           {verses.slice(0, MOST_VERSES).map((v) => (
-            <Verse key={v.label} verse={v} onVerse={onVerse} className={list ? "text-control" : "text-phone"} />
+            <Verse key={v.label} verse={v} onVerse={onVerse} />
           ))}
           {more > 0 && (
             <span className={cn("text-control tabular-nums", quiet)}>
@@ -142,11 +142,11 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
   );
 }
 
-function Verse({ verse, onVerse, className }: { verse: RowVerse; onVerse?: (verse: NoteVerse) => void; className: string }) {
+function Verse({ verse, onVerse }: { verse: RowVerse; onVerse?: (verse: NoteVerse) => void }) {
   const { t } = useTranslation();
-  if (!onVerse) return <span className={cn("text-muted-foreground tabular-nums", className)}>{verse.label}</span>;
+  if (!onVerse) return <span className="rounded-chip bg-wash-fill px-2 py-0.5 text-control tabular-nums">{verse.label}</span>;
   return (
-    <Chip kind="verse" onClick={() => onVerse(verse.verse)} className={cn("z-10", className)}>
+    <Chip kind="verse" onClick={() => onVerse(verse.verse)} className="z-10">
       <span className="sr-only">{t("notesHome.readVerse")} </span>
       {verse.label}
     </Chip>
