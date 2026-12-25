@@ -245,6 +245,7 @@ const da: typeof en = {
     titleLabel: "Notens titel",
     bodyPlaceholder: "Skriv din note…",
     close: "Luk note",
+    closeToList: "Noter, luk noten",
     references: "Bibelvers",
     emptyBefore: "Ingen bibelvers endnu. Brug",
     emptyAfter: ", eller markér ord i Bibelen.",

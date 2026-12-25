@@ -97,6 +97,7 @@ export function NoteEditor({
   placeholder,
   dark,
   mobile,
+  tight = false,
   onReadRef,
   kit,
   page,
@@ -113,6 +114,8 @@ export function NoteEditor({
   placeholder: string;
   dark: boolean;
   mobile: boolean;
+  /** Large text on a desktop: one row of tools. */
+  tight?: boolean;
   /** A chip's "Show in Bible" (in another translation for "Read in WEB"). */
   onReadRef?: ReadRef;
   /** Dialogs, popovers, tooltips — from the panel (see EditorKit). */
@@ -203,13 +206,13 @@ export function NoteEditor({
       // relative: the `@` menu's place outside a note panel (ref-typeahead)
       className={`relative min-h-0 flex-1 ${dock ? "note-docked" : "overflow-y-auto"} ${dark ? "dark-theme" : ""}`}
       // A readable line (38rem) in a wide panel; the area stays all its width
-      contentEditableClassName="font-serif text-reading leading-relaxed [&>*]:max-w-[38rem] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-medium [&_h2]:mb-1.5 [&_h2]:text-lead [&_h2]:font-medium [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-bold [&_h4]:font-medium [&_hr]:my-3 [&_hr]:border-border [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
+      contentEditableClassName="font-serif text-reading leading-relaxed [&>*]:max-w-[38rem] [&_a]:underline [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-medium [&_h2]:mb-1.5 [&_h2]:text-lead [&_h2]:font-medium [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-bold [&_h4]:font-medium [&_hr]:my-3 [&_hr]:border-border [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
       plugins={[
         ...notePlugins(),
         toolbarPlugin({
           toolbarPosition: dock ? "bottom" : "top",
           // Desktop: every tool in sight, on two rows where the panel is narrow
-          toolbarClassName: dock ? "note-dock" : mobile ? "note-bar" : "!flex-wrap !overflow-visible",
+          toolbarClassName: dock ? "note-dock" : mobile ? "note-bar" : tight ? "note-bar-row" : "!flex-wrap !overflow-visible",
           toolbarContents: () =>
             dock ? (
               // On the keyboard (#277 panel): Aa · Verse ··· ↶ ↷ · ⌄

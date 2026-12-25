@@ -21,6 +21,7 @@ import {
   snippetChapters,
   type LocalizeRef,
   type OverviewRow,
+  headedBy,
 } from "../notes/note-list";
 import { canonicalRef, localRef } from "@biblestdy/shared/versification";
 import { makeLocalizer } from "./localizer";
@@ -397,10 +398,11 @@ export function ReferencesOverview({
 
     if (row.kind === "text") {
       const r = row.ref;
-      label = chipLabel(r, locale);
-      full = referenceLabel(r, nameOf, locale);
       // undefined: not known yet; null: no counterpart here (Neh 7:68 in BPH)
       const local = loc ? loc.local(r) : undefined;
+      const head = headedBy(row, local);
+      label = chipLabel(head, locale);
+      full = referenceLabel(head, nameOf, locale);
       read = () => onReadRef?.(r, local?.ref ?? r, undefined, true);
       spotKey = refSpot(note.id, r);
       if (local) at = local.ref;
@@ -423,7 +425,7 @@ export function ReferencesOverview({
         const verses = printed && (printed.printedEnd > printed.printedStart ? `${printed.printedStart}–${printed.printedEnd}` : `${printed.printedStart}`);
         // "Joh 3,16 … = BPH 3,15–16": the reader's translation prints it so
         source =
-          printed && local && (printed.bridged || local.renumbered)
+          printed && local && (printed.bridged || (local.renumbered && head === r))
             ? t("note.bridgeNote", { abbr: readingAbbr, ref: `${local.ref.chapter}${sep}${verses}` })
             : readingAbbr;
       }

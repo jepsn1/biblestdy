@@ -369,10 +369,26 @@
   outline-offset: -2px;
 }
 
-/* MDXEditor (full-note panel): sit on our tokens instead of its defaults */
-.mdxeditor {
-  --baseBg: transparent;
+/* MDXEditor (full-note panel): sit on our tokens instead of its defaults.
+   Twice the class: its own rules come later, as strong as one. Its popups
+   (block type, link) stand outside the editor and take the same ink */
+.mdxeditor.mdxeditor,
+.mdxeditor-popup-container.mdxeditor-popup-container {
+  --baseText: var(--foreground);
+  --baseTextContrast: var(--foreground);
+  --baseBorder: var(--border);
   font-family: inherit;
+  color: var(--foreground);
+}
+.mdxeditor.mdxeditor {
+  --baseBg: transparent;
+}
+/* A quote in the note's own ink, its bar the rubric's (hashed class: by its
+   stem, as below) */
+.mdxeditor [class*="_quote_"] {
+  border-inline-start: 2px solid var(--passage);
+  padding-inline-start: 0.75rem;
+  color: inherit;
 }
 /* The writing area fills the editor box under the toolbar: the note tour
    rings all of it, not just the lines so far (#162) */
@@ -465,6 +481,17 @@
     height: 20px;
     stroke-width: 1.5;
   }
+}
+/* Large text on a desktop: the tools stay one row, scrolled sideways, so the
+   note keeps its lines */
+.mdxeditor > .note-bar-row[role="toolbar"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.mdxeditor > .note-bar-row[role="toolbar"] > * {
+  flex-shrink: 0;
 }
 /* A phone's note being read: its text has the room; the tools come with the
    caret */
@@ -1360,4 +1387,13 @@ main[data-kb] [data-notes-editor] > div {
     position: absolute;
     inset: -14px 0;
   }
+}
+
+/* A title longer than its room (title-field.tsx): its last line fades out, so
+   it doesn't read as the whole title. Not while it is being written */
+[data-note-title][data-cut]:not(:focus) {
+  --last: calc(1lh + 0.15em);
+  mask:
+    linear-gradient(#000, #000) top / 100% calc(100% - var(--last)) no-repeat,
+    linear-gradient(to right, #000 60%, transparent) bottom / 100% var(--last) no-repeat;
 }

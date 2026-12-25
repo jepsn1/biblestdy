@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { cn, focusTitle } from "~/lib/utils";
 
 /**
- * A note's title: a row of its own that grows with the words, to three lines,
- * and is one line while the text is being written. Enter goes on to the text.
+ * A note's title: a row of its own that grows with the words, to three lines
+ * (`lines`, until it is being written), and is one line while the text is
+ * being written. What doesn't fit fades out (app.css). Enter goes on to the text.
  */
 export function TitleField({
   ref,
@@ -12,6 +13,7 @@ export function TitleField({
   onChange,
   onEnter,
   oneLine,
+  lines = 3,
   className,
 }: {
   ref: React.RefObject<HTMLTextAreaElement | null>;
@@ -19,6 +21,7 @@ export function TitleField({
   onChange: (value: string) => void;
   onEnter: () => void;
   oneLine: boolean;
+  lines?: 2 | 3;
   /** Its text size. */
   className?: string;
 }) {
@@ -29,18 +32,27 @@ export function TitleField({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const mark = () => el.toggleAttribute("data-cut", el.scrollHeight > el.clientHeight + 1);
     const fit = () => {
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
       fitted.current = `${el.clientWidth}:${getComputedStyle(el).fontSize}`;
+      mark();
     };
     fit();
+    // Another face, other line breaks
+    let here = true;
+    void document.fonts?.ready.then(() => here && fit());
     const ro = new ResizeObserver(() => {
       if (fitted.current !== `${el.clientWidth}:${getComputedStyle(el).fontSize}`) fit();
+      else mark();
     });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, value, oneLine]);
+    return () => {
+      here = false;
+      ro.disconnect();
+    };
+  }, [ref, value, oneLine, lines]);
   return (
     <textarea
       ref={ref as Ref<HTMLTextAreaElement>}
@@ -52,6 +64,7 @@ export function TitleField({
         e.preventDefault();
         onEnter();
       }}
+      onBlur={(e) => void (e.currentTarget.scrollTop = 0)}
       placeholder={t("note.titlePlaceholder")}
       // Keep password managers/autofill out of a document title
       autoComplete="off"
@@ -63,8 +76,9 @@ export function TitleField({
       enterKeyHint="next"
       aria-label={t("note.titleLabel")}
       className={cn(
-        "block w-full resize-none bg-transparent font-serif font-medium hyphens-auto placeholder:text-muted-foreground",
-        oneLine ? "max-h-[1lh] overflow-hidden" : "max-h-[3lh]",
+        // Its lines are lower than g and p reach: room under the last one
+        "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-medium hyphens-auto placeholder:text-muted-foreground",
+        oneLine ? "max-h-[calc(1lh+0.15em)] overflow-hidden" : cn("max-h-[calc(3lh+0.15em)]", lines === 2 && "not-focus:max-h-[calc(2lh+0.15em)]"),
         className,
         focusTitle,
       )}

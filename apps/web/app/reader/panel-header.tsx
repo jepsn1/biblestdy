@@ -29,7 +29,7 @@ export function PanelHeader({
   /** A visible word with the × (#261 panel: the note's Close reads "Luk" —
    * a lone grey × was mistaken for nothing). Beside it on desktop; on phones
    * small and muted under it, tab-bar style (#262, owner). The accessible
-   * name stays `closeLabel` ("Luk note"). */
+   * name stays `closeLabel` ("Luk note"), which holds the word too. */
   closeText?: string;
   /** Close leads the row, before the title area (an open note: the way out
    * first, "Mere" last). */

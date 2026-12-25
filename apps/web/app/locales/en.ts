@@ -205,6 +205,7 @@ export default {
     titleLabel: "Note title",
     bodyPlaceholder: "Write your note…",
     close: "Close note",
+    closeToList: "Notes, close the note",
     references: "Verses",
     emptyBefore: "No verses yet. Use",
     emptyAfter: ", or select words in the Bible.",

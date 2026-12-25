@@ -80,7 +80,7 @@ export function NotePanel(props: NotePanelProps) {
         onClose={onClose}
         closeFirst
         back={back}
-        closeLabel={t("note.close")}
+        closeLabel={t(back ? "note.closeToList" : "note.close")}
         closeText={back ? t("notes.title") : t("note.closeShort")}
         className="gap-1 border-b-0 pl-1"
       >
