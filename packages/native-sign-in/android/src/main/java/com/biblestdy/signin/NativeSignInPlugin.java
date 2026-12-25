@@ -42,16 +42,9 @@ import org.json.JSONException;
 @CapacitorPlugin(name = "NativeSignIn")
 public class NativeSignInPlugin extends Plugin {
 
-    /** The Google WEB client id, which the ID token is made out to (the app's strings, from Gradle); empty in a build made without it. */
-    private String googleClientId() {
-        int id = getContext().getResources().getIdentifier("google_web_client_id", "string", getContext().getPackageName());
-        return id == 0 ? "" : getContext().getString(id);
-    }
-
     @PluginMethod
     public void availability(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("google", !googleClientId().isEmpty());
         result.put("apple", false);
         result.put("passkey", passkeys());
         call.resolve(result);
@@ -59,7 +52,8 @@ public class NativeSignInPlugin extends Plugin {
 
     @PluginMethod
     public void google(PluginCall call) {
-        String clientId = googleClientId();
+        // The WEB client's id, from the server: whom the ID token is made out to
+        String clientId = call.getString("clientId", "");
         if (clientId.isEmpty()) {
             unavailable(call);
             return;

@@ -8,7 +8,7 @@ import Foundation
 /// AuthenticationServices only, and Google's own OAuth endpoints.
 ///
 /// Every failure is one of `Failure`'s codes; the web adapter
-/// (apps/web/app/lib/native-auth-capacitor.ts) knows them by name.
+/// (apps/web/app/lib/native-auth-impl.ts) knows them by name.
 @objc(NativeSignInPlugin)
 public class NativeSignInPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "NativeSignInPlugin"
@@ -25,23 +25,19 @@ public class NativeSignInPlugin: CAPPlugin, CAPBridgedPlugin {
     private var googleSignIn: GoogleSignIn?
     private var busy = false
 
-    /// Set in Info.plist from the build setting GOOGLE_IOS_CLIENT_ID; empty in
-    /// a build made without it.
-    private var googleClientID: String? {
-        let id = Bundle.main.object(forInfoDictionaryKey: "GoogleClientID") as? String
-        return id.flatMap { $0.hasSuffix(GoogleSignIn.clientIDSuffix) ? $0 : nil }
-    }
-
     private var window: UIWindow? { bridge?.viewController?.view.window }
 
     @objc func availability(_ call: CAPPluginCall) {
         var passkey = false
         if #available(iOS 16.0, *) { passkey = true }
-        call.resolve(["google": googleClientID != nil, "apple": true, "passkey": passkey])
+        call.resolve(["apple": true, "passkey": passkey])
     }
 
     @objc func google(_ call: CAPPluginCall) {
-        guard let clientID = googleClientID else { return reject(call, .unavailable) }
+        // The iOS client's id, from the server (GET /api/sign-in-options)
+        guard let clientID = call.getString("clientId"), clientID.hasSuffix(GoogleSignIn.clientIDSuffix) else {
+            return reject(call, .unavailable)
+        }
         let nonce = call.getString("nonce")
         start(call) { window in
             let google = GoogleSignIn(clientID: clientID)
@@ -64,6 +60,9 @@ public class NativeSignInPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             // Apple gives the name only the first time an account uses the app
             var result: JSObject = ["idToken": token]
+            if let code = credential.authorizationCode.flatMap({ String(data: $0, encoding: .utf8) }) {
+                result["authorizationCode"] = code
+            }
             if let given = credential.fullName?.givenName { result["givenName"] = given }
             if let family = credential.fullName?.familyName { result["familyName"] = family }
             return result
