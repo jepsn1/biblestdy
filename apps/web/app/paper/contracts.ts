@@ -8,8 +8,9 @@ import type { Note, NoteAbout, PaperCheck } from "@biblestdy/shared";
 /** The open note's editor, as the paper parts use it (reader/paper-bridge). */
 export interface PaperBridge {
   /** Puts blocks after the paragraph of the remembered caret, else at the end.
-   * The full resulting markdown; null = not inserted. */
-  insert(markdown: string): string | null;
+   * The full resulting markdown; null = not inserted. `title`: for a note
+   * that is still completely blank, which takes the page's. */
+  insert(markdown: string, title?: string): string | null;
   /** Takes the insertion back; false once the text was edited since. */
   undoInsert(): boolean;
   /** Selects and shows a check's words; false = no longer there. */
@@ -30,6 +31,8 @@ export interface PaperBridge {
  * The editor gives it room, the paper parts fill it. */
 export interface PaperCompare {
   open: boolean;
+  /** The note was made from paper and is open for the first time. */
+  fresh: boolean;
   /** The photo shown; null = the note's first. */
   pageId: string | null;
   show(pageId?: string): void;

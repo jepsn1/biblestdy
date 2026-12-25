@@ -1,0 +1,51 @@
+import type { PaperCheck } from "@biblestdy/shared";
+import { describe, expect, it } from "vitest";
+import { answersOf, firstOpen, hardToRead, questionOf } from "./checks";
+
+const check = (over: Partial<PaperCheck>): PaperCheck => ({
+  id: "c", kind: "word", pageId: "p", quote: "fuglen", before: "", after: "", alternatives: [], done: false, ...over,
+});
+const kinds = (c: PaperCheck, found = true) => answersOf(c, found).map((a) => a.kind);
+
+describe("a check's question and answers", () => {
+  it("word: yes, the other readings, or type it", () => {
+    const c = check({ alternatives: ["fuglene", "faglen", "x"] });
+    expect(questionOf(c, true)).toEqual({ key: "word", quote: "fuglen" });
+    expect(kinds(c)).toEqual(["yes", "alternative", "alternative", "fix"]);
+  });
+  it("verse: with a suggestion, and without", () => {
+    const c = check({ kind: "verse", quote: "v. 5", suggestion: { href: "bible:LEV.14.5", label: "3 Mos 14,5" } });
+    expect(questionOf(c, true)).toEqual({ key: "verse", quote: "v. 5", label: "3 Mos 14,5" });
+    expect(kinds(c)).toEqual(["link", "otherVerse", "leave"]);
+    const open = check({ kind: "verse", quote: "v. 5" });
+    expect(questionOf(open, true).key).toBe("verseOpen");
+    expect(kinds(open)).toEqual(["pickVerse", "leave"]);
+  });
+  it("unreadable: write it or leave it", () => {
+    expect(kinds(check({ kind: "unreadable" }))).toEqual(["write", "leave"]);
+  });
+  it("book: the likely ones once each, always another and none", () => {
+    expect(answersOf(check({ kind: "book", quote: "", books: ["LEV", "LEV"] }), false)).toEqual([
+      { kind: "book", book: "LEV" }, { kind: "otherBook" }, { kind: "noBook" },
+    ]);
+    expect(kinds(check({ kind: "book" }))).toEqual(["otherBook", "noBook"]);
+  });
+  it("words that are gone can only be put aside", () => {
+    for (const kind of ["word", "unreadable", "verse"] as const) {
+      expect(questionOf(check({ kind }), false).key).toBe("lost");
+      expect(kinds(check({ kind }), false)).toEqual(["done"]);
+    }
+  });
+});
+
+it("starts at the first one not answered", () => {
+  expect(firstOpen([check({ done: true }), check({})])).toBe(1);
+  expect(firstOpen([check({ done: true })])).toBe(0);
+});
+
+it("a page is hard to read when over a quarter of its words are in doubt", () => {
+  const checks = [check({}), check({ kind: "unreadable" }), check({ kind: "verse" }), check({ kind: "book" })];
+  expect(hardToRead({ checks }, "en to tre fire fem seks syv otte")).toBe(false);
+  expect(hardToRead({ checks }, "en to tre fire fem seks syv")).toBe(true);
+  expect(hardToRead({ checks: [] }, "")).toBe(false);
+});

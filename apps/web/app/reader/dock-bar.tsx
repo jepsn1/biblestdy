@@ -13,12 +13,14 @@ import {
   useTranslation as useEditorTranslation,
 } from "@mdxeditor/editor";
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, COMMAND_PRIORITY_CRITICAL, REDO_COMMAND, UNDO_COMMAND } from "lexical";
-import { Bold, CaseSensitive, Italic, List, ListChecks, ListOrdered, Redo2, Underline, Undo2, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Bold, Camera, CaseSensitive, Italic, List, ListChecks, ListOrdered, Redo2, Underline, Undo2, type LucideIcon } from "lucide-react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { hideKeyboard } from "~/lib/native-touch";
 import { mergeRegister } from "./lexical-util";
+import "../locales/note-editor";
+import { ScriptureRefContext } from "./ref-context";
 import { VerseButton } from "./verse-button";
 
 /**
@@ -26,14 +28,15 @@ import { VerseButton } from "./verse-button";
  * by the #277 panel). Like Apple Notes' bar: only actions on the bar, the
  * toggles grouped in a format panel —
  *
- *   [Aa] [Verse]  ·······  [↶ ↷] [⌄]
+ *   [Aa] [Verse] [Camera]  ·······  [↶ ↷] [⌄]
  *
  * Aa opens the panel over the bar (it pushes the text up, Jonas F6): Text
  * style `[B | I | U]` (several at once) and Lists `[• | 1. | ☑]` (one at a
  * time; the lit one turns the list off). Our own buttons with aria-pressed:
  * MDXEditor's toggles are one-item radiogroups, undo/redo radios (Sofie F4,
- * Jonas F1). Glyphs only — no words under any (owner). Five controls in sight at every width and text size — no
- * sideways scroll; undo always in sight (Birthe).
+ * Jonas F1). Glyphs only — no words under any (owner). Every control in sight at
+ * every width and text size — no sideways scroll; undo always in sight
+ * (Birthe). The camera is there only where pages can be read.
  */
 export function DockBar() {
   const { t } = useTranslation();
@@ -42,6 +45,7 @@ export function DockBar() {
   const editor = useEditor();
   const anchor = useRef<HTMLSpanElement>(null);
   const panelId = useId();
+  const { onFromPaper } = useContext(ScriptureRefContext);
 
   // The panel lives beside the bar in the note's column (a sibling, so it
   // takes room instead of covering the caret's line)
@@ -77,6 +81,20 @@ export function DockBar() {
       <Platter>
         <VerseButton dock onDockOpen={() => setFormatOpen(false)} />
       </Platter>
+      {onFromPaper && (
+        <Platter>
+          <DockButton
+            icon={Camera}
+            label={t("noteEditor.photograph")}
+            onClick={() => {
+              setFormatOpen(false);
+              // The keyboard never covers the sheet
+              hideKeyboard();
+              onFromPaper();
+            }}
+          />
+        </Platter>
+      )}
       <span className="dock-spacer" aria-hidden />
       <History />
       <Platter>

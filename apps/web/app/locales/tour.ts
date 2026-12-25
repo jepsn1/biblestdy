@@ -8,14 +8,16 @@ import i18n from "~/lib/i18n";
 const en = {
   note: {
     body: "Write here – the note saves itself.",
+    about: "The note stands under the book it is about. Haven't chosen one? Then it stands under every book it cites.",
     verse: "+ Verse brings a verse into the text (or type @).",
     refs: "Every verse in the note is listed here – select one to read it.",
   },
   notes: {
+    paper: "Got notes on paper? Photograph a page, and it becomes a note you can search and edit.",
+    new: "Write a note here. Or select words in the Bible to start one right there.",
+    books: "Your notes stand under the books of the Bible. Select a book to see them.",
+    verses: "The verses in a note. Select one to read it in the Bible.",
     search: "Search all your notes – their verses and topics too.",
-    sort: "See your latest notes first, or in Bible order.",
-    new: "+ New note starts a note of its own. Add verses whenever you like.",
-    mark: "Or select words in the Bible to start a note right there.",
   },
   label: "Tour, {{n}} of {{total}}",
   count: "{{n}} of {{total}}",
@@ -32,14 +34,16 @@ const en = {
 const da: typeof en = {
   note: {
     body: "Skriv her – noten gemmer sig selv.",
+    about: "Noten står under den bog, den handler om. Har du ikke valgt en, står den under alle de bøger, den nævner.",
     verse: "+ Bibelvers henter et vers ind i teksten (eller skriv @).",
     refs: "Her ser du alle bibelvers i noten – tryk for at læse.",
   },
   notes: {
+    paper: "Har du noter på papir? Tag et billede af en side, så bliver den til en note, du kan søge i og rette.",
+    new: "Skriv en note her. Eller markér ord i Bibelen for at lave en note lige der.",
+    books: "Dine noter står under Bibelens bøger. Tryk på en bog for at se dem.",
+    verses: "Bibelversene i noten. Tryk på et vers for at læse det i Bibelen.",
     search: "Søg i alle dine noter – også i deres bibelvers og emner.",
-    sort: "Se de nyeste noter først, eller i Bibelens orden.",
-    new: "+ Ny note starter en note for sig selv. Bibelvers kan du tilføje når som helst.",
-    mark: "Eller markér ord i Bibelen for at lave en note lige der.",
   },
   label: "Rundvisning, {{n}} af {{total}}",
   count: "{{n}} af {{total}}",

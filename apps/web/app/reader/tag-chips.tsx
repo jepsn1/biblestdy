@@ -73,7 +73,7 @@ export function TagChips({
               label={t("notice.removed")}
               said={t("notice.tagRemoved", { name: tg.name })}
               focus={item.focus}
-              className="py-0.5 text-meta"
+              className="py-0.5 text-control"
               onUndo={() => {
                 setGone((g) => g.filter((x) => x.tag.id !== tg.id));
                 onAdd(tg.name);
@@ -85,12 +85,12 @@ export function TagChips({
         <span
           key={tg.id}
           data-tag-chip=""
-          className="flex items-center gap-1 rounded-full border border-border bg-muted/50 py-0.5 pr-1.5 pl-2 text-meta text-muted-foreground"
+          className="flex min-h-[32px] items-center gap-1 rounded-full border border-border bg-muted/50 pr-1.5 pl-3 text-control text-muted-foreground pointer-coarse:min-h-[48px] pointer-coarse:pl-4"
         >
           <Link
             to={`/notes?topic=${encodeURIComponent(tg.name)}`}
             title={t("tags.openTopic")}
-            className="hover:text-primary"
+            className="inline-flex min-h-[32px] items-center hover:text-primary pointer-coarse:min-h-[48px]"
           >
             {tg.name}
           </Link>
@@ -99,13 +99,12 @@ export function TagChips({
               type="button"
               aria-label={t("tags.remove", { name: tg.name })}
               onClick={(e) => void remove(tg, i, e.currentTarget === document.activeElement)}
-              // 24px hit area (WCAG 2.5.8) without growing the chip
               className={cn(
-                "-my-1 -mr-1 inline-flex size-6 items-center justify-center rounded-full hover:text-destructive",
+                "inline-flex size-6 items-center justify-center rounded-full hover:text-destructive pointer-coarse:h-[48px] pointer-coarse:w-9",
                 focusRing,
               )}
             >
-              <X className="size-2.5" />
+              <X className="size-3.5" />
             </button>
           )}
         </span>
@@ -128,7 +127,7 @@ export function TagChips({
           placeholder={t("tags.placeholder")}
           aria-label={t("tags.inputLabel")}
           className={cn(
-            "w-20 rounded-full border border-border bg-background px-2 py-0.5 text-meta",
+            "min-h-[32px] w-32 rounded-full border border-border bg-background px-3 text-control pointer-coarse:min-h-[48px]",
             focusField,
           )}
         />
@@ -137,7 +136,10 @@ export function TagChips({
           type="button"
           data-tag-add=""
           onClick={() => setAdding(true)}
-          className="rounded-full border border-dashed border-border px-2 py-0.5 text-meta text-muted-foreground hover:border-primary/50 hover:text-foreground"
+          className={cn(
+            "min-h-[32px] rounded-full border border-dashed border-border px-3 text-control text-muted-foreground hover:border-primary/50 hover:text-foreground pointer-coarse:min-h-[48px] pointer-coarse:px-4",
+            focusRing,
+          )}
         >
           {addLabel ?? t("tags.add")}
         </button>

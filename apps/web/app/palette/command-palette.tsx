@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { announce } from "~/lib/announce";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { modKey } from "~/components/hint";
@@ -43,6 +43,10 @@ import { INSERT_VERSE, openCompare, OPEN_SHORTCUTS, useNoteEditorOpen, type Comp
 import { referenceLabel } from "~/lib/reference-label";
 // Its Compare rows' words (shared with the Compare chunk, #167)
 import "../locales/compare";
+// "New note", "From paper" (shared with the Notes page and the notes panel)
+import "../locales/notes-home";
+import { NewNoteChoice } from "../notes/new-note-choice";
+import { useStartPaper } from "../notes/use-start-paper";
 import { showToursAgain } from "../notes/tour-replay";
 import { HIGHLIGHT_SWATCH } from "../reader/highlight-colors";
 import { OPEN_TRANSLATIONS, translationTitle } from "../reader/translation-chooser";
@@ -50,7 +54,9 @@ import { openPlace } from "../reader/place-chooser";
 import { useAllAnnotationsQuery } from "../reader/use-annotations";
 import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { ScriptureCredit } from "../reader/scripture-credit";
-import { useAllNotesQuery } from "../reader/use-notes";
+import { aboutChapter } from "../reader/note-marks";
+import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
+import { usePaperOffered } from "../paper/open-paper";
 import { paletteOpener, takeTypeahead } from "./open-palette";
 import { buildResults, matchRanges, type GroupId, type PaletteAction, type PaletteItem } from "./palette-results";
 
@@ -78,7 +84,38 @@ const both = (key: string, opts?: Record<string, unknown>) => [
   i18n.t(key, { ...opts, lng: "da" }),
 ];
 
-function useActions(r: ReaderActions) {
+/** "New note" and "From paper", about the chapter being read. */
+function useNewNote(r: ReaderActions) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const { create } = useNoteActions();
+  const startPaper = useStartPaper();
+  const offered = usePaperOffered() === true;
+  const [choosing, setChoosing] = useState(false);
+  const creating = useRef(false);
+  const about = aboutChapter(r.book, r.chapter, r.translations.find((tr) => tr.id === r.translationId)?.abbreviation);
+
+  /** A blank note, opened beside the text (`?note`), the page kept. */
+  async function write() {
+    setChoosing(false);
+    if (creating.current) return;
+    creating.current = true;
+    const created = await create({ about });
+    creating.current = false;
+    if (!created) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set("note", created.id);
+    navigate({ search: `?${params}` }, { replace: true, state });
+  }
+  return {
+    offered,
+    start: () => (offered ? setChoosing(true) : void write()),
+    paper: () => startPaper(about),
+    choice: <NewNoteChoice open={choosing} onOpenChange={setChoosing} about={about} onWrite={() => void write()} />,
+  };
+}
+
+function useActions(r: ReaderActions, newNote: Pick<ReturnType<typeof useNewNote>, "offered" | "start" | "paper">) {
   const { t } = useTranslation();
   const theme = useThemePref();
   const style = useReaderStyle();
@@ -142,6 +179,25 @@ function useActions(r: ReaderActions) {
       run: () => navigate("/notes"),
     },
     {
+      id: "new-note",
+      label: t("notesHome.newNote"),
+      keywords: [...both("notesHome.newNote"), ...both("palette.notesWord"), "write skriv"],
+      opensDialog: true,
+      run: newNote.start,
+    },
+    ...(newNote.offered
+      ? [
+          {
+            id: "paper",
+            label: t("notesHome.fromPaper"),
+            keywords: [...both("notesHome.fromPaper"), ...both("notesHome.newNote"), "photo camera foto billede kamera scan"],
+            common: true,
+            opensDialog: true,
+            run: newNote.paper,
+          },
+        ]
+      : []),
+    {
       id: "place",
       label: t("place.choose"),
       keywords: [...both("place.choose"), ...both("place.books")],
@@ -155,8 +211,8 @@ function useActions(r: ReaderActions) {
       keywords: [...both("palette.showMargin"), ...both("palette.hideMargin")],
       run: r.toggleMarginNotes,
     },
-    ...(r.prevHref ? [{ id: "prev", label: t("nav.prevChapter"), keywords: both("nav.prevChapter"), shortcut: "[", run: () => {} }] : []),
-    ...(r.nextHref ? [{ id: "next", label: t("nav.nextChapter"), keywords: both("nav.nextChapter"), shortcut: "]", run: () => {} }] : []),
+    ...(r.prevHref ? [{ id: "prev", label: t("reader.prevChapter"), keywords: both("reader.prevChapter"), shortcut: "[", run: () => {} }] : []),
+    ...(r.nextHref ? [{ id: "next", label: t("reader.nextChapter"), keywords: both("reader.nextChapter"), shortcut: "]", run: () => {} }] : []),
     ...THEME_PREFS.map((p) => ({
       id: `theme-${p}`,
       label: theme === p ? t("palette.theme", { value: t(`theme.${p}`) }) : t("palette.switchTheme", { value: t(`theme.${p}`).toLowerCase() }),
@@ -467,7 +523,8 @@ export function CommandPalette({
     queryFn: () => api<Tag[]>("/api/tags").catch(() => []),
     enabled: open,
   });
-  const actions = useActions(reader);
+  const newNote = useNewNote(reader);
+  const actions = useActions(reader, newNote);
   const { name: colorNameOf, title: colorTitle, custom: colorLabel } = useColorName();
   const [tipsOpen, setTipsOpen] = useState(false);
   // "Ryd" (spec 4) re-reads the list
@@ -831,157 +888,198 @@ export function CommandPalette({
   );
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next, details) => {
-        // Esc with text typed clears it first; a second Esc closes
-        if (!next && details?.reason === "escape-key" && query) {
-          details.cancel();
-          setQuery("");
-          return;
-        }
-        // Phone: every close unwinds our history entry first (spec 8)
-        if (!next && isMobile) {
-          details?.cancel();
-          closeVia();
-          return;
-        }
-        onOpenChange(next);
-      }}
-      onOpenChangeComplete={(isOpen) => {
-        if (isOpen) return;
-        const fn = afterClose.current;
-        afterClose.current = null;
-        fn?.();
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        variant={isMobile ? "screen" : "card"}
-        initialFocus={inputRef}
-        finalFocus={() => {
-          if (nextFocus.current === "none") return false;
-          if (nextFocus.current === "text") return document.getElementById("chapter-text") ?? true;
-          const opener = paletteOpener();
-          if (opener?.isConnected) return opener;
-          // Phone: the Søg that opened it, else the text (spec 8)
-          return (isMobile && document.getElementById("chapter-text")) || true;
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next, details) => {
+          // Esc with text typed clears it first; a second Esc closes
+          if (!next && details?.reason === "escape-key" && query) {
+            details.cancel();
+            setQuery("");
+            return;
+          }
+          // Phone: every close unwinds our history entry first (spec 8)
+          if (!next && isMobile) {
+            details?.cancel();
+            closeVia();
+            return;
+          }
+          onOpenChange(next);
         }}
-        className={
-          isMobile ? undefined : cn("flex flex-col gap-0 overflow-hidden p-0", "top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
-        }
+        onOpenChangeComplete={(isOpen) => {
+          if (isOpen) return;
+          const fn = afterClose.current;
+          afterClose.current = null;
+          fn?.();
+        }}
       >
-        <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
-        {isMobile ? (
-          // The column follows the visible area (keyboard up, iOS pan)
-          <div
-            ref={setColumn}
-            // Sides: clear of a landscape notch (#251)
-            className="flex flex-col overflow-hidden pr-(--safe-right) pl-(--safe-left)"
-            style={{ height: "var(--vv-h, 100%)", transform: "translate3d(0, var(--vv-top, 0px), 0)" }}
-          >
+        <DialogContent
+          showCloseButton={false}
+          variant={isMobile ? "screen" : "card"}
+          initialFocus={inputRef}
+          finalFocus={() => {
+            if (nextFocus.current === "none") return false;
+            if (nextFocus.current === "text") return document.getElementById("chapter-text") ?? true;
+            const opener = paletteOpener();
+            if (opener?.isConnected) return opener;
+            // Phone: the Søg that opened it, else the text (spec 8)
+            return (isMobile && document.getElementById("chapter-text")) || true;
+          }}
+          className={
+            isMobile ? undefined : cn("flex flex-col gap-0 overflow-hidden p-0", "top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
+          }
+        >
+          <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
+          {isMobile ? (
+            // The column follows the visible area (keyboard up, iOS pan)
             <div
-              className={cn(
-                "flex shrink-0 items-center gap-[8px] border-b px-[16px] pt-[var(--safe-top)] transition-[border-color] duration-[120ms] motion-reduce:transition-none",
-                scrolled ? "border-border" : "border-transparent",
-              )}
+              ref={setColumn}
+              // Sides: clear of a landscape notch (#251)
+              className="flex flex-col overflow-hidden pr-(--safe-right) pl-(--safe-left)"
+              style={{ height: "var(--vv-h, 100%)", transform: "translate3d(0, var(--vv-top, 0px), 0)" }}
             >
-              {/* The field comes first: at least 60% of the bar at any text size */}
-              <div className="relative flex min-h-[56px] min-w-[60%] flex-1 items-center">
-                <Search className="pointer-events-none absolute left-[12px] size-[18px] text-muted-foreground" aria-hidden />
-                {input}
-                {query && (
-                  <button
-                    type="button"
-                    aria-label={t("palette.clearSearch")}
-                    // The keyboard stays up: focus never leaves the field
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setQuery("");
-                      inputRef.current?.focus();
-                    }}
-                    className="absolute right-0 flex size-[44px] items-center justify-center rounded-[10px] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <CircleX className="size-[18px]" aria-hidden />
-                  </button>
+              <div
+                className={cn(
+                  "flex shrink-0 items-center gap-[8px] border-b px-[16px] pt-[var(--safe-top)] transition-[border-color] duration-[120ms] motion-reduce:transition-none",
+                  scrolled ? "border-border" : "border-transparent",
                 )}
-              </div>
-              <button
-                type="button"
-                aria-label={t("palette.cancelTo", { ref: here })}
-                onClick={closeVia}
-                // Grows with large text to 24px (#262 D4: at 200% it was the
-                // smallest word on the screen); the field gives way
-                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md px-1 text-[clamp(16px,1rem,24px)] leading-tight font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                {t("palette.cancel")}
-              </button>
-            </div>
-            <div role="status" className="sr-only">
-              {status}
-            </div>
-            <ScrollArea
-              className="min-h-0 flex-1"
-              viewportRef={viewportRef}
-              // The list ends above the home indicator, or the keyboard (#251)
-              viewportClassName="overscroll-contain pb-[var(--vv-safe-bottom,var(--corner-bottom))]"
-            >
-              {recentAbove && (
-                <div className="flex items-center gap-2 px-4.5 pt-3 pb-1.5 text-meta font-semibold text-foreground">
-                  <History className="size-3.5 shrink-0 text-primary" strokeWidth={2.25} aria-hidden />
-                  <span id={`${listId}-g-recent`} aria-hidden>
-                    {t(GROUP_LABEL.recent)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={t("palette.clearRecentName")}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={clearRecents}
-                    className="-my-3 -mr-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end rounded-md px-2.5 text-list font-normal text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    {t("palette.clearRecent")}
-                  </button>
+                {/* The field comes first: at least 60% of the bar at any text size */}
+                <div className="relative flex min-h-[56px] min-w-[60%] flex-1 items-center">
+                  <Search className="pointer-events-none absolute left-[12px] size-[18px] text-muted-foreground" aria-hidden />
+                  {input}
+                  {query && (
+                    <button
+                      type="button"
+                      aria-label={t("palette.clearSearch")}
+                      // The keyboard stays up: focus never leaves the field
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setQuery("");
+                        inputRef.current?.focus();
+                      }}
+                      className="absolute right-0 flex size-[44px] items-center justify-center rounded-[10px] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <CircleX className="size-[18px]" aria-hidden />
+                    </button>
+                  )}
                 </div>
-              )}
-              {cleared && isMobile && empty && !recentAbove && (
-                <div className="flex min-h-11 items-center px-4.5 pt-1.5 text-list">
-                  <UndoInPlace
-                    label={t("palette.recentCleared")}
-                    ms={Infinity}
-                    onUndo={() => {
-                      restoreRecent(cleared);
-                      setCleared(null);
-                      setRecentRev((r) => r + 1);
-                      inputRef.current?.focus();
+                <button
+                  type="button"
+                  aria-label={t("palette.cancelTo", { ref: here })}
+                  onClick={closeVia}
+                  // Grows with large text to 24px (#262 D4: at 200% it was the
+                  // smallest word on the screen); the field gives way
+                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md px-1 text-[clamp(16px,1rem,24px)] leading-tight font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {t("palette.cancel")}
+                </button>
+              </div>
+              <div role="status" className="sr-only">
+                {status}
+              </div>
+              <ScrollArea
+                className="min-h-0 flex-1"
+                viewportRef={viewportRef}
+                // The list ends above the home indicator, or the keyboard (#251)
+                viewportClassName="overscroll-contain pb-[var(--vv-safe-bottom,var(--corner-bottom))]"
+              >
+                {recentAbove && (
+                  <div className="flex items-center gap-2 px-4.5 pt-3 pb-1.5 text-meta font-semibold text-foreground">
+                    <History className="size-3.5 shrink-0 text-primary" strokeWidth={2.25} aria-hidden />
+                    <span id={`${listId}-g-recent`} aria-hidden>
+                      {t(GROUP_LABEL.recent)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t("palette.clearRecentName")}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={clearRecents}
+                      className="-my-3 -mr-2.5 ml-auto flex min-h-11 min-w-11 items-center justify-end rounded-md px-2.5 text-list font-normal text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {t("palette.clearRecent")}
+                    </button>
+                  </div>
+                )}
+                {cleared && isMobile && empty && !recentAbove && (
+                  <div className="flex min-h-11 items-center px-4.5 pt-1.5 text-list">
+                    <UndoInPlace
+                      label={t("palette.recentCleared")}
+                      ms={Infinity}
+                      onUndo={() => {
+                        restoreRecent(cleared);
+                        setCleared(null);
+                        setRecentRev((r) => r + 1);
+                        inputRef.current?.focus();
+                      }}
+                      onGone={() => setCleared(null)}
+                    />
+                  </div>
+                )}
+                {list}
+                {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
+                {quotesShown && (
+                  <ScriptureCredit
+                    className="px-4 pt-5 text-list"
+                    replace={entryOnTop()}
+                    onFollow={() => {
+                      entry.current = null;
+                      onOpenChange(false);
                     }}
-                    onGone={() => setCleared(null)}
                   />
-                </div>
-              )}
-              {list}
+                )}
+                {/* Søgetips: the last thing in the list, not a pinned footer */}
+                {showTips && (
+                  <div className="px-2.5 pt-5 pb-4">
+                    <button
+                      type="button"
+                      aria-expanded={tipsOpen}
+                      aria-controls={`${listId}-tips`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setTipsOpen((o) => !o)}
+                      className="flex min-h-11 items-center gap-1 rounded-md px-1.5 text-list text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <ChevronRight className={cn("size-3.5 transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
+                      {t("palette.tips")}
+                    </button>
+                    {tipsList}
+                  </div>
+                )}
+              </ScrollArea>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 border-b border-border px-3">
+                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                {input}
+                {/* A worded way out on every screen (an iPad without keyboard too) */}
+                <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenChange(false)}>
+                  <span className="pointer-coarse:hidden">{t("palette.close")}</span>
+                  <span className="hidden pointer-coarse:inline">{t("palette.backTo", { ref: here })}</span>
+                </Button>
+              </div>
+              <div role="status" className="sr-only">
+                {status}
+              </div>
+              <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(60dvh,28rem)]">
+                {list}
+              </ScrollArea>
               {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
               {quotesShown && (
-                <ScriptureCredit
-                  className="px-4 pt-5 text-list"
-                  replace={entryOnTop()}
-                  onFollow={() => {
-                    entry.current = null;
-                    onOpenChange(false);
-                  }}
-                />
+                <ScriptureCredit className="border-t border-border px-4.5 py-2" onFollow={() => onOpenChange(false)} />
               )}
-              {/* Søgetips: the last thing in the list, not a pinned footer */}
               {showTips && (
-                <div className="px-2.5 pt-5 pb-4">
+                <div className="border-t border-border px-1.5 py-1">
                   <button
                     type="button"
                     aria-expanded={tipsOpen}
                     aria-controls={`${listId}-tips`}
+                    // A click keeps typing in the field (↑/↓ still work); Tab reaches it too
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setTipsOpen((o) => !o)}
-                    className="flex min-h-11 items-center gap-1 rounded-md px-1.5 text-list text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex min-h-8 items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:min-h-11"
                   >
                     <ChevronRight className={cn("size-3.5 transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
                     {t("palette.tips")}
@@ -989,49 +1087,11 @@ export function CommandPalette({
                   {tipsList}
                 </div>
               )}
-            </ScrollArea>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-2 border-b border-border px-3">
-              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              {input}
-              {/* A worded way out on every screen (an iPad without keyboard too) */}
-              <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenChange(false)}>
-                <span className="pointer-coarse:hidden">{t("palette.close")}</span>
-                <span className="hidden pointer-coarse:inline">{t("palette.backTo", { ref: here })}</span>
-              </Button>
-            </div>
-            <div role="status" className="sr-only">
-              {status}
-            </div>
-            <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(60dvh,28rem)]">
-              {list}
-            </ScrollArea>
-            {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
-            {quotesShown && (
-              <ScriptureCredit className="border-t border-border px-4.5 py-2" onFollow={() => onOpenChange(false)} />
-            )}
-            {showTips && (
-              <div className="border-t border-border px-1.5 py-1">
-                <button
-                  type="button"
-                  aria-expanded={tipsOpen}
-                  aria-controls={`${listId}-tips`}
-                  // A click keeps typing in the field (↑/↓ still work); Tab reaches it too
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setTipsOpen((o) => !o)}
-                  className="flex min-h-8 items-center gap-1 rounded-md px-1.5 text-meta text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:min-h-11"
-                >
-                  <ChevronRight className={cn("size-3.5 transition-transform motion-reduce:transition-none", tipsOpen && "rotate-90")} aria-hidden />
-                  {t("palette.tips")}
-                </button>
-                {tipsList}
-              </div>
-            )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      {newNote.choice}
+    </>
   );
 }

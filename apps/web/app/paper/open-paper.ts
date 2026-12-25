@@ -25,6 +25,24 @@ export function openPaper(r: PaperRequest): void {
   setRequest(r);
 }
 
+const resumed = new WeakMap<PaperRequest, PaperReading>();
+
+/** Opens the sheet on an unfinished reading: its photos wait, are being read,
+ * or need a hand. (openPaper always starts a new one.) */
+export function resumePaper(reading: PaperReading): void {
+  const r: PaperRequest =
+    reading.target === "insert" && reading.noteId
+      ? { target: "insert", noteId: reading.noteId }
+      : { target: "new", ...(reading.place && { place: reading.place }) };
+  resumed.set(r, reading);
+  setRequest(r);
+}
+
+/** The reading a request goes on with, if any. */
+export function resumedReading(r: PaperRequest): PaperReading | undefined {
+  return resumed.get(r);
+}
+
 /** The sheet closed: the host calls it. */
 export function closePaper(): void {
   setRequest(null);

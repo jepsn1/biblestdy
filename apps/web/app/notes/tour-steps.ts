@@ -37,15 +37,19 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
       inset: true,
       atTextEnd: true,
     },
+    { id: "about", text: "tour.note.about", target: '[data-tour="note-about"]', side: "bottom", align: "start" },
     { id: "verse", text: "tour.note.verse", target: '[data-tour="note-verse"]', side: "bottom", align: "start", advancesOnInsert: true },
     { id: "refs", text: "tour.note.refs", target: '[data-tour="note-refs"]', side: "top", align: "start", inset: true },
   ],
   // Started by the first visit to the Notes page
   notes: [
+    // No slab where pages can't be read, or while no answer says they can
+    { id: "paper", text: "tour.notes.paper", target: '[data-tour="notes-paper"]', side: "bottom", align: "start" },
+    { id: "new", text: "tour.notes.new", target: '[data-tour="notes-new"]', side: "bottom", align: "start" },
+    // The index of books, or with few notes the rows themselves: never both
+    { id: "books", text: "tour.notes.books", target: '[data-tour="notes-books"]', side: "top", align: "start", inset: true },
+    { id: "verses", text: "tour.notes.verses", target: '[data-tour="notes-verses"]', side: "bottom", align: "start" },
     { id: "search", text: "tour.notes.search", target: '[data-tour="notes-search"]', side: "bottom", align: "start" },
-    { id: "sort", text: "tour.notes.sort", target: '[data-tour="notes-sort"]', side: "bottom", align: "start" },
-    { id: "new", text: "tour.notes.new", target: '[data-tour="notes-new"]', side: "bottom", align: "end" },
-    { id: "mark", text: "tour.notes.mark", target: '[data-tour="notes-mark"]', side: "bottom", align: "start" },
   ],
 };
 

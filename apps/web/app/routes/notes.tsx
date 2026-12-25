@@ -1,37 +1,47 @@
+import { formatScriptureHref, type Note, type NoteAbout, type NoteAnchor, type Tag } from "@biblestdy/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { formatScriptureHref, type Note, type NoteAnchor, type Tag } from "@biblestdy/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Search, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import { InlineNotice } from "~/components/inline-notice";
 import { ListSkeleton } from "~/components/list-skeleton";
-import { UndoInPlace } from "~/components/undo-in-place";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { bookLocale, useBookName } from "~/lib/book-name";
-import { useKeyboardFit } from "~/lib/keyboard-fit";
-import { notifyError, notifyUndo } from "~/lib/notify";
 import i18n from "~/lib/i18n";
+import { useKeyboardFit } from "~/lib/keyboard-fit";
+import { postNotice } from "~/lib/notices";
 import { api } from "~/lib/query";
-import { trashCount, trashQuery } from "~/lib/trash";
 import { loadReaderStyle } from "~/lib/reader-style";
-import { loadTextSize } from "~/lib/text-size";
+import { chipLabel } from "~/lib/reference-label";
 import { pathOf, requireAuth } from "~/lib/require-auth";
+import { loadTextSize } from "~/lib/text-size";
+import { trashCount, trashQuery } from "~/lib/trash";
 import { cn, focusRing } from "~/lib/utils";
 import { zoomLockHandle } from "~/lib/viewport";
-import { filterNotes, keepOrder, noteRefLabels, noteTitle, referenceLabel, type NoteSort } from "../notes/note-list";
-import { readHref } from "../notes/verse-resolver";
-import { readingHref, readingPlace } from "../reader/chapter-nav";
-import { NotePanel, TOUR_KIT } from "../reader/note-panel";
-import { noteEditor } from "../reader/note-editor-loader";
-import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
+import "../locales/notes-home";
+import { BookCount, BookNotes } from "../notes/book-page";
+import { NoteListProvider, type Ghost, type ListLayout, type NoteListValue } from "../notes/list-context";
+import { BackLink, DoorBar, Doors, PageTitle, SearchField } from "../notes/list-parts";
+import { listQuery, notesHref, parseListView, type ListView } from "../notes/list-view";
+import { byRecent, keepOrder, noteTitle, searchNotes } from "../notes/note-list";
+import { GhostLine } from "../notes/note-rows";
+import { verseHref } from "../notes/note-verses";
+import { BookIndex, EmptyWords, FEW_NOTES, FlatNotes, Topics } from "../notes/notes-home";
+import { PendingReadings } from "../notes/pending-row";
+import { TopicNotes } from "../notes/topic-page";
 import { NotesTourHost } from "../notes/tour-host";
 import { TrashView } from "../notes/trash-view";
+import { useImageDrop } from "../notes/use-image-drop";
+import { preloadShelves, useShelves } from "../notes/use-shelves";
+import { useStartPaper } from "../notes/use-start-paper";
+import { readHref } from "../notes/verse-resolver";
+import { openPaper, usePaperOffered } from "../paper/open-paper";
+import { readingHref, readingPlace } from "../reader/chapter-nav";
+import { noteEditor } from "../reader/note-editor-loader";
+import { NotePanel, TOUR_KIT } from "../reader/note-panel";
+import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
 import type { Route } from "./+types/notes";
 
 // App route: zoom locked (#61) — the in-app Text size setting enlarges text
@@ -47,28 +57,20 @@ const TRASH_ID = "deleted";
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   // The Notes page is for editing: fetch the editor chunk (M8) alongside
   noteEditor.preload();
+  preloadShelves();
   const session = await requireAuth({ cached: true, next: pathOf(request.url) });
   await Promise.all([loadReaderStyle(session.user.id), loadTextSize(session.user.id)]);
+  // The list's order was a setting once
+  localStorage.removeItem("notesSort");
   return null;
 }
 
-/** Sort choice is a per-device habit, like the panel width. */
-const SORT_KEY = "notesSort";
-
-/** "12. nov." / "Nov 12" — the day a note was last edited. */
-function editedOn(iso: string, language: string): string {
-  const d = new Date(iso);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(language, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
-}
-
 /**
- * The Notes page (notes plan, Phase 1): every note in one place — a list
- * (search, topic filter, last-edit or Bible order) beside the editor. The
- * same editor sits beside the text in the reader; here it stands alone, and
- * each reference reads in context. `/notes/:id` opens a note; `?topic=`
- * filters by a topic (topic chips everywhere link here). Phones show the
- * list and the editor as two screens.
+ * The Notes page: every note, under the book of the Bible it stands under,
+ * and the way in for notes on paper. What the list shows is in the URL
+ * (notes/list-view); `/notes/:id` opens a note over it on a phone, beside it
+ * on a desktop. The same editor sits beside the text in the reader; here it
+ * stands alone, and each reference reads in context.
  */
 export default function NotesRoute(props: Route.ComponentProps) {
   return props.params.id === TRASH_ID ? <TrashView /> : <NotesPage {...props} />;
@@ -80,93 +82,104 @@ function NotesPage({ params }: Route.ComponentProps) {
   const nameOf = useBookName();
   const locale = bookLocale(i18n.language);
   const mobile = useIsMobile();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const topic = searchParams.get("topic");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<NoteSort>(() =>
-    typeof localStorage !== "undefined" && localStorage.getItem(SORT_KEY) === "bible" ? "bible" : "recent",
-  );
-  const { notes, loaded, fetching, failed, retry } = useAllNotesQuery(true);
+  const [searchParams] = useSearchParams();
+  const view = parseListView(searchParams);
+  const viewKey = listQuery(view);
+  const [typed, setTyped] = useState("");
+  const searchable = view.kind === "home" || view.kind === "all";
+  const query = searchable ? typed.trim() : "";
+
+  const { notes, loaded, fetching, failed: notesFailed, retry: retryNotes } = useAllNotesQuery(true);
+  const { shelves, failed: shelvesFailed, retry: retryShelves } = useShelves();
   const actions = useNoteActions();
   const { data: tags = [] } = useQuery({ queryKey: ["tags"], queryFn: () => api<Tag[]>("/api/tags") });
   // "Recently deleted (n)" at the list's end (#261); refreshed on each visit
   const { data: trash } = useQuery({ ...trashQuery, staleTime: 0 });
   const deletedCount = trashCount(trash);
-  const searchId = useId();
-  const listHeadingId = useId();
-  const sortId = useId();
+  const failed = notesFailed || shelvesFailed;
   const tourRoot = useCallback(() => document.querySelector<HTMLElement>("main"), []);
 
-  const filtered = filterNotes(notes, { query, topic, sort, bookName: nameOf, locale });
-  // The order freezes per view (open note, filter, sort): editing a note
-  // bumps its last edit, but its row must not jump while you type. Leaving
-  // the note (or changing the view) re-sorts.
-  const viewKey = `${params.id ?? ""}|${query}|${topic ?? ""}|${sort}|${loaded}`;
-  const [frozen, setFrozen] = useState(() => ({ key: viewKey, ids: filtered.map((n) => n.id) }));
-  if (frozen.key !== viewKey) setFrozen({ key: viewKey, ids: filtered.map((n) => n.id) });
-  const shown = frozen.key === viewKey ? keepOrder(filtered, frozen.ids) : filtered;
+  const layout: ListLayout = mobile ? "phone" : params.id ? "pane" : "wide";
+  const noteHref = (id: string) => notesHref(view, id);
+  // Beside an open note the list turns its pages, the note stays
+  const viewHref = (next: ListView) => notesHref(next, layout === "pane" ? params.id : undefined);
+
+  // With a note open the order stands still: a save makes it the last edited,
+  // but its row must not jump while you type. Another note or page re-sorts.
+  const recent = useMemo(() => byRecent(notes), [notes]);
+  const orderKey = `${params.id ?? ""}|${viewKey}|${loaded}`;
+  const [frozen, setFrozen] = useState(() => ({ key: orderKey, ids: recent.map((n) => n.id) }));
+  if (frozen.key !== orderKey) setFrozen({ key: orderKey, ids: recent.map((n) => n.id) });
+  const ordered = params.id && frozen.key === orderKey ? keepOrder(recent, frozen.ids) : recent;
+
+  /** The open note, once it was in the list. */
+  const [seenId, setSeenId] = useState<string | null>(null);
   /** A deleted note, in its row's place: "Note “…” deleted · Undo" (#257
    * panel D4) until its time is up. */
-  const [ghost, setGhost] = useState<{ id: string; title: string; at: number; undo: () => Promise<unknown>; focus: boolean } | null>(null);
-  const withGhost = (list: Note[]): (Note | { ghost: NonNullable<typeof ghost> })[] => {
-    if (!ghost || list.some((n) => n.id === ghost.id)) return list;
-    const out: (Note | { ghost: NonNullable<typeof ghost> })[] = [...list];
-    out.splice(Math.min(ghost.at, out.length), 0, { ghost });
-    return out;
+  const [removed, setRemoved] = useState<{ note: Note; at: number; undo: () => Promise<unknown>; focus: boolean } | null>(null);
+  const showsRemoved = removed && !notes.some((n) => n.id === removed.note.id) ? removed : null;
+  const withRemoved = showsRemoved
+    ? [...ordered.slice(0, showsRemoved.at), showsRemoved.note, ...ordered.slice(showsRemoved.at)]
+    : ordered;
+  const ghost: Ghost | null = showsRemoved && {
+    note: showsRemoved.note,
+    focus: showsRemoved.focus,
+    undo: () => {
+      setRemoved(null);
+      void showsRemoved.undo().then(() => {
+        // Not "deleted while open" any more: wait for the list to have it back
+        setSeenId(null);
+        navigate(noteHref(showsRemoved.note.id));
+      });
+    },
+    gone: (hadFocus) => {
+      setRemoved(null);
+      if (hadFocus) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-notes-list] a, [data-shelf]")?.focus({ preventScroll: true }));
+    },
   };
   function removeNote(id: string) {
-    const at = shown.findIndex((n) => n.id === id);
-    const note = shown[at];
+    const at = ordered.findIndex((n) => n.id === id);
+    const note = ordered[at];
+    if (!note) return;
     // Deleted from the open note: focus was there — it goes to the Undo
     const focus = !!document.activeElement?.closest("[data-notes-editor]");
-    void actions.remove(id, (undo) =>
-      setGhost({ id, title: note ? noteTitle(note, t("note.untitled")) : "", at: Math.max(0, at), undo, focus }),
-    );
+    void actions.remove(id, (undo) => setRemoved({ note, at, undo, focus }));
   }
+
   const open = params.id ? notes.find((n) => n.id === params.id) : undefined;
   /** A phone writing here: the page fits the part above the keyboard, as
    * the reader's note sheet does (#261, #273) — the bar on it, Close in sight. */
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null);
-  useKeyboardFit(mainEl, mobile && !!open);
-  const back = readingHref();
-  // The way back names the place (#148): "← Back to Psalm 23", on the page
-  // last read (lastRead keeps it across reloads); "Bible" before any
-  const backPlace = readingPlace();
-  const backRef = backPlace && referenceLabel({ book: backPlace.book, chapter: backPlace.chapter }, nameOf, locale);
-  // Keeps ?topic= while moving between notes
-  const hrefOf = (id?: string) => `/notes${id ? `/${id}` : ""}${topic ? `?topic=${encodeURIComponent(topic)}` : ""}`;
+  useKeyboardFit(mainEl, mobile);
 
-  function setTopic(name: string | null) {
-    setSearchParams(
-      (p) => {
-        if (name) p.set("topic", name);
-        else p.delete("topic");
-        return p;
-      },
-      { replace: true },
-    );
+  const place: NoteAbout | undefined = view.kind === "book" ? { book: view.book } : undefined;
+  async function write() {
+    const created = await actions.create(place ? { about: place } : {});
+    if (created) navigate(noteHref(created.id));
   }
 
-  async function newNote() {
-    const created = await actions.create();
-    if (created) navigate(hrefOf(created.id));
-  }
+  // A photo dropped or pasted anywhere here: into the open note, else a new one
+  const offered = usePaperOffered() === true;
+  const startPaper = useStartPaper();
+  const over = useImageDrop(
+    offered
+      ? {
+          images: (files) => (open ? openPaper({ target: "insert", noteId: open.id, files }) : startPaper(place, files)),
+          other: () => void postNotice("page", { kind: "error", message: t("notesHome.notPhoto") }),
+        }
+      : null,
+  );
 
   /** A reference reads in context: the reader opens there with the note
    * beside the text and the span selected. */
-  function readAnchor(note: Note, a: NoteAnchor) {
-    // ?v lands on the verse's page at once (also when the mark can't be
-    // drawn, e.g. a reference made in another translation); ?mark selects it
-    navigate(`/read/${a.book}/${a.chapter}?v=${a.startVerse}&note=${note.id}&mark=${encodeURIComponent(`note:${note.id}:${a.id}`)}`);
-  }
+  const readAnchor = (note: Note, anchor: NoteAnchor) => navigate(verseHref(note.id, { anchor }, null));
 
   // The note open here was deleted (its Undo is in its row): back to the list.
   // One that was never here (an old link, another account) says so instead.
-  const [seenId, setSeenId] = useState<string | null>(null);
   if (open && seenId !== open.id) setSeenId(open.id);
-  const gone = Boolean(params.id && loaded && !failed && !open);
+  const gone = Boolean(params.id && loaded && !notesFailed && !open);
   useEffect(() => {
-    if (gone && seenId === params.id) navigate(hrefOf(), { replace: true });
+    if (gone && seenId === params.id) navigate(notesHref(view), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone, seenId, params.id]);
   // …but only once a fresh list has landed: a note made a moment ago
@@ -176,275 +189,293 @@ function NotesPage({ params }: Route.ComponentProps) {
   useEffect(() => {
     const id = params.id;
     if (!id || !gone || seenId === id || checkedId === id) return;
-    void retry().then(() => setCheckedId(id));
+    void retryNotes().then(() => setCheckedId(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone, seenId, checkedId, params.id]);
   const missing = gone && !fetching && checkedId === params.id && seenId !== params.id;
 
+  const viewport = useRef<HTMLDivElement>(null);
+  useListPlace(viewport, layout, viewKey);
+  const doors = useRef<HTMLDivElement>(null);
+  const doorsAway = useOutOfView(doors, viewport, layout === "phone" && !params.id, `${viewKey}|${query}|${loaded}`);
+
+  const list: NoteListValue | null = shelves && {
+    layout,
+    shelves,
+    currentId: params.id,
+    noteHref,
+    viewHref,
+    onVerse: (note, verse) => navigate(verseHref(note.id, verse, shelves.localizer)),
+    ghost,
+  };
+
+  const home = view.kind === "home";
+  const empty = home && loaded && !failed && notes.length === 0 && !ghost;
+  const hits = shelves && query ? searchNotes(withRemoved, query, { bookName: nameOf, locale, localizer: shelves.localizer }) : null;
+  const inTopic = view.kind === "topic" ? withRemoved.filter((n) => n.tags?.some((tag) => tag.name === view.topic)) : [];
+  const noBook = shelves && view.kind === "none" ? withRemoved.filter((n) => shelves.place.shelvesOf(n).length === 0) : [];
+  const real = (ns: readonly Note[]) => ns.filter((n) => n.id !== ghost?.note.id).length;
+
+  const heading: { title: string; count?: ReactNode } =
+    view.kind === "home"
+      ? { title: t("notes.title") }
+      : view.kind === "all"
+        ? { title: t("notesHome.all"), count: loaded && t("notesHome.count", { count: notes.length }) }
+        : view.kind === "none"
+          ? { title: t("notesHome.noBook"), count: shelves && loaded && t("notesHome.count", { count: real(noBook) }) }
+          : view.kind === "topic"
+            ? { title: view.topic, count: loaded && `${t("notesHome.topic")} · ${t("notesHome.count", { count: real(inTopic) })}` }
+            : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} notes={notes} /> };
+
+  let body: ReactNode;
+  if (failed)
+    body = (
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p className="font-serif text-reading text-muted-foreground">{t("notes.loadError")}</p>
+        <Button
+          variant="outline"
+          size="touch"
+          onClick={() => {
+            retryShelves();
+            if (notesFailed) void retryNotes();
+          }}
+        >
+          {t("note.retry")}
+        </Button>
+      </div>
+    );
+  else if (!loaded || !list) body = <ListSkeleton sections={[5]} className="-mx-2" />;
+  else if (hits)
+    body = hits.length ? (
+      <FlatNotes notes={hits} title={t("notesHome.listLabel")} />
+    ) : (
+      <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
+    );
+  else if (view.kind === "book") body = <BookNotes book={view.book} notes={withRemoved} />;
+  else if (view.kind === "topic") body = <TopicNotes topic={view.topic} notes={inTopic} />;
+  else if (view.kind === "none")
+    body = (
+      <>
+        {ghost && !noBook.some((n) => n.id === ghost.note.id) && <GhostLine ghost={ghost} />}
+        {noBook.length ? (
+          <FlatNotes notes={noBook} title={t("notesHome.listLabel")} />
+        ) : (
+          <p className="font-serif text-reading text-muted-foreground">{t("notesHome.noneEmpty")}</p>
+        )}
+      </>
+    );
+  else if (view.kind === "all" || withRemoved.length < FEW_NOTES)
+    body = (
+      <>
+        {withRemoved.length > 0 && <FlatNotes notes={withRemoved} title={t("notesHome.listLabel")} />}
+        {home && <Topics tags={tags} />}
+      </>
+    );
+  else
+    body = (
+      <>
+        <BookIndex notes={notes} />
+        <Topics tags={tags} />
+      </>
+    );
+
+  const search = searchable && !empty && <SearchField value={typed} onChange={setTyped} className={layout === "wide" ? "w-[22rem] max-w-full" : undefined} />;
   const listPane = (
     <section
-      aria-labelledby={listHeadingId}
+      aria-label={t("notesHome.listLabel")}
       className={cn(
-        "flex min-h-0 min-w-0 flex-col border-border md:w-[22rem] md:shrink-0 md:border-r",
-        params.id ? "max-md:hidden" : "max-md:flex-1",
+        "relative flex min-h-0 min-w-0 flex-col",
+        layout === "pane" ? "w-[24rem] shrink-0 border-r border-border" : "flex-1",
+        params.id && "max-md:hidden",
       )}
     >
-      <h2 id={listHeadingId} className="sr-only">
-        {t("notes.listLabel")}
-      </h2>
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border p-3">
-        <div className="relative" data-tour="notes-search">
-          <label htmlFor={searchId} className="sr-only">
-            {t("notes.search")}
-          </label>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id={searchId}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("notes.searchPlaceholder")}
-            autoComplete="off"
-            className="h-10 pl-8 md:h-9"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={topic ?? ""} onValueChange={(v) => setTopic(v ? String(v) : null)}>
-            <SelectTrigger aria-label={t("notes.topicFilter")} size="sm" className="max-w-[12rem] max-md:h-10">
-              <SelectValue placeholder={t("notes.allTopics")}>{topic ?? t("notes.allTopics")}</SelectValue>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} align="start">
-              <SelectItem value="">{t("notes.allTopics")}</SelectItem>
-              {tags.map((tg) => (
-                <SelectItem key={tg.id} value={tg.name}>
-                  {tg.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span id={sortId} className="sr-only">
-            {t("notes.sortLabel")}
-          </span>
-          <ToggleGroup
-            value={[sort]}
-            onValueChange={(next) => {
-              const picked = next[0] as NoteSort | undefined;
-              if (!picked || picked === sort) return;
-              setSort(picked);
-              localStorage.setItem(SORT_KEY, picked);
-            }}
-            aria-labelledby={sortId}
-            data-tour="notes-sort"
-            spacing={1}
-            className="rounded-lg bg-muted p-0.5"
-          >
-            {(["recent", "bible"] as const).map((v) => (
-              <ToggleGroupItem
-                key={v}
-                value={v}
-                size="sm"
-                className="h-7 rounded-md px-2.5 text-meta font-normal text-muted-foreground hover:bg-background/60 hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm max-md:h-9"
-              >
-                {t(v === "recent" ? "notes.sortRecent" : "notes.sortBible")}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-        {topic && <TopicChapters name={topic} onClear={() => setTopic(null)} />}
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1">
-        {!loaded ? (
-          <ListSkeleton sections={[4]} className="p-2 pt-3" />
-        ) : failed ? (
-          <div role="alert" className="flex flex-col items-start gap-2 p-4">
-            <p className="font-serif text-control text-muted-foreground italic">{t("notes.loadError")}</p>
-            <Button variant="outline" size="sm" onClick={() => void retry()}>
-              {t("note.retry")}
-            </Button>
+      <ScrollArea viewportRef={viewport} className="min-h-0 flex-1">
+        <div
+          className={cn(
+            "@container mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-5 pt-2",
+            layout === "wide" && "gap-8 px-10 pt-4 pb-16",
+            layout === "pane" && "pb-8",
+            // Room for the bar that comes when the doors have scrolled away
+            layout === "phone" && "pb-[calc(56px+1.5rem+var(--corner-bottom))]",
+          )}
+        >
+          <div className="flex flex-col gap-1">
+            {home ? <BackToBible /> : <BackLink to={viewHref({ kind: "home" })}>{t("notes.title")}</BackLink>}
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+              <PageTitle grand={home && layout === "wide"} count={heading.count}>
+                {heading.title}
+              </PageTitle>
+              {layout === "wide" && search}
+            </div>
           </div>
-        ) : notes.length === 0 && !ghost ? (
-          <div className="flex flex-col gap-3 p-4">
-            <p className="font-serif text-control text-muted-foreground">{t("notes.emptyAll")}</p>
-          </div>
-        ) : shown.length === 0 && !ghost ? (
-          <p className="p-4 font-serif text-control text-muted-foreground italic">{t("notes.noMatches")}</p>
-        ) : (
-          <ul data-notes-list="" className="flex flex-col p-1.5" aria-labelledby={listHeadingId}>
-            {withGhost(shown).map((n) => {
-              if ("ghost" in n)
-                return (
-                  <li key={`gone:${n.ghost.id}`} className="flex min-h-11 items-center px-2.5 py-2 text-control max-md:py-3">
-                    <UndoInPlace
-                      label={t("notes.deleted", { title: n.ghost.title })}
-                      focus={n.ghost.focus}
-                      onUndo={() => {
-                        const g = n.ghost;
-                        setGhost(null);
-                        void g.undo().then(() => navigate(hrefOf(g.id)));
-                      }}
-                      onGone={(hadFocus) => {
-                        setGhost(null);
-                        if (hadFocus) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-notes-list] a")?.focus({ preventScroll: true }));
-                      }}
-                    />
-                  </li>
-                );
-              // In the text and marked in the Bible (#161: inline-only notes too)
-              const refs = noteRefLabels(n, nameOf, locale);
-              const current = n.id === params.id;
-              return (
-                <li key={n.id}>
-                  <Link
-                    to={hrefOf(n.id)}
-                    aria-current={current ? "page" : undefined}
-                    className={cn(
-                      "block rounded-md px-2.5 py-2 hover:bg-accent/60 max-md:py-3",
-                      current && "bg-accent",
-                      focusRing,
-                    )}
-                  >
-                    <span className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate font-serif text-control font-medium">
-                        {noteTitle(n, t("note.untitled"))}
-                      </span>
-                      <span className={cn("shrink-0 text-meta tabular-nums", current ? "text-foreground" : "text-muted-foreground")}>{editedOn(n.updatedAt, i18n.language)}</span>
-                    </span>
-                    <span className={cn("block truncate text-meta tabular-nums", refs.length ? (current ? "text-foreground" : "text-primary") : current ? "text-foreground italic" : "text-muted-foreground italic")}>
-                      {refs.length ? refs.join(" · ") : t("notes.noPassages")}
-                    </span>
-                    {(n.tags?.length ?? 0) > 0 && (
-                      <span className={cn("block truncate text-meta", current ? "text-foreground" : "text-muted-foreground")}>
-                        {n.tags?.map((tg) => tg.name).join(", ")}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {/* Where deleted things wait 30 days (#261): one quiet line, always
-            there — an empty list is when someone comes looking */}
-        {loaded && !failed && (
-          <p className="px-4 pt-1 pb-4 max-md:pb-[calc(1rem+var(--corner-bottom))]">
+          {empty && <EmptyWords grand={layout === "wide"} />}
+          {/* While searching the results get the room */}
+          {!query && view.kind !== "topic" && (
+            <Doors
+              ref={doors}
+              page={home ? "home" : "book"}
+              layout={layout}
+              place={place}
+              over={over}
+              empty={empty}
+              onWrite={() => void write()}
+            />
+          )}
+          {home && !query && <PendingReadings notes={notes} currentId={params.id} noteHref={noteHref} onRestore={actions.restore} />}
+          {layout !== "wide" && search}
+          {list && !empty ? <NoteListProvider value={list}>{body}</NoteListProvider> : !empty && body}
+          {/* Where deleted things wait 30 days (#261): one quiet line, always
+              there — an empty list is when someone comes looking */}
+          {home && !query && loaded && !failed && (
             <Link
               to={`/notes/${TRASH_ID}`}
               data-trash-link=""
-              className={cn("inline-flex min-h-9 items-center rounded-sm text-meta text-muted-foreground underline underline-offset-4 hover:text-foreground max-md:min-h-11", focusRing)}
+              className={cn(
+                "inline-flex min-h-12 items-center self-start rounded-sm text-phone text-muted-foreground underline underline-offset-4 hover:text-foreground",
+                focusRing,
+              )}
             >
               {deletedCount ? t("notes.trashLinkCount", { count: deletedCount }) : t("notes.trashLink")}
             </Link>
-          </p>
-        )}
+          )}
+        </div>
       </ScrollArea>
+      {layout === "phone" && view.kind !== "topic" && <DoorBar shown={doorsAway && !query} place={place} onWrite={() => void write()} />}
       <p className="sr-only" aria-live="polite">
-        {loaded && !failed ? t("notes.count", { count: shown.length }) : ""}
+        {hits ? t("notesHome.count", { count: real(hits) }) : ""}
       </p>
     </section>
   );
 
-  const editorPane = (
+  const editorPane = params.id && (
     <section
       aria-label={open ? noteTitle(open, t("note.untitled")) : t("notes.editorLabel")}
       data-notes-editor=""
-      className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !params.id && "max-md:hidden")}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       {open ? (
-        // A readable measure on wide screens, not a 1000px line
-        <div className="flex min-h-0 w-full max-w-[52rem] flex-1 flex-col pb-(--corner-bottom) md:border-r md:border-border">
-        <NotePanel
-          key={open.id}
-          note={open}
-          page
-          mobile={mobile}
-          onEdit={actions.edit}
-          onRemove={removeNote}
-          onDiscard={actions.discard}
-          onDetach={actions.detach}
-          onAttach={actions.attach}
-          onShowAnchor={(a) => readAnchor(open, a)}
-          onReadRef={(r, at, translationId) => {
-            if (translationId) localStorage.setItem("translationId", translationId);
-            // The reader's spotlight, as from the note beside the text (#210)
-            navigate(readHref(at, open.id, formatScriptureHref(r) ?? undefined));
-          }}
-          spot={null}
-          onClose={() => navigate(hrefOf())}
-        />
+        // A readable measure on wide screens; more where a photo stands beside
+        // its text
+        <div
+          className={cn(
+            "mx-auto flex min-h-0 w-full flex-1 flex-col pb-(--corner-bottom)",
+            open.paper?.photos.length ? "max-w-[80rem]" : "max-w-[42rem]",
+          )}
+        >
+          <NotePanel
+            key={open.id}
+            note={open}
+            page
+            mobile={mobile}
+            onEdit={actions.edit}
+            onRemove={removeNote}
+            onDiscard={actions.discard}
+            onDetach={actions.detach}
+            onAttach={actions.attach}
+            onShowAnchor={(a) => readAnchor(open, a)}
+            onReadRef={(r, at, translationId) => {
+              if (translationId) localStorage.setItem("translationId", translationId);
+              // The reader's spotlight, as from the note beside the text (#210)
+              navigate(readHref(at, open.id, formatScriptureHref(r) ?? undefined));
+            }}
+            spot={null}
+            onClose={() => navigate(notesHref(view))}
+          />
         </div>
       ) : missing ? (
-        <MissingNote backHref={hrefOf()} />
-      ) : params.id ? (
-        <ListSkeleton sections={[1]} className="p-4" />
+        <MissingNote backHref={notesHref(view)} />
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <p className="max-w-sm font-serif text-control text-muted-foreground">
-            {notes.length ? t("notes.pickOne") : t("notes.emptyEditor")}
-          </p>
-          <Button variant="outline" onClick={() => void newNote()}>
-            <Plus aria-hidden />
-            {t("notes.new")}
-          </Button>
+        <div className="flex flex-col gap-4 px-5 pt-2">
+          {mobile && <BackLink to={notesHref(view)}>{t("notes.title")}</BackLink>}
+          {failed ? body : <ListSkeleton sections={[1]} />}
+        </div>
+      )}
+      {over && open && (
+        <div aria-hidden className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-paper-accent bg-background/90 p-8">
+          <p className="font-serif text-title font-medium text-balance text-paper-accent">{t("notesHome.dropIntoNote")}</p>
         </div>
       )}
     </section>
   );
 
   return (
-    // Safe areas (#251): the header clears the status bar, both panes a
-    // landscape notch; the lists end above the home indicator
+    // Safe areas (#251): the list and the note clear the status bar and a
+    // landscape notch; both end above the home indicator
     <main ref={setMainEl} className="flex h-dvh flex-col overflow-hidden bg-background pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
-      <header className="@container flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-2 md:px-3">
-        {params.id && mobile ? (
-          <Link to={hrefOf()} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-w-0 shrink text-muted-foreground")}>
-            <ArrowLeft aria-hidden />
-            {t("notes.backToList")}
-          </Link>
-        ) : (
-          <Link
-            to={back}
-            data-tour="notes-mark"
-            // Phones: the arrow + place say it ("Tilbage til" would push the
-            // place off the row); the name stays whole
-            aria-label={backRef ? t("notes.backToPlace", { ref: backRef }) : undefined}
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-w-0 shrink text-muted-foreground")}
-          >
-            {/* Back, named by where it goes (#262 C3): "← John 3", else "← Bible" */}
-            <ArrowLeft aria-hidden />
-            {backRef ? (
-              <>
-                <span className="truncate max-sm:hidden">{t("notes.backToPlace", { ref: backRef })}</span>
-                {/* The book name gives way, never the chapter number */}
-                <span className="truncate sm:hidden">{nameOfRef(backRef)[0]}</span>
-                <span className="shrink-0 sm:hidden">{nameOfRef(backRef)[1]}</span>
-              </>
-            ) : (
-              t("notes.backToReading")
-            )}
-          </Link>
-        )}
-        <h1 className={cn("min-w-0 flex-1 truncate font-serif text-title font-medium", params.id && mobile && "sr-only")}>
-          {t("notes.title")}
-        </h1>
-        {params.id && mobile && <span className="flex-1" />}
-        {/* Keeps its word at every text size (#262 D13.5: no lone "+");
-            the way back gives way first */}
-        <Button size="sm" className="shrink-0" data-tour="notes-new" onClick={() => void newNote()}>
-          <Plus aria-hidden />
-          {t("notes.new")}
-        </Button>
-      </header>
-      {/* Errors and Undo for this page (#257): one line under its header */}
-      <InlineNotice place="page" lineClassName="justify-start border-b border-border px-4 py-1.5 text-left" />
+      {/* The list with its heading is hidden behind a phone's open note */}
+      {params.id && mobile && <h1 className="sr-only">{t("notes.title")}</h1>}
+      {/* Errors and Undo for this page (#257): one line at its top */}
+      <InlineNotice place="page" lineClassName="justify-start border-b border-border px-5 py-1.5 text-left" />
       <div className="flex min-h-0 flex-1">
         {listPane}
         {editorPane}
       </div>
-      {/* First visit (#162): search, sort, new note — while no note is open */}
-      <NotesTourHost root={tourRoot} enabled={loaded && !params.id} kit={TOUR_KIT} />
+      {/* First visit (#162), while no note is open */}
+      <NotesTourHost root={tourRoot} enabled={loaded && !!shelves && !params.id} kit={TOUR_KIT} />
     </main>
   );
+}
+
+/** "‹ 3 Mos 14": the page last read (#148; kept across reloads), "‹ Bible"
+ * before any. */
+function BackToBible() {
+  const { t, i18n } = useTranslation();
+  const place = readingPlace();
+  return (
+    <BackLink to={readingHref()} before={t("notesHome.back")}>
+      {place ? chipLabel({ book: place.book, chapter: place.chapter }, bookLocale(i18n.language)) : t("notesHome.bible")}
+    </BackLink>
+  );
+}
+
+/**
+ * Where the reader is in the list, page by page: the index comes back as it
+ * was left, a page reached by a link starts at its top, Back returns to the
+ * place. A link that is gone takes focus with it: it goes to the row come
+ * from, else to the new page's title.
+ */
+function useListPlace(viewport: RefObject<HTMLDivElement | null>, layout: ListLayout, viewKey: string) {
+  const places = useRef(new Map<string, number>());
+  const arrived = useNavigationType();
+  const from = useRef(viewKey);
+  const key = `${layout}${viewKey}`;
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const back = viewKey === "" || arrived === "POP";
+    el.scrollTop = (back && places.current.get(key)) || 0;
+    const save = () => {
+      // Hidden behind a phone's note it has no height, and no place
+      if (el.clientHeight) places.current.set(key, el.scrollTop);
+    };
+    el.addEventListener("scroll", save, { passive: true });
+    return () => el.removeEventListener("scroll", save);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- how the page was reached, not a page of its own
+  }, [key, viewport]);
+  useEffect(() => {
+    const left = from.current;
+    from.current = viewKey;
+    if (left === viewKey || (document.activeElement && document.activeElement !== document.body)) return;
+    const shelf = viewKey === "" ? new URLSearchParams(left).get("book") : null;
+    const el = viewport.current;
+    const row = shelf ? el?.querySelector<HTMLElement>(`[data-shelf="${shelf}"]`) : null;
+    (row ?? el?.querySelector<HTMLElement>("[data-list-title]"))?.focus({ preventScroll: true });
+  }, [viewKey, viewport]);
+}
+
+/** Whether `target` has scrolled out of `root`; watched again when `what` it
+ * shows changes. */
+function useOutOfView(target: RefObject<HTMLElement | null>, root: RefObject<HTMLElement | null>, enabled: boolean, what: string): boolean {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    setAway(false);
+    const el = target.current;
+    if (!enabled || !el) return;
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { root: root.current });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [target, root, enabled, what]);
+  return away;
 }
 
 /** `/notes/<id>` for a note that isn't (or is no longer) there. Its heading
@@ -458,89 +489,10 @@ function MissingNote({ backHref }: { backHref: string }) {
       <h2 ref={headingRef} tabIndex={-1} className="font-serif text-title font-medium text-balance focus:outline-none">
         {t("notes.missingTitle")}
       </h2>
-      <p className="max-w-sm font-serif text-control text-pretty text-muted-foreground">{t("notes.missingBody")}</p>
-      <Link to={backHref} className={cn(buttonVariants({ variant: "outline" }), "mt-2 h-10 px-4")}>
+      <p className="max-w-sm font-serif text-reading text-pretty text-muted-foreground">{t("notes.missingBody")}</p>
+      <Link to={backHref} className={cn(buttonVariants({ variant: "outline", size: "touch" }), "mt-2")}>
         {t("notes.backToList")}
       </Link>
     </div>
   );
-}
-
-/** Older chapter topics (tagged on a chapter, not a note) under the topic
- * filter — still readable, still removable; new topics go on notes. */
-function TopicChapters({ name, onClear }: { name: string; onClear: () => void }) {
-  const { t, i18n } = useTranslation();
-  const nameOf = useBookName();
-  const locale = bookLocale(i18n.language);
-  const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ["topic", name],
-    queryFn: () =>
-      api<{ tag: Tag; passages: { translationId: string; book: string; chapter: number }[] }>(
-        `/api/tags/topic/${encodeURIComponent(name)}`,
-      ).catch(() => null),
-  });
-  async function untag(p: { translationId: string; book: string; chapter: number }) {
-    if (!data) return;
-    const params = new URLSearchParams({ translation: p.translationId, book: p.book, chapter: String(p.chapter) });
-    try {
-      await api(`/api/tags/passage/${data.tag.id}?${params}`, { method: "DELETE" });
-    } catch (e) {
-      notifyError(e);
-      return;
-    }
-    void qc.invalidateQueries({ queryKey: ["topic"] });
-    void qc.invalidateQueries({ queryKey: ["connections"] });
-    notifyUndo(t("notice.tagRemoved", { name }), async () => {
-      await api("/api/tags/passage", { method: "POST", body: JSON.stringify({ ...p, name }) });
-      void qc.invalidateQueries({ queryKey: ["topic"] });
-    });
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <p className="flex items-center gap-1 text-meta text-muted-foreground">
-        {t("notes.filteredBy", { name })}
-        <button
-          type="button"
-          onClick={onClear}
-          aria-label={t("notes.clearTopic")}
-          className={cn("inline-flex size-6 items-center justify-center rounded hover:text-foreground", focusRing)}
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
-      </p>
-      {data && data.passages.length > 0 && (
-        <div className="text-meta text-muted-foreground">
-          <span>{t("notes.topicChapters")} </span>
-          <ul className="inline">
-            {data.passages.map((p) => {
-              const label = referenceLabel({ book: p.book, chapter: p.chapter }, nameOf, locale);
-              return (
-                <li key={`${p.translationId}/${p.book}.${p.chapter}`} className="mr-2 inline-flex items-center">
-                  <Link to={`/read/${p.book}/${p.chapter}`} className={cn("rounded text-primary hover:underline", focusRing)}>
-                    {label}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void untag(p)}
-                    aria-label={t("notes.removeChapterTopic", { name, ref: label })}
-                    className={cn("inline-flex size-6 items-center justify-center rounded hover:text-destructive", focusRing)}
-                  >
-                    <X className="size-3" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** "Salme 23" → ["Salme", "23"]: the name may truncate, the number never. */
-function nameOfRef(ref: string): [string, string] {
-  const at = ref.lastIndexOf(" ");
-  return at < 0 ? [ref, ""] : [ref.slice(0, at), ref.slice(at + 1)];
 }

@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { HIGHLIGHT_COLORS, READER_STYLES, TEXT_SIZES } from "@biblestdy/shared";
@@ -34,6 +35,9 @@ import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 import { SingleKeysSwitch } from "./shortcuts-dialog";
 import { SupportLinks } from "./support-links";
 import { showToursAgain } from "../notes/tour-replay";
+import { clearHeldPages } from "../paper/held-pages";
+import { PAPER_READINGS_KEY, PAPER_STATUS_KEY, usePaperStatus } from "../paper/open-paper";
+import "../locales/trust";
 
 /*
  * The settings surface's rows and its two confirms (account-settings.tsx
@@ -117,6 +121,70 @@ function saveStyle(style: Parameters<typeof saveReaderStyle>[0]) {
 function saveSize(size: Parameters<typeof saveTextSize>[0]) {
   saveTextSize(size).catch((e: unknown) =>
     notifyError(e, { place: "settings", message: i18n.t("notice.sizeNotSaved", { value: `${size}%` }), retry: () => saveSize(size) }),
+  );
+}
+
+/** Taking back the yes to reading paper pages: one press, as easy as giving it
+ * was. Only there once given; the yes itself is asked for where a page is
+ * photographed, with its full wording. Still there when no reader is on. */
+function PaperConsentRow() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const id = useId();
+  const consented = usePaperStatus()?.consented === true;
+  const [state, setState] = useState<"idle" | "stopping" | "stopped" | "failed">("idle");
+  const box = useRef<HTMLDivElement>(null);
+
+  async function stop() {
+    setState("stopping");
+    try {
+      await api("/api/paper/consent", { method: "DELETE" });
+    } catch (e) {
+      console.error("[paper consent]", e);
+      setState("failed");
+      return;
+    }
+    // The button goes: the focus waits here, not at the top of the settings
+    box.current?.focus();
+    setState("stopped");
+    void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
+    void qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY });
+  }
+
+  if (!consented && state !== "stopped") return null;
+  return (
+    <div ref={box} tabIndex={-1} className="py-1 outline-none">
+      <p role="status" className="py-1 empty:hidden">
+        {state === "stopped" ? t("trust.setting.stopped") : ""}
+      </p>
+      {state !== "stopped" && (
+        <>
+          <SettingRow label={t("trust.setting.label")} labelId={`${id}-label`}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 max-sm:h-9"
+              aria-describedby={`${id}-label ${id}-hint`}
+              aria-disabled={state === "stopping"}
+              onClick={() => state !== "stopping" && void stop()}
+            >
+              {t(state === "stopping" ? "trust.setting.stopping" : "trust.setting.stop")}
+            </Button>
+          </SettingRow>
+          <p id={`${id}-hint`} className="text-meta text-muted-foreground">
+            {t("trust.setting.hint")}{" "}
+            <Link to="/privacy#paper" className={cn("rounded-sm underline underline-offset-2 hover:text-foreground", focusRing)}>
+              {t("trust.setting.more")}
+            </Link>
+          </p>
+        </>
+      )}
+      {state === "failed" && (
+        <p role="alert" className="pt-1 text-meta text-destructive">
+          {t("trust.setting.failed")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -230,6 +298,8 @@ export function SettingsContent({
           {t("colorNames.edit")}
         </Button>
       </SettingRow>
+
+      <PaperConsentRow />
 
       {/* Every note, all in one place (was the sidebar's "Notes" link) —
           never just "Notes": that's the panel for this chapter */}
@@ -346,6 +416,7 @@ export function DeleteAccountDialog({
     // The server already revoked every session; clear the cookie client-side
     await authClient.signOut().catch(() => undefined);
     clearAllDrafts();
+    void clearHeldPages();
     void navigate("/signin");
   }
 
@@ -422,6 +493,7 @@ export function SignOutDialog({
                 .signOut()
                 .then(() => {
                   clearAllDrafts();
+                  void clearHeldPages();
                   return navigate("/signin");
                 })
                 .catch((e: unknown) => notifyError(e, { place: "settings", message: t("notice.signOutFailed") }))

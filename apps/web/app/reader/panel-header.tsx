@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { Hint } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -17,6 +17,8 @@ export function PanelHeader({
   closeLabel,
   closeAs = (button) => button,
   closeText,
+  closeFirst = false,
+  back = false,
   actions,
   className,
 }: {
@@ -29,10 +31,39 @@ export function PanelHeader({
    * small and muted under it, tab-bar style (#262, owner). The accessible
    * name stays `closeLabel` ("Luk note"). */
   closeText?: string;
+  /** Close leads the row, before the title area (an open note: the way out
+   * first, "Mere" last). */
+  closeFirst?: boolean;
+  /** Closing goes back a screen: "‹ Noter" on one line, not "×". */
+  back?: boolean;
   /** Controls left of Close (the note's "Mere" menu). */
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const close = (
+    <Hint label={closeLabel} shortcut="Esc">
+      {closeAs(
+        closeText ? (
+          <Button
+            variant="ghost"
+            aria-label={closeLabel}
+            onClick={onClose}
+            className={cn(
+              "shrink-0 gap-1 px-2.5 font-medium text-foreground",
+              back ? "h-auto min-h-[48px] text-phone" : "tab-label h-11 md:h-10",
+            )}
+          >
+            {back ? <ChevronLeft aria-hidden className="size-5" /> : <X aria-hidden className="size-[1.125rem]" />}
+            <span>{closeText}</span>
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" aria-label={closeLabel} onClick={onClose} className="text-muted-foreground">
+            <X />
+          </Button>
+        ),
+      )}
+    </Hint>
+  );
   return (
     <header
       className={cn(
@@ -40,33 +71,10 @@ export function PanelHeader({
         className,
       )}
     >
+      {closeFirst && close}
       <div className="flex min-w-0 flex-1 items-center">{children}</div>
       {actions}
-      <Hint label={closeLabel} shortcut="Esc">
-        {closeAs(
-          closeText ? (
-            <Button
-              variant="ghost"
-              aria-label={closeLabel}
-              onClick={onClose}
-              className="tab-label h-11 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-9"
-            >
-              <X aria-hidden className="size-[1.125rem]" />
-              <span>{closeText}</span>
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              onClick={onClose}
-              className="text-muted-foreground"
-            >
-              <X />
-            </Button>
-          ),
-        )}
-      </Hint>
+      {!closeFirst && close}
     </header>
   );
 }

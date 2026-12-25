@@ -223,7 +223,7 @@ export function ReferencesOverview({
     if (hadFocus) focusAfter(g?.next ?? null);
   }
   const ghostRow = (g: (typeof gone)[number]) => (
-    <li key={g.key} className={cn("flex min-h-8 items-center rounded px-1.5 font-sans text-list pointer-coarse:min-h-11", !stacked && "col-span-full")}>
+    <li key={g.key} className={cn("flex min-h-10 items-center rounded px-1.5 font-sans text-control pointer-coarse:min-h-[48px]", !stacked && "col-span-full")}>
       <UndoInPlace
         label={t("note.refRemoved", { ref: g.label })}
         focus={g.focus}
@@ -281,7 +281,7 @@ export function ReferencesOverview({
   const [said, setSaid] = useState("");
 
   const heading = (
-    <h3 className="eyebrow min-w-0 whitespace-nowrap">
+    <h3 className="eyebrow min-w-0 text-control whitespace-nowrap">
       {t("note.references")}
       {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
     </h3>
@@ -295,12 +295,12 @@ export function ReferencesOverview({
       onClick={onAddVerse}
       className={cn(
         "inline-flex items-center gap-0.5 rounded-sm font-sans text-muted-foreground hover:text-foreground",
-        inline ? "-mx-0.5 px-0.5 align-baseline font-medium text-primary hover:text-primary hover:underline" : "h-7 px-1.5 text-meta",
+        inline ? "-mx-0.5 px-0.5 align-baseline font-medium text-primary hover:text-primary hover:underline" : "h-10 px-1.5 text-control",
         // Phones: the editor's toolbar has "+ Verse" (same dialog) — once is enough (#262, Freja)
-        !inline && (mobile ? "h-11 max-md:hidden" : "pointer-coarse:h-11"),
+        !inline && (mobile ? "h-[48px] max-md:hidden" : "pointer-coarse:h-[48px]"),
         // Tight (#235): icon alone, so the heading keeps its one line
         !inline && tight && "w-11 shrink-0 justify-center",
-        inline && (mobile ? "min-h-11" : "pointer-coarse:min-h-11"),
+        inline && (mobile ? "min-h-[48px]" : "pointer-coarse:min-h-[48px]"),
         focusRing,
       )}
     >
@@ -353,7 +353,7 @@ export function ReferencesOverview({
         // Keeps the editor's focus (and the phone keyboard) while it opens
         onMouseDown={(e) => e.preventDefault()}
         onClick={onExpand}
-        className={cn("flex h-11 w-full items-center justify-between px-3 text-meta font-semibold tracking-[0.08em] text-muted-foreground uppercase", focusRing)}
+        className={cn("flex min-h-[48px] w-full items-center justify-between px-3 text-control font-semibold tracking-[0.08em] text-muted-foreground uppercase", focusRing)}
       >
         <span className="tabular-nums">
           {rows.length ? t("note.referencesCollapsed", { count: rows.length }) : t("note.references")}
@@ -407,10 +407,10 @@ export function ReferencesOverview({
     let at: { book: string; chapter: number } | null = null;
 
     const actionClass = cn(
-      "rounded-sm px-1 text-meta font-medium whitespace-nowrap hover:underline",
+      "rounded-sm px-1 text-control font-medium whitespace-nowrap hover:underline",
       gold,
-      // Tight (#235): on their own line, 44px — 2.75rem would be 88px at 200%
-      tight ? "inline-flex min-h-[44px] items-center" : mobile ? "min-h-11" : "min-h-6 pointer-coarse:min-h-11",
+      // Tight (#235): on their own line, 48px — 3rem would be 96px at 200%
+      tight ? "inline-flex min-h-[48px] items-center" : mobile ? "min-h-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px]",
       focusRing,
     );
 
@@ -519,9 +519,9 @@ export function ReferencesOverview({
           className={cn(
             // A word, not a ×: × is the note's Close (#261 panel — a × here
             // one row under it read as the same thing)
-            "inline-flex items-center justify-center rounded px-1.5 font-sans text-list underline-offset-4 hover:text-destructive hover:underline",
+            "inline-flex items-center justify-center rounded px-1.5 font-sans text-control underline-offset-4 hover:text-destructive hover:underline",
             on ? "text-accent-foreground" : "text-muted-foreground",
-            tight ? "min-h-[44px] min-w-[44px]" : mobile ? "min-h-11 min-w-11" : "min-h-6 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+            tight ? "min-h-[48px] min-w-[48px]" : mobile ? "min-h-[48px] min-w-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px] pointer-coarse:min-w-[48px]",
             focusRing,
           )}
         >
@@ -559,18 +559,18 @@ export function ReferencesOverview({
       </span>
     );
 
-    const labelEl = <span className={cn("font-sans text-list font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
+    const labelEl = <span className={cn("font-sans text-phone font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
     // Quoted scripture: roman, never italic (Mads)
     const face = plain ? "font-sans" : "font-serif";
-    const snippetEl = <span className={cn("min-w-0 truncate text-list", muted, face)}>{snippet}</span>;
+    const snippetEl = <span className={cn("min-w-0 truncate text-phone", muted, face)}>{snippet}</span>;
     const sourceEl = (
-      <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-meta whitespace-nowrap", muted)}>
+      <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-control whitespace-nowrap", muted)}>
         {source}
         {tagEl}
       </span>
     );
 
-    // Tight (#235): actions under the words — 44px targets, the words get
+    // Tight (#235): actions under the words — 48px targets, the words get
     // the row's width (the passage, then two lines of its text)
     if (tight)
       return (
@@ -588,13 +588,13 @@ export function ReferencesOverview({
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
               {labelEl}
               {(source || tagEl) && (
-                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-meta", muted)}>
+                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-control", muted)}>
                   · {source}
                   {tagEl}
                 </span>
               )}
             </span>
-            {snippet && <span className={cn("line-clamp-2 min-w-0 text-list", muted, face)}>{snippet}</span>}
+            {snippet && <span className={cn("line-clamp-2 min-w-0 text-phone", muted, face)}>{snippet}</span>}
             <span className="sr-only">. {readName}</span>
           </button>
           <span className="flex items-center justify-end gap-1 pr-0.5">
@@ -615,18 +615,18 @@ export function ReferencesOverview({
           aria-pressed={pressed}
           onClick={read}
           {...hoverProps}
-          className={cn("flex h-13 min-w-0 flex-1 flex-col justify-center rounded px-1.5 text-left", focusRing)}
+          className={cn("flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded px-1.5 text-left", focusRing)}
         >
           <span className="flex min-w-0 items-baseline gap-1.5">
             {labelEl}
             {(source || tagEl) && (
-              <span data-mark-fallback={markLine || undefined} className={cn("truncate font-sans text-meta", muted)}>
+              <span data-mark-fallback={markLine || undefined} className={cn("truncate font-sans text-control", muted)}>
                 · {source}
                 {tagEl}
               </span>
             )}
           </span>
-          <span className={cn("block h-5 min-w-0 truncate text-list", muted, face)}>{snippet}</span>
+          <span className={cn("block h-6 min-w-0 truncate text-phone", muted, face)}>{snippet}</span>
           <span className="sr-only">. {readName}</span>
         </button>
         {showText}
@@ -645,7 +645,7 @@ export function ReferencesOverview({
           aria-pressed={pressed}
           onClick={read}
           {...hoverProps}
-          className={cn("col-span-3 grid h-8 grid-cols-subgrid content-center items-baseline rounded px-1.5 text-left pointer-coarse:h-11", focusRing)}
+          className={cn("col-span-3 grid h-10 grid-cols-subgrid content-center items-baseline rounded px-1.5 text-left pointer-coarse:h-[48px]", focusRing)}
         >
           {/* Named by what it shows (label, words, translation), then what
               it does */}
@@ -682,7 +682,7 @@ export function ReferencesOverview({
         aria-label={both ? title : undefined}
         className={cn(!stacked && "col-span-full grid grid-cols-subgrid")}
       >
-        {both && <h4 className="col-span-full px-1.5 pt-1.5 pb-0.5 font-sans text-meta text-muted-foreground">{title}</h4>}
+        {both && <h4 className="col-span-full px-1.5 pt-1.5 pb-0.5 font-sans text-control text-muted-foreground">{title}</h4>}
         {list}
       </div>
     );
@@ -696,7 +696,7 @@ export function ReferencesOverview({
           {rows.length > 0 && addVerse(false)}
         </div>
         {rows.length === 0 && gone.length === 0 ? (
-          <p data-measure="body" className="px-0.5 pb-1 font-sans text-meta text-muted-foreground">
+          <p data-measure="body" className="px-0.5 pb-1 font-sans text-control text-muted-foreground">
             {t("note.emptyBefore")} {addVerse(true)}
             {t("note.emptyAfter")}
           </p>
