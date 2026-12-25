@@ -1,5 +1,7 @@
 # Notes as a first-class citizen — audit, panel, plan
 
+> **2026-12-25: the Notes page, the reader's Notes panel and photos of paper notes now follow `docs/paper-notes-spec.md`.** It replaces what this doc says about the list and its sort (now an index of Bible books), the panel's sections, and notes without references (a note can now say which book it is *about*). Still valid here: one note model, topics belong to notes, typed references, and Phases 2–3.
+
 2026-11-15. Marcus: the notes feature is confusing (topics, "notes in this chapter", "latest notes", "also points to" side by side), has no real home, and must grow (sermon mode #112). This doc records the audit, the panel debate and the phased plan. Phase 1 ships with this doc.
 
 ## Audit (before)
