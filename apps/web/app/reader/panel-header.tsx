@@ -83,4 +83,4 @@ export function PanelHeader({
 }
 
 /** The panel title style shared by every PanelHeader. */
-export const panelTitleClass = "truncate font-serif text-title font-medium";
+export const panelTitleClass = "min-w-0 font-serif text-title font-medium break-words hyphens-auto";

@@ -27,6 +27,8 @@ export function openSettings(returnTo?: HTMLElement | null) {
 const chipClass =
   "flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-primary/15 text-meta font-semibold text-primary transition-colors hover:bg-primary/25";
 
+const KEEP_PLACE = { side: "none", align: "none", fallbackAxisSide: "none" } as const;
+
 /** Account chip at the end of the reader nav (issue #17): opens the settings
  * surface. Popover on desktop, content-sized bottom drawer on phones; both
  * share the PanelHeader (#62). Delete account is an AlertDialog owned here,
@@ -46,6 +48,20 @@ export function AccountChip() {
   const backTo = () => {
     const el = returnTo.current;
     return el?.isConnected && el.checkVisibility?.() !== false ? el : chipRef.current;
+  };
+  /** Where the desktop panel hangs from: the reader header's lower edge, 16
+   * in from the right (and clear of a notch). */
+  const underHeader = () => {
+    const nav = chipRef.current?.closest("nav");
+    if (!nav) return chipRef.current;
+    return {
+      contextElement: nav,
+      getBoundingClientRect: () => {
+        const { right, bottom } = nav.getBoundingClientRect();
+        // Some width: beside a mere point Base UI makes room for an arrow
+        return new DOMRect(right - 116 - parseFloat(getComputedStyle(nav).paddingRight), bottom, 100, 0);
+      },
+    };
   };
   const { data: session } = authClient.useSession();
   const email = session?.user.email ?? "";
@@ -196,23 +212,27 @@ export function AccountChip() {
           </Hint>
           <PopoverContent
             align="end"
-            // Opened from More (the chip is out of the row): under More
-            anchor={() => (chipRef.current?.checkVisibility?.() === false ? returnTo.current : chipRef.current)}
+            // A small page of its own: always under the header, 16 from the
+            // screen's right edge, never flipped over the header or beside
+            // the chip
+            anchor={underHeader}
+            sideOffset={8}
+            collisionAvoidance={KEEP_PLACE}
             finalFocus={backTo}
             // A short screen (a phone on its side) scrolls the rows, clear
             // of the home indicator (#251: collision padding)
-            className="max-h-(--available-height) w-[26rem] max-w-[calc(100vw-1rem)] gap-0 p-0"
+            className="max-h-[calc(var(--available-height)-11px)] w-[26rem] max-w-[calc(100vw-32px)] gap-0 p-0"
           >
             {/* The × is the popover's Close part: Base UI traps focus only with one */}
             <PanelHeader
-              className="pl-[20px]"
+              className="pt-[18px] pr-[12px] pl-[20px]"
               onClose={() => setOpen(false)}
               closeLabel={t("settings.close")}
               closeAs={(button) => <PopoverClose render={button} />}
             >
               <PopoverTitle className={panelTitleClass}>{t("settings.title")}</PopoverTitle>
             </PanelHeader>
-            <ScrollArea className="flex min-h-0 flex-1 flex-col" viewportClassName="max-h-[calc(var(--available-height)-4rem)]">
+            <ScrollArea className="flex min-h-0 flex-1 flex-col" viewportClassName="max-h-[calc(var(--available-height)-41px-2rem)]">
               <div className="px-[20px] pt-2 pb-4">{content}</div>
             </ScrollArea>
           </PopoverContent>

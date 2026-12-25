@@ -1,6 +1,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { ReactNode } from "react";
+import { cn } from "~/lib/utils";
 
 /** One of a few, all in view: a groove with the chosen part raised in it.
  * Arrow keys move, Space and Enter pick; pressing the chosen one keeps it.
@@ -28,7 +29,12 @@ export function Segmented<T extends string>({
         if (picked && picked !== value) onChange(picked);
       }}
       aria-labelledby={labelledBy}
-      className="flex max-w-full grow flex-wrap gap-y-[3px] rounded-control bg-track p-[3px] forced-colors:border"
+      className={cn(
+        "flex max-w-full grow flex-wrap gap-y-[3px] rounded-control bg-track p-[3px] forced-colors:border",
+        // Five don't fit beside each other at large text: three and two, not
+        // four and one
+        options.length > 4 && "@max-[14.25rem]:grid @max-[14.25rem]:grid-cols-3",
+      )}
     >
       {options.map((o) => (
         <Toggle

@@ -122,7 +122,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 ## 8. Settings, More, account dialogs (M)
 
 **Files.** `reader/{settings-panel,account-settings,more-sheet,support-links,panel-header}.tsx`.
-**What changes.** DESIGN.md section 11, "Settings and More" and "Settings row", on phone and desktop. Cards by group: Account, Reading, Notes, Help, Support, and Delete account alone at the end. Group names are new words: show them to the owner. No `Separator`. On desktop the panel must not flip to the other side of its button or cover the header (it does now). Lucide icons instead of the cup and the arrow in `support-links.tsx`. Log out and Delete account: serif title, no footer band, `touch` buttons.
+**What changes.** DESIGN.md section 11, "Settings and More" and "Settings row", on phone and desktop. Cards by group: Account, Reading, Notes, Help, Support, and Delete account alone at the end. Group names are new words: show them to the owner. No `Separator`. On desktop the panel already hangs under the header, 16 from the right edge, and never flips (done after the review of packages 1 to 5): keep that. Lucide icons instead of the cup and the arrow in `support-links.tsx`. Log out and Delete account: serif title, no footer band, `touch` buttons.
 **Must not change.** Typing "delete" to confirm, focus going back, the coffee link as plain muted text (`docs/LICENSING.md`), that a failed save says so.
 **Check.** 200% text on a phone; `PanelHeader` is shared with the Notes panel and the note: look at those too.
 
