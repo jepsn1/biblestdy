@@ -9,6 +9,7 @@ import { useIsMobile } from "~/hooks/use-mobile";
 import { authClient } from "~/lib/auth-client";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import { cn } from "~/lib/utils";
+import { backFromConnecting } from "./connecting";
 import { OPEN_SHORTCUTS, openColorNames } from "./dialog-events";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 
@@ -89,6 +90,11 @@ export function AccountChip() {
     return () => window.removeEventListener(OPEN_SETTINGS, show);
   }, []);
 
+  // Back from connecting Google or Apple: where the reader left off
+  useEffect(() => {
+    if (backFromConnecting()) setOpen(true);
+  }, []);
+
   /** Opened from the chip itself: focus comes back to it. */
   function openFromChip(next: boolean) {
     if (next) returnTo.current = null;
@@ -117,7 +123,7 @@ export function AccountChip() {
   const content = ui ? (
     <ui.SettingsContent
       email={email}
-      // Confirmed first: to sign in again takes a new e-mail code
+      // Confirmed first
       onSignOut={closeThen(() => setSignOutOpen(true))}
       onDelete={closeThen(() => setDeleteOpen(true))}
       onColorNames={closeThen(() => openColorNames(backTo()))}

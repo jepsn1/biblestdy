@@ -34,11 +34,22 @@ export default function Privacy() {
   return (
     <ProsePage
       back={<BackLink to="/">{t("privacy.backToApp")}</BackLink>}
-      title={<PageTitle count={`${t("privacy.updated")} 2026-12-25`}>{t("privacy.title")}</PageTitle>}
+      title={<PageTitle count={`${t("privacy.updated")} 2026-12-26`}>{t("privacy.title")}</PageTitle>}
     >
       <section className="prose-part">
         <h2>{t("privacy.storeTitle")}</h2>
         <p>{t("trust.storeBody")}</p>
+      </section>
+
+      <section className="prose-part">
+        <h2>{t("trust.signIn.title")}</h2>
+        <p>{t("trust.signIn.lead")}</p>
+        <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-muted-foreground">
+          {(["password", "google", "apple", "passkey"] as const).map((way) => (
+            <li key={way}>{t(`trust.signIn.ways.${way}`)}</li>
+          ))}
+        </ul>
+        <p>{t("trust.signIn.end")}</p>
       </section>
 
       <section className="prose-part">
