@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
+import { useNavigate } from "react-router";
 import { Hint } from "~/components/hint";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
@@ -11,14 +12,15 @@ import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import { cn } from "~/lib/utils";
 import { OPEN_SHORTCUTS, openColorNames } from "./dialog-events";
 import { PanelHeader, panelTitleClass } from "./panel-header";
+import { useTabPhone } from "../tabs/bar-state";
 
 /** The rows + confirms (settings-panel.tsx): their own chunk, fetched once
  * the reader is idle, or when the chip is pointed at, focused or opened. */
 const panel = lazyModule(() => import("./settings-panel"));
 
-/** Event name: phones open the settings from the More sheet (the chip
- * leaves the one-row nav below sm); `detail` = the element focus goes back
- * to when they close. */
+/** Event name: the More panel opens the settings where the row has no room
+ * for the chip; `detail` = the element focus goes back to when they close.
+ * Below 640 they are a page of their own (routes/settings.tsx). */
 export const OPEN_SETTINGS = "biblestdy:settings";
 export function openSettings(returnTo?: HTMLElement | null) {
   window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: returnTo ?? null }));
@@ -30,12 +32,14 @@ const chipClass =
 const KEEP_PLACE = { side: "none", align: "none", fallbackAxisSide: "none" } as const;
 
 /** Account chip at the end of the reader nav (issue #17): opens the settings
- * surface. Popover on desktop, content-sized bottom drawer on phones; both
+ * surface. Popover on desktop, content-sized bottom drawer from 640 to 768; both
  * share the PanelHeader (#62). Delete account is an AlertDialog owned here,
  * outside the popover/drawer, so closing those never unmounts it. */
 export function AccountChip() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const phone = useTabPhone();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -82,12 +86,13 @@ export function AccountChip() {
 
   useEffect(() => {
     function show(e: Event) {
+      if (phone) return void navigate("/settings");
       returnTo.current = (e as CustomEvent<HTMLElement | null>).detail;
       setOpen(true);
     }
     window.addEventListener(OPEN_SETTINGS, show);
     return () => window.removeEventListener(OPEN_SETTINGS, show);
-  }, []);
+  }, [phone, navigate]);
 
   /** Opened from the chip itself: focus comes back to it. */
   function openFromChip(next: boolean) {

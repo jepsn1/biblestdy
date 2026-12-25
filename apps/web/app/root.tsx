@@ -29,6 +29,8 @@ import { ANNOUNCER_ID } from "~/lib/announce";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { LazyPaperHost } from "~/paper/lazy-paper-host";
 import { TabBar } from "./tabs/tab-bar";
+// Hears the browser's one offer to install the app, for Settings to pass on
+import "~/hooks/use-pwa-install";
 import "./app.css";
 
 /** Reader style pre-paint (#45): Clean = .style-clean; Paper = none. */

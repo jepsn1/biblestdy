@@ -33,6 +33,8 @@ const en = {
   },
   deleteBody:
     "You can delete your account at any time from the settings inside the app. Everything you ever stored, photos too, is deleted at once, and is gone from our backups within about 14 days.",
+  /** Settings' account card, signed out */
+  signedOut: "Sign in to keep your notes and highlights, and find them on all your devices.",
   /** Settings' cards */
   groups: { account: "Account", reading: "Reading", notes: "Notes", help: "Help" },
   setting: {
@@ -69,6 +71,7 @@ const da: typeof en = {
   },
   deleteBody:
     "Du kan til enhver tid slette din konto fra indstillingerne inde i appen. Alt du nogensinde har gemt, også billeder, slettes med det samme og er væk fra vores sikkerhedskopier inden for cirka 14 dage.",
+  signedOut: "Log ind for at gemme dine noter og markeringer og have dem med på alle dine enheder.",
   groups: { account: "Konto", reading: "Læsning", notes: "Noter", help: "Hjælp" },
   setting: {
     label: "Claude læser dine papirsider",
