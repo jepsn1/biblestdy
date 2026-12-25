@@ -12,6 +12,7 @@ import {
   type NodeKey,
 } from "lexical";
 import { useEffect } from "react";
+import { scrollWithin } from "~/lib/scroll-within";
 import { INSERT_REF, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
 import { focusEditor, mergeRegister } from "./lexical-util";
 import { $removeChipTidy } from "./ref-tidy-lexical";
@@ -88,8 +89,7 @@ export function RefBridge() {
       });
       const el = editor.getElementByKey(key);
       if (!el) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+      scrollWithin(el, "nearest");
       // The tint: CSS .chip-flash, no timer (#190)
       unlight();
       el.classList.add("chip-flash");

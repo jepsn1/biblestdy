@@ -15,6 +15,8 @@ export interface Question {
 export type Answer =
   | { kind: "book"; book: string }
   | { kind: "otherBook" }
+  /** None to offer: "another" would ask "than which?". */
+  | { kind: "pickBook" }
   | { kind: "noBook" }
   /** Right as it stands. */
   | { kind: "yes" }
@@ -41,12 +43,14 @@ export function questionOf(check: PaperCheck, found: boolean): Question {
 }
 
 export function answersOf(check: PaperCheck, found: boolean): Answer[] {
-  if (check.kind === "book")
+  if (check.kind === "book") {
+    const likely = [...new Set(check.books ?? [])].slice(0, 2);
     return [
-      ...[...new Set(check.books ?? [])].slice(0, 2).map((book): Answer => ({ kind: "book", book })),
-      { kind: "otherBook" },
+      ...likely.map((book): Answer => ({ kind: "book", book })),
+      { kind: likely.length ? "otherBook" : "pickBook" },
       { kind: "noBook" },
     ];
+  }
   if (!found) return [{ kind: "done" }];
   if (check.kind === "unreadable") return [{ kind: "write" }, { kind: "leave" }];
   if (check.kind === "word")

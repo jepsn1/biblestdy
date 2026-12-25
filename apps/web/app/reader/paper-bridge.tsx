@@ -2,6 +2,7 @@ import type { PaperCheck } from "@biblestdy/shared";
 import { rootEditor$, useCellValue, useRealm } from "@mdxeditor/editor";
 import { $getSelection, $isRangeSelection, type LexicalEditor, type NodeKey } from "lexical";
 import { useContext, useEffect } from "react";
+import { scrollWithin } from "~/lib/scroll-within";
 import { mergeRegister } from "./lexical-util";
 import "./paper-bridge.css";
 import { paperText, type TextSpot } from "./paper-text";
@@ -19,13 +20,8 @@ export interface PaperTextHandle {
 const HIGHLIGHT = "paper-check";
 const same = (markdown: string) => markdown;
 
-function reveal(el: HTMLElement | null) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-}
-
-/** Paints a check's words; returns how to unpaint them. */
-function paint(editor: LexicalEditor, spot: TextSpot): () => void {
+/** Paints a check's words; returns how to unpaint them, and where they are. */
+function paint(editor: LexicalEditor, spot: TextSpot): { unpaint: () => void; words: Range | null } {
   const point = ({ key, offset }: { key: NodeKey; offset: number }): [Node, number] | null => {
     const el = editor.getElementByKey(key);
     const text = el && document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
@@ -41,10 +37,10 @@ function paint(editor: LexicalEditor, spot: TextSpot): () => void {
     range.setStart(...from);
     range.setEnd(...to);
     CSS.highlights.set(HIGHLIGHT, new Highlight(range));
-    return () => void CSS.highlights.delete(HIGHLIGHT);
+    return { unpaint: () => void CSS.highlights.delete(HIGHLIGHT), words: range };
   }
   first?.setAttribute("data-paper-check", "");
-  return () => first?.removeAttribute("data-paper-check");
+  return { unpaint: () => first?.removeAttribute("data-paper-check"), words: null };
 }
 
 /** In the editor: keeps the caret in mind for the page to come, and hands
@@ -65,7 +61,7 @@ export function PaperTextBridge() {
       insert(markdown) {
         clear();
         const done = text.insert(markdown);
-        if (done) requestAnimationFrame(() => reveal(editor.getElementByKey(done.firstKey)));
+        if (done) requestAnimationFrame(() => scrollWithin(editor.getElementByKey(done.firstKey), "center"));
         return done && bodyOf(done.markdown);
       },
       undoInsert() {
@@ -76,8 +72,13 @@ export function PaperTextBridge() {
         clear();
         const spot = text.find(check);
         if (!spot) return false;
-        unpaint = paint(editor, spot);
-        reveal(editor.getElementByKey(spot.start.key));
+        const painted = paint(editor, spot);
+        unpaint = painted.unpaint;
+        // The question it belongs to makes room for the text first
+        requestAnimationFrame(() => {
+          const el = editor.getElementByKey(spot.start.key);
+          scrollWithin(el, "center", painted.words ?? el);
+        });
         return true;
       },
       replace(check, markdown) {

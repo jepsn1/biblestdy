@@ -660,6 +660,10 @@ export function NotePanelBody({
   const hasPhotos = !!note.paper?.photos.length;
   const paperHere = usePaperStatus()?.available === true || hasPhotos;
   const compare = usePaperCompare(note, mobile);
+  const [asking, setAsking] = useState(false);
+  /** Phone: the photo, or a question about the text, is over it: the rest
+   * steps aside. */
+  const checkingText = mobile && (compare.open || asking);
   const fromPaper = useCallback(() => openPaper({ target: "insert", noteId: note.id }), [note.id]);
   const [paperText, setPaperText] = useState<PaperTextHandle | null>(null);
   const bridge = usePaperBridge(paperText, !!editorError && !editorLive, {
@@ -691,7 +695,9 @@ export function NotePanelBody({
   const { value: extras } = useLazyModule(noteExtras);
 
   // Desktop: the overview's pane hugs its content, capped at 40% of the
-  // split, until the reader drags the handle
+  // split (less beside a photo: the text is what is compared), until the
+  // reader drags the handle
+  const refsShare = compare.open ? 0.25 : 0.4;
   const refsPanel = usePanelRef();
   const groupEl = useRef<HTMLDivElement | null>(null);
   const userSized = useRef(false);
@@ -700,9 +706,9 @@ export function NotePanelBody({
     const panel = refsPanel.current;
     const group = groupEl.current;
     if (!panel || !group || userSized.current || !natural.current) return;
-    const px = Math.min(natural.current, group.clientHeight * 0.4);
+    const px = Math.min(natural.current, group.clientHeight * refsShare);
     if (Math.abs(panel.getSize().inPixels - px) > 0.5) panel.resize(`${px}px`);
-  }, [refsPanel]);
+  }, [refsPanel, refsShare]);
   const onNaturalHeight = useCallback(
     (px: number) => {
       natural.current = px;
@@ -794,10 +800,10 @@ export function NotePanelBody({
           value={title}
           onChange={setTitle}
           onEnter={() => (editorRef.current ? focusBody() : focusFallback())}
-          oneLine={mobile && (writing || compare.open)}
+          oneLine={(mobile && writing) || checkingText}
           className={page ? "text-display" : "text-title"}
         />
-        <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (folded || (mobile && compare.open)) && "hidden")}>
+        <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (folded || checkingText) && "hidden")}>
           {extras && (
             <extras.AboutRow
               about={about}
@@ -809,8 +815,8 @@ export function NotePanelBody({
         </div>
         {paperHere && (
           // Its own margins, the row's; clear of the title when About is away
-          <div data-kb-hide="" className={cn("-mx-3", mobile && compare.open && "pt-2", folded && "hidden")}>
-            <NotePaper note={note} bridge={bridge} mobile={mobile} compare={compare} />
+          <div data-kb-hide="" className={cn("-mx-3", checkingText && "pt-2", folded && "hidden")}>
+            <NotePaper note={note} bridge={bridge} mobile={mobile} compare={compare} onAsking={setAsking} />
           </div>
         )}
       </div>
@@ -909,7 +915,7 @@ export function NotePanelBody({
             >
               {editor}
             </div>
-            {paperOffered && extras && roomy && !writing && !peek && !compare.open && (
+            {paperOffered && extras && roomy && !writing && !peek && !checkingText && (
               <div data-kb-hide="" className="shrink-0 px-3 py-2">
                 <extras.FromPaperButton onClick={fromPaper} />
               </div>
@@ -922,7 +928,7 @@ export function NotePanelBody({
               className={cn(
                 "flex shrink-0 flex-col border-t border-border",
                 peek ? "min-h-0 flex-1" : "max-h-[34%]",
-                compare.open && !peek && "hidden",
+                checkingText && !peek && "hidden",
               )}
             >
               {references}
@@ -974,7 +980,7 @@ export function NotePanelBody({
       {/* Tags group study across the graph (issue #10) — chips open topic pages */}
       <div
         data-kb-hide=""
-        className={cn("shrink-0 border-t border-border px-3 py-2", (folded || peek || (mobile && compare.open)) && "hidden")}
+        className={cn("shrink-0 border-t border-border px-3 py-2", (folded || peek || checkingText) && "hidden")}
       >
         <NoteTagsRow noteId={note.id} />
       </div>

@@ -26,7 +26,7 @@ const NO_PHOTOS: NonNullable<Note["paper"]>["photos"] = [];
 
 /** Under the note's About row: its photos, "See the page" and the checks, and
  * a page on its way into it. Renders nothing for a note without paper. */
-export function NotePaper({ note, bridge, mobile, compare }: NotePaperProps) {
+export function NotePaper({ note, bridge, mobile, compare, onAsking }: NotePaperProps) {
   const { t } = useTranslation();
   const photos = note.paper?.photos ?? NO_PHOTOS;
   const readings = useOpenReadings();
@@ -65,6 +65,15 @@ export function NotePaper({ note, bridge, mobile, compare }: NotePaperProps) {
     enabled: photos.length > 0 || (note.paper?.openChecks ?? 0) > 0,
   });
   const checks = useChecks(note, details, bridge);
+  const asking = checks.open;
+  useEffect(() => {
+    onAsking(asking);
+    return () => onAsking(false);
+  }, [asking, onAsking]);
+  function startChecks() {
+    if (mobile) compare.hide(); // the question opens the photo itself
+    checks.start();
+  }
   const insert = useInsert(note, bridge, readings);
 
   /** The viewer: opened from a photo, or with a check's question under it. */
@@ -83,7 +92,7 @@ export function NotePaper({ note, bridge, mobile, compare }: NotePaperProps) {
   const strips = checks.open || openChecks > 0 || remarks.length > 0 || hard || pending || insert.offered || insert.inserted;
   return (
     <div ref={root} data-note-paper="" className={cn("flex flex-col gap-2 px-3 pb-2", !photos.length && !strips && "hidden")}>
-      {photos.length > 0 && (
+      {photos.length > 0 && !(mobile && asking) && (
         <div className="flex flex-wrap items-center gap-2">
           {photos.map((p, i) => (
             <Thumb
@@ -139,7 +148,7 @@ export function NotePaper({ note, bridge, mobile, compare }: NotePaperProps) {
           ) : openChecks > 0 ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <p className="min-w-0 flex-1 basis-40 text-phone font-medium">{t("paper.check.count", { count: openChecks })}</p>
-              <Button variant="outline" size="touch" onClick={checks.start}>
+              <Button variant="outline" size="touch" onClick={startChecks}>
                 {t("paper.check.start")}
               </Button>
             </div>
@@ -175,7 +184,7 @@ export function NotePaper({ note, bridge, mobile, compare }: NotePaperProps) {
               ...checks,
               // The note's own picker opens beside the note, not over the photo
               answer: (a) => {
-                if (a.kind === "otherBook") setViewing(null);
+                if (a.kind === "otherBook" || a.kind === "pickBook") setViewing(null);
                 checks.answer(a);
               },
               go: (to) => {

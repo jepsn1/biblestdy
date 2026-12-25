@@ -50,6 +50,10 @@ export function emptySheet(reading: Pick<SheetState, "readingId" | "target" | "n
   return { ...reading, status: "collecting", pages: [], shown: null, busy: false, problem: null };
 }
 
+/** Only the server has its photo; a page just added has no size yet, and no
+ * photo anywhere until it is prepared. */
+export const onServerOnly = (p: Pick<SheetPage, "jpeg" | "width">) => !p.jpeg && p.width > 0;
+
 const inOrder = (pages: SheetPage[]) => [...pages].sort((a, b) => a.position - b.position);
 
 const patch = (s: SheetState, id: string, change: Partial<SheetPage>): SheetState => ({

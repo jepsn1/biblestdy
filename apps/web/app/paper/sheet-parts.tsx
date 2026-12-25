@@ -4,7 +4,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTit
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import type { PaperProblem } from "./paper-api";
-import type { SheetPage } from "./sheet-state";
+import { onServerOnly, type SheetPage } from "./sheet-state";
 import { usePhoto } from "./use-photo";
 
 /** What the sheet shows now; takes the focus when that changes (paper-sheet). */
@@ -18,7 +18,7 @@ export function SheetTitle({ children, className }: { children: ReactNode; class
 
 /** A page's photo in the sheet, whole, in the room it is given. */
 export function PagePhoto({ page, alt, className }: { page: SheetPage; alt: string; className?: string }) {
-  const { url } = usePhoto(page.id, page.jpeg);
+  const { url } = usePhoto(onServerOnly(page) ? page.id : null, page.jpeg);
   if (!url) return <span aria-hidden className={cn("block size-full animate-pulse bg-muted motion-reduce:animate-none", className)} />;
   return <img src={url} alt={alt} draggable={false} className={cn("size-full object-contain", className)} />;
 }

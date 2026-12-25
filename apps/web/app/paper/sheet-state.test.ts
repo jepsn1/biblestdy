@@ -1,6 +1,6 @@
 import type { PaperPage, PaperReading } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { canSkip, emptySheet, finishedBetween, hasUnread, readingNow, screenOf, sheetReducer, type SheetAction, type SheetState } from "./sheet-state";
+import { canSkip, emptySheet, finishedBetween, hasUnread, onServerOnly, readingNow, screenOf, sheetReducer, type SheetAction, type SheetState } from "./sheet-state";
 
 const page = (id: string, position: number, over: Partial<PaperPage> = {}): PaperPage => ({
   id, position, state: "uploaded", width: 3, height: 4, errorCode: null, ...over,
@@ -25,6 +25,12 @@ describe("the sheet's pages", () => {
     expect(sheetReducer(s, { type: "removed", id: "c" }).shown).toBe("b");
     expect(sheetReducer({ ...s, shown: "a" }, { type: "removed", id: "a" }).shown).toBe("b");
     expect(run(...added("a", 0), { type: "removed", id: "a" }).shown).toBeNull();
+  });
+  it("asks the server only for photos it has: not one still being prepared here", () => {
+    const [preparing] = run({ type: "added", id: "a", position: 0 }).pages;
+    const [here] = run(...added("a", 0)).pages;
+    const [resumed] = run({ type: "server", reading: reading({ pages: [page("a", 0)] }) }).pages;
+    expect([preparing, here, resumed].map((p) => onServerOnly(p!))).toEqual([false, false, true]);
   });
   it("takes a page's state from the server but keeps this device's photo", () => {
     const s = run(...added("a", 0), { type: "server", reading: reading({ status: "attention", pages: [page("a", 0, { state: "failed", errorCode: "blank" })] }) });

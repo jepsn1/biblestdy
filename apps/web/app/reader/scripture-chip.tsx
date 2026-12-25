@@ -316,8 +316,9 @@ export function ScriptureChip({
           // ink — transparent, a 45% hairline, --note-ink-text (4.5:1 in
           // both themes); lines never spread or break
           "cursor-pointer rounded-sm px-[0.3em] select-none font-sans text-[max(14px,0.875em)] leading-[inherit] font-medium text-(--note-ink-text) not-italic",
-          // Our label never breaks; words from paper may run to any length
-          written ? "box-decoration-clone" : "whitespace-nowrap",
+          // Our label never breaks, nor does "v. 5"; words from paper may run
+          // to any length
+          written && label.length > 16 ? "box-decoration-clone" : "whitespace-nowrap",
           "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--note-ink)_45%,transparent)]",
           "hover:bg-(--link-wash)",
           // Spotlit in the Bible: the strong wash, as on the page

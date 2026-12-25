@@ -104,6 +104,7 @@ export function useChecks(note: Pick<Note, "id" | "about">, details: PaperDetail
       case "book":
         return void settle(c, async () => !!(await bridge?.setAbout({ book: a.book })));
       case "otherBook":
+      case "pickBook":
         return void settle(c, async () => (await bridge?.pickAbout()) !== undefined);
     }
   }

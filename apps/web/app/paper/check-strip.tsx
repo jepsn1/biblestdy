@@ -15,7 +15,7 @@ const versePicker = lazyModule(() => import("../reader/verse-picker"));
 /** Its answer changes the note, so the text must be there to change. */
 const CHANGES: Record<Answer["kind"], boolean> = {
   yes: false, leave: false, done: false, noBook: false,
-  alternative: true, fix: true, write: true, link: true, otherVerse: true, pickVerse: true, book: true, otherBook: true,
+  alternative: true, fix: true, write: true, link: true, otherVerse: true, pickVerse: true, book: true, otherBook: true, pickBook: true,
 };
 
 /** One question and its answers, the same under the note's title and under
@@ -64,7 +64,7 @@ export function CheckQuestion({ checks, mobile, onSeePage, onDone }: { checks: C
           {answersOf(check, found).map((a, i) => (
             <Button
               key={label(a)}
-              variant={i === 0 && a.kind !== "otherBook" ? "secondary" : "outline"}
+              variant={i === 0 && a.kind !== "pickBook" ? "secondary" : "outline"}
               size="touch"
               disabled={CHANGES[a.kind] && !checks.ready}
               aria-disabled={busy}

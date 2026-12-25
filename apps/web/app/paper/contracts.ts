@@ -46,8 +46,10 @@ export interface NotePaperProps {
   bridge: PaperBridge | null;
   mobile: boolean;
   compare: PaperCompare;
+  /** A check's question is on screen: the text it asks about needs room. */
+  onAsking(asking: boolean): void;
 }
 
 /** `ComparePane` fills its parent, which the editor sizes: a pane beside the
  * text on desktop, about 45% of the height above it on a phone. */
-export type ComparePaneProps = NotePaperProps;
+export type ComparePaneProps = Omit<NotePaperProps, "onAsking">;

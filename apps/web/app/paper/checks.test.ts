@@ -28,7 +28,7 @@ describe("a check's question and answers", () => {
     expect(answersOf(check({ kind: "book", quote: "", books: ["LEV", "LEV"] }), false)).toEqual([
       { kind: "book", book: "LEV" }, { kind: "otherBook" }, { kind: "noBook" },
     ]);
-    expect(kinds(check({ kind: "book" }))).toEqual(["otherBook", "noBook"]);
+    expect(kinds(check({ kind: "book" }))).toEqual(["pickBook", "noBook"]);
   });
   it("words that are gone can only be put aside", () => {
     for (const kind of ["word", "unreadable", "verse"] as const) {
