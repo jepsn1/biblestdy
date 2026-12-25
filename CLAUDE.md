@@ -17,6 +17,7 @@ Product vision: `VISION.md` (manifesto — stick to it). Stack + rationale: `STA
 
 - Self-hosted at **biblestdy.com** (see STACK.md Deploy; server manual = jepsn1/infra AGENTS.md). Deploy: `make deploy` in `/srv/apps/biblestdy`.
 - API = container `biblestdy-api` on docker network `web`, no published ports; SPA = static `apps/web/build/client` served by infra Caddy (`/api/*` proxied to the container).
+- Second domain **wellwornbible.com** shows the same app (2026-12-25). Root `.env` `WEB_HOSTS` (comma-separated hosts) lists domains besides `BETTER_AUTH_URL`; sign-in, emailed link and cookie follow the visitor's domain (`auth/web-hosts.ts`), so each domain has its own login. A new domain = Caddy site file + `WEB_HOSTS`. The app shell and OTA stay on biblestdy.com.
 - Envs: root `.env` = prod (compose env_file), `apps/api/.env` = dev. DBs on shared postgres: prod `biblestdy`, dev `biblestdy_dev` — dev `db:push` can never touch prod.
 - Auth emails via Resend in prod AND dev (`RESEND_API_KEY` in root `.env` / `apps/api/.env`). No key -> link/OTP print to console. Dev sign-in: use the emailed OTP code (dev magic links point at localhost — expected). Sender domain must stay verified at resend.com/domains.
 
