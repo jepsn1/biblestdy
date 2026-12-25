@@ -1,5 +1,6 @@
 import type { Anchor, WordPos } from "@biblestdy/shared";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
+import { barSpace } from "../tabs/bar-state";
 import { edgeScroll } from "./held-selection";
 import type { Rect } from "./ink-geometry";
 import {
@@ -138,10 +139,12 @@ export function SelectionHandles({
       follow(d);
     };
     const up = (e: PointerEvent) => e.pointerId === d.pointerId && stop.current();
-    // Held near the text's top or bottom edge, it scrolls on under the finger
+    // Held near the edge of the text in sight (a floating row, or past it), it
+    // scrolls on under the finger
+    const bars = barSpace();
     let frame = requestAnimationFrame(function step() {
       const r = vp?.getBoundingClientRect();
-      const by = r ? edgeScroll(d.y, r.top, r.bottom) : 0;
+      const by = r ? edgeScroll(d.y, r.top + bars.top, r.bottom - bars.bottom) : 0;
       if (vp && by) {
         const was = vp.scrollTop;
         vp.scrollBy(0, by);

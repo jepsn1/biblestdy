@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSafeInsets } from "~/lib/safe-area";
 import { cn, focusRing } from "~/lib/utils";
+import { barSpace } from "../tabs/bar-state";
 import { pillLeft, pillSide, pillTop, type PillSide } from "./held-selection";
 
 type Rect = { left: number; right: number; top: number; bottom: number };
@@ -64,12 +65,13 @@ export function SelectionPill({
     const sel = ends();
     const vp = host.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
     if (!el || !sel || !vp) return;
-    // Above any open drawer (the note's Back-to-note bar included) and
-    // the phone's chapter bar (#238)
-    const tops = [...document.querySelectorAll('[data-slot="drawer-popup"], [data-chapter-bar]')]
+    // Between the phone's floating rows, above any open drawer (the note's
+    // Back-to-note bar included)
+    const bars = barSpace();
+    const tops = [...document.querySelectorAll('[data-slot="drawer-popup"]')]
       .map((d) => d.getBoundingClientRect().top)
       .filter((top) => top > 0);
-    const view = { left: vp.left, right: vp.right, top: vp.top, bottom: Math.min(vp.bottom, window.innerHeight - safe.bottom, ...tops) };
+    const view = { left: vp.left, right: vp.right, top: vp.top + bars.top, bottom: Math.min(vp.bottom, window.innerHeight - Math.max(safe.bottom, bars.bottom), ...tops) };
     const next = pillSide(side.current, sel.start, sel.end, el.offsetHeight, view, settled);
     if (!next || (next === side.current && next !== "edge")) return;
     if (side.current) el.animate({ opacity: [0, 1] }, 120);
