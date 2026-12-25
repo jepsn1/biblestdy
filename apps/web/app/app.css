@@ -1501,12 +1501,14 @@
   animation: landing-ink 800ms ease-out 1500ms backwards;
 }
 @keyframes landing-ink {
+  /* gap longer than the line, start just before it: else the round pen end
+     shows as a dot while the stroke waits */
   from {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 1.02;
   }
   to {
-    stroke-dasharray: 1;
+    stroke-dasharray: 1 2;
     stroke-dashoffset: 0;
   }
 }
