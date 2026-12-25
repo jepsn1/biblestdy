@@ -82,7 +82,9 @@ export function StudyMock() {
                     vectorEffect="non-scaling-stroke"
                   />
                 </svg>
-              </span>{" "}
+              </span>
+              {/* Clear of the pen's ring */}
+              <span className="pl-[10px]"> </span>
               <Sup n={17} />
               For God didn’t send his Son into the world to judge the world, but that the world
               should be saved through him.
@@ -119,11 +121,11 @@ export function StudyMock() {
           <div className="bg-pane px-[20px] pt-[12px] pb-[20px]">
             <ul>
               {PASSAGES.map(({ ref, text }) => (
-                <li key={ref} className="flex min-h-9 items-center gap-[12px] text-control">
+                <li key={ref} className="flex min-h-9 flex-wrap items-center gap-x-[12px] text-control">
                   <span className="w-[5.5rem] shrink-0 font-medium" style={{ color: NOTE_INK_TEXT }}>
                     {ref}
                   </span>
-                  <span className="truncate font-serif text-muted-foreground">{text}</span>
+                  <span className="line-clamp-2 min-w-0 font-serif text-muted-foreground">{text}</span>
                 </li>
               ))}
             </ul>

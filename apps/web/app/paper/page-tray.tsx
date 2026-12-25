@@ -45,15 +45,16 @@ function Empty({ state, pagesLeft, canTake, onPick, onRetry, onWrite, onOthers }
         <div className="relative z-10 flex flex-col gap-6 px-[20px] pt-2 pb-6 md:px-[24px] md:pb-[24px]">
           <div className="flex flex-col gap-1 md:max-w-[19rem]">
             <SheetTitle>{t("paper.tray.ask")}</SheetTitle>
-            <p className="text-phone text-pretty text-muted-foreground">{t(canTake ? "paper.tray.tip" : "notesHome.elsewhere")}</p>
+            <p className="text-reading text-pretty">{t(canTake ? "paper.tray.tip" : "notesHome.elsewhere")}</p>
           </div>
           {canTake && <Ways hand={hand} onPick={onPick} />}
           <ProblemNote className="-mb-6 has-[p]:mb-0" problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} onWrite={onWrite} onOthers={onOthers} />
         </div>
         {/* What is to be photographed, cut off by the sheet's foot: in the room
-            the words leave on a phone, beside them in the dialog */}
-        <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 overflow-hidden [container-type:size] md:absolute md:inset-0">
-          <PaperDrawing className="absolute [@container(max-height:150px)]:hidden top-[max(16px,100%-16rem)] left-1/2 -translate-x-1/2 [--w:min(19rem,84vw)] md:top-[5.5rem] md:right-[8px] md:left-auto md:translate-x-0 md:[--w:15rem]" />
+            the words leave on a phone (less than 150px: none, it is pushed
+            out), beside them in the dialog */}
+        <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 overflow-hidden md:absolute md:inset-0">
+          <PaperDrawing className="absolute top-[max(16px,100%-16rem,(150px-100%)*99)] left-1/2 -translate-x-1/2 [--w:min(19rem,84vw)] md:top-[5.5rem] md:right-[8px] md:left-auto md:translate-x-0 md:[--w:15rem]" />
         </div>
       </div>
     </ScrollArea>

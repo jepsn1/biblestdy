@@ -26,7 +26,7 @@ export function Consent({ old, onYes, onNo }: { old: boolean; onYes: () => Promi
       <div className="flex flex-col gap-6 px-[20px] pt-2 pb-[max(1.25rem,var(--corner-bottom))] md:px-[24px] md:pb-[24px]">
         <div className="flex flex-col gap-3">
           <SheetTitle>{t("paper.consent.title")}</SheetTitle>
-          <div id={words} className="flex flex-col gap-3 text-phone text-pretty">
+          <div id={words} className="flex flex-col gap-3 text-reading text-pretty">
             <p>{t("paper.consent.sent")}</p>
             <p>{t("paper.consent.kept")}</p>
             <p>{t("paper.consent.why")}</p>

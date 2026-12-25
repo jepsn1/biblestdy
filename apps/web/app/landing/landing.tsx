@@ -223,7 +223,7 @@ export function Landing() {
         {/* Closing */}
         <section className={cn(SECTION, "text-center")}>
           <h2 className="font-serif text-display font-medium text-balance">{t("landing.closeTitle")}</h2>
-          <p className="mx-auto mt-1 max-w-[28rem] text-reading text-pretty text-muted-foreground">{t("landing.closeBody")}</p>
+          <p className="mx-auto mt-3 max-w-[28rem] text-reading text-pretty text-muted-foreground">{t("landing.closeBody")}</p>
           <div className="mt-7 flex flex-col justify-center @min-[40rem]:flex-row">{start}</div>
         </section>
 
@@ -273,7 +273,7 @@ function SectionHead({ label, title, body }: { label?: string; title: string; bo
     <div className="max-w-[40rem]">
       {label && <p className="label">{label}</p>}
       <h2 className={cn("font-serif text-display font-medium text-balance break-words", label && "mt-1")}>{title}</h2>
-      {body && <p className="mt-1 text-reading text-pretty text-muted-foreground">{body}</p>}
+      {body && <p className="mt-3 text-reading text-pretty text-muted-foreground">{body}</p>}
     </div>
   );
 }

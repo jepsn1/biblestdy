@@ -126,15 +126,15 @@ function Viewer({
           // Large text: the photo keeps a part of the screen
           <div className={cn("flex min-h-0 flex-col", mobile ? "max-h-[70%]" : "w-[48%]")}>
             <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0 flex-1">
-              <div className="px-[20px] py-3">{question}</div>
+              <div className="@container px-[20px] py-3">{question}</div>
             </ScrollArea>
           </div>
         )}
       </div>
-      <footer data-kb-hide="" className="flex shrink-0 flex-wrap items-center gap-2 px-[12px] py-2 md:px-[16px]">
-        <ZoomButtons zoom={zoom} quiet={!!question} />
+      <footer data-kb-hide="" className="@container flex shrink-0 flex-wrap items-center gap-2 px-[20px] py-2">
+        <ZoomButtons zoom={zoom} />
         {!question && (
-          <Button variant="ghost" size="touch" className="ml-auto px-2 text-destructive hover:text-destructive active:text-foreground" onClick={() => setAsking(true)}>
+          <Button variant="ghost" size="touch" className="-mr-2 ml-auto px-2 text-destructive hover:text-destructive active:text-foreground" onClick={() => setAsking(true)}>
             {t("paper.photo.remove")}
           </Button>
         )}

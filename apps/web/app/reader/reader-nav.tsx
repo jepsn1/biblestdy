@@ -71,7 +71,7 @@ export function ReaderNav({
         <Link
           to="/"
           aria-label={t("nav.home")}
-          className={cn("mr-1 hidden shrink-0 rounded-chip select-none @4xl/nav:inline", focusRing)}
+          className={cn("relative top-px mr-[16px] hidden shrink-0 rounded-chip select-none @4xl/nav:inline", focusRing)}
         >
           <Logo className="text-control" />
         </Link>

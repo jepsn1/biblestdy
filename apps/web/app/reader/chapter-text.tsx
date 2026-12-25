@@ -15,6 +15,7 @@ import type { ReaderTool } from "./tool-palette";
 import { announceCopied, notifyCopyFailed, notifyCopyLimit } from "~/lib/notify";
 import { showVerses } from "~/lib/print-limit";
 import { singleKeyOff } from "~/lib/shortcuts";
+import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { cn, focusField, focusRing } from "~/lib/utils";
 import { AnnotationEditor } from "./annotation-editor";
@@ -1738,7 +1739,7 @@ export function ChapterText({
           )}
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint")}</span>
+          <span className="text-meta whitespace-nowrap text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint", { mod: modKey() })}</span>
           {/* On a phone the keyboard is up: two halves of one line, not stacked */}
           <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
             <Button variant="ghost" size="touch" onClick={(e) => discardDraft(e.detail === 0)}>

@@ -691,15 +691,16 @@ export function ReferencesOverview({
             {rows.length > 0 && addVerse(false)}
           </div>
         )}
-        {rows.length === 0 && gone.length === 0 ? (
+        {empty ? (
           <p data-measure="body" className="px-[12px] pb-2 font-serif text-phone text-muted-foreground">
             {t("note.emptyBefore")} {addVerse(true)}
             {t("note.emptyAfter")}
           </p>
         ) : (
-          // The scrollbar's lane, never wider than the edge it stands in
+          // The scrollbar's lane, never wider than the edge it stands in; at
+          // large text the bar grows, and the rows end before it
           <ScrollArea className="mr-[max(-8px,calc(12px-var(--note-edge)))] min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
-            <div data-measure="body" className="pr-[min(8px,calc(var(--note-edge)-12px))]">
+            <div data-measure="body" className="pr-[max(min(8px,var(--note-edge)-12px),0.625rem-2px)]">
               <div
                 className={cn(
                   !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3",
@@ -709,11 +710,15 @@ export function ReferencesOverview({
                 {text.length > 0 && group(t("note.groupText"), text)}
                 {(marked.length > 0 || gone.length > 0) && group(t("note.groupMarked"), marked, gone)}
               </div>
-              {/* The snippets quote Bible text: its copyright link (ToS §7.2),
-                  naming what's quoted — there from the start, so nothing moves */}
-              <ScriptureCredit className="px-[12px] pt-2" quoted={quoted} />
             </div>
           </ScrollArea>
+        )}
+        {/* The snippets quote Bible text: its copyright link (ToS §7.2),
+            naming what's quoted. Under the scroller, never cut by it */}
+        {!empty && (
+          <div data-measure="credit" className="shrink-0 px-[12px] pt-2">
+            <ScriptureCredit quoted={quoted} />
+          </div>
         )}
       </div>
       <span role="status" className="sr-only">

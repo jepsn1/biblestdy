@@ -404,7 +404,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         <div
           aria-hidden
           data-paper-over=""
-          className="pointer-events-none absolute inset-[16px] z-30 flex items-center justify-center overflow-hidden rounded-card bg-over p-8 pb-[14rem] text-center shadow-lift ring-2 ring-paper-accent forced-colors:border"
+          className="pointer-events-none absolute inset-[16px] z-30 flex items-end justify-center overflow-hidden rounded-card bg-over px-8 pb-[16.25rem] text-center shadow-lift ring-2 ring-paper-accent forced-colors:border"
         >
           <PaperDrawing className="absolute bottom-[calc(var(--w)*-0.5)] left-[calc(50%-var(--w)/2)] [--w:15rem]" />
           <p className="font-serif text-title font-medium text-balance">{t("notesHome.dropIntoNote")}</p>
@@ -500,12 +500,14 @@ function MissingNote({ backHref, mobile }: { backHref: string; mobile: boolean }
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="mx-auto flex w-full max-w-[calc(42rem+48px)] flex-1 flex-col items-start gap-1 px-[min(1.25rem,24px)] pt-[max(1rem,8dvh)] md:px-[24px]">
+    // On a phone a short page, as when any page isn't there
+    <div className="mx-auto flex w-full max-w-[calc(42rem+48px)] flex-1 flex-col gap-1 px-[min(1.25rem,24px)] pt-2 md:items-start md:px-[24px] md:pt-[8dvh]">
+      {mobile && <BackLink to={backHref}>{t("notes.title")}</BackLink>}
       <h2 ref={headingRef} tabIndex={-1} className="font-serif text-display font-medium text-balance focus:outline-none">
         {t("notes.missingTitle")}
       </h2>
       <p className="max-w-[36rem] font-serif text-reading text-pretty text-muted-foreground">{t("notes.missingBody")}</p>
-      <Link to={backHref} className={cn(buttonVariants({ variant: mobile ? "paper" : "raised", size: "xl" }), "mt-6")}>
+      <Link to={backHref} className={cn(buttonVariants({ variant: mobile ? "paper" : "raised", size: "xl" }), "mt-7 md:mt-6")}>
         {t("notes.backToList")}
       </Link>
     </div>

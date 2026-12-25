@@ -896,7 +896,7 @@ export function NotePanelBody({
           onEnter={() => (editorRef.current ? focusBody() : focusFallback())}
           oneLine={mobile && writing}
           lines={tight ? 2 : 3}
-          className={cn(page && !tight ? "text-display" : "text-title", checkingText && "hidden")}
+          className={cn(page && !tight ? "text-display" : "text-title", tight && "hyphens-auto", checkingText && "hidden")}
         />
         {/* What it is about and its photo: one row where there is room */}
         <div className={cn("flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5", tight ? "pt-1.5" : "@min-[42rem]:pt-2")}>

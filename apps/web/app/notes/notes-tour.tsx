@@ -370,7 +370,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     if (step && el) {
       const pad = holePad(step);
       const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) + pad;
-      scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), pad, radius));
+      scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), pad, radius, step.bare ? 0 : pad));
     }
     const arrow = arrowRef.current;
     const card = cardRef.current;

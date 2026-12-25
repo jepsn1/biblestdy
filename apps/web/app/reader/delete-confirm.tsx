@@ -32,7 +32,7 @@ export function DeleteConfirm({ title, onKeep, onDelete }: DeleteConfirmProps) {
             <span className="block text-phone text-pretty text-muted-foreground">{rest}</span>
           </p>
           <div className="flex flex-wrap justify-end gap-3">
-            <Button ref={keepRef} variant="ghost" size="touch" onClick={onKeep} onKeyDown={escKeeps}>
+            <Button ref={keepRef} variant="soft" size="touch" onClick={onKeep} onKeyDown={escKeeps}>
               {t("note.keep")}
             </Button>
             <Button variant="destructive" size="touch" onClick={onDelete} onKeyDown={escKeeps}>

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { refsHeight } from "./refs-height";
 
 describe("refsHeight", () => {
-  it("hugs its list, up to 40% of the room", () => {
+  it("hugs its list, up to 45% of the room", () => {
     expect(refsHeight({ natural: 120, room: 700, folds: false, open: false })).toBe(120);
-    expect(refsHeight({ natural: 900, room: 700, folds: false, open: false })).toBe(280);
+    expect(refsHeight({ natural: 900, room: 700, folds: false, open: false })).toBe(315);
   });
   it("folded is one row until opened, then the list and the topics too", () => {
     expect(refsHeight({ natural: 120, room: 700, folds: true, open: false })).toBe(48);

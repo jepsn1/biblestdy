@@ -134,6 +134,7 @@ export function TagChips({
           aria-label={t("tags.inputLabel")}
           className={cn(
             "min-h-[32px] w-36 rounded-full bg-wash px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4",
+            "focus-visible:bg-raised",
             focusField,
           )}
         />

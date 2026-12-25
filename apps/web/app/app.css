@@ -457,8 +457,12 @@
 }
 
 /* Windows' high contrast drops shadows and fills: focus and edges need lines
-   (cards and buttons bring their own border there) */
+   (cards and buttons bring their own border there); a dot of colour keeps it,
+   it is the content */
 @media (forced-colors: active) {
+  .rounded-full[style*="background"] {
+    forced-color-adjust: none;
+  }
   :focus-visible {
     outline: 2px solid;
     outline-offset: 2px;
@@ -1086,8 +1090,18 @@
 [data-tour-active="inset"] {
   outline-offset: -2px;
 }
+/* (words in a row as high as a finger: 8 clear at the sides, no higher) */
 [data-tour-active="bare"] {
-  outline-offset: 6px;
+  position: relative;
+  outline: none;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px;
+    border: 2px solid var(--ring);
+    border-radius: 18px;
+    pointer-events: none;
+  }
 }
 /* One without corners of its own gets some, for the ring and the hole */
 @layer base {
@@ -1284,7 +1298,7 @@
   }
 }
 /* Phone toolbar (#262 D8): thumb-sized — every tool 44px, glyphs 20px at a
-   1.5 stroke in muted ink (Mads: quieter than the writing). One row; when it
+   1.5 stroke (Mads: quieter than the writing). One row; when it
    doesn't fit (large text) it scrolls sideways with a fade at the edge
    still to come (C5: a wrap would move the text under the thumb) */
 @property --tb-fade {
@@ -1302,6 +1316,8 @@
 }
 @media (pointer: coarse) and (width < 48rem) {
   .mdxeditor [role="toolbar"] {
+    /* Full ink: grey, here, is a tool that can't be used now */
+    color: var(--foreground);
     flex-wrap: nowrap;
     gap: 0;
     overflow-x: auto;
@@ -1640,7 +1656,7 @@
 }
 /* The kind of block: its name and a chevron, flat like the tools beside it */
 .mdxeditor [class*="_selectTrigger_"][class] {
-  width: 7.25rem;
+  width: auto;
   min-height: 2rem;
   margin: 0;
   padding: 0 4px 0 8px;
@@ -2302,6 +2318,35 @@ main[data-kb] [data-notes-editor] > div {
 [data-note-sheet] {
   --note-edge: 20px;
 }
+/* A small phone: narrower edges, and the photo's row and the foot stay one
+   line each, so the text keeps its room */
+@media (width < 380px) {
+  [data-note-sheet] {
+    --note-edge: 14px;
+  }
+  [data-check-start] svg {
+    display: none;
+  }
+  [data-note-paper] > :first-child > .group\/button {
+    padding-inline: 12px;
+  }
+  [data-note-foot] {
+    column-gap: 0;
+    & > button {
+      gap: 6px;
+      padding-inline: 12px 8px;
+    }
+    & > button + button {
+      padding-inline: 8px 12px;
+    }
+  }
+}
+/* The tone between the text and its foot is gone there */
+@media (forced-colors: active) {
+  [data-tour="note-refs"] {
+    border-top: 1px solid;
+  }
+}
 @media (width >= 48rem) {
   [data-note-sheet] {
     --note-edge: max(24px, (100cqw - 42rem) / 2);
@@ -2342,6 +2387,10 @@ main[data-kb] [data-notes-editor] > div {
   @media (forced-colors: active) {
     border: 1px solid;
   }
+}
+/* What puts away an error stands at its end */
+.note-strip[data-notice-kind="error"] > button:last-child {
+  margin-left: auto;
 }
 /* The foot is a tone lower than the sheet: that is its line. The grip shows
    where it can be dragged */

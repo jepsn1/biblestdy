@@ -237,7 +237,7 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat (Clean light: lighter) |
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
-| `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
+| `ghost` | the way out beside another button ("Cancel") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
 | `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red with `shadow-danger` → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
 
 - Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. No size given = 32 high, for a control that sets its own size. All corners are 10 and all buttons move by `answers-depth`.
@@ -379,7 +379,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 **Dialog.** `surface-float`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content; when that is more than the screen (large text) all of it scrolls inside. `variant="frame"` gives the surface alone, for a dialog with its own edges and scroller (search, compare, photo).
 - Serif title 24, left; 4; text 16 muted; 24; buttons.
 - Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. Where the keyboard is always up (a note in the margin) two halves of one line instead. No footer band or line.
-- A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save". It stands still while the text scrolls under it.
+- A question ("Delete?") has no ×: "Keep" is the way out, `soft`, so it reads as a button beside the red one. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save". It stands still while the text scrolls under it.
 - A notice inside a dialog is `bg-button shadow-rest`: `bg-raised` is darker than a dialog in dark.
 - **A dialog opened from a panel or drawer opens after that has closed**, or the closing panel takes the focus. Focus goes back to the button that opened the panel.
 - Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
@@ -388,7 +388,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 8 under the header, 16 from the screen's right edge and bottom, never flipped, scrolling inside; × 36. The header gets its hairline once scrolled. `edge-above` and `edge-below` do that for anything over or under a scroller.
 
-**Toolbar.** Floating (reader tools): one `tool-strip` (`bg-raised shadow-control`, corner = the button's + 5) of `tool-button`s, 36 targets, no lines between tools, 8 more space between groups. The chosen tool is a tint; the chosen colour a tint and a tick on the colour. The pen's styles are 28 high, or they would cover the first line. The colour key is `key-row`s on the same strip. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it. On a phone the dock is 48, on washes, with `shadow-dock`.
+**Toolbar.** Floating (reader tools): one `tool-strip` (`bg-raised shadow-control`, corner = the button's + 5) of `tool-button`s, 36 targets, no lines between tools, 8 more space between groups. The chosen tool is a tint; the chosen colour a tint and a tick on the colour. The pen's styles are 28 high, or they would cover the first line. The colour key is `key-row`s on the same strip. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it. On a phone the dock is 48, on washes, with `shadow-dock`, and its tools are full ink: grey there means "can't be used now".
 
 **"This one."** One look for tool on, current chapter, chosen row, open item: `bg-wash-current` and full ink. In a list of choices also a check at the end. Never an underline, outline or solid accent.
 
@@ -398,7 +398,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Search.** A group is its name and its rows, 24 between groups, no icons, counts or lines (`palette-list`, `palette-row`). On a phone each group lies on a card (`palette-cards`), as on the Notes home. The row Enter takes is `bg-wash-current`.
 
-**Tours.** The hole has its target's corners and stands 4 outside it (8, rounded, round bare words). The tip is a float; Next is `soft compact`.
+**Tours.** The hole has its target's corners and stands 4 outside it (round bare words: 8 at the sides, 0 above and below, corner 18). The tip is a float; Next is `soft compact`.
 
 **Segmented control** (`components/segmented.tsx`). Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch (56 at large text), 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts (the label beside it has `grow-[999]`). At large text five parts stand three and two, in equal columns, never one alone. Icons go when the `@container` is under 16rem.
 

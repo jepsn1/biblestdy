@@ -1969,8 +1969,8 @@ export function PaginatedChapter({
               // A drawer opened on the note (a chip's preview, #281; the
               // verse picker, #277 F14) leaves its sheet as it is
               stack={false}
-              // One surface (#235): the peek's bar on the note's own background
-              className="bg-background"
+              // One surface (#235): the note's own, and in the peek its foot's
+              className={notePeek ? "bg-pane" : undefined}
             >
               {/* The spotlight's exit line (#210): above the bar, which
                   stays where the thumb found it. Phones (#235): one row

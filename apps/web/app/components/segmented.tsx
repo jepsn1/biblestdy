@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
         "flex max-w-full grow flex-wrap gap-y-[3px] rounded-control bg-track p-[3px] forced-colors:border",
         // Five don't fit beside each other at large text: three and two, not
         // four and one
-        options.length > 4 && "@max-[14.25rem]:grid @max-[14.25rem]:grid-cols-3",
+        options.length > 4 && "*:px-[3px] @max-[14.25rem]:grid @max-[14.25rem]:grid-cols-3",
       )}
     >
       {options.map((o) => (

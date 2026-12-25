@@ -17,7 +17,8 @@ export type TourStep = {
   /** A pane, not a control: its ring sits inside its edge (a pane's edge is
    * its scroll box's, which would clip a ring outside it). */
   inset?: boolean;
-  /** Bare words: the ring stands clear of them. */
+  /** Bare words in a row as high as a finger: the ring stands clear of them
+   * at the sides, and on the row's own edge above and below. */
   bare?: boolean;
   /** Inserting a reference moves this step on (it never waits for one). */
   advancesOnInsert?: boolean;
@@ -100,13 +101,13 @@ export const holePad = (step: Pick<TourStep, "inset" | "bare">) => (step.inset ?
  * The scrim (#192): the whole viewport, with a rounded hole round the
  * target — one SVG path, even-odd, so the hole lets clicks through to it.
  */
-export function scrimPath(vw: number, vh: number, hole: Box | null, pad = 0, radius = 8): string {
+export function scrimPath(vw: number, vh: number, hole: Box | null, pad = 0, radius = 8, padY = pad): string {
   const page = `M0 0H${vw}V${vh}H0Z`;
   if (!hole) return page;
   const x = Math.max(0, hole.left - pad);
-  const y = Math.max(0, hole.top - pad);
+  const y = Math.max(0, hole.top - padY);
   const w = Math.min(vw, hole.left + hole.width + pad) - x;
-  const h = Math.min(vh, hole.top + hole.height + pad) - y;
+  const h = Math.min(vh, hole.top + hole.height + padY) - y;
   if (w <= 0 || h <= 0) return page;
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   const n = (v: number) => Math.round(v * 10) / 10;
