@@ -338,7 +338,7 @@ export function RefTypeahead() {
         onClick={() => choose(o)}
         onMouseMove={() => i !== active && setActive(i)}
         className={cn(
-          "menu-row cursor-pointer items-baseline",
+          "menu-row cursor-pointer",
           mobile && "min-h-[48px]",
           i === active && "bg-wash-current",
         )}

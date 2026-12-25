@@ -1083,7 +1083,8 @@
 }
 /* Popups (block-type select, link dialog) portal outside the panel's stacking
    context — without a z-index they end up behind the editor content */
-.mdxeditor-popup-container {
+.mdxeditor-popup-container.mdxeditor-popup-container {
+  /* twice: the editor's own sheet says 2, under a list's scrollbar */
   z-index: 100;
 }
 /* …and look like ours: the block types as a menu, the link's form as a small

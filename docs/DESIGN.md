@@ -55,9 +55,9 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 | `shadow-control` | `raised` button at rest; a toolbar that floats |
 | `shadow-lift` | `raised` button hovered; the door card with a file over it |
 | `shadow-press` | a button held down |
-| `shadow-dock` | a bar fixed to the bottom |
+| `shadow-dock` | a bar fixed to the bottom; a drawer (its shadow falls upwards) |
 | `shadow-accent` | the filled button |
-| `shadow-float` | menu, popover, dialog, drawer |
+| `shadow-float` | menu, popover, dialog |
 
 - Each has its edge built in: a 1px ring in `--hair` (`shadow-accent`: a darker accent; `shadow-dock`: only a line on top). Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
 - Cards never lift on hover; their rows tint.
@@ -350,7 +350,7 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 
 ## 11. Rules for what the Notes pages don't have
 
-Decided from an audit of every screen. Not yet built or seen by the owner: show him the first screen that uses each.
+Decided from an audit of every screen. Built so far: menu, dialog, drawer, tooltip (package 2). The rest is not. The owner has seen none of it in the app: show him the first screen that uses each.
 
 ![Mock-ups: settings, sign-in, a menu, a dialog](design/mock-floats.jpg)
 
@@ -358,19 +358,21 @@ Decided from an audit of every screen. Not yet built or seen by the owner: show 
 
 `shadow-float`, light: `inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 2px 4px oklch(var(--shade) / 6%), 0 8px 20px -4px oklch(var(--shade) / 10%), 0 24px 56px -12px oklch(var(--shade) / 18%)`. Dark: highlight `rgb(255 255 255 / 5%)`, the same ring, then black at 35, 40 and 60%.
 
-**Menu, select.** `bg-float shadow-float rounded-field`, 6 padding, at least 208 wide, 4 from its button; the button stays `bg-wash-current` while it is open.
+Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow, `rounded-card`; a real border in forced colours) for the panel, `menu-row` for each row. `ui/{popover,dropdown-menu,dialog,alert-dialog,drawer,tooltip}.tsx` use them already; a float written by hand uses them too, never `bg-popover`.
+
+**Menu, select.** `surface-float rounded-field`, 6 padding, at least 208 wide, 4 from its button; the button stays `bg-wash-current` while it is open.
 - Rows: 36 with 14px text on desktop, 48 with 16px on touch (44 where the menu may fill only half the screen). Side padding 10 (12 on touch), icon 16 (20) muted, 10 to the text, `rounded-chip`.
 - Hover *and* keyboard highlight: `bg-wash`; text is full ink, a deletion stays red.
 - Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last.
 - Shortcuts: plain muted text at the end.
 
-**Dialog.** `bg-float shadow-float rounded-card`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content.
+**Dialog.** `surface-float`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content; when that is more than the screen (large text) all of it scrolls inside. `variant="frame"` gives the surface alone, for a dialog with its own edges and scroller (search, compare, photo).
 - Serif title 24, left; 4; text 16 muted; 24; buttons.
 - Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. No footer band or line.
 - A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save".
 - Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
 
-**Drawer (phone).** As a dialog, padding 20, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
+**Drawer (phone).** As a dialog but `shadow-dock`, padding 20; its colour runs on below the screen's edge by itself, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
 
 **Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 16 from the screen's edges, always on the same side, scrolling inside; × 36. The header gets its hairline once scrolled.
 
