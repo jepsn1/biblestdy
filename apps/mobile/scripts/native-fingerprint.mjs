@@ -5,7 +5,8 @@
 // of every runtime dependency of apps/mobile (Capacitor itself and each
 // plugin, at its installed version), capacitor.config.ts (comments and
 // whitespace aside) and the OTA public key it embeds — the native build's
-// whole contract with the web code.
+// whole contract with the web code. Our own plugin (packages/native-sign-in)
+// has no release to go by, so its native source counts instead.
 //
 // The web build compiles it in (vite.config.ts) and writes it into
 // build/client/ota-build.json; the publisher puts it in the manifest; the
@@ -18,7 +19,25 @@ import path from "node:path";
 
 const MOBILE = path.resolve(import.meta.dirname, "..");
 
-/** `name@version` of each runtime dependency of apps/mobile, sorted. */
+/** Hash of a plugin's native source: what a phone build compiles of it. */
+export function nativeSourceHash(dir) {
+  const h = createHash("sha256");
+  const add = (rel) => {
+    const file = path.join(dir, rel);
+    if (!fs.existsSync(file)) return;
+    if (fs.statSync(file).isDirectory()) {
+      for (const name of fs.readdirSync(file).sort()) add(`${rel}/${name}`);
+    } else {
+      h.update(`${rel}\n`);
+      h.update(fs.readFileSync(file));
+    }
+  };
+  ["Package.swift", "android/build.gradle", "android/src/main", "ios/Sources"].forEach(add);
+  return h.digest("hex").slice(0, 12);
+}
+
+/** `name@version` of each runtime dependency of apps/mobile, sorted; one of
+ * our own (a workspace link, not in the pnpm store) adds its source's hash. */
 export function nativePlugins(mobileDir = MOBILE) {
   const pkg = JSON.parse(fs.readFileSync(path.join(mobileDir, "package.json"), "utf8"));
   return Object.keys(pkg.dependencies ?? {})
@@ -26,7 +45,9 @@ export function nativePlugins(mobileDir = MOBILE) {
     .map((name) => {
       const file = path.join(mobileDir, "node_modules", name, "package.json");
       if (!fs.existsSync(file)) throw new Error(`native-fingerprint: ${name} is not installed in apps/mobile (pnpm install)`);
-      return `${name}@${JSON.parse(fs.readFileSync(file, "utf8")).version}`;
+      const id = `${name}@${JSON.parse(fs.readFileSync(file, "utf8")).version}`;
+      const dir = path.dirname(fs.realpathSync(file));
+      return dir.split(path.sep).includes("node_modules") ? id : `${id}+${nativeSourceHash(dir)}`;
     });
 }
 

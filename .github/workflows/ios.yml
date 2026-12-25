@@ -142,6 +142,17 @@ jobs:
           git diff --exit-code -- apps/mobile/ios || { echo "::error::cap sync changed apps/mobile/ios — run 'pnpm --filter @biblestdy/mobile sync' and commit"; exit 1; }
           grep -q "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;" "$PROJECT/project.pbxproj" || { echo "::error::bundle id is not $BUNDLE_ID"; exit 1; }
 
+      # Sign in with Apple and passkeys fail at runtime without these two, with
+      # nothing to see at build time. The App ID must allow both before a signed
+      # build (docs/MOBILE.md, "Native sign-in").
+      - name: Sign-in entitlements are in the project
+        run: |
+          plutil -lint apps/mobile/ios/App/App/App.entitlements apps/mobile/ios/App/App/Info.plist
+          xcodebuild -project "$PROJECT" -target App -configuration Release -showBuildSettings 2>/dev/null | grep -q 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements' || { echo "::error::App.entitlements is not set in the Xcode project"; exit 1; }
+          for key in com.apple.developer.applesignin webcredentials:wellwornbible.com; do
+            grep -q "$key" apps/mobile/ios/App/App/App.entitlements || { echo "::error::$key missing in App.entitlements"; exit 1; }
+          done
+
       # Capacitor 8 is a Swift Package Manager project (no Pods, no workspace);
       # xcodebuild resolves CapApp-SPM itself. iOS won't install an unsigned
       # .ipa, but it proves the Mac-free build, and device farms re-sign it.
@@ -239,6 +250,17 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           ls -lh "$RUNNER_TEMP"/export/*.ipa
+
+      # What Apple's profile really allowed, read from the signed app itself
+      - name: Check the signed app's entitlements
+        if: steps.gate.outputs.signed == 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/signed"
+          unzip -q "$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)" -d "$RUNNER_TEMP/signed"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/signed/Payload/App.app > "$RUNNER_TEMP/signed.plist"
+          for key in com.apple.developer.applesignin webcredentials:wellwornbible.com; do
+            grep -q "$key" "$RUNNER_TEMP/signed.plist" || { echo "::error::$key missing in the signed app: turn the capability on for the App ID (docs/MOBILE.md)"; exit 1; }
+          done
 
       - name: Upload artifact
         if: always()

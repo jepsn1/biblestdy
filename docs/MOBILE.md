@@ -38,6 +38,66 @@ The app runs on `capacitor://localhost` (iOS) / `https://localhost`
 unset in prod. `VITE_SHELL_API_ORIGIN` (web build) points a local shell
 build at another API; never set it for a release build.
 
+## Native sign-in
+
+Google, Apple and passkeys (Face ID, fingerprint) can't run in the app's web
+view: Google refuses its login there, and the page's origin
+(`capacitor://localhost`) can own no passkey. So the app has its own small
+plugin, `packages/native-sign-in`. What it hands to the page and what the page
+sends to the API is the contract in [login.md](login.md); the web half is
+`apps/web/app/lib/native-auth-impl.ts`, loaded only in the app by the pages
+that sign in.
+
+| | iPhone | Android |
+|---|---|---|
+| Google | the system's sign-in browser (`ASWebAuthenticationSession`) with PKCE; the phone swaps the code for the ID token at Google | Credential Manager's Google sheet |
+| Apple | Apple's own sheet (`ASAuthorization`) | not offered |
+| Passkeys | `ASAuthorization`, iOS 16+ | Credential Manager, Android 9+ |
+
+- **Why our own.** The ready-made plugins for Capacitor 8 were read in
+  December 2026 and turned down: `@capgo/capacitor-social-login` links
+  Facebook's SDK into every iPhone build; `@capgo/capacitor-passkey` always
+  uses the browser form of Apple's passkey request on iOS 17.4+, which
+  Apple's forums tie to an entitlement for web browsers, and rewrites the
+  native projects during `cap sync`; `@capawesome/capacitor-google-sign-in`
+  can't pass a nonce on iOS; `@capawesome/capacitor-apple-sign-in` shows
+  Apple's login in a disguised web view on Android. Ours has no third-party
+  code on iOS, and only Google's own libraries on Android. It talks to Google
+  and Apple, nobody else.
+- **No Google id is built in.** The page gets the client ids from the API
+  (`GET /api/sign-in-options`) and gives them to the plugin. A build made
+  before they exist works; Google appears once the server has them. The way
+  back from Google is the iOS client id reversed, which only the sign-in
+  session listens for, so Info.plist declares no URL scheme.
+- **Entitlements** (`ios/App/App/App.entitlements`): Sign in with Apple, and
+  `webcredentials:wellwornbible.com`. The App ID must allow both or a signed
+  build fails; CI also reads them back from the signed app.
+- **The domain's two files.** `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json` on wellwornbible.com say which app may use
+  its passkeys. The API makes them from `APPLE_TEAM_ID` and
+  `ANDROID_CERT_SHA256`; Caddy puts them at their address (login.md, section
+  3). They must answer 200, as JSON, with no redirect. iPhones get Apple's copy
+  (`https://app-site-association.cdn-apple.com/a/v1/wellwornbible.com`),
+  fetched when the app is installed: have the file live **before** installing.
+  With Google Play, the certificate is Play's app signing key (Play Console →
+  App integrity), not the upload key.
+
+### Release order
+
+The plugin changes the native fingerprint, and any later change to its native
+source does too (`scripts/native-fingerprint.mjs` hashes it). Phones with an
+older build keep working on the last web version made for them, and get no
+further updates over the air until the new build is installed.
+
+1. Turn on the two capabilities for the App ID.
+2. Put the keys in the server's `.env` and the two routes in Caddy.
+3. Merge, `make deploy`. From here older apps stop getting updates
+   (`ota.mjs publish` says so). Check that the Apple file is live.
+4. Actions → **iOS**, `signing: appstore`, `upload: true`; install it from
+   TestFlight. It gets updates again from then on.
+5. Don't `make ota-promote` to `stable` before the App Store has this build:
+   people with the older one would be left without updates.
+
 ## The keyboard and writing (#273, #256)
 
 - `@capacitor/keyboard`, resize mode **none** (`capacitor.config.ts`): the
@@ -81,8 +141,9 @@ membership.
 
 1. **Register the bundle id.** Go to developer.apple.com → Account →
    Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App.
-   Description `biblestdy`, Bundle ID **Explicit** `com.biblestdy.app`. Don't
-   tick any capabilities. Click Register.
+   Description `biblestdy`, Bundle ID **Explicit** `com.biblestdy.app`. Tick
+   **Sign in with Apple** and **Associated Domains** (see
+   [Native sign-in](#native-sign-in)). Click Register.
 2. **Create the app.** Go to appstoreconnect.apple.com → Apps → **+** → New App.
    Platform iOS, name `biblestdy` (if that name is taken, pick another; you can
    change it later), primary language English, bundle ID `com.biblestdy.app`,

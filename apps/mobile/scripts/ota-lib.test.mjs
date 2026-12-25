@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { encryptBundle, generateKeys, publicPemOf, signManifest, spkiBase64, zipDir } from "./ota-lib.mjs";
-import { fingerprintOf, normalizedConfig } from "./native-fingerprint.mjs";
+import { fingerprintOf, nativePlugins, nativeSourceHash, normalizedConfig } from "./native-fingerprint.mjs";
 import { capgoVerify } from "./capgo-mirror.mjs";
 
 const keys = generateKeys();
@@ -91,6 +91,21 @@ describe("native fingerprint", () => {
     expect(fingerprintOf(["@capacitor/core@8.5.2", plugins[1]], "c", "k")).not.toBe(base);
     expect(fingerprintOf(plugins.slice(0, 1), "c", "k")).not.toBe(base);
     expect(fingerprintOf(plugins, "c", "k2")).not.toBe(base);
+  });
+  it("changes with our own plugin's native source, not with what lies beside it", () => {
+    const dir = tmp();
+    const swift = path.join(dir, "ios/Sources/A.swift");
+    fs.mkdirSync(path.dirname(swift), { recursive: true });
+    fs.writeFileSync(swift, "a");
+    const base = nativeSourceHash(dir);
+    fs.mkdirSync(path.join(dir, "android/build"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "android/build/out"), "x");
+    expect(nativeSourceHash(dir)).toBe(base);
+    fs.writeFileSync(swift, "b");
+    expect(nativeSourceHash(dir)).not.toBe(base);
+    expect(nativePlugins().filter((p) => p.includes("+"))).toEqual([
+      expect.stringMatching(/^@biblestdy\/native-sign-in@.+\+[0-9a-f]{12}$/),
+    ]);
   });
 });
 

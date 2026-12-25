@@ -121,8 +121,13 @@ function make() {
         .join('; '),
     };
   }
-  const sendCode = (email: string) =>
-    call('/email-otp/send-verification-otp', { email, type: 'sign-in' });
+  async function sendCode(email: string) {
+    // The newest code counts, by the millisecond: here a wrong try and the next
+    // code can share one, and the old code would win
+    const now = Date.now();
+    while (Date.now() === now) await new Promise((r) => setTimeout(r, 1));
+    return call('/email-otp/send-verification-otp', { email, type: 'sign-in' });
+  }
   /** Code sign-in, with a password to set or without. */
   async function byCode(email: string, newPassword?: string, who?: Who) {
     await sendCode(email);
