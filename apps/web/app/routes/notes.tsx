@@ -33,6 +33,7 @@ import { GhostLine } from "../notes/note-rows";
 import { verseHref } from "../notes/note-verses";
 import { BookIndex, EmptyWords, FEW_NOTES, FlatNotes, Topics } from "../notes/notes-home";
 import { PendingReadings } from "../notes/pending-row";
+import { PaperDrawing } from "../notes/paper-drawing";
 import { TopicNotes } from "../notes/topic-page";
 import { NotesTourHost } from "../notes/tour-host";
 import { TrashView } from "../notes/trash-view";
@@ -367,14 +368,10 @@ function NotesPage({ params }: Route.ComponentProps) {
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       {open ? (
-        // A readable measure on wide screens; more where a photo stands beside
-        // its text
-        <div
-          className={cn(
-            "mx-auto flex min-h-0 w-full flex-1 flex-col pb-(--corner-bottom)",
-            open.paper?.photos.length ? "max-w-[80rem]" : "max-w-[42rem]",
-          )}
-        >
+        // The sheet is as wide as the screen leaves it; its text keeps a
+        // readable measure (app.css, "The open note"). What shows under it is
+        // its foot
+        <div className="flex min-h-0 w-full flex-1 flex-col bg-pane pb-(--corner-bottom) max-md:has-[[data-paper-compare]]:bg-background">
           <NotePanel
             key={open.id}
             note={open}
@@ -396,7 +393,7 @@ function NotesPage({ params }: Route.ComponentProps) {
           />
         </div>
       ) : missing ? (
-        <MissingNote backHref={notesHref(view)} />
+        <MissingNote backHref={notesHref(view)} mobile={mobile} />
       ) : (
         <div className="flex flex-col gap-4 px-5 pt-2">
           {mobile && <BackLink to={notesHref(view)}>{t("notes.title")}</BackLink>}
@@ -404,8 +401,13 @@ function NotesPage({ params }: Route.ComponentProps) {
         </div>
       )}
       {over && open && (
-        <div aria-hidden className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-paper-accent bg-background/90 p-8">
-          <p className="font-serif text-title font-medium text-balance text-paper-accent">{t("notesHome.dropIntoNote")}</p>
+        <div
+          aria-hidden
+          data-paper-over=""
+          className="pointer-events-none absolute inset-[16px] z-30 flex items-center justify-center overflow-hidden rounded-card bg-over p-8 pb-[14rem] text-center shadow-lift ring-2 ring-paper-accent forced-colors:border"
+        >
+          <PaperDrawing className="absolute bottom-[calc(var(--w)*-0.5)] left-[calc(50%-var(--w)/2)] [--w:15rem]" />
+          <p className="font-serif text-title font-medium text-balance">{t("notesHome.dropIntoNote")}</p>
         </div>
       )}
     </section>
@@ -418,7 +420,7 @@ function NotesPage({ params }: Route.ComponentProps) {
       {/* The list with its heading is hidden behind a phone's open note */}
       {params.id && mobile && <h1 className="sr-only">{t("notes.title")}</h1>}
       {/* Errors and Undo for this page (#257): one line at its top */}
-      <InlineNotice place="page" lineClassName="justify-start border-b border-border px-5 py-1.5 text-left" />
+      <InlineNotice place="page" className="px-[min(1.25rem,24px)]" lineClassName="note-strip mt-2 justify-start text-left" />
       <div className="flex min-h-0 flex-1">
         {listPane}
         {editorPane}
@@ -493,17 +495,17 @@ function useOutOfView(target: RefObject<HTMLElement | null>, root: RefObject<HTM
 
 /** `/notes/<id>` for a note that isn't (or is no longer) there. Its heading
  * takes focus: arriving from a link, that's the news. */
-function MissingNote({ backHref }: { backHref: string }) {
+function MissingNote({ backHref, mobile }: { backHref: string; mobile: boolean }) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-      <h2 ref={headingRef} tabIndex={-1} className="font-serif text-title font-medium text-balance focus:outline-none">
+    <div className="mx-auto flex w-full max-w-[calc(42rem+48px)] flex-1 flex-col items-start gap-1 px-[min(1.25rem,24px)] pt-[max(1rem,8dvh)] md:px-[24px]">
+      <h2 ref={headingRef} tabIndex={-1} className="font-serif text-display font-medium text-balance focus:outline-none">
         {t("notes.missingTitle")}
       </h2>
-      <p className="max-w-sm font-serif text-reading text-pretty text-muted-foreground">{t("notes.missingBody")}</p>
-      <Link to={backHref} className={cn(buttonVariants({ variant: "outline", size: "touch" }), "mt-2")}>
+      <p className="max-w-[36rem] font-serif text-reading text-pretty text-muted-foreground">{t("notes.missingBody")}</p>
+      <Link to={backHref} className={cn(buttonVariants({ variant: mobile ? "paper" : "raised", size: "xl" }), "mt-6")}>
         {t("notes.backToList")}
       </Link>
     </div>

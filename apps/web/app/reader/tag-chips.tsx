@@ -7,6 +7,10 @@ import { UndoInPlace } from "~/components/undo-in-place";
 import { Link } from "react-router";
 import { cn, focusField, focusRing } from "~/lib/utils";
 
+/** A topic and its cross: two halves of one shape, each with its own fill, so
+ * a tint under the pointer replaces it. */
+const HALF = "answers inline-flex min-h-[32px] items-center bg-wash-fill text-control font-medium hover:bg-wash-press active:bg-wash-down pointer-coarse:min-h-[48px]";
+
 /**
  * Tag chips + inline add box (issue #10). A chip links to its topic page;
  * chips with onRemove carry an ×. Enter adds, empty input blurs away.
@@ -86,12 +90,12 @@ export function TagChips({
         <span
           key={tg.id}
           data-tag-chip=""
-          className="flex min-h-[32px] items-center gap-1 rounded-full bg-wash-fill pr-1 pl-3 text-control font-medium pointer-coarse:min-h-[48px] pointer-coarse:pl-4"
+          className="inline-flex max-w-full items-stretch"
         >
           <Link
             to={`/notes?topic=${encodeURIComponent(tg.name)}`}
             title={t("tags.openTopic")}
-            className="inline-flex min-h-[32px] items-center underline-offset-4 hover:underline pointer-coarse:min-h-[48px]"
+            className={cn(HALF, "min-w-0 pl-3 break-words pointer-coarse:pl-4", onRemove ? "rounded-l-full pr-1" : "rounded-full pr-3 pointer-coarse:pr-4", focusRing)}
           >
             {tg.name}
           </Link>
@@ -101,7 +105,8 @@ export function TagChips({
               aria-label={t("tags.remove", { name: tg.name })}
               onClick={(e) => void remove(tg, i, e.currentTarget === document.activeElement)}
               className={cn(
-                "inline-flex size-6 items-center justify-center rounded-full text-muted-foreground answers hover:text-destructive pointer-coarse:h-[48px] pointer-coarse:w-9",
+                HALF,
+                "w-8 shrink-0 justify-center rounded-r-full text-muted-foreground hover:text-destructive pointer-coarse:w-[48px]",
                 focusRing,
               )}
             >
@@ -128,7 +133,7 @@ export function TagChips({
           placeholder={t("tags.placeholder")}
           aria-label={t("tags.inputLabel")}
           className={cn(
-            "min-h-[32px] w-32 rounded-full border border-border bg-background px-3 text-control pointer-coarse:min-h-[48px]",
+            "min-h-[32px] w-36 rounded-full bg-wash px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4",
             focusField,
           )}
         />

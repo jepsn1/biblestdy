@@ -190,8 +190,8 @@ export default {
     more: "More",
     moreLabel: "More for this note",
     deleteNoteAsk: "Delete note…",
-    confirmDelete: "Delete \u201c{{title}}\u201d? You can restore it for 30 days under Recently deleted.",
-    confirmDeleteUntitled: "Delete this note? You can restore it for 30 days under Recently deleted.",
+    confirmDelete: "Delete \u201c{{title}}\u201d?\nYou can restore it for 30 days under Recently deleted.",
+    confirmDeleteUntitled: "Delete this note?\nYou can restore it for 30 days under Recently deleted.",
     keep: "Keep",
     draftRestored: "Unsaved changes restored",
     /** A newer unsaved draft on this device (#257 panel C4) */

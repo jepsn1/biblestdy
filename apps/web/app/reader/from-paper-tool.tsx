@@ -16,9 +16,9 @@ export function FromPaperTool() {
       type="button"
       title={t("noteEditor.photograph")}
       onClick={onFromPaper}
-      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-control px-2 text-control font-medium whitespace-nowrap text-foreground row-answers pointer-coarse:min-h-[48px]"
+      className="note-tool row-answers"
     >
-      <Camera className="size-4 !text-muted-foreground" aria-hidden />
+      <Camera aria-hidden />
       {t("notesHome.fromPaper")}
     </button>
   );

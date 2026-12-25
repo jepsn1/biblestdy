@@ -752,6 +752,9 @@
 .mdxeditor.mdxeditor {
   --baseBg: transparent;
 }
+.mdxeditor-root-contenteditable :is([contenteditable="true"], [class*="_placeholder_"]) {
+  padding-inline: var(--note-edge, 12px);
+}
 /* A quote in the note's own ink, its bar in --note-mark (hashed class: by its
    stem, as below) */
 .mdxeditor [class*="_quote_"] {
@@ -787,23 +790,136 @@
 .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
   min-height: 100%;
 }
-/* Quieter toolbar (#66): no grey band, muted icons that come up on hover/on */
+/* The tools (DESIGN.md "Toolbar"): no surface of their own, 32px each with an
+   18px icon in muted ink, groups apart by space. A hairline under them only
+   while the text scrolls there. Narrow panels keep one row with slimmer ones */
+@keyframes note-scrolled {
+  to {
+    border-color: var(--hair);
+    opacity: 1;
+  }
+}
 .mdxeditor [role="toolbar"] {
-  /* the page's own colour: no band, yet the text scrolling under the
+  --tool: 2rem;
+  gap: 2px 8px;
+  padding: 6px 8px 5px calc(var(--note-edge, 12px) - 7px);
+  /* the sheet's own colour: no band, yet the text scrolling under the
      sticky bar doesn't show through it (#273) */
   background: var(--background);
   border-radius: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
   color: var(--muted-foreground);
-  font-size: var(--text-list);
+  font-size: var(--text-control);
+  animation: note-scrolled linear both;
+  animation-timeline: scroll(nearest);
+  animation-range: 0 8px;
+  @container (width < 47rem) {
+    --tool: 1.75rem;
+    column-gap: 4px;
+  }
+  [data-note-sheet]:has([data-paper-compare]) & {
+    --tool: 1.75rem;
+    column-gap: 4px;
+  }
+  @supports not (animation-timeline: scroll()) {
+    border-color: var(--hair);
+  }
+  & > div {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0;
+  }
+  & svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: inherit;
+  }
 }
-.mdxeditor [role="toolbar"] :is(button, [role="combobox"]):is([data-state="on"], [aria-checked="true"]) {
-  color: var(--foreground);
+.mdxeditor [role="toolbar"] :is([class*="_toolbarToggleItem_"], [class*="_toolbarButton_"])[class] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tool);
+  min-height: 2rem;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-chip);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }
-/* Hover only where there is one: on iOS it stuck after a tap (Jonas F4) */
-@media (hover: hover) {
-  .mdxeditor [role="toolbar"] :is(button, [role="combobox"]):hover {
+.mdxeditor [role="toolbar"] :is([class*="_toolbarToggleItem_"], [class*="_toolbarButton_"], [class*="_selectTrigger_"])[class] {
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+  /* Hover only where there is one: on iOS it stuck after a tap (Jonas F4) */
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--wash);
+      color: var(--foreground);
+    }
+  }
+  &:is([data-state="on"], [data-state="open"], [aria-checked="true"]) {
+    background-color: var(--wash-current);
     color: var(--foreground);
+  }
+  &:active {
+    background-color: var(--wash-press);
+    color: var(--foreground);
+  }
+  &[data-disabled],
+  &:disabled {
+    opacity: 0.45;
+  }
+  @media (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* A tool with a word ("+ Verse", "From paper"), and those on a link */
+.note-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding-inline: 7px;
+  border-radius: var(--radius-chip);
+  font-family: var(--font-sans);
+  font-size: var(--text-control);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--foreground);
+  .mdxeditor [role="toolbar"] & svg,
+  & svg {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  @media (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* At rest a phone has no tools: the line stands under the title's block */
+[data-note-rest] .mdxeditor::before,
+.note-docked::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  order: -1;
+  height: 0;
+  border-top: 1px solid var(--hair);
+  margin-bottom: -1px;
+  opacity: 0;
+  animation: note-scrolled linear both;
+  animation-timeline: scroll(nearest);
+  animation-range: 0 8px;
+  @supports not (animation-timeline: scroll()) {
+    opacity: 1;
   }
 }
 /* Phone toolbar (#262 D8): thumb-sized — every tool 44px, glyphs 20px at a
@@ -831,21 +947,19 @@
     overscroll-behavior-x: contain;
     touch-action: pan-x;
     scrollbar-width: none;
-    padding-block: 2px;
+    padding: 2px 8px 1px calc(var(--note-edge, 12px) - 12px);
     mask-image: linear-gradient(to right, #000 calc(100% - var(--tb-fade)), transparent);
-    animation: tb-fade linear both;
-    animation-timeline: scroll(self inline);
+    animation: tb-fade linear both, note-scrolled linear both;
+    animation-timeline: scroll(self inline), scroll(nearest);
+    animation-range: normal, 0 8px;
   }
   .mdxeditor [role="toolbar"]::-webkit-scrollbar {
     display: none;
   }
-  .mdxeditor [role="toolbar"] button {
-    min-width: 44px;
-    min-height: 44px;
+  .mdxeditor [role="toolbar"] :is(button, [role="radio"])[class] {
     flex-shrink: 0;
-    justify-content: center;
   }
-  .mdxeditor [role="toolbar"] button svg {
+  .mdxeditor [role="toolbar"] button:not(.note-tool) svg {
     width: 20px;
     height: 20px;
     stroke-width: 1.5;
@@ -887,12 +1001,21 @@
   flex: 1 1 0;
   min-height: 0;
 }
+/* (its scroller stands beside the line that tells of it) */
+.note-docked {
+  timeline-scope: --note-text;
+}
+.note-docked::before {
+  position: relative;
+  animation-timeline: --note-text;
+}
 /* the editable itself scrolls: focusable, and its own box is what Lexical
    keeps the caret inside */
 .note-docked > .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-timeline: --note-text;
 }
 .note-docked > :is(.note-dock, [data-dock-panel], [data-verse-row]) {
   display: none;
@@ -906,9 +1029,9 @@
   align-items: flex-start;
   gap: 8px;
   padding: 4px 8px;
-  border-bottom: 0;
-  border-top: 1px solid var(--border);
+  border: 0;
   background-color: var(--background);
+  box-shadow: var(--depth-dock);
   overflow: visible;
   mask-image: none;
   animation: none;
@@ -924,20 +1047,15 @@
   display: flex;
   order: 2;
 }
-:root {
-  --dock-tint: color-mix(in oklch, var(--foreground) 6%, transparent);
-  --dock-on: color-mix(in oklch, var(--foreground) 14%, transparent);
-}
-/* (6 % turns muddy on the near-black: a touch more, Mads F7) */
-.dark {
-  --dock-tint: color-mix(in oklch, var(--foreground) 8%, transparent);
-  --dock-on: color-mix(in oklch, var(--foreground) 18%, transparent);
+/* Aa's panel lies on the bar: one surface, one edge */
+[data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
+  box-shadow: none;
 }
 .dock-platter {
   display: flex;
   flex-shrink: 0;
-  border-radius: 14px;
-  background-color: var(--dock-tint);
+  border-radius: 12px;
+  background-color: var(--wash-fill);
 }
 .dock-spacer {
   flex: 1 1 0;
@@ -954,7 +1072,7 @@
   min-height: 48px;
   padding: 0 6px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background-color: transparent;
   color: var(--muted-foreground);
 }
@@ -967,7 +1085,7 @@
   flex-shrink: 0;
   stroke-width: 1.75;
 }
-/* On: full ink on a tint inset 4px — concentric radii 14/10 (Mads F3) */
+/* On: full ink on a tint inset 4px — concentric radii 12/8 (Mads F3) */
 .note-docked .dock-button.dock-button[aria-pressed="true"] {
   color: var(--foreground);
 }
@@ -975,8 +1093,8 @@
   content: "";
   position: absolute;
   inset: 4px;
-  border-radius: 10px;
-  background-color: var(--dock-on);
+  border-radius: 8px;
+  background-color: var(--wash-press);
 }
 .note-docked .dock-button.dock-button:disabled {
   opacity: 0.4;
@@ -997,8 +1115,8 @@
   min-height: 0;
   overflow: hidden;
   padding: 8px 8px 4px;
-  border-top: 1px solid var(--border);
   background-color: var(--background);
+  box-shadow: var(--depth-dock);
 }
 .note-docked > .note-dock {
   flex-shrink: 0;
@@ -1015,21 +1133,20 @@
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-  border-radius: 14px;
-  background-color: var(--dock-tint);
+  border-radius: 12px;
+  background-color: var(--wash-fill);
 }
 .note-docked .dock-segments .dock-button {
   flex: 1 1 0;
   min-height: 52px;
-  padding-top: 15px;
 }
 /* "+ Verse" with the keyboard up (#277 V-A): the bar becomes a verse
    search — field, Insert, Cancel — and what it resolves to is listed just
    above, over the bottom of the note (which stays in sight) */
 .verse-row {
   flex-direction: column;
-  border-top: 1px solid var(--border);
   background-color: var(--background);
+  box-shadow: var(--depth-dock);
 }
 .verse-suggest {
   display: flex;
@@ -1042,7 +1159,8 @@
 .verse-suggest-head {
   padding: 4px 12px 2px;
   font-family: var(--font-sans);
-  font-size: var(--text-meta);
+  font-size: var(--text-control);
+  font-weight: 600;
   color: var(--muted-foreground);
 }
 .verse-option {
@@ -1050,23 +1168,22 @@
   align-items: center;
   min-height: 48px;
   padding: 6px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-family: var(--font-sans);
-  font-size: var(--text-list);
+  font-size: var(--text-phone);
   color: var(--foreground);
   cursor: pointer;
 }
 /* the row Insert / Enter takes */
 .verse-option.is-active {
-  background-color: var(--accent);
-  color: var(--accent-foreground);
+  background-color: var(--wash-current);
 }
 .verse-option-note {
   font-size: var(--text-meta);
   color: var(--muted-foreground);
 }
 .verse-option.is-active .verse-option-note {
-  color: var(--accent-foreground);
+  color: var(--foreground);
 }
 .verse-problem {
   padding: 6px 16px 0;
@@ -1087,12 +1204,13 @@
   min-width: 0;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 14px;
-  background-color: var(--dock-tint);
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background-color: var(--wash);
 }
 .verse-field:focus-within {
+  background-color: transparent;
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -1113,9 +1231,9 @@
 .verse-insert,
 .verse-cancel {
   flex-shrink: 0;
-  min-width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  min-width: 48px;
+  height: 48px;
+  border-radius: 10px;
   font-family: var(--font-sans);
   font-size: clamp(15px, var(--text-control), 18px);
   white-space: nowrap;
@@ -1123,16 +1241,19 @@
 /* the row's one filled button */
 .verse-insert {
   padding: 0 14px;
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 600;
+  background-color: var(--paper-accent);
+  box-shadow: var(--depth-accent);
+  color: var(--paper-accent-foreground);
+  font-weight: 500;
 }
 .verse-insert[aria-disabled="true"] {
-  background-color: var(--dock-tint);
+  background-color: var(--wash-fill);
+  box-shadow: none;
   color: var(--muted-foreground);
 }
 .verse-cancel {
-  padding: 0 6px;
+  padding: 0 8px;
+  font-weight: 500;
   color: var(--foreground);
 }
 /* The sheet's fitting slides with the keyboard in the app, both ways, where
@@ -1156,12 +1277,27 @@
 .mdxeditor [class*="_placeholder_"] {
   color: var(--muted-foreground);
 }
-/* The toolbar's block-type select: a soft fill like the buttons (it was a
-   white box, even on Charcoal), its "Block type" placeholder in our muted ink —
-   not a 1.9:1 grey of its own */
-.mdxeditor [class*="_selectTrigger_"] {
-  background-color: var(--wash-fill);
+/* The kind of block: its name and a chevron, flat like the tools beside it */
+.mdxeditor [class*="_selectTrigger_"][class] {
+  width: 7.25rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 4px 0 8px;
+  gap: 4px;
   border-radius: var(--radius-chip);
+  background-color: transparent;
+  filter: none;
+  font-weight: 500;
+  color: var(--foreground);
+  transition: background-color 120ms ease-out;
+}
+.mdxeditor [role="toolbar"] [class*="_selectTrigger_"] svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+.mdxeditor [class*="_selectDropdownArrow_"] {
+  margin-left: 0;
 }
 .mdxeditor [class*="_selectTrigger_"][data-placeholder] > span:first-child {
   color: var(--muted-foreground);
@@ -1183,9 +1319,10 @@
   /* twice: the editor's own sheet says 2, under a list's scrollbar */
   z-index: 100;
 }
-/* …and look like ours: the block types as a menu, the link's form as a small
-   panel (hashed classes, by their stems) */
-.mdxeditor-popup-container :is([class*="_selectContainer_"], [class*="_linkDialogPopoverContent_"], [class*="_tableColumnEditorPopoverContent_"]) {
+/* …and look like ours: the block types as a menu, a table's row or column as a
+   small panel (hashed classes, by their stems). A link has our own popover
+   (link-dialog.tsx) */
+.mdxeditor-popup-container :is([class*="_selectContainer_"], [class*="_tableColumnEditorPopoverContent_"]) {
   filter: none;
   border: 0;
   border-radius: var(--radius-field);
@@ -1210,6 +1347,15 @@
   line-height: var(--text-control--line-height);
   &[data-state="checked"] {
     background-color: var(--wash-current);
+    /* …and a check at its end, as in every list of choices */
+    &::after {
+      content: "";
+      width: 16px;
+      height: 16px;
+      margin-left: auto;
+      background-color: var(--muted-foreground);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
   }
   &[data-highlighted]:not([data-state="checked"]) {
     background-color: var(--wash);
@@ -1218,71 +1364,6 @@
     min-height: 48px;
     padding-inline: 12px;
     font-size: var(--text-phone);
-  }
-}
-.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"] {
-  padding: 8px;
-}
-.mdxeditor-popup-container [class*="_linkDialogPopoverContent_"]:has(form) {
-  padding: 16px;
-}
-.mdxeditor-popup-container [class*="_linkDialogEditForm_"] {
-  gap: 12px;
-}
-.mdxeditor-popup-container [class*="_formField_"] {
-  gap: 8px;
-  & label {
-    font-size: var(--text-control);
-    font-weight: 600;
-    color: var(--muted-foreground);
-  }
-}
-.mdxeditor-popup-container [class*="_textInput_"][class] {
-  min-height: 48px;
-  max-width: 100%;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-field);
-  background-color: var(--wash);
-  font-size: var(--text-phone);
-  &:focus-visible {
-    outline: none;
-    background-color: transparent;
-    box-shadow: inset 0 0 0 2px var(--ring);
-  }
-  @media (forced-colors: active) {
-    border: 1px solid;
-    &:focus-visible {
-      outline: 2px solid;
-    }
-  }
-}
-.mdxeditor-popup-container :is([class*="_primaryButton_"], [class*="_secondaryButton_"])[class] {
-  min-height: 40px;
-  border: 0;
-  border-radius: var(--radius-control);
-  padding-inline: 14px;
-  font-size: var(--text-control);
-  font-weight: 500;
-  background-color: var(--wash-fill);
-  color: var(--foreground);
-  &:hover {
-    background-color: var(--wash-press);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
-  @media (pointer: coarse) {
-    min-height: 48px;
-  }
-}
-.mdxeditor-popup-container [class*="_primaryButton_"][class] {
-  background-color: var(--paper-accent);
-  color: var(--paper-accent-foreground);
-  box-shadow: var(--depth-accent);
-  &:hover {
-    background-color: color-mix(in oklch, var(--paper-accent), var(--accent-step) 9%);
   }
 }
 /* Asked for less motion, what opens fades where it stands */
@@ -1860,4 +1941,74 @@ main[data-kb] [data-notes-editor] > div {
   mask:
     linear-gradient(#000, #000) top / 100% calc(100% - var(--last)) no-repeat,
     linear-gradient(to right, #000 60%, transparent) bottom / 100% var(--last) no-repeat;
+}
+
+/* ── The open note (reader/note-panel-body.tsx) ───────────────────────────
+   A flat sheet with one text column: 42rem on a wide screen, wherever the
+   note is opened; the screen's edge or the panel's on a narrow one. Beside
+   its photo the text takes what is left. `--note-edge` is what stands on
+   both sides of that column, `.note-edge` puts it there. */
+[data-note-sheet] {
+  --note-edge: 20px;
+}
+@media (width >= 48rem) {
+  [data-note-sheet] {
+    --note-edge: max(24px, (100cqw - 42rem) / 2);
+  }
+  [data-note-sheet]:has([data-paper-compare]) {
+    --note-edge: 24px;
+  }
+}
+/* In a drawer the sheet is the drawer's own: lighter than the page behind */
+[data-slot="drawer-popup"] [data-note-sheet] {
+  --background: var(--surface-float);
+}
+/* …and what shows under it, down to the glass, is the note's foot */
+[data-slot="drawer-content"]:has([data-note-sheet]) {
+  background-color: var(--surface-pane);
+}
+.note-edge {
+  padding-inline: var(--note-edge);
+}
+/* Close and More: their words and signs on the column's two edges */
+.note-head {
+  padding-inline: calc(var(--note-edge) - 8px);
+}
+/* A line about the note, with what can be done: a small raised sheet */
+.note-strip {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 8px 6px 20px;
+  border-radius: var(--radius-field);
+  background-color: var(--surface-raised);
+  box-shadow: var(--depth-rest);
+  font-size: var(--text-control);
+  line-height: var(--text-control--line-height);
+  color: var(--muted-foreground);
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+/* The foot is a tone lower than the sheet: that is its line. The grip shows
+   where it can be dragged */
+.note-handle {
+  background-color: transparent;
+  & > div {
+    background-color: var(--wash-down);
+    transition: background-color 120ms ease-out;
+  }
+  &:hover > div,
+  &:active > div {
+    background-color: var(--muted-foreground);
+  }
+}
+/* The photo lies on its pane, on the title's line (compare-pane.tsx knows how
+   much is left for it) */
+[data-paper-compare] img {
+  margin: var(--note-edge);
+  border-radius: var(--radius-chip);
+  box-shadow: var(--depth-rest);
 }

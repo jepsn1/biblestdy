@@ -18,6 +18,7 @@ import { Hint, modKey } from "~/components/hint";
 import { spotlightsChip } from "~/lib/shortcuts";
 import { Popover, PopoverContent } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { TextField } from "~/components/text-field";
 import { Drawer, DrawerContent, DrawerTitle, preloadDrawer } from "~/components/lazy-drawer";
 import type { EditorKit, PagePlace, ReadRef } from "./ref-context";
 import type { VersePickerProps } from "./verse-picker";
@@ -61,6 +62,8 @@ function VersePicker(props: VersePickerProps) {
   return value ? <value.VersePicker {...props} /> : null;
 }
 
+const MENU_KIT = { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger };
+
 /** The references overview (#161), a chunk of its own; until it arrives a
  * blank heading-high strip holds its place. */
 function ReferencesOverview(props: ReferencesOverviewProps) {
@@ -89,7 +92,7 @@ function ComparePane(props: ComparePaneProps) {
 const roomyFits = (heightRem: number) => heightRem >= 40;
 
 /** What the editor chunk borrows from here (ref-context.ts: EditorKit). */
-const EDITOR_KIT: EditorKit = { Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
+const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
 /** The note's tags (issue #10) — own component so the query mounts per note. */
 function NoteTagsRow({ noteId }: { noteId: string }) {
   const { t } = useTranslation();
@@ -123,22 +126,18 @@ function DraftOffer({ at, elsewhere = false, onUse, onKeep }: { at: number; else
   const said = t(elsewhere ? "note.newerElsewhere" : "note.draftNewer", { time });
   // A row born with its text isn't read out: say it once
   useEffect(() => announce(said), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const button = cn(
-    "-my-1 inline-flex min-h-6 items-center rounded-md px-1 font-medium text-foreground underline underline-offset-4 hover:decoration-2 pointer-coarse:-my-3 pointer-coarse:min-h-[48px]",
-    focusRing,
-  );
   return (
-    <p className="flex flex-wrap items-center gap-x-1 border-b border-border px-3 py-1.5 font-sans text-control text-muted-foreground">
-      <span>{said}</span>
-      <span aria-hidden>·</span>
-      <button type="button" className={button} onClick={onUse}>
-        {t("note.draftUse")}
-      </button>
-      <span aria-hidden>·</span>
-      <button type="button" className={button} onClick={onKeep}>
-        {t("note.draftKeep")}
-      </button>
-    </p>
+    <div className="note-edge pb-2">
+      <div className="note-strip">
+        <p className="min-w-0 flex-1 basis-40">{said}</p>
+        <Button variant="soft" size="compact" onClick={onUse}>
+          {t("note.draftUse")}
+        </Button>
+        <Button variant="ghost" size="compact" onClick={onKeep}>
+          {t("note.draftKeep")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -176,19 +175,21 @@ function FallbackEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!mobile && (
-        <div aria-hidden className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2">
+        <div aria-hidden className="note-edge flex h-[44px] shrink-0 items-center gap-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} className="h-5 w-12 rounded bg-muted" />
+            <span key={i} className="h-5 w-12 rounded-chip bg-wash-fill" />
           ))}
         </div>
       )}
       {failed ? (
-        <p role="status" className="flex flex-wrap items-center gap-x-2 border-b border-border px-3 py-1.5 text-control text-muted-foreground">
-          {t("note.editorFailed")}
-          <Button variant="link" size="sm" className="h-auto p-0 text-control" onClick={onRetry}>
-            {reload ? t("note.reloadPage") : t("note.retry")}
-          </Button>
-        </p>
+        <div role="status" className="note-edge pb-2">
+          <div className="note-strip">
+            <p className="min-w-0 flex-1 basis-40">{t("note.editorFailed")}</p>
+            <Button variant="soft" size="compact" onClick={onRetry}>
+              {reload ? t("note.reloadPage") : t("note.retry")}
+            </Button>
+          </div>
+        </div>
       ) : (
         <span role="status" className="sr-only">
           {t("note.editorLoading")}
@@ -210,7 +211,7 @@ function FallbackEditor({
         placeholder={t("note.bodyPlaceholder")}
         aria-label={t("note.bodyLabel")}
         data-tour="note-body"
-        className="min-h-0 flex-1 resize-none bg-transparent px-3 py-3 font-serif text-reading leading-relaxed outline-none placeholder:text-muted-foreground"
+        className="note-edge min-h-0 flex-1 resize-none bg-transparent py-3 font-serif text-reading leading-relaxed outline-none placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -811,7 +812,7 @@ export function NotePanelBody({
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
-    <aside ref={asideRef} className="@container relative flex h-full w-full flex-col bg-background">
+    <aside ref={asideRef} data-note-sheet="" className="@container relative flex h-full w-full flex-col bg-background">
       {/* Panel heading (h2; its sections are h3) — the visible title is the
           field. Focusable from code: a note just made from paper opens on it,
           the phone's keyboard down */}
@@ -826,7 +827,7 @@ export function NotePanelBody({
         back={page && mobile}
         closeLabel={t(page && mobile ? "note.closeToList" : "note.close")}
         closeText={page && mobile ? t("notes.title") : t("note.closeShort")}
-        className={cn("gap-1 border-b-0 pl-1", peek && "hidden")}
+        className={cn("note-head gap-1 border-b-0", peek && "hidden")}
         actions={
           // Delete lives here, away from the thumb (#261 panel Q2), last and
           // the only red item; "Open in Notes" with it (a lone ⤢ next to
@@ -886,9 +887,7 @@ export function NotePanelBody({
       {/* The peek is the text above it and the references; the rest waits.
           Written in, a phone keeps the title's first line only */}
       <div className={cn(
-        "shrink-0 px-3 pb-2",
-        // On its own a desktop's tools draw the line, under themselves
-        (mobile || besidePhoto) && "border-b border-hair",
+        "note-edge shrink-0 pb-2",
         (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
         <TitleField
           ref={titleRef}
@@ -916,7 +915,7 @@ export function NotePanelBody({
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
           removed · Undo" — above the text, seen in the phone peek too */}
-      <InlineNotice place="note" lineClassName="justify-start border-b border-border px-3 py-1.5 text-left" />
+      <InlineNotice place="note" className="note-edge" lineClassName="note-strip mb-2 justify-start text-left" />
       {theirs && (
         <DraftOffer
           key={theirs.updatedAt}
@@ -990,6 +989,7 @@ export function NotePanelBody({
         );
         const references = (
           <ReferencesOverview
+            menuKit={MENU_KIT}
             note={note}
             body={liveBody}
             onReadRef={onReadRef}
@@ -1031,7 +1031,7 @@ export function NotePanelBody({
               refsOpen && (
                 <ScrollArea id={refsId} data-kb-hide="" className="min-h-0 flex-1">
                   <div>{references}</div>
-                  <div className="px-3 py-2">
+                  <div className="note-edge py-2">
                     {aboutRow}
                     <NoteTagsRow noteId={note.id} />
                   </div>
@@ -1050,7 +1050,7 @@ export function NotePanelBody({
                   </div>
                 )}
                 {footed && refsOpen && (
-                  <div data-kb-hide="" className="shrink-0 px-3 py-2">
+                  <div data-kb-hide="" className="note-edge shrink-0 py-2">
                     <NoteTagsRow noteId={note.id} />
                   </div>
                 )}
@@ -1084,7 +1084,7 @@ export function NotePanelBody({
             <div
               data-tour="note-refs"
               className={cn(
-                "flex shrink-0 flex-col border-t border-hair",
+                "flex shrink-0 flex-col bg-pane",
                 peek ? "min-h-0 flex-1" : tight && refsOpen ? "h-[70%]" : "max-h-[60%]",
                 // The text beside its photo gets the room
                 checkingText && !peek && "hidden",
@@ -1113,8 +1113,8 @@ export function NotePanelBody({
             >
               {editor}
             </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel id="references" data-tour="note-refs" panelRef={refsPanel} defaultSize="28%" minSize="44px" maxSize="60%" className="flex flex-col">
+            <ResizableHandle withHandle className="note-handle" />
+            <ResizablePanel id="references" data-tour="note-refs" panelRef={refsPanel} defaultSize="28%" minSize="44px" maxSize="60%" className="flex flex-col bg-pane">
               {below}
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -1126,8 +1126,8 @@ export function NotePanelBody({
             {compare.open && !peek && (
               <div
                 className={cn(
-                  "h-[45%] min-h-0 shrink-0 border-b border-hair",
-                  !mobile && "@min-[42rem]:h-auto @min-[42rem]:w-[45%] @min-[42rem]:border-r @min-[42rem]:border-b-0",
+                  "h-[45%] min-h-0 shrink-0",
+                  !mobile && "border-hair @min-[42rem]:h-auto @min-[42rem]:w-[45%] @min-[42rem]:border-r",
                 )}
               >
                 <ComparePane note={note} bridge={bridge} mobile={mobile} compare={compare} />
@@ -1142,7 +1142,7 @@ export function NotePanelBody({
       {!mobile && !footed && (
         <div
           data-kb-hide=""
-          className={cn("shrink-0 px-3 pt-1 pb-2.5", peek && "hidden")}
+          className={cn("note-edge shrink-0 bg-pane pt-1 pb-4", peek && "hidden")}
         >
           <NoteTagsRow noteId={note.id} />
         </div>

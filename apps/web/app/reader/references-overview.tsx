@@ -1,15 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { formatScriptureHref, type Anchor, type Chapter, type Note, type NoteAnchor, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { Ellipsis, LocateFixed, Plus, TextQuote, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { UndoInPlace } from "~/components/undo-in-place";
+import { Button } from "~/components/ui/button";
+import type { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { noteView } from "~/lib/fums";
 import { ApiError, api } from "~/lib/query";
 import { chipLabel, referenceLabel } from "~/lib/reference-label";
 import { cn, focusRing } from "~/lib/utils";
+import "../locales/note-editor";
 import { useReadingTranslationId } from "../notes/add-reference";
 import {
   anchorLabel,
@@ -51,8 +54,10 @@ const LIT_ROW = "shadow-[inset_0_0_0_1.5px_var(--note-ink)]";
 /** Snippets are cut here; the cell truncates too (narrow panels). */
 const SNIPPET_MAX = 90;
 /** Below this pane width (rem: 150–200% text on a phone, a slim pane at
- * 200%), a row's actions step under its words (#235). */
+ * 200%), a row's words take two lines and its actions one "…" (#235). */
 const TIGHT_REM = 22;
+/** What the words leave for a row's actions, while those show. */
+const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
 
 /**
  * A note's references overview (#161; owner: "a clear view of all
@@ -65,12 +70,22 @@ const TIGHT_REM = 22;
  * in the Bible ("Vis i Bibelen", + the translation when the row quotes
  * another); "Find i noten" selects the chip, "Tilføj i noten" puts a
  * selection into the text; × removes either kind with Undo (a text
- * reference: its chips leave the text). Actions show at rest (#214).
+ * reference: its chips leave the text). A row's actions stand in its source's
+ * place while it is pointed at or holds the focus; a finger has one "…".
  * Text refs are canonical numbers, shown where the reading translation has
  * them (#163), a bridge or renumbering said: "Joh 3,16 … = BPH 3,15–16".
  * Beside the reader each row says where it is: "denne side", "s. 3",
  * "Rom 8" (ref-location.ts).
  */
+/** The app's menu, handed over by the note's panel: this lazy chunk importing
+ * it re-splits the reader's first paint (+2 KB gz measured). */
+export type MenuKit = {
+  DropdownMenu: typeof DropdownMenu;
+  DropdownMenuContent: typeof DropdownMenuContent;
+  DropdownMenuItem: typeof DropdownMenuItem;
+  DropdownMenuTrigger: typeof DropdownMenuTrigger;
+};
+
 export type ReferencesOverviewProps = Parameters<typeof ReferencesOverview>[0];
 
 export function ReferencesOverview({
@@ -90,6 +105,7 @@ export function ReferencesOverview({
   onNaturalHeight,
   mobile = false,
   page,
+  menuKit: { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger },
 }: {
   note: Note;
   /** The live body (ahead of the save). */
@@ -122,6 +138,7 @@ export function ReferencesOverview({
   mobile?: boolean;
   /** The chapter open beside it: a tagged ref's mark is looked up there (#216). */
   page?: PagePlace;
+  menuKit: MenuKit;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
@@ -203,10 +220,10 @@ export function ReferencesOverview({
   /** Removed selections, in their rows' places: "John 3:16 removed · Undo"
    * (#257 panel D4) until the time is up. */
   const [gone, setGone] = useState<{ key: string; label: string; anchor: Anchor; at: number; next: string | null; focus: boolean }[]>([]);
-  async function remove(a: NoteAnchor) {
+  async function remove(a: NoteAnchor, fromMenu: boolean) {
     const at = marked.findIndex((r) => r.anchor.id === a.id);
     const next = marked[at + 1] ?? marked[at - 1] ?? text.at(-1);
-    const hadFocus = !!sectionRef.current?.contains(document.activeElement);
+    const hadFocus = fromMenu || !!sectionRef.current?.contains(document.activeElement);
     const updated = await onDetach(note.id, a.id);
     if (updated === null) return; // failed: its notice said so
     if (!onAttach) {
@@ -223,7 +240,7 @@ export function ReferencesOverview({
     if (hadFocus) focusAfter(g?.next ?? null);
   }
   const ghostRow = (g: (typeof gone)[number]) => (
-    <li key={g.key} className={cn("flex min-h-10 items-center rounded px-1.5 font-sans text-control pointer-coarse:min-h-[48px]", !stacked && "col-span-full")}>
+    <li key={g.key} className={cn("flex min-h-10 items-center px-[12px] font-sans text-control pointer-coarse:min-h-[48px]", !stacked && "col-span-full")}>
       <UndoInPlace
         label={t("note.refRemoved", { ref: g.label })}
         focus={g.focus}
@@ -268,7 +285,8 @@ export function ReferencesOverview({
     if (!section) return;
     const ro = new ResizeObserver(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const w = section.clientWidth / rem;
+      const style = getComputedStyle(section);
+      const w = (section.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
       setNarrow(w < 36);
       setTight(w < TIGHT_REM);
     });
@@ -276,38 +294,52 @@ export function ReferencesOverview({
     return () => ro.disconnect();
   }, []);
   const stacked = mobile || narrow;
+  // A finger has no hover: one "…" in the row
+  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const menu = mobile || touch || tight;
+  /** What was chosen in a row's menu: done once it has closed, so the focus
+   * goes where that puts it (the chip, the next row). */
+  const chosen = useRef<(() => void) | null>(null);
 
   // Said to a screen reader when "Show in text" has moved focus to a chip
   const [said, setSaid] = useState("");
 
   const heading = (
-    <h3 className="min-w-0 font-sans text-control font-semibold whitespace-nowrap text-muted-foreground">
+    <h3 className="label min-w-0 font-sans whitespace-nowrap">
       {t("note.references")}
       {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
     </h3>
   );
-  const addVerse = (inline: boolean) => (
-    <button
-      type="button"
-      data-add-verse=""
-      aria-label={t("note.insertVerseTitle")}
-      title={!inline && tight ? t("note.insertVerseTitle") : undefined}
-      onClick={onAddVerse}
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-sm font-sans text-muted-foreground hover:text-foreground",
-        inline ? "-mx-0.5 px-0.5 align-baseline font-medium text-primary hover:text-primary hover:underline" : "h-10 px-1.5 text-control",
-        // Phones: the editor's toolbar has "+ Verse" (same dialog) — once is enough (#262, Freja)
-        !inline && (mobile ? "h-[48px] max-md:hidden" : "pointer-coarse:h-[48px]"),
-        // Tight (#235): icon alone, so the heading keeps its one line
-        !inline && tight && "w-11 shrink-0 justify-center",
-        inline && (mobile ? "min-h-[48px]" : "pointer-coarse:min-h-[48px]"),
-        focusRing,
-      )}
-    >
-      <Plus className={inline ? "size-3" : "size-3.5"} aria-hidden />
-      {(inline || !tight) && t("note.verseButton")}
-    </button>
-  );
+  const addVerse = (inline: boolean) =>
+    inline ? (
+      <button
+        type="button"
+        data-add-verse=""
+        aria-label={t("note.insertVerseTitle")}
+        onClick={onAddVerse}
+        className={cn(
+          "inline-flex items-center rounded-chip align-baseline text-foreground underline decoration-foreground/30 underline-offset-4 answers hover:decoration-foreground",
+          mobile ? "min-h-[48px]" : "pointer-coarse:min-h-[48px]",
+          focusRing,
+        )}
+      >
+        {t("note.verseButton")}
+      </button>
+    ) : (
+      <Button
+        variant="ghost"
+        size="compact"
+        data-add-verse=""
+        aria-label={t("note.insertVerseTitle")}
+        title={tight ? t("note.insertVerseTitle") : undefined}
+        onClick={onAddVerse}
+        // Phones: the note's foot has "+ Verse" (same dialog): once is enough (#262, Freja)
+        className={cn("shrink-0 pointer-coarse:min-h-[48px]", mobile && "max-md:hidden", tight && "min-w-12")}
+      >
+        <Plus aria-hidden />
+        {!tight && t("note.verseButton")}
+      </Button>
+    );
 
   // `]` / `[` beside the reader (#213): the next / previous reference in
   // the list's order, spotlit (another chapter: there). Text references
@@ -361,18 +393,16 @@ export function ReferencesOverview({
     let markLine = false;
     let read: () => void;
     let readName = t("note.readPassage");
-    let action: ReactNode = null;
+    /** What else the row does: finds its chip, or puts it in the text. */
+    let act: { label: string; run: () => void; icon: ReactNode } | null = null;
     let pressed: boolean | undefined;
-    // The row's tint (pressed, hovered, tapped): gold and grey fall short
-    // of 4.5:1 on it (#196)
     const on =
       spot !== null &&
       spot === (row.kind === "text" ? refSpot(note.id, row.ref) : noteMarkId({ noteId: note.id, id: row.anchor.id }));
-    const tinted = mobile ? "group-active:text-accent-foreground" : "group-hover:text-accent-foreground";
-    const muted = on ? "text-accent-foreground" : cn("text-muted-foreground", tinted);
-    const gold = on ? "text-accent-foreground" : cn("text-primary", tinted);
+    // Lit is full ink: the grey falls short of 4.5:1 on its tone (#196)
+    const muted = on ? "text-foreground" : "text-muted-foreground";
     // The reference itself in the note's ink: one relation, one colour (#214)
-    const blue = on ? "text-accent-foreground" : cn("text-(--note-ink-text)", tinted);
+    const blue = on ? "text-foreground" : "text-(--note-ink-text)";
     // Its key on the page (hoverRef, spotlight.ts)
     const hoverKey = row.kind === "text" ? formatScriptureHref(row.ref) : noteMarkId({ noteId: note.id, id: row.anchor.id });
     const lit = !on && !!hoverKey && !!pageHover?.includes(hoverKey);
@@ -389,11 +419,9 @@ export function ReferencesOverview({
     let at: { book: string; chapter: number } | null = null;
 
     const actionClass = cn(
-      "rounded-sm px-1 text-control font-medium whitespace-nowrap hover:underline",
-      gold,
-      // Tight (#235): on their own line, 48px — 3rem would be 96px at 200%
-      tight ? "inline-flex min-h-[48px] items-center" : mobile ? "min-h-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px]",
-      focusRing,
+      "row-answers inline-flex min-h-8 items-center rounded-chip px-2 font-sans text-control font-medium whitespace-nowrap",
+      muted,
+      menu ? "min-h-[48px] text-foreground" : "hover:text-foreground",
     );
 
     if (row.kind === "text") {
@@ -438,18 +466,13 @@ export function ReferencesOverview({
         // The reason alone (it fits a phone's line); live: "WEB · Fremhævning (guld)"
         source = markLine || !source ? said : `${source} · ${said}`;
       }
-      action = (
-        <button
-          type="button"
-          aria-label={`${t("note.showInText")}, ${full}`}
-          onClick={() => {
-            if (onShowInText(r)) setSaid(t("note.shownInText", { ref: full }));
-          }}
-          className={actionClass}
-        >
-          {t("note.showInText")}
-        </button>
-      );
+      act = {
+        label: t("note.showInText"),
+        icon: <LocateFixed aria-hidden />,
+        run: () => {
+          if (onShowInText(r)) setSaid(t("note.shownInText", { ref: full }));
+        },
+      };
     } else {
       const a = row.anchor;
       label = anchorChip(a, locale);
@@ -470,16 +493,12 @@ export function ReferencesOverview({
       source = home && a.translationId !== readingId ? t("connections.writtenIn", { abbr: home }) : home;
       // The href stores canonical numbers: BPH Mal 3,23 → bible:MAL.4.5; a
       // psalm title alone (no English verse) → the whole psalm
-      action = loc && (
-        <button
-          type="button"
-          aria-label={`${t("note.insertInText")}, ${full}`}
-          onClick={() => onInsertInText(loc.canonical(anchorRef(a), a.translationId) ?? { book: a.book, chapter: a.chapter })}
-          className={actionClass}
-        >
-          {t("note.insertInText")}
-        </button>
-      );
+      if (loc)
+        act = {
+          label: t("note.insertInText"),
+          icon: <TextQuote aria-hidden />,
+          run: () => onInsertInText(loc.canonical(anchorRef(a), a.translationId) ?? { book: a.book, chapter: a.chapter }),
+        };
     }
 
     const showText = capped && key && (
@@ -487,32 +506,57 @@ export function ReferencesOverview({
         type="button"
         aria-label={`${t("note.showText")}, ${full}`}
         onClick={() => setAsked((s) => new Set(s).add(key))}
-        className={cn(actionClass, "visible")}
+        className={actionClass}
       >
         {t("note.showText")}
       </button>
     );
-    const x =
-      row.kind === "marked" || onRemoveRef ? (
-        <button
-          type="button"
-          aria-label={t("note.removeReferenceNamed", { ref: full })}
-          title={t("note.removeReference")}
-          onClick={() => (row.kind === "marked" ? void remove(row.anchor) : removeText(row))}
-          className={cn(
-            // A word, not a ×: × is the note's Close (#261 panel — a × here
-            // one row under it read as the same thing)
-            "inline-flex items-center justify-center rounded px-1.5 font-sans text-control underline-offset-4 hover:text-destructive hover:underline",
-            on ? "text-accent-foreground" : "text-muted-foreground",
-            tight ? "min-h-[48px] min-w-[48px]" : mobile ? "min-h-[48px] min-w-[48px]" : "min-h-[40px] pointer-coarse:min-h-[48px] pointer-coarse:min-w-[48px]",
-            focusRing,
-          )}
+    // Its words aren't there to find or quote from until they are asked for
+    const does = menu || !capped ? act : null;
+    const removes = row.kind === "marked" || !!onRemoveRef;
+    const take = (fromMenu: boolean) => (row.kind === "marked" ? void remove(row.anchor, fromMenu) : removeText(row));
+    const actions = menu ? (
+      (does || removes) && (
+        <DropdownMenu
+          onOpenChange={(open) => open && (chosen.current = null)}
+          onOpenChangeComplete={(open) => !open && requestAnimationFrame(() => chosen.current?.())}
         >
-          {t("note.remove")}
-        </button>
-      ) : (
-        <span />
-      );
+          <DropdownMenuTrigger
+            aria-label={t("noteEditor.refMore", { ref: full })}
+            className="row-answers inline-flex size-[48px] shrink-0 items-center justify-center rounded-control text-muted-foreground aria-expanded:bg-wash-current aria-expanded:text-foreground"
+          >
+            <Ellipsis aria-hidden className="size-[1.125rem]" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" finalFocus={() => !chosen.current}>
+            {does && (
+              <DropdownMenuItem onClick={() => (chosen.current = does.run)}>
+                {does.icon}
+                {does.label}
+              </DropdownMenuItem>
+            )}
+            {removes && (
+              <DropdownMenuItem variant="destructive" onClick={() => (chosen.current = () => take(true))}>
+                <Trash2 aria-hidden />
+                {t("note.remove")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    ) : (
+      <span className={cn("absolute inset-y-0 flex items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100", capped ? "right-20" : "right-1")}>
+        {does && (
+          <button type="button" aria-label={`${does.label}, ${full}`} onClick={does.run} className={actionClass}>
+            {does.label}
+          </button>
+        )}
+        {removes && (
+          <button type="button" aria-label={t("note.removeReferenceNamed", { ref: full })} title={t("note.removeReference")} onClick={() => take(false)} className={actionClass}>
+            {t("note.remove")}
+          </button>
+        )}
+      </span>
+    );
 
     // "denne side" / "s. 3" / "Rom 8" (spoken whole: "på side 3")
     const tag = refTag(locator, spotKey, at);
@@ -545,7 +589,6 @@ export function ReferencesOverview({
     const labelEl = <span className={cn("font-sans text-phone font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
     // Quoted scripture: roman, never italic (Mads)
     const face = plain ? "font-sans" : "font-serif";
-    const snippetEl = <span className={cn("min-w-0 truncate text-phone", muted, face)}>{snippet}</span>;
     const sourceEl = (
       <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-control whitespace-nowrap", muted)}>
         {source}
@@ -553,97 +596,63 @@ export function ReferencesOverview({
       </span>
     );
 
-    // Tight (#235): actions under the words — 48px targets, the words get
-    // the row's width (the passage, then two lines of its text)
-    if (tight)
-      return (
-        <li key={row.key} data-ref-lit={lit || undefined} data-row-tight="" className={cn("group flex flex-col rounded", pressed ? "bg-accent" : mobile ? "active:bg-accent" : "hover:bg-accent", lit && LIT_ROW)}>
-          <button
-            type="button"
-            data-row={row.key}
-            data-spot-own=""
-            aria-pressed={pressed}
-            onClick={read}
-            {...hoverProps}
-            className={cn("flex min-h-11 min-w-0 flex-col justify-center rounded px-1.5 pt-1.5 text-left", focusRing)}
-          >
-            {/* The source (a mark's state, #216, can be long): its own line when it won't fit */}
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-              {labelEl}
-              {(source || tagEl) && (
-                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-control", muted)}>
-                  · {source}
-                  {tagEl}
-                </span>
-              )}
-            </span>
-            {snippet && <span className={cn("line-clamp-2 min-w-0 text-phone", muted, face)}>{snippet}</span>}
-            <span className="sr-only">. {readName}</span>
-          </button>
-          <span className="flex items-center justify-end gap-1 pr-0.5">
-            {showText}
-            {!capped && action}
-            {x}
-          </span>
-        </li>
-      );
+    const sourceName = (source || tagEl) && (
+      <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-control", muted)}>
+        · {source}
+        {tagEl}
+      </span>
+    );
+    const rowClass = cn("group relative rounded-control", pressed ? "bg-wash-current" : "row-answers", lit && LIT_ROW);
+    const readProps = {
+      type: "button" as const,
+      "data-row": row.key,
+      "data-spot-own": "",
+      "aria-pressed": pressed,
+      onClick: read,
+      ...hoverProps,
+    };
+    // Its words make room for the actions that come over their end
+    const room = !menu && (removes || does) && ROOM;
 
     return stacked ? (
-      // Phone, or a narrow pane (large text): two lines (label · translation / snippet), fixed height
-      <li key={row.key} data-ref-lit={lit || undefined} className={cn("group flex items-center gap-1 rounded", pressed ? "bg-accent" : mobile ? "active:bg-accent" : "hover:bg-accent", lit && LIT_ROW)}>
-        <button
-          type="button"
-          data-row={row.key}
-          data-spot-own=""
-          aria-pressed={pressed}
-          onClick={read}
-          {...hoverProps}
-          className={cn("flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded px-1.5 text-left", focusRing)}
-        >
-          <span className="flex min-w-0 items-baseline gap-1.5">
+      // Phone, or a narrow pane (large text): two lines (label · translation
+      // / snippet), fixed height. Tight (#235): the source on its own line
+      // when it won't fit, two lines of the words
+      <li key={row.key} data-ref-lit={lit || undefined} data-row-tight={tight ? "" : undefined} className={cn("flex items-center", rowClass)}>
+        <button {...readProps} className={cn("flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-control pl-[12px] text-left", tight && "py-1.5", menu ? "pr-1" : "pr-[12px]", !capped && room, focusRing)}>
+          <span className={cn("flex min-w-0 items-baseline gap-x-1.5", tight && "flex-wrap")}>
             {labelEl}
-            {(source || tagEl) && (
-              <span data-mark-fallback={markLine || undefined} className={cn("truncate font-sans text-control", muted)}>
-                · {source}
-                {tagEl}
-              </span>
-            )}
+            {sourceName}
           </span>
-          <span className={cn("block h-6 min-w-0 truncate text-phone", muted, face)}>{snippet}</span>
+          {(snippet || !tight) && <span className={cn("block min-w-0 text-phone", tight ? "line-clamp-2" : "h-6 truncate", muted, face)}>{snippet}</span>}
           <span className="sr-only">. {readName}</span>
         </button>
-        {showText}
-        {action}
-        {x}
+        {showText && <span className={cn("flex shrink-0", !menu && "mr-1")}>{showText}</span>}
+        {actions}
       </li>
     ) : (
-      // Desktop: one line in the list's columns (label | snippet |
-      // translation | action | ×), so snippets line up
-      <li key={row.key} data-ref-lit={lit || undefined} className={cn("group col-span-full grid grid-cols-subgrid items-center rounded", pressed ? "bg-accent" : "hover:bg-accent", lit && LIT_ROW)}>
+      // Desktop: one line in the list's columns (label | snippet and
+      // translation), so snippets line up
+      <li key={row.key} data-ref-lit={lit || undefined} className={cn("col-span-full grid grid-cols-subgrid items-center", rowClass)}>
         <button
-          type="button"
-          data-row={row.key}
-          data-spot-own=""
+          {...readProps}
           title={`${full}: ${readName}`}
-          aria-pressed={pressed}
-          onClick={read}
-          {...hoverProps}
-          className={cn("col-span-3 grid h-10 grid-cols-subgrid content-center items-baseline rounded px-1.5 text-left pointer-coarse:h-[48px]", focusRing)}
+          className={cn("col-span-2 grid h-10 grid-cols-subgrid content-center items-baseline rounded-control px-[12px] text-left pointer-coarse:h-[48px]", focusRing)}
         >
           {/* Named by what it shows (label, words, translation), then what
               it does */}
           {labelEl}
-          {snippetEl}
-          <span className="flex items-baseline">
-            {sourceEl}
-            <span className="sr-only">. {readName}</span>
+          <span className={cn("flex min-w-0 items-baseline gap-3", !capped && room, menu && "pr-10")}>
+            <span className={cn("min-w-0 flex-1 truncate text-phone", muted, face)}>{snippet}</span>
+            <span className={cn(room && "group-focus-within:hidden group-hover:hidden", capped && (menu ? "mr-20" : "mr-18"))}>
+              {sourceEl}
+              <span className="sr-only">. {readName}</span>
+            </span>
           </span>
         </button>
-        <span className="flex items-center justify-end">
-          {showText}
-          {!capped && action}
-        </span>
-        {x}
+        {showText && <span className={cn("absolute inset-y-0 flex items-center", menu ? "right-12" : "right-1")}>{showText}</span>}
+        {menu && <span className="absolute inset-y-0 right-0 flex items-center">{actions}</span>}
+        {!menu && actions}
       </li>
     );
   };
@@ -665,34 +674,34 @@ export function ReferencesOverview({
         aria-label={both ? title : undefined}
         className={cn(!stacked && "col-span-full grid grid-cols-subgrid")}
       >
-        {both && <h4 className="col-span-full px-1.5 pt-1.5 pb-0.5 font-sans text-control text-muted-foreground">{title}</h4>}
+        {both && <h4 className="label col-span-full px-[12px] pt-2 pb-1 font-sans">{title}</h4>}
         {list}
       </div>
     );
   };
 
   return (
-    <section ref={sectionRef} className="flex h-full min-h-0 flex-col px-3 pt-1 pb-1.5">
+    <section ref={sectionRef} className="flex h-full min-h-0 flex-col px-[calc(var(--note-edge)-12px)] pt-1 pb-1.5">
       <div className="flex min-h-0 flex-1 flex-col">
         {bare ? (
           <h3 className="sr-only">{t("note.references")}</h3>
         ) : (
-          <div data-measure="head" className="flex shrink-0 items-center justify-between gap-2 py-1">
+          <div data-measure="head" className="flex min-h-12 shrink-0 items-center justify-between gap-2 pl-[12px]">
             {heading}
             {rows.length > 0 && addVerse(false)}
           </div>
         )}
         {rows.length === 0 && gone.length === 0 ? (
-          <p data-measure="body" className="px-0.5 pb-1 font-sans text-control text-muted-foreground">
+          <p data-measure="body" className="px-[12px] pb-2 font-serif text-phone text-muted-foreground">
             {t("note.emptyBefore")} {addVerse(true)}
             {t("note.emptyAfter")}
           </p>
         ) : (
-          <ScrollArea className="-ml-1.5 min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
-            <div data-measure="body" className="pr-2.5">
+          <ScrollArea className="-mr-2 min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
+            <div data-measure="body" className="pr-2">
               <div
                 className={cn(
-                  !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)_auto_auto_auto] gap-x-2.5",
+                  !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3",
                   stacked && "flex flex-col",
                 )}
               >
@@ -701,7 +710,7 @@ export function ReferencesOverview({
               </div>
               {/* The snippets quote Bible text: its copyright link (ToS §7.2),
                   naming what's quoted — there from the start, so nothing moves */}
-              <ScriptureCredit className="px-1.5 pt-1" quoted={quoted} />
+              <ScriptureCredit className="px-[12px] pt-2" quoted={quoted} />
             </div>
           </ScrollArea>
         )}

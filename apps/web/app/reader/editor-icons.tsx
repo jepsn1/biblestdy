@@ -27,8 +27,8 @@ import {
   X,
 } from "lucide-react";
 
-/** MDXEditor's toolbar in lucide (#66): same 16px / 1.75 stroke icons as the
- * rest of the app instead of its Material glyphs. Unmapped keys keep the
+/** MDXEditor's toolbar in lucide (#66): lucide's 1.75 stroke as the rest of
+ * the app (18px in the toolbar, app.css) instead of its Material glyphs. Unmapped keys keep the
  * editor's own icon. */
 const ICONS: Partial<Record<IconKey, LucideIcon>> = {
   undo: Undo2,
@@ -60,5 +60,5 @@ const ICONS: Partial<Record<IconKey, LucideIcon>> = {
 
 export function editorIcon(name: IconKey) {
   const Icon = ICONS[name];
-  return Icon ? <Icon className="size-4" aria-hidden /> : defaultSvgIcons[name];
+  return Icon ? <Icon size={16} aria-hidden /> : defaultSvgIcons[name];
 }

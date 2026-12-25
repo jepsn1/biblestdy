@@ -75,18 +75,18 @@ export function NotePanel(props: NotePanelProps) {
   if (value) return <value.NotePanelBody {...props} />;
   const back = page && mobile;
   return (
-    <aside className="flex h-full w-full flex-col bg-background">
+    <aside data-note-sheet="" className="@container flex h-full w-full flex-col bg-background">
       <PanelHeader
         onClose={onClose}
         closeFirst
         back={back}
         closeLabel={t(back ? "note.closeToList" : "note.close")}
         closeText={back ? t("notes.title") : t("note.closeShort")}
-        className="gap-1 border-b-0 pl-1"
+        className="note-head gap-1 border-b-0"
       >
         <h2 className="sr-only">{props.note.title || t("note.untitled")}</h2>
       </PanelHeader>
-      <LoadError failed={!!error} message={t("common.loadFailed")} onRetry={loadAgain} className="px-4 pt-4" />
+      <LoadError failed={!!error} message={t("common.loadFailed")} onRetry={loadAgain} className="note-edge pt-4" />
     </aside>
   );
 }
