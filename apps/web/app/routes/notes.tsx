@@ -6,7 +6,7 @@ import { Link, useNavigate, useNavigationType, useSearchParams } from "react-rou
 import { InlineNotice } from "~/components/inline-notice";
 import { ListSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
@@ -299,7 +299,7 @@ function NotesPage({ params }: Route.ComponentProps) {
       )}
     >
       <ScrollArea viewportRef={viewport} className="min-h-0 flex-1">
-        <div
+        <ScrollContent
           className={cn(
             "@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2",
             wide && "px-10 pt-4 pb-16",
@@ -339,7 +339,7 @@ function NotesPage({ params }: Route.ComponentProps) {
               {deletedCount ? t("notes.trashLinkCount", { count: deletedCount }) : t("notes.trashLink")}
             </Link>
           )}
-        </div>
+        </ScrollContent>
       </ScrollArea>
       {layout === "phone" && view.kind !== "topic" && <DoorBar shown={doorsAway && !query} place={place} onWrite={() => void write()} />}
       <p className="sr-only" aria-live="polite">

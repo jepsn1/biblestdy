@@ -81,7 +81,7 @@ export function NoteGroup({ title, chips = false, children }: { title: string; c
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("grid grid-cols-1 gap-x-8 @min-[60rem]:grid-cols-[11rem_minmax(0,1fr)]", layout === "pane" && !chips ? "gap-y-0" : "gap-y-2.5")}>
-      <h2 id={id} className={cn("font-serif text-reading font-medium text-muted-foreground", layout !== "pane" && "@min-[60rem]:pl-5", chips ? "@min-[60rem]:pt-2.5" : "@min-[60rem]:pt-5")}>
+      <h2 id={id} className={cn("font-serif text-reading font-medium text-muted-foreground", chips ? "@min-[60rem]:pt-2.5" : "@min-[60rem]:pt-5")}>
         {title}
       </h2>
       {children(id)}

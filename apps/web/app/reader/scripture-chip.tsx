@@ -313,20 +313,20 @@ export function ScriptureChip({
           // select-none: the browser never puts the caret inside the label
           // (a click below the text would, and typing there is lost).
           // Mads (#160): sans 500 at 0.875em (12px floor); #213: the note's
-          // ink — transparent, a 45% hairline, --note-ink-text (4.5:1 in
+          // ink — --note-ink-text on its wash (4.5:1 in
           // both themes); lines never spread or break
           "cursor-pointer rounded-sm px-[0.3em] select-none font-sans text-[max(14px,0.875em)] leading-[inherit] font-medium text-(--note-ink-text) not-italic",
           // Our label never breaks, nor does "v. 5"; words from paper may run
           // to any length
           written && label.length > 16 ? "box-decoration-clone" : "whitespace-nowrap",
-          "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--note-ink)_45%,transparent)]",
-          "hover:bg-(--link-wash)",
+          // A soft fill, no outline (UI direction, 2026-12-25)
+          "bg-(--link-wash) hover:bg-(--link-wash-strong) forced-colors:border",
           // Spotlit in the Bible: the strong wash, as on the page
           "data-spot:bg-(--link-wash-strong)",
           // Its link hovered on the page: outlined (a shape, not a colour)
           "data-hover:shadow-[inset_0_0_0_1.5px_var(--note-ink)]",
           // Selected/open: a 2px ring 1px off (a shadow — the editor resets outlines)
-          "data-selected:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--note-ink)_45%,transparent),0_0_0_1px_var(--background),0_0_0_3px_var(--ring)]",
+          "data-selected:shadow-[0_0_0_1px_var(--background),0_0_0_3px_var(--ring)]",
         )}
       >
         {markState &&

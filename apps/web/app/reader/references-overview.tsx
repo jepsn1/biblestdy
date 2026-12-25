@@ -688,7 +688,7 @@ export function ReferencesOverview({
             {t("note.emptyAfter")}
           </p>
         ) : (
-          <ScrollArea className="min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
+          <ScrollArea className="-ml-1.5 min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
             <div data-measure="body" className="pr-2.5">
               <div
                 className={cn(
