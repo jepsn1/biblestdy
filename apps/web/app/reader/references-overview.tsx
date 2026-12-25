@@ -697,8 +697,9 @@ export function ReferencesOverview({
             {t("note.emptyAfter")}
           </p>
         ) : (
-          <ScrollArea className="-mr-2 min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
-            <div data-measure="body" className="pr-2">
+          // The scrollbar's lane, never wider than the edge it stands in
+          <ScrollArea className="mr-[max(-8px,calc(12px-var(--note-edge)))] min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
+            <div data-measure="body" className="pr-[min(8px,calc(var(--note-edge)-12px))]">
               <div
                 className={cn(
                   !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3",

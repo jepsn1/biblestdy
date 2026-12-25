@@ -65,15 +65,15 @@ function Ways({ hand, onPick }: { hand: boolean; onPick: PageTrayProps["onPick"]
   return (
     <>
         {/* As many beside each other as their words have room for, at any text size */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 md:w-[13rem]">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-[8px] gap-y-3 md:w-[13rem]">
           {hand && (
-            <Button variant="paper" size="xl" className="gap-1.5 px-2" onClick={() => onPick("camera")}>
-              <Camera aria-hidden />
+            <Button variant="paper" size="xl" className="gap-1.5 px-1.5" onClick={() => onPick("camera")}>
+              <Camera aria-hidden className="size-5" />
               {t("paper.tray.take")}
             </Button>
           )}
-          <Button variant="paper" size="xl" className="gap-1.5 px-2 md:gap-2.5" onClick={() => onPick("library")}>
-            <ImagePlus aria-hidden />
+          <Button variant="paper" size="xl" className="gap-1.5 px-1.5 md:gap-2.5" onClick={() => onPick("library")}>
+            <ImagePlus aria-hidden className="size-5" />
             {t("paper.tray.choose")}
           </Button>
         </div>
