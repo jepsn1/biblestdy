@@ -2442,14 +2442,14 @@ main[data-kb] [data-notes-editor] > div {
     --bar-top: calc(var(--safe-top) + 8px + var(--bar-top-h, 44px));
   }
   :root:has([data-bar-bottom]:not([hidden])) {
-    --bar-bottom: calc(var(--corner-bottom) + var(--bar-bottom-h, 60px));
+    --bar-bottom: calc(max(var(--corner-bottom), 24px) + var(--bar-bottom-h, 60px));
   }
 }
 .tab-row {
   position: fixed;
   z-index: 30;
   right: calc(16px + var(--safe-right));
-  bottom: var(--corner-bottom);
+  bottom: max(var(--corner-bottom), 24px);
   left: calc(16px + var(--safe-left));
   display: flex;
   gap: 8px;
@@ -2606,6 +2606,9 @@ main[data-kb] [data-notes-editor] > div {
   .tab[aria-current]::before {
     border: 2px solid Highlight;
   }
+  .tab[aria-current] svg {
+    color: CanvasText;
+  }
 }
 /* The one message line, 8 above the tabs (over the keyboard: tab-message.tsx) */
 .tab-message {
@@ -2615,9 +2618,31 @@ main[data-kb] [data-notes-editor] > div {
   bottom: calc(var(--bar-bottom) + 8px);
   left: calc(16px + var(--safe-left));
 }
-/* × at the end, the action beside it */
-.tab-message [data-notice-kind] > button:last-child {
-  margin-left: auto;
+/* The words, the action, × in the corner. With large text the action goes under
+   the words, and nothing is squeezed */
+.tab-message [data-notice-kind] {
+  position: relative;
+  & > span:first-child {
+    flex: 1 1 9em;
+    padding-block: 6px;
+  }
+  & > span:nth-child(2) {
+    display: none;
+  }
+  & > button {
+    margin-block: 0;
+  }
+  & > button:last-child {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    & > svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
 }
 /* A page under the tabs: 24 of free space over them at its end */
 .tab-page {

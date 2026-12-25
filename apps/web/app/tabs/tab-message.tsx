@@ -16,7 +16,7 @@ export function TabMessage({ keyboard }: { keyboard: number | null }) {
       notice={notice}
       closable
       className="tab-message"
-      lineClassName="surface-card min-h-[48px] flex-nowrap justify-start gap-x-1 rounded-field py-[6px] pr-[4px] pl-[16px] text-left text-pretty"
+      lineClassName="surface-card min-h-[48px] justify-start gap-x-[4px] rounded-field py-[2px] pr-[50px] pl-[16px] text-left text-pretty"
       focusAfter={() => document.querySelector<HTMLElement>("[data-tab][aria-current]")}
       style={keyboard === null ? undefined : { bottom: keyboard + 8 }}
     />
