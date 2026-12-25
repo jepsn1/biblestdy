@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import { buttonVariants } from "~/components/ui/button";
 import { ErrorScreen } from "~/components/error-page";
 import { readingHref } from "../reader/chapter-nav";
+import { APP_NAME } from "~/lib/app-info";
 import i18n from "~/lib/i18n";
 import { cn } from "~/lib/utils";
 
 export function meta() {
   return [
-    { title: `${i18n.t("error.notFoundTitle")} — biblestdy` },
+    { title: `${i18n.t("error.notFoundTitle")} — ${APP_NAME}` },
     // An SPA's "not found" still answers 200: keep it out of search results
     { name: "robots", content: "noindex" },
   ];

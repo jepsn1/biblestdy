@@ -1,4 +1,5 @@
 import { bookName, getBook, type BookLocale } from "@biblestdy/shared";
+import { APP_NAME } from "~/lib/app-info";
 
 /**
  * "Share with a friend" (#182): what a share sends — the chapter being read
@@ -13,9 +14,9 @@ import { bookName, getBook, type BookLocale } from "@biblestdy/shared";
 export type ShareTarget = {
   /** "John 3"; null: the front page. */
   place: string | null;
-  /** "John 3 on biblestdy" / "biblestdy". */
+  /** "John 3 on Well-Worn Bible" / "Well-Worn Bible". */
   title: string;
-  /** The short line: "Read John 3 with me on biblestdy." */
+  /** The short line: "Read John 3 with me on Well-Worn Bible." */
   text: string;
   url: string;
 };
@@ -34,7 +35,7 @@ export function chapterOfPath(pathname: string): { book: string; chapter: number
 
 export function shareTarget(pathname: string, origin: string, locale: BookLocale, t: T): ShareTarget {
   const here = chapterOfPath(pathname);
-  if (!here) return { place: null, title: "biblestdy", text: t("share.messageHome"), url: `${origin}/` };
+  if (!here) return { place: null, title: APP_NAME, text: t("share.messageHome"), url: `${origin}/` };
   const place = `${bookName(here.book, locale)} ${here.chapter}`;
   return {
     place,

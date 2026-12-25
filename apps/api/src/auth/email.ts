@@ -39,16 +39,16 @@ export function emailLanguage(ctx?: {
 
 const COPY = {
   en: {
-    subject: 'Your sign-in code for biblestdy',
-    button: 'Sign in to biblestdy',
+    subject: 'Your sign-in code for Well-Worn Bible',
+    button: 'Sign in to Well-Worn Bible',
     link: 'Link',
     orCode: 'Or enter this code:',
     code: 'Code',
     ignore: "If you didn't request this, ignore this email.",
   },
   da: {
-    subject: 'Din loginkode til biblestdy',
-    button: 'Log ind på biblestdy',
+    subject: 'Din loginkode til Well-Worn Bible',
+    button: 'Log ind på Well-Worn Bible',
     link: 'Link',
     orCode: 'Eller indtast denne kode:',
     code: 'Kode',
@@ -57,7 +57,7 @@ const COPY = {
 } satisfies Record<EmailLanguage, Record<string, string>>;
 
 /** Subject + plain text + HTML for one sign-in email, in the reader's UI
- * language — usually their first contact with biblestdy. */
+ * language — usually their first contact with the app. */
 export function renderAuthEmail({
   url,
   otp,
@@ -133,7 +133,7 @@ async function send(email: string, { url, otp, lang }: Pending): Promise<void> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM ?? 'biblestdy <auth@biblestdy.com>',
+        from: process.env.EMAIL_FROM ?? 'Well-Worn Bible <auth@biblestdy.com>',
         to: [email],
         subject,
         text,

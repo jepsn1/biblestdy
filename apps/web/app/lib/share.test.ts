@@ -17,16 +17,16 @@ describe("share target", () => {
     const s = shareTarget("/read/JHN/3", ORIGIN, "en", tOf(en));
     expect(s).toEqual({
       place: "John 3",
-      title: "John 3 on biblestdy",
-      text: "Read John 3 with me on biblestdy.",
+      title: "John 3 on Well-Worn Bible",
+      text: "Read John 3 with me on Well-Worn Bible.",
       url: "https://biblestdy.com/read/JHN/3",
     });
   });
 
   it("Danish: the Danish book name and line", () => {
     const s = shareTarget("/read/JHN/3", ORIGIN, "da", tOf(da));
-    expect(s.title).toBe("Johannes 3 på biblestdy");
-    expect(s.text).toBe("Læs Johannes 3 med mig på biblestdy.");
+    expect(s.title).toBe("Johannes 3 på Well-Worn Bible");
+    expect(s.text).toBe("Læs Johannes 3 med mig på Well-Worn Bible.");
   });
 
   it("the chapter only: no page, verse or note in the link", () => {
@@ -38,7 +38,7 @@ describe("share target", () => {
     "off a real chapter (%s): the front page",
     (path) => {
       const s = shareTarget(path, ORIGIN, "en", tOf(en));
-      expect(s).toEqual({ place: null, title: "biblestdy", text: "Read the Bible with me on biblestdy.", url: "https://biblestdy.com/" });
+      expect(s).toEqual({ place: null, title: "Well-Worn Bible", text: "Read the Bible with me on Well-Worn Bible.", url: "https://biblestdy.com/" });
     },
   );
 
@@ -64,12 +64,12 @@ describe("share links", () => {
   });
 
   it("WhatsApp gets the line and the link", () => {
-    expect(new URL(links.whatsapp).searchParams.get("text")).toBe("Read John 3 with me on biblestdy. https://biblestdy.com/read/JHN/3");
+    expect(new URL(links.whatsapp).searchParams.get("text")).toBe("Read John 3 with me on Well-Worn Bible. https://biblestdy.com/read/JHN/3");
   });
 
   it("Email: subject + body, encoded", () => {
     expect(links.email).toBe(
-      "mailto:?subject=John%203%20on%20biblestdy&body=Read%20John%203%20with%20me%20on%20biblestdy.%0A%0Ahttps%3A%2F%2Fbiblestdy.com%2Fread%2FJHN%2F3",
+      "mailto:?subject=John%203%20on%20Well-Worn%20Bible&body=Read%20John%203%20with%20me%20on%20Well-Worn%20Bible.%0A%0Ahttps%3A%2F%2Fbiblestdy.com%2Fread%2FJHN%2F3",
     );
   });
 });

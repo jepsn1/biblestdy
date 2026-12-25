@@ -10,6 +10,7 @@ import { CardSkeleton, ListSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
+import { APP_NAME } from "~/lib/app-info";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
@@ -50,7 +51,7 @@ import type { Route } from "./+types/notes";
 export const handle = zoomLockHandle;
 
 export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `${i18n.t(params.id === TRASH_ID ? "notes.trashTitle" : "notes.title")} — biblestdy` }];
+  return [{ title: `${i18n.t(params.id === TRASH_ID ? "notes.trashTitle" : "notes.title")} — ${APP_NAME}` }];
 }
 
 /** /notes/deleted: Recently deleted (#261), not a note. */

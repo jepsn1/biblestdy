@@ -106,8 +106,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "favicon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "biblestdy",
-        short_name: "biblestdy",
+        name: "Well-Worn Bible",
+        // Under a home-screen icon there is room for about 12 letters
+        short_name: "Well-Worn",
         description: "Margin-scribing Bible study",
         start_url: "/",
         display: "standalone",

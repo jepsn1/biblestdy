@@ -37,7 +37,7 @@ export function ErrorMessage({
 }
 
 /** A whole page around ErrorMessage, for errors outside the reader: the
- * wordmark (home) on top, as on sign-in, so it still reads as biblestdy. */
+ * wordmark (home) on top, as on sign-in, so it still reads as ours. */
 export function ErrorScreen(props: React.ComponentProps<typeof ErrorMessage>) {
   return (
     // Safe areas (#251): the wordmark clears the status bar and a notch

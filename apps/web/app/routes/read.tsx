@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { data, type ShouldRevalidateFunctionArgs, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { announce } from "~/lib/announce";
+import { APP_NAME } from "~/lib/app-info";
 import { postNotice } from "~/lib/notices";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
@@ -106,7 +107,7 @@ export function meta({ params, error }: Route.MetaArgs) {
   if (error) {
     const { kind } = describeRouteError(error, typeof navigator === "undefined" || navigator.onLine);
     const key = { notFound: "error.chapterNotFound", offline: "error.offlineTitle", unreachable: "error.unreachableTitle", limit: "readingLimit.title", unexpected: "error.title" }[kind];
-    return [{ title: `${i18n.t(key)} — biblestdy` }];
+    return [{ title: `${i18n.t(key)} — ${APP_NAME}` }];
   }
   const locale = bookLocale(i18n.language);
   const title = referenceLabel(
@@ -114,7 +115,7 @@ export function meta({ params, error }: Route.MetaArgs) {
     (id) => bookName(id, locale),
     locale,
   );
-  return [{ title: `${title} — biblestdy` }];
+  return [{ title: `${title} — ${APP_NAME}` }];
 }
 
 /** Page turns rewrite `?p=` (and ?note/?mark come and go) — none of that

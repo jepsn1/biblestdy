@@ -9,7 +9,7 @@ const LINK = cn(
   focusRing,
 );
 
-/** "Support biblestdy" in Settings: quiet text links (new tab — the
+/** "Support Well-Worn Bible" in Settings: quiet text links (new tab — the
  * reading page stays) and Share with a friend (#182). Found when looked
  * for, never pushed. */
 export function SupportLinks() {

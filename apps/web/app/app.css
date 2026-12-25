@@ -491,6 +491,19 @@
 @utility surface-card {
   @apply rounded-card bg-raised shadow-rest forced-colors:border;
 }
+/* The app's name beside its mark (components/logo.tsx): one typeface in every
+   look. Wraps only where it is wider than the screen (large text on a small phone):
+   then the second line starts under the first word, not under the mark */
+@utility wordmark {
+  --mark-gap: min(0.45em, 8px);
+  display: inline-block;
+  padding-left: calc(1.2em + var(--mark-gap));
+  text-indent: calc(-1.2em - var(--mark-gap));
+  font-family: "Literata Variable", ui-serif, Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--primary);
+}
 /* What opens over the page: menu, popover, dialog. Another corner after it wins
    (`surface-float rounded-field` for a menu) */
 @utility surface-float {

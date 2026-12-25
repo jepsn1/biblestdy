@@ -96,7 +96,7 @@ export default function Copyright() {
       <ScrollArea className="h-full" viewportClassName="pb-(--corner-bottom)">
         <div className="mx-auto max-w-xl px-6 py-12">
           {/* The way back first: a tap on a credit line lands here */}
-          <div className="mb-8 flex items-center justify-between gap-4">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {back}
             <Link to="/" className="flex select-none items-baseline gap-1.5">
               <Logo className="text-reading" />

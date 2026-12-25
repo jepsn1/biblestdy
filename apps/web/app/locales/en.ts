@@ -1,7 +1,7 @@
 /** English UI strings (issue #12). Adding a locale = adding a sibling file. */
 export default {
   nav: {
-    home: "biblestdy home",
+    home: "Well-Worn Bible home",
     shortcuts: "Keyboard shortcuts",
     label: "Chapter navigation",
     search: "Search",
@@ -19,7 +19,7 @@ export default {
     installIosTitle: "Install on this iPhone/iPad",
     installIosStep1: "Tap the Share button in Safari\u2019s toolbar",
     installIosStep2: "Choose \u201cAdd to Home Screen\u201d",
-    installIosWhy: "biblestdy opens full-screen like a native app \u2014 no browser chrome.",
+    installIosWhy: "Well-Worn Bible opens full-screen like a native app \u2014 no browser chrome.",
     settingsHint: "Theme, text size, language, shortcuts and your account",
     allNotes: "All notes",
     allNotesHint: "Every note you have written, with search",
@@ -347,7 +347,7 @@ export default {
     removeChapterTopic: "Remove topic {{name}} from {{ref}}",
   },
   signin: {
-    metaTitle: "Sign in — biblestdy",
+    metaTitle: "Sign in — Well-Worn Bible",
     title: "Sign in",
     subtitle: "Welcome. Enter your email and we\u2019ll send you a code \u2014 no password needed.",
     email: "Email",
@@ -431,7 +431,7 @@ export default {
     deleteCancel: "Keep my account",
   },
   landing: {
-    metaTitle: "biblestdy — a quiet place to study the Bible",
+    metaTitle: "Well-Worn Bible — a quiet place to study the Bible",
     metaDescription:
       "Read Scripture, mark what speaks to you, and keep your notes with the passages they belong to. Free, private, in Danish and English.",
     signIn: "Sign in",
@@ -439,7 +439,7 @@ export default {
     heroTitleA: "Scripture first.",
     heroTitleB: "Your notes beside it.",
     heroBody:
-      "biblestdy is a quiet place to read the Bible, mark what you notice, and keep your thoughts with the passages they belong to \u2014 so you can come back to them.",
+      "Well-Worn Bible is a quiet place to read the Bible, mark what you notice, and keep your thoughts with the passages they belong to \u2014 so you can come back to them.",
     ctaStart: "Start reading",
     ctaHow: "See how it works",
     ctaNote: "Free. Sign in with your email \u2014 we send you a code. No password, no ads, no tracking.",
@@ -449,7 +449,7 @@ export default {
     whyBody1:
       "Reading the Bible is not the goal in itself, and neither is collecting notes. The Scriptures point to Jesus Christ \u2014 and in him is life.",
     whyBody2:
-      "So biblestdy tries to stay out of the way. The text comes first \u2014 with room to listen, and a place to keep what you learn.",
+      "So Well-Worn Bible tries to stay out of the way. The text comes first \u2014 with room to listen, and a place to keep what you learn.",
     howEyebrow: "How you study",
     howTitle: "Mark it the way you would on paper",
     howBody:
@@ -511,8 +511,8 @@ export default {
     madeBy: "Made by Marcus",
     faq: {
       who: {
-        q: "Who is behind biblestdy?",
-        a: "Hi, I\u2019m Marcus. I build and run biblestdy on my own, as a private person in Denmark \u2014 no company, no ads, nothing for sale. Follow along on Instagram, or write to marcus@jepsn.com.",
+        q: "Who is behind Well-Worn Bible?",
+        a: "Hi, I\u2019m Marcus. I build and run Well-Worn Bible on my own, as a private person in Denmark \u2014 no company, no ads, nothing for sale. Follow along on Instagram, or write to marcus@jepsn.com.",
       },
       new: {
         q: "I\u2019m new to the Bible (or haven\u2019t read it in years). Is this for me?",
@@ -520,7 +520,7 @@ export default {
       },
       free: {
         q: "Does it cost anything?",
-        a: "No. Reading, highlights, margin notes, notes and topics are free, and will stay free. No ads. biblestdy is built by one person in Denmark.",
+        a: "No. Reading, highlights, margin notes, notes and topics are free, and will stay free. No ads. Well-Worn Bible is built by one person in Denmark.",
       },
       translations: {
         q: "Which Bible translations can I read?",
@@ -532,7 +532,7 @@ export default {
       },
       phone: {
         q: "Does it work on my phone or iPad?",
-        a: "Yes, in the browser. To get it on your home screen on iPhone or iPad: open biblestdy.com in Safari, tap the Share button (the square with an arrow pointing up), and choose \u201cAdd to Home Screen\u201d. It then sits among your other apps and opens full-screen.",
+        a: "Yes, in the browser. To get it on your home screen on iPhone or iPad: open wellwornbible.com in Safari, tap the Share button (the square with an arrow pointing up), and choose \u201cAdd to Home Screen\u201d. It then sits among your other apps and opens full-screen.",
       },
       group: {
         q: "Can we use it in a Bible study group?",
@@ -573,14 +573,14 @@ export default {
     coffee: "Buy me a coffee",
     follow: "Follow on Instagram (@{{handle}})",
     chat: "Join the group chat on Instagram",
-    settings: "Support biblestdy",
+    settings: "Support Well-Worn Bible",
   },
   share: {
     /** Foot (beside the coffee): short; its full name is "Share with a friend" */
     short: "Share",
     friend: "Share with a friend",
     hintChapter: "Send a friend a link to {{place}}",
-    hintHome: "Send a friend a link to biblestdy",
+    hintHome: "Send a friend a link to Well-Worn Bible",
     menuTitle: "Share with a friend",
     copy: "Copy link",
     copied: "Copied",
@@ -589,15 +589,15 @@ export default {
     facebook: "Facebook or Messenger",
     whatsapp: "WhatsApp",
     email: "Email",
-    title: "{{place}} on biblestdy",
-    message: "Read {{place}} with me on biblestdy.",
-    messageHome: "Read the Bible with me on biblestdy.",
+    title: "{{place}} on Well-Worn Bible",
+    message: "Read {{place}} with me on Well-Worn Bible.",
+    messageHome: "Read the Bible with me on Well-Worn Bible.",
   },
   copyright: {
-    metaTitle: "Copyright — biblestdy",
+    metaTitle: "Copyright — Well-Worn Bible",
     title: "Bible text and copyright",
     intro:
-      "biblestdy shows these Bible translations unaltered, by permission of their rights holders. Each translation's notice, with its rights holder's own line quoted as given:",
+      "Well-Worn Bible shows these Bible translations unaltered, by permission of their rights holders. Each translation's notice, with its rights holder's own line quoted as given:",
     loading: "Loading…",
     loadError: "Couldn’t load the full copyright notices. Try again in a moment.",
     quotations: "Scripture quotations marked {{abbr}} are taken from the {{name}}.",
@@ -704,7 +704,7 @@ export default {
     smaller: "Smaller text (now {{size}})",
   },
   privacy: {
-    metaTitle: "Privacy — biblestdy",
+    metaTitle: "Privacy — Well-Worn Bible",
     title: "Privacy",
     updated: "Last updated",
     storeTitle: "What we store",
@@ -716,12 +716,12 @@ export default {
     fumsBody:
       "Our server — not your browser — tells API.Bible's Fair Use system that a chapter was shown: a code for the chapter and two random IDs our server derives from your sign-in (one per device, one per day), which no one else can link to you. Never your email, name, IP address or anything you write, and nothing is stored on your device for it. Legal basis: our legitimate interest in being allowed to show the text.",
     deleteTitle: "Deleting your data",
-    operatorTitle: "Who runs biblestdy",
+    operatorTitle: "Who runs Well-Worn Bible",
     operatorBody:
-      "biblestdy is run by {{name}}, a private person in {{country}}, who is responsible for your data (the data controller). Contact: {{email}}.",
+      "Well-Worn Bible is run by {{name}}, a private person in {{country}}, who is responsible for your data (the data controller). Contact: {{email}}.",
     contactTitle: "Questions or help",
     contactBody: "Write us — support and privacy questions alike:",
-    backToApp: "Back to biblestdy",
+    backToApp: "Home page",
   },
   readingLimit: {
     title: "Time for a breather",
@@ -827,8 +827,8 @@ export default {
     notFoundBody: "We couldn\u2019t find that page.",
     offlineTitle: "You\u2019re offline",
     offlineBody: "Check your internet connection, then try again.",
-    unreachableTitle: "Can\u2019t reach biblestdy",
-    unreachableBody: "Check your internet connection, then try again. If you\u2019re online, biblestdy may be down for a moment.",
+    unreachableTitle: "Can\u2019t reach Well-Worn Bible",
+    unreachableBody: "Check your internet connection, then try again. If you\u2019re online, Well-Worn Bible may be down for a moment.",
     tryAgain: "Try again",
     backToReading: "Back to reading",
     home: "Home",
