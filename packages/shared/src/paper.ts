@@ -51,7 +51,10 @@ export type PaperErrorCode =
   | 'unreadable'
   | 'blank'
   | 'too_long'
+  /** The reader would not answer; the photo is not kept. */
   | 'refused'
+  /** The photo doesn't show notes; it is not kept. */
+  | 'not_notes'
   /** The service failed or timed out: try again. */
   | 'service'
   /** The reader is misconfigured or off. */

@@ -75,6 +75,7 @@ const TROUBLE = {
   blank: "unreadable",
   too_long: "too_long",
   refused: "refused",
+  not_notes: "not_notes",
   service: "service",
   interrupted: "service",
   unavailable: "wait",
@@ -166,8 +167,8 @@ function TroublePage({ page, n, total }: { page: SheetPage; n: number; total: nu
  * again when it isn't. */
 function Retakes({ code, canTake, busy, onRetake, onRetry }: { code: SheetPage["errorCode"]; canTake: boolean; busy: boolean; onRetake: () => void; onRetry: () => void }) {
   const { t } = useTranslation();
-  const photo = canTake && (code === "unreadable" || code === "blank" || code === "too_long");
-  const again = code !== "too_long" && code !== "refused";
+  const photo = canTake && (code === "unreadable" || code === "blank" || code === "too_long" || code === "not_notes");
+  const again = code !== "too_long" && code !== "refused" && code !== "not_notes";
   return (
     <>
       {photo && (

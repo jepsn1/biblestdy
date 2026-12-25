@@ -697,6 +697,18 @@ const flows = {
     await ctx.close();
   },
 
+  /** A photo of something else is turned away, and is gone from the server. */
+  async notnotes() {
+    const ctx = await contextFor({ fixture: "not-notes" });
+    const p = await home(ctx);
+    await choosePages(p, PAGES[0], slab(p));
+    await button(sheet(p), "Read 1 page").click();
+    await sheet(p).getByText(/Photo 1 doesn’t look like a page of notes/).waitFor({ timeout: 15_000 });
+    if (await button(sheet(p), "Try again").count()) throw new Error("a photo that is gone is offered again");
+    await closeAndDelete(p);
+    await ctx.close();
+  },
+
   /** The connection goes between two pages: the photo stays, and is sent once it is back. */
   async offline() {
     const ctx = await contextFor({ fixture: "no-verses" });

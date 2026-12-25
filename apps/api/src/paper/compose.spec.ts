@@ -16,6 +16,7 @@ const page = (
   refs: Ref[] = [],
   more: Partial<PageResult> = {},
 ): PageResult => ({
+  shows: 'notes',
   legibility: 'good',
   language: 'da',
   heading: null,
@@ -432,7 +433,7 @@ describe('the samples', () => {
       Object.entries(FIXTURES).flatMap(([name, fixture]) =>
         fixture &&
         'pages' in fixture &&
-        !['blank', 'unreadable', 'slow'].includes(name)
+        !['blank', 'unreadable', 'not-notes', 'slow'].includes(name)
           ? [[name, compose(fixture.pages)]]
           : [],
       ),

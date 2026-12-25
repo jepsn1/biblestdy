@@ -334,6 +334,8 @@ export class PaperService {
       if (inWork(page)) return [];
       if (
         page.state === 'read' ||
+        // Nothing to read until another photo takes its place
+        page.wiped ||
         (r.status !== 'attention' && r.status !== 'reading')
       ) {
         throw new PaperRefused('busy');
@@ -426,7 +428,7 @@ export class PaperService {
     return {
       photos: readings.flatMap((r) =>
         pages
-          .filter((p) => p.readingId === r.id)
+          .filter((p) => p.readingId === r.id && !p.wiped)
           .map(({ id, width, height }) => ({ id, width, height })),
       ),
       checks: readings.flatMap((r) => r.checks),
@@ -444,7 +446,7 @@ export class PaperService {
     const data = await this.store.view(userId, (p) =>
       size === 'thumb' ? p.thumb(pageId) : p.photo(pageId),
     );
-    if (!data) throw new NotFoundException();
+    if (!data?.length) throw new NotFoundException();
     return data;
   }
 
