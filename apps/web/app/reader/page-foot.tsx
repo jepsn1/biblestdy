@@ -458,7 +458,7 @@ export function ChapterBar({
         // Safe areas (#251): the bar's colour runs to the screen's bottom,
         // its buttons sit above the home indicator, and Previous / Next
         // keep 16px (12 + the button's 4) from the rounded corners
-        "group flex shrink-0 flex-col border-t border-border bg-background pt-[4px] pr-[max(12px,var(--safe-right))] pb-[max(var(--corner-bottom),4px)] pl-[max(12px,var(--safe-left))] font-sans",
+        "group relative z-10 flex shrink-0 flex-col bg-page shadow-dock forced-colors:border-t pt-[5px] pr-[max(12px,var(--safe-right))] pb-[max(var(--corner-bottom),4px)] pl-[max(12px,var(--safe-left))] font-sans",
         hidden && "invisible",
       )}
     >
@@ -466,7 +466,7 @@ export function ChapterBar({
           buttons, which never move; the text above gets shorter, never
           covered. Hidden bar (a note drawer up): not mounted, so notices go
           to the note's row instead */}
-      {!hidden && <InlineNotice place="page" lineClassName="min-h-11 justify-start border-b border-border px-1 text-left" />}
+      {!hidden && <InlineNotice place="page" lineClassName="min-h-11 justify-start px-1 text-left" />}
       <div className="grid grid-cols-3 gap-[4px]">
       <BarEnd button={prev} dir="prev" />
       <Hint label={t("palette.open")} side="top">
@@ -478,7 +478,7 @@ export function ChapterBar({
           onFocus={palette.preload}
           // The shared way in (#243): same search screen as the header's Søg
           onClick={(e) => openPaletteFromTap(e.currentTarget)}
-          className={cn(BAR_BUTTON, "justify-center")}
+          className={cn(BAR_BUTTON, "justify-center gap-[6px]")}
         >
           <Search aria-hidden />
           <span className="min-w-0 truncate">{t("reader.barSearch")}</span>

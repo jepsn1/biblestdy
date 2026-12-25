@@ -144,7 +144,7 @@ export function MoreSheet({
   const triggerProps = {
     ref: triggerRef,
     variant: "ghost" as const,
-    size: "sm" as const,
+    size: "compact" as const,
     // Phones always; wider screens while the row is narrow (container query)
     // Phones (#262 panel P3, 5–1): ⋯ alone, a 44px round chip like Search
     className: "sm:@min-[36rem]/nav:hidden nav-chip",

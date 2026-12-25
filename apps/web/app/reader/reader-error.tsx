@@ -10,8 +10,6 @@ import { cn } from "~/lib/utils";
 import { PlaceChooser } from "./place-chooser";
 import { adjacentChapter, chapterHref, readingHref, type ChapterRef } from "./chapter-nav";
 
-const BUTTON = "h-10 px-4";
-
 /**
  * A chapter that can't be shown (no such book or chapter, not in this
  * translation, offline, over the reading limit, a failed load) says so in
@@ -37,7 +35,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
   // either — it reopens lastRead — so then Try again stands alone.
   const back = readingHref();
   const backToReading = back.split("?")[0].toUpperCase() !== pathname.toUpperCase() && (
-    <Link to={back} className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}>
+    <Link to={back} className={cn(buttonVariants({ variant: "raised", size: "xl" }))}>
       <BookOpen aria-hidden />
       {t("error.backToReading")}
     </Link>
@@ -55,7 +53,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
       const nearest = { book: book.id, chapter: chapter > book.chapters ? book.chapters : 1 };
       actions = (
         <>
-          <Link to={chapterHref(nearest)} className={cn(buttonVariants({ size: "lg" }), BUTTON)}>
+          <Link to={chapterHref(nearest)} className={cn(buttonVariants({ variant: "paper", size: "xl" }))}>
             {label(nearest)}
           </Link>
           {backToReading}
@@ -72,7 +70,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
             <Link
               to={chapterHref(prev)}
               aria-label={t("reader.prevChapterTo", { ref: label(prev) })}
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}
+              className={cn(buttonVariants({ variant: "raised", size: "xl" }))}
             >
               <ChevronLeft aria-hidden />
               {label(prev)}
@@ -82,7 +80,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
             <Link
               to={chapterHref(next)}
               aria-label={t("reader.nextChapterTo", { ref: label(next) })}
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), BUTTON)}
+              className={cn(buttonVariants({ variant: "raised", size: "xl" }))}
             >
               {label(next)}
               <ChevronRight aria-hidden />
@@ -100,8 +98,8 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
     actions = (
       <>
         <Button
-          size="lg"
-          className={BUTTON}
+          variant="paper"
+          size="xl"
           onClick={() => void revalidator.revalidate()}
         >
           {/* Not disabled while it runs: that would drop keyboard focus */}
@@ -120,10 +118,9 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
         <nav
           aria-label={t("nav.label")}
           // Safe areas (#251), as the reader's own nav
-          className="relative shrink-0 border-b border-border bg-background/85 pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)"
+          className="relative shrink-0 border-b border-hair bg-page pt-[calc(var(--safe-top)+1px)] pr-(--safe-right) pl-(--safe-left)"
         >
-          <div className="h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
-          <div className="flex min-h-12 items-center gap-2 px-3 py-2 sm:px-4">
+          <div className="nav-row flex min-h-12 items-center gap-2 px-3 py-2 sm:px-4">
             <PlaceChooser book={book?.id ?? ""} chapter={Number.isInteger(chapter) && chapter > 0 ? chapter : 1} />
           </div>
         </nav>
