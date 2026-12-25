@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
+import { ScrollArea } from "~/components/ui/scroll-area"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -52,40 +53,59 @@ function DialogContent({
   showCloseButton?: boolean
   /** "screen": a whole phone screen of its own (the phone search, #243) —
    * opaque page colour over the full layout viewport, no backdrop (no dim,
-   * no blur), no zoom: a 100ms fade, none with reduced motion. */
-  variant?: "card" | "screen"
+   * no blur), no zoom: a 100ms fade, none with reduced motion.
+   * "frame": the card's surface, laid out by its caller (its own edges and
+   * its own scroller: search, compare). */
+  variant?: "card" | "frame" | "screen"
 }) {
   const { t } = useTranslation()
+  const close = showCloseButton && (
+    <DialogPrimitive.Close
+      data-slot="dialog-close"
+      render={
+        <Button
+          variant="ghost"
+          // Its middle on the title's line, its × at the text's edge
+          className="absolute top-[12px] right-[8px] size-[48px] pointer-fine:top-[22px] pointer-fine:right-[16px] pointer-fine:size-[36px]"
+        />
+      }
+    >
+      <XIcon className="size-5" />
+      <span className="sr-only">{t("common.close")}</span>
+    </DialogPrimitive.Close>
+  )
   return (
     <DialogPortal>
-      {variant === "card" && <DialogOverlay />}
+      {variant !== "screen" && <DialogOverlay />}
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          variant === "card"
-            ? "surface-float fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-32px)] max-w-[26rem] -translate-x-1/2 -translate-y-1/2 gap-6 p-[20px] text-control duration-100 sm:p-[24px] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+          variant !== "screen"
+            ? "surface-float fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-32px)] max-w-[26rem] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden text-control duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
             : "fixed inset-0 z-50 bg-background text-control text-foreground duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none",
-          // Its title stops short of the ×
-          showCloseButton && "**:data-[slot=dialog-title]:pr-[40px]",
           className
         )}
         {...props}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={
-              <Button
-                variant="ghost"
-                // Its middle on the title's line, its × at the text's edge
-                className="absolute top-[12px] right-[8px] size-[48px] pointer-fine:top-[22px] pointer-fine:right-[16px] pointer-fine:size-[36px]"
-              />
-            }
-          >
-            <XIcon className="size-5" />
-            <span className="sr-only">{t("common.close")}</span>
-          </DialogPrimitive.Close>
+        {variant === "card" ? (
+          // As tall as its content; large text on a phone scrolls inside
+          <ScrollArea viewportClassName="max-h-[calc(100dvh-32px-var(--safe-top)-var(--corner-bottom))]">
+            <div
+              className={cn(
+                "relative flex flex-col gap-6 p-[20px] sm:p-[24px]",
+                // Its title stops short of the ×
+                showCloseButton && "**:data-[slot=dialog-title]:pr-[40px]"
+              )}
+            >
+              {children}
+              {close}
+            </div>
+          </ScrollArea>
+        ) : (
+          <>
+            {children}
+            {close}
+          </>
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

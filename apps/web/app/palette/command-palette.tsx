@@ -915,7 +915,7 @@ export function CommandPalette({
       >
         <DialogContent
           showCloseButton={false}
-          variant={isMobile ? "screen" : "card"}
+          variant={isMobile ? "screen" : "frame"}
           initialFocus={inputRef}
           finalFocus={() => {
             if (nextFocus.current === "none") return false;
@@ -926,7 +926,7 @@ export function CommandPalette({
             return (isMobile && document.getElementById("chapter-text")) || true;
           }}
           className={
-            isMobile ? undefined : cn("flex flex-col gap-0 overflow-hidden p-0 sm:p-0", "top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
+            isMobile ? undefined : cn("top-[12dvh] max-h-[76dvh] translate-y-0 sm:max-w-xl")
           }
         >
           <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>

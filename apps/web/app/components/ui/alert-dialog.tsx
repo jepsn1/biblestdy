@@ -5,6 +5,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { cn } from "~/lib/utils"
 
 import { Button } from "~/components/ui/button"
+import { ScrollArea } from "~/components/ui/scroll-area"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -41,6 +42,7 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: AlertDialogPrimitive.Popup.Props) {
   return (
@@ -49,11 +51,18 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(
-          "surface-float fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-32px)] max-w-[26rem] -translate-x-1/2 -translate-y-1/2 gap-6 p-[20px] text-control duration-100 sm:p-[24px] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "surface-float fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-32px)] max-w-[26rem] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden text-control duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
-      />
+      >
+        {/* Large text on a phone: it scrolls inside */}
+        <ScrollArea viewportClassName="max-h-[calc(100dvh-32px-var(--safe-top)-var(--corner-bottom))]">
+          <div className="flex flex-col gap-6 p-[20px] sm:p-[24px]">
+            {children}
+          </div>
+        </ScrollArea>
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }

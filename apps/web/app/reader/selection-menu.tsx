@@ -350,7 +350,7 @@ export function AnchoredPanel({
       >
         <DrawerContent {...{ [SELECTION_UI_ATTR]: "" }} initialFocus={initialFocus} finalFocus={false}>
           <DrawerTitle className="sr-only">{label}</DrawerTitle>
-          <div className="flex flex-col gap-2 px-4 pt-1 pb-3">
+          <div className="flex flex-col gap-3 px-[20px] pt-2 pb-3">
             {children}
           </div>
         </DrawerContent>

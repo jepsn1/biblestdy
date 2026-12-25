@@ -49,7 +49,7 @@ export function PhotoViewer({
         ref={setBox}
         initialFocus={() => document.querySelector<HTMLElement>("[data-paper-viewer] [data-check-question]") ?? true}
         finalFocus={() => returnFocus?.() ?? true}
-        variant={mobile ? "screen" : "card"}
+        variant={mobile ? "screen" : "frame"}
         showCloseButton={false}
         aria-describedby={undefined}
         data-paper-viewer=""
@@ -57,7 +57,7 @@ export function PhotoViewer({
           "flex flex-col gap-0 overflow-hidden",
           mobile
             ? "pt-(--safe-top) pr-(--safe-right) pb-(--corner-bottom) pl-(--safe-left) data-kb:pt-[max(var(--safe-top),var(--kb-top))] data-kb:pb-(--kb-bottom)"
-            : "h-[calc(100dvh-3rem)] p-0 sm:p-0 sm:max-w-[min(72rem,calc(100%-3rem))]",
+            : "h-[calc(100dvh-3rem)] sm:max-w-[min(72rem,calc(100%-3rem))]",
         )}
       >
         {photos.length > 0 && <Viewer noteId={noteId} photos={photos} pageId={pageId} mobile={mobile} onShow={onShow} onClose={onClose} question={children} />}

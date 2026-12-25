@@ -385,11 +385,12 @@ export function CompareDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        variant="frame"
         showCloseButton={false}
         initialFocus={titleRef}
         finalFocus={finalFocus}
         className={cn(
-          "top-[8dvh] flex h-[min(84dvh,56rem)] w-[min(40rem,calc(100vw-2rem))] max-w-none translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none sm:p-0",
+          "top-[8dvh] h-[min(84dvh,56rem)] w-[min(40rem,calc(100vw-2rem))] max-w-none translate-y-0 sm:max-w-none",
           // A short (landscape phone) screen: clear of the home indicator (#251)
           short && "top-[calc(0.5rem+var(--safe-top))] h-[calc(100dvh-1rem-var(--safe-top)-var(--corner-bottom))]",
         )}

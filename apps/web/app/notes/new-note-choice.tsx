@@ -69,9 +69,11 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-1">
-        <DialogTitle>{title}</DialogTitle>
-        {doors}
+      <DialogContent>
+        <div className="flex flex-col gap-1">
+          <DialogTitle>{title}</DialogTitle>
+          {doors}
+        </div>
       </DialogContent>
     </Dialog>
   );

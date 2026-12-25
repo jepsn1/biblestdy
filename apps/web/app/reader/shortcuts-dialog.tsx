@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { Switch } from "~/components/ui/switch";
 import { notifyError } from "~/lib/notify";
 import i18n from "~/lib/i18n";
@@ -166,7 +165,6 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogDescription>{t(singleKeys ? "shortcuts.intro" : "shortcuts.offIntro")}</DialogDescription>
         </DialogHeader>
         <SingleKeysSwitch className="rounded-control bg-wash px-3" />
-        <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[70dvh]">
         <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {groups.map((g) => (
             <section key={g.title} className={g.rows.length > 6 ? "sm:row-span-2" : undefined}>
@@ -186,7 +184,6 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
             </section>
           ))}
         </div>
-        </ScrollArea>
       </DialogContent>
     </Dialog>
   );

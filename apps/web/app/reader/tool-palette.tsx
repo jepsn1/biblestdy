@@ -243,7 +243,7 @@ function CompactColors({ tool, onChange }: { tool: ReaderTool; onChange: (tool: 
             <Swatch color={tool.color} on={on} />
           </PopoverTrigger>
         </Hint>
-        <PopoverContent side="right" align="end" sideOffset={8} className="max-h-(--available-height) w-auto min-w-52 gap-0 rounded-field p-0">
+        <PopoverContent side="right" align="end" sideOffset={8} className="max-h-(--available-height) w-auto min-w-[208px] gap-0 rounded-field p-0">
           <PopoverTitle className="px-[16px] pt-3 pb-1 font-sans text-control font-semibold text-muted-foreground">{t("tools.highlight")}</PopoverTitle>
           <ScrollArea viewportClassName="max-h-[calc(var(--available-height)-2.5rem)]">
             <RadioGroup

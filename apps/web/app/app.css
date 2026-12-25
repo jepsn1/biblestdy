@@ -1100,7 +1100,7 @@
 }
 .mdxeditor-popup-container [class*="_selectContainer_"] {
   width: auto;
-  min-width: 13rem;
+  min-width: 208px;
   margin-top: 4px;
   padding: 6px;
 }

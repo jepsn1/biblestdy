@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { cleanLabels, saveHighlightLabels, upFirst, useHighlightLabels } from "~/lib/highlight-labels";
 import { notifyError } from "~/lib/notify";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
@@ -72,8 +71,7 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-col gap-6">
-      <ScrollArea className="-mr-3 pr-3" viewportClassName="max-h-[55dvh]">
-        <ul className="flex flex-col gap-2 p-0.5">
+        <ul className="flex flex-col gap-2">
           {HIGHLIGHT_COLORS.map((c) => (
             <li key={c} className="flex items-center gap-3">
               <span
@@ -98,7 +96,6 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
             </li>
           ))}
         </ul>
-      </ScrollArea>
       <p id={`${ids}-hint`} className="text-meta text-muted-foreground">
         {t("colorNames.hint", { max: HIGHLIGHT_LABEL_MAX })}
       </p>

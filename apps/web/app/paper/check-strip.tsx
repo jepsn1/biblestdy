@@ -176,7 +176,7 @@ function WordDialog({ check, mobile, open, busy, onGive }: { check: PaperCheck; 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onGive()}>
       {/* High up: a phone's keyboard takes the lower half */}
-      <DialogContent ref={box} showCloseButton={false} aria-describedby={undefined} initialFocus={() => box.current?.querySelector("input") ?? true} className="top-[10%] translate-y-0 gap-4 sm:top-[25%]">
+      <DialogContent ref={box} showCloseButton={false} aria-describedby={undefined} initialFocus={() => box.current?.querySelector("input") ?? true} className="top-[10%] translate-y-0 sm:top-[25%]">
         <DialogTitle>{t("paper.check.writeTitle")}</DialogTitle>
         <WordForm key={check.id} check={check} busy={busy} onGive={onGive} />
       </DialogContent>
@@ -205,10 +205,10 @@ function WordForm({ check, busy, onGive }: { check: PaperCheck; busy: boolean; o
       </label>
       <Input ref={input} id={id} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" className="h-12 text-reading md:text-reading" />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="touch" disabled={!text.trim()}>
+        <Button type="submit" variant="paper" size="touch" disabled={!text.trim()}>
           {t("paper.check.save")}
         </Button>
-        <Button type="button" variant="outline" size="touch" onClick={() => onGive()}>
+        <Button type="button" variant="ghost" size="touch" onClick={() => onGive()}>
           {t("paper.check.cancel")}
         </Button>
       </div>

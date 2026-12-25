@@ -55,7 +55,7 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-4 p-0 pt-[24px] sm:max-w-xl sm:p-0 sm:pt-[24px]">
+      <DialogContent variant="frame" className="max-h-[min(44rem,calc(100dvh-32px))] gap-4 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl">
         <DialogHeader className="shrink-0 px-[24px]">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{help}</DialogDescription>

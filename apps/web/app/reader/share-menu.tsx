@@ -125,7 +125,7 @@ export function ShareMenu({
           // Its own Esc: the Settings panel it may sit in stays open
           data-share-choices=""
           initialFocus={() => firstChoice.current}
-          className="w-auto min-w-52 gap-0 rounded-field p-[6px]"
+          className="w-auto min-w-[208px] gap-0 rounded-field p-[6px]"
         >
           <PopoverTitle className="sr-only">{t("share.menuTitle")}</PopoverTitle>
           <ShareChoices copy={copy} copied={copied} links={links} itemClassName="menu-row" firstRef={firstChoice} />

@@ -469,7 +469,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
             data-tour-card=""
             onKeyDown={onCardKey}
             className={cn(
-              "group/tour w-auto max-w-[18rem] gap-2.5 px-[16px] py-[14px]",
+              "group/tour w-auto max-w-[min(18rem,calc(100vw-32px))] gap-2.5 px-[16px] py-[14px]",
               // At most a 120ms fade; still under reduced motion
               "animate-none! transition-opacity duration-[120ms] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
             )}
