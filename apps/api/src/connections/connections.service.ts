@@ -7,8 +7,9 @@ import {
   refHere,
   type AbbrOf,
 } from '../notes/chapter-scope';
-import { toNote } from '../notes/notes.service';
+import { toNotes } from '../notes/notes.service';
 import type { NoteStore } from '../notes/notes.store';
+import { NO_PAPER, type PaperSummaries } from '../notes/paper-summaries';
 import type { TagStore } from '../tags/tags.store';
 
 /**
@@ -26,6 +27,7 @@ export class ConnectionsService {
     private readonly tags: TagStore,
     /** Translation id → abbreviation, for the versification map (#163). */
     private readonly abbrOf: AbbrOf = idIsAbbr,
+    private readonly paper: PaperSummaries = NO_PAPER,
   ) {}
 
   async forChapter(
@@ -71,15 +73,9 @@ export class ConnectionsService {
     };
 
     // Notes here, in text order of where they first touch the chapter
-    const notesHere = hereRows
-      .map((row) => ({
-        note: toNote(
-          row,
-          anchors.filter((a) => a.noteId === row.id),
-          refs.filter((r) => r.noteId === row.id),
-        ),
-        first: firstHere(row.id),
-      }))
+    const paper = await this.paper.forNotes(hereRows.map((r) => r.id));
+    const notesHere = toNotes(hereRows, anchors, refs, paper)
+      .map((note) => ({ note, first: firstHere(note.id) }))
       .sort((a, b) => a.first[0] - b.first[0] || a.first[1] - b.first[1])
       .map((x) => x.note);
 

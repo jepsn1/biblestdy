@@ -69,7 +69,11 @@ export class NotesController {
     @Param('id') id: string,
     @Body() dto: UpdateNoteDto,
   ): Promise<Note> {
-    if (dto.title === undefined && dto.body === undefined) {
+    if (
+      dto.title === undefined &&
+      dto.body === undefined &&
+      dto.about === undefined
+    ) {
       throw new BadRequestException('nothing to update');
     }
     const updated = await this.notes.update(req.user.id, id, dto);

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatScriptureHref, type Anchor } from '@biblestdy/shared';
+import { formatScriptureHref, type Anchor, type Note } from '@biblestdy/shared';
 import { NotesService } from './notes.service';
 import { InMemoryNoteStore } from './in-memory-store';
 import { InMemoryTagStore } from '../tags/in-memory-store';
 import { TagsService } from '../tags/tags.service';
+import type { PaperSummaries } from './paper-summaries';
 
 const jhn3: Anchor = {
   translationId: 'WEB',
@@ -472,5 +473,107 @@ describe('mark-tagged refs (note_ref.mark_kind/mark_id, #216)', () => {
     });
     expect(saved?.refs).toHaveLength(1);
     expect(saved?.refs[0].mark).toBeUndefined();
+  });
+});
+
+describe('What a note is about', () => {
+  const lev14 = { book: 'LEV', chapter: 14, scheme: 'org' } as const;
+
+  it('is not chosen unless given', async () => {
+    const svc = make();
+    expect((await svc.create('u1', jhn3)).about).toBeNull();
+    expect((await svc.create('u1', { about: null })).about).toBeNull();
+  });
+
+  it('is kept beside the anchor and shown wherever the note is listed', async () => {
+    const svc = make();
+    const note = await svc.create('u1', {
+      ...jhn3,
+      title: 'T',
+      about: lev14,
+    });
+    expect(note.about).toEqual(lev14);
+    expect((await svc.listAll('u1'))[0].about).toEqual(lev14);
+    const [here] = await svc.listForChapter('u1', 'WEB', 'JHN', 3);
+    expect(here.about).toEqual(lev14);
+    // It draws no mark in the text: Leviticus 14 doesn't list the note
+    expect(await svc.listForChapter('u1', 'WEB', 'LEV', 14)).toEqual([]);
+    await svc.remove('u1', note.id);
+    expect((await svc.listDeleted('u1')).map((n) => n.about)).toEqual([lev14]);
+    expect((await svc.restore('u1', note.id))?.about).toEqual(lev14);
+  });
+
+  it('changes on its own; leaving it out changes nothing; null clears it', async () => {
+    const svc = make();
+    const link = '[Joh 3,16](bible:JHN.3.16)';
+    const { id } = await svc.create('u1', { title: 'T', body: link });
+    const set = await svc.update('u1', id, { about: lev14 });
+    expect(set).toMatchObject({ title: 'T', body: link, about: lev14 });
+    expect(set?.refs).toHaveLength(1);
+    expect((await svc.update('u1', id, { title: 'U' }))?.about).toEqual(lev14);
+    const book = await svc.update('u1', id, { about: { book: 'LEV' } });
+    expect(book?.about).toEqual({ book: 'LEV' });
+    expect((await svc.update('u1', id, { about: null }))?.about).toBeNull();
+    expect(await svc.update('u2', id, { about: lev14 })).toBeNull();
+  });
+});
+
+describe("A note's photos and open checks", () => {
+  const paper = {
+    photos: [{ id: 'p1', width: 1659, height: 2212 }],
+    openChecks: 2,
+  };
+
+  /** Every note in `withPaper` has the same photo. */
+  function makePaper() {
+    const withPaper = new Set<string>();
+    const summaries: PaperSummaries = {
+      forNotes: (ids) =>
+        Promise.resolve(
+          new Map(
+            ids.filter((id) => withPaper.has(id)).map((id) => [id, paper]),
+          ),
+        ),
+    };
+    const svc = new NotesService(
+      new InMemoryNoteStore(),
+      undefined,
+      undefined,
+      summaries,
+    );
+    return { svc, withPaper };
+  }
+
+  it('come with every live note the service returns', async () => {
+    const { svc, withPaper } = makePaper();
+    const { id, anchors } = await svc.create('u1', jhn3);
+    withPaper.add(id);
+    const returned: Record<string, Note | null> = {
+      list: (await svc.listAll('u1'))[0],
+      chapter: (await svc.listForChapter('u1', 'WEB', 'JHN', 3))[0],
+      update: await svc.update('u1', id, { title: 'T' }),
+      anchorAgain: await svc.addAnchor('u1', id, jhn3),
+      addAnchor: await svc.addAnchor('u1', id, gen1),
+      removeAnchor: await svc.removeAnchor('u1', id, anchors[0].id),
+    };
+    await svc.remove('u1', id);
+    returned.restore = await svc.restore('u1', id);
+    for (const [name, note] of Object.entries(returned))
+      expect(note?.paper, name).toEqual(paper);
+  });
+
+  it('are said to be none for a note without any, not left out', async () => {
+    const none = { photos: [], openChecks: 0 };
+    const { svc } = makePaper();
+    expect((await svc.create('u1', jhn3)).paper).toEqual(none);
+    expect((await make().create('u1', jhn3)).paper).toEqual(none);
+  });
+
+  it('are left out for deleted notes', async () => {
+    const { svc, withPaper } = makePaper();
+    const { id } = await svc.create('u1', { title: 'T' });
+    withPaper.add(id);
+    await svc.remove('u1', id);
+    expect((await svc.listDeleted('u1'))[0]).not.toHaveProperty('paper');
   });
 });

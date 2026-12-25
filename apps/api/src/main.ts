@@ -14,6 +14,7 @@ import { AppModule } from './app.module';
 import { auth } from './auth/auth';
 import { configureClientIp, trustProxyFrom } from './http/client-ip';
 import { shellCors } from './http/shell-cors';
+import { noteBodyParser } from './notes/body-limit';
 
 async function bootstrap() {
   // Body parsing is re-added below — Better Auth must see the raw stream
@@ -40,6 +41,7 @@ async function bootstrap() {
     }
     next();
   });
+  app.use('/api/notes', noteBodyParser());
   app.use(json());
   app.use(urlencoded({ extended: true }));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));

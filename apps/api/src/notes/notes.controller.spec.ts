@@ -107,6 +107,17 @@ describe('NotesController', () => {
     expect(service.update).toHaveBeenCalledWith('user-1', 'f1', dto);
   });
 
+  it('updates only what the note is about, clearing it included', async () => {
+    const update = vi.fn().mockResolvedValue({ id: 'f1' });
+    const { controller } = make({ update });
+    await controller.update(req, 'f1', { about: { book: 'LEV' } });
+    await controller.update(req, 'f1', { about: null });
+    expect(update.mock.calls).toEqual([
+      ['user-1', 'f1', { about: { book: 'LEV' } }],
+      ['user-1', 'f1', { about: null }],
+    ]);
+  });
+
   it('rejects an empty update', async () => {
     const { controller } = make();
     await expect(controller.update(req, 'f1', {})).rejects.toThrow(

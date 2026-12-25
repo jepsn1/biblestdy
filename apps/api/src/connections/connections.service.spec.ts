@@ -167,3 +167,32 @@ describe('ConnectionsService maps versification (#163)', () => {
     ).toEqual([]);
   });
 });
+
+describe('ConnectionsService passes on About and photos', () => {
+  it('each note says what it is about and which photos it has', async () => {
+    const store = new InMemoryNoteStore();
+    const notes = new NotesService(store);
+    const photographed = await notes.create('u1', {
+      ...jhn3,
+      about: { book: 'JHN' },
+    });
+    await notes.create('u1', { ...jhn3, startVerse: 17, endVerse: 17 });
+    const paper = {
+      photos: [{ id: 'p1', width: 1659, height: 2212 }],
+      openChecks: 1,
+    };
+    const connections = new ConnectionsService(
+      store,
+      new InMemoryTagStore(),
+      undefined,
+      {
+        forNotes: () => Promise.resolve(new Map([[photographed.id, paper]])),
+      },
+    );
+    const { notesHere } = await connections.forChapter('u1', 'WEB', 'JHN', 3);
+    expect(notesHere.map((n) => [n.about, n.paper])).toEqual([
+      [{ book: 'JHN' }, paper],
+      [null, { photos: [], openChecks: 0 }],
+    ]);
+  });
+});

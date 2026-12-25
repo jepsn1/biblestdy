@@ -9,6 +9,11 @@ import { NotesController } from './notes.controller';
 import { NotesService } from './notes.service';
 import { DrizzleTagStore } from '../tags/tags.store';
 import { DrizzleNoteStore } from './notes.store';
+import {
+  NO_PAPER,
+  PAPER_SUMMARIES,
+  type PaperSummaries,
+} from './paper-summaries';
 
 @Module({
   imports: [ScriptureModule],
@@ -16,12 +21,13 @@ import { DrizzleNoteStore } from './notes.store';
   providers: [
     {
       provide: NotesService,
-      inject: [SCRIPTURE_PROVIDER],
-      useFactory: (provider: ScriptureProvider) =>
+      inject: [SCRIPTURE_PROVIDER, { token: PAPER_SUMMARIES, optional: true }],
+      useFactory: (provider: ScriptureProvider, paper?: PaperSummaries) =>
         new NotesService(
           new DrizzleNoteStore(),
           new DrizzleTagStore(),
           abbrFromProvider(provider),
+          paper ?? NO_PAPER,
         ),
     },
   ],
