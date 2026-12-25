@@ -33,6 +33,7 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
 Checked against the worktree at `59bda7f` by reading code, plus runs of the shared parser and versification functions. Nothing has been built, and no Claude call was made.
 
 "Page" means a paper page here. The reader's Bible pages are "chapters". UI and code word: **paper / papir**.
+- **A12. Owner decisions (2026-12-25; answer section 16 and the licence gate in section 9).** Licence risk accepted for now, API.Bible not asked. Limits stand: 30 pages/day per user, $5/day and $50/month in all. The photo stays, private, with its note as its reference until deleted. Turning Claude on in production is still its own step (`PAPER_READER=claude`).
 
 ---
 
