@@ -15,7 +15,7 @@ export function SupportLinks() {
   const away = (href: string, icon: ReactNode, label: string) => (
     <a href={href} target="_blank" rel="noopener noreferrer" className={ROW}>
       {icon}
-      <span className="flex-1">
+      <span className="min-w-0 flex-1 wrap-anywhere">
         {label}
         <span className="sr-only"> {t("copyright.newTab")}</span>
       </span>

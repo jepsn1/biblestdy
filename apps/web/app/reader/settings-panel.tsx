@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { HIGHLIGHT_COLORS, READER_STYLES, TEXT_SIZES } from "@biblestdy/shared";
@@ -69,15 +69,18 @@ function Group({ title, as: Heading = "h3", children }: { title: string; /** `h2
 function SettingRow({
   label,
   labelId,
+  under = false,
   children,
 }: {
   label: string;
   labelId: string;
+  /** Always under its label, as wide as the row. */
+  under?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="panel-row flex-wrap gap-y-2">
-      <span id={labelId} className="grow-[999]">
+      <span id={labelId} className={cn("grow-[999]", under && "basis-full")}>
         {label}
       </span>
       {children}
@@ -253,7 +256,7 @@ export function SettingsContent({
 
   /* Text size (#61): applies live (the page re-lays out), saved to the account */
   const sizeRow = (
-    <SettingRow label={t("settings.textSize")} labelId={`${ids}-size`}>
+    <SettingRow label={t("settings.textSize")} labelId={`${ids}-size`} under={page}>
       <Segmented
         value={String(textSize)}
         labelledBy={`${ids}-size`}
@@ -262,6 +265,20 @@ export function SettingsContent({
       />
     </SettingRow>
   );
+
+  const foot = page ? PAGE_FOOT_LINK : FOOT_LINK;
+  const footLinks = [
+    <Link to="/privacy" state={from} className={foot}>
+      {t("settings.privacy")}
+    </Link>,
+    <Link to="/copyright" state={from} className={foot}>
+      {t("copyright.link")}
+    </Link>,
+    <a href={API_BIBLE_URL} target="_blank" rel="noopener noreferrer" className={foot}>
+      {t("copyright.via")}
+      <span className="sr-only"> {t("copyright.newTab")}</span>
+    </a>,
+  ];
 
   return (
     <div className="@container text-control">
@@ -430,27 +447,33 @@ export function SettingsContent({
       </div>
 
       {/* Muted footer line (#62); real bundle version + channel arrive with OTA (#19) */}
-      <p className="pt-5 text-meta text-muted-foreground">
-        {t("settings.version")} {appVersion} · {appChannel} ·{" "}
-        <Link to="/privacy" state={from} className={FOOT_LINK}>
-          {t("settings.privacy")}
-        </Link>{" "}
-        ·{" "}
-        <Link to="/copyright" state={from} className={FOOT_LINK}>
-          {t("copyright.link")}
-        </Link>{" "}
-        ·{" "}
-        <a href={API_BIBLE_URL} target="_blank" rel="noopener noreferrer" className={FOOT_LINK}>
-          {t("copyright.via")}
-          <span className="sr-only"> {t("copyright.newTab")}</span>
-        </a>
-      </p>
+      {page ? (
+        <div className="pt-[20px] text-control text-muted-foreground">
+          <p className="px-[20px]">
+            {t("settings.version")} {appVersion} · {appChannel}
+          </p>
+          <ul className="flex flex-wrap px-[8px]">
+            {footLinks.map((link, i) => (
+              <li key={i}>{link}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="pt-5 text-meta text-muted-foreground">
+          {t("settings.version")} {appVersion} · {appChannel}
+          {footLinks.map((link, i) => (
+            <Fragment key={i}> · {link}</Fragment>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
 
 /** Settings' muted footer links: whole items, real targets on phones. */
 const FOOT_LINK = cn("rounded-sm whitespace-nowrap underline-offset-2 hover:text-foreground hover:underline max-sm:inline-block max-sm:py-1.5", focusRing);
+/** On the page: each a target of its own, 48 high. */
+const PAGE_FOOT_LINK = cn("inline-flex min-h-[48px] items-center rounded-control px-[12px] answers hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground", focusRing);
 
 /** Delete account (App Store 5.1.1(v)), #62: an AlertDialog that keeps the
  * typed confirm — DELETE /api/account → sign out → /signin. Focus starts in

@@ -4,7 +4,7 @@ const getSession = vi.hoisted(() => vi.fn());
 vi.mock("./auth-client", () => ({ authClient: { getSession, $store: { atoms: {} } } }));
 vi.mock("./note-drafts", () => ({ pruneDrafts: vi.fn(), setDraftUser: vi.fn() }));
 
-import { requireAuth } from "./require-auth";
+import { requireAuth, sessionIfAny } from "./require-auth";
 import { describeRouteError } from "./route-error";
 
 afterEach(() => vi.clearAllMocks());
@@ -35,5 +35,17 @@ describe("requireAuth", () => {
     const data = { user: { id: "u" }, session: { id: "s" } };
     getSession.mockResolvedValue({ data, error: null });
     expect(await outcome()).toBe(data);
+  });
+});
+
+describe("sessionIfAny (a page that also works signed out)", () => {
+  it("nobody: null, not sign-in", async () => {
+    getSession.mockResolvedValue({ data: null, error: null });
+    expect(await sessionIfAny()).toBeNull();
+  });
+
+  it("no answer is not signed out", async () => {
+    getSession.mockResolvedValue({ data: null, error: { status: 502 } });
+    await expect(sessionIfAny()).rejects.toThrow();
   });
 });
