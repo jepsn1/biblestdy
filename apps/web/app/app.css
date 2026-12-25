@@ -1464,14 +1464,19 @@
     background-size: 0% 100%;
   }
 }
+/* Dashed only while it is drawn: a stretched stroke (non-scaling-stroke) counts
+   its dashes in screen px, so at rest they would leave gaps in it */
 .landing-ink {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: landing-ink 800ms ease-out 1500ms both;
+  animation: landing-ink 800ms ease-out 1500ms backwards;
 }
 @keyframes landing-ink {
   from {
+    stroke-dasharray: 1;
     stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
   }
 }
 .landing-late {

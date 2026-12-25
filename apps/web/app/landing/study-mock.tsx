@@ -22,7 +22,7 @@ export function StudyMock() {
       className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-border bg-background shadow-[0_24px_60px_-30px_oklch(0.3_0.02_80/35%)] select-none"
     >
       {/* Reader chrome */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border px-[16px] py-2.5">
         <Logo className="text-meta" />
         <span className="font-mono text-meta text-muted-foreground">John 3 · WEB</span>
         <span className="flex gap-1.5">
@@ -31,9 +31,9 @@ export function StudyMock() {
         </span>
       </div>
 
-      <div className="grid sm:grid-cols-[1fr_17rem]">
+      <div className="grid grid-cols-1 @min-[40rem]:grid-cols-[minmax(0,1fr)_17rem]">
         {/* The page */}
-        <div className="grid grid-cols-[1fr] gap-6 px-6 py-8 sm:grid-cols-[1fr_8.5rem] sm:px-10">
+        <div className="grid grid-cols-1 gap-6 px-[24px] py-8 @min-[40rem]:grid-cols-[minmax(0,1fr)_8.5rem] @min-[40rem]:px-10">
           <div className="font-serif text-reading leading-[1.9] text-foreground">
             <h3 className="mb-4 font-serif text-title font-medium">John 3</h3>
             <p>
@@ -77,7 +77,7 @@ export function StudyMock() {
           </div>
 
           {/* Margin scribble */}
-          <div className="hidden sm:block">
+          <div className="hidden @min-[40rem]:block">
             <p
               className="landing-late mt-52 -rotate-2 font-serif text-list leading-snug italic"
               style={{ color: NOTE_INK_TEXT }}
@@ -88,7 +88,7 @@ export function StudyMock() {
         </div>
 
         {/* The note beside it */}
-        <div className="landing-later border-t border-border bg-card px-5 py-6 sm:border-t-0 sm:border-l">
+        <div className="landing-later border-t border-border bg-card px-[20px] py-6 @min-[40rem]:border-t-0 @min-[40rem]:border-l">
           <p className="eyebrow">{t("landing.mock.noteLabel")}</p>
           <h4 className="mt-2 font-serif text-reading font-medium">{t("landing.mock.noteTitle")}</h4>
           <p className="mt-2 text-list leading-relaxed text-muted-foreground">
