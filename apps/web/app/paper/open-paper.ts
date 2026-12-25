@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { isNativeShell } from "~/lib/api-base";
 import { ApiError, api } from "~/lib/query";
+import { onShellVersion, shellHasCamera } from "~/lib/shell-version";
 import { useSignedInUser } from "~/lib/signed-in";
 
 /**
@@ -63,15 +64,11 @@ export function usePaperRequest(): PaperRequest | null {
   );
 }
 
-type CapacitorPlugins = { isPluginAvailable?: (name: string) => boolean };
-
-/** Photos can be taken or chosen here: the web, or an app built with the
- * camera plugin. Without it iOS ends the app when an image input offers the
- * camera, so every image input, drop and paste asks this first. */
+/** Photos can be taken or chosen here: the web, or an app build with the
+ * camera permission text. Without it iOS ends the app when an image input
+ * offers the camera, so every image input, drop and paste asks this first. */
 export function canPhotograph(): boolean {
-  if (!isNativeShell()) return true;
-  const cap = (window as { Capacitor?: CapacitorPlugins }).Capacitor;
-  return cap?.isPluginAvailable?.("Camera") === true;
+  return !isNativeShell() || shellHasCamera();
 }
 
 /** Query keys, for invalidating (the user's id follows each). */
@@ -123,7 +120,8 @@ export function usePaperStatus(): PaperStatus | undefined {
 /** Whether to show the ways in to paper; undefined = not known yet. */
 export function usePaperOffered(): boolean | undefined {
   const status = usePaperStatus();
-  if (!canPhotograph()) return false;
+  const possible = useSyncExternalStore(onShellVersion, canPhotograph, () => true);
+  if (!possible) return false;
   return status?.available;
 }
 

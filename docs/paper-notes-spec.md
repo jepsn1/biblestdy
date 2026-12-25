@@ -8,6 +8,9 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
 - **A4. Metadata.** iPhone photos carry GPS: stripping on the client AND the server is a must-pass test.
 - **A5. No personal test data.** The owner's photos and their text never enter the repo, fixtures, screenshots or logs. Fixtures are invented.
 
+- **A6. No camera plugin (replaces section 10's plugin; approved by the owner 2026-12-25).** The app uses the web photo input. Build 1.1.0 (#285) adds only the iOS permission text, so the native fingerprint is unchanged and older builds keep their OTA updates. `canPhotograph()` is true in the app only from installed version 1.1 (`lib/shell-version.ts`, told by the updater at launch).
+- **A7. Measured on one real Danish page (2026-12-25, 8 reads per variant):** about 1.5 wrong words of 64, 3–4 s, $0.015. A prompt that asked for real words, and medium effort, were not better, so the prompt and low effort stay.
+
 # SPEC: Notes, rebuilt around books and paper
 
 Checked against the worktree at `59bda7f` by reading code, plus runs of the shared parser and versification functions. Nothing has been built, and no Claude call was made.

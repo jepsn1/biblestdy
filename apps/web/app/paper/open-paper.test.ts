@@ -1,21 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setShellVersion } from "~/lib/shell-version";
 import { canPhotograph, pollDelay } from "./open-paper";
 
 describe("canPhotograph", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  const shell = (plugins: string[]) =>
-    vi.stubGlobal("window", {
-      Capacitor: { isNativePlatform: () => true, isPluginAvailable: (n: string) => plugins.includes(n) },
-    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setShellVersion(null);
+  });
 
   it("on the web", () => {
     vi.stubGlobal("window", {});
     expect(canPhotograph()).toBe(true);
   });
-  it("in the app only with the camera plugin", () => {
-    shell(["Haptics"]);
+  it("in the app only in a build with the camera permission text", () => {
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true } });
+    expect(canPhotograph()).toBe(false); // version not known yet
+    setShellVersion("1.0.0");
     expect(canPhotograph()).toBe(false);
-    shell(["Haptics", "Camera"]);
+    setShellVersion("1.1.0");
     expect(canPhotograph()).toBe(true);
   });
 });

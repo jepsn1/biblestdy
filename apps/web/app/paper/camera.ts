@@ -3,7 +3,7 @@ import { canPhotograph } from "./open-paper";
 /**
  * Photos from the camera or the device, through the browser's own file input.
  * Must be called in the tap itself. Resolves to none when the person changed
- * their mind, and always in an app built without the camera plugin.
+ * their mind, and always in an app build that may not open the camera.
  */
 export function choosePhotos(from: "camera" | "library", { several = true } = {}): Promise<File[]> {
   if (!canPhotograph()) return Promise.resolve([]);
