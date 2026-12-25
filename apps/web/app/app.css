@@ -706,6 +706,10 @@
   @apply bg-raised shadow-control forced-colors:outline;
   padding: calc(0.25rem + 1px);
   border-radius: calc(var(--radius-control) + 5px);
+  /* High contrast keeps the highlighters' own colours: they are the content */
+  & span[style] {
+    forced-color-adjust: none;
+  }
 }
 /* A tool, alone or in words; on, chosen or open: "this one" */
 @utility tool-button {

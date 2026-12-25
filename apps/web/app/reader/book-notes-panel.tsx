@@ -104,7 +104,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     <div className="flex flex-col gap-8 px-[20px] pb-8 font-sans">
       {nothing ? (
         <div className="flex flex-col gap-3 pt-2">
-          <p className="font-serif text-reading text-pretty">
+          <p className="pb-2 font-serif text-reading text-pretty">
             {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
           </p>
           <PaperSlab variant="button" place={about} className="w-full" />
