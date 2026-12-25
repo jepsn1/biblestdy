@@ -60,7 +60,7 @@ export function PhotoViewer({
             : "h-[calc(100dvh-3rem)] rounded-2xl bg-background p-0 text-foreground sm:max-w-[min(72rem,calc(100%-3rem))]",
         )}
       >
-        {photos.length > 0 && <Viewer noteId={noteId} photos={photos} pageId={pageId} onShow={onShow} onClose={onClose} question={children} />}
+        {photos.length > 0 && <Viewer noteId={noteId} photos={photos} pageId={pageId} mobile={mobile} onShow={onShow} onClose={onClose} question={children} />}
       </DialogContent>
     </Dialog>
   );
@@ -70,6 +70,7 @@ function Viewer({
   noteId,
   photos,
   pageId,
+  mobile,
   onShow,
   onClose,
   question,
@@ -77,6 +78,7 @@ function Viewer({
   noteId: string;
   photos: PaperPhoto[];
   pageId: string | null;
+  mobile: boolean;
   onShow: (pageId: string) => void;
   onClose: () => void;
   question: ReactNode;
@@ -118,17 +120,19 @@ function Viewer({
           {t("paper.photo.close")}
         </Button>
       </header>
-      <PhotoView photo={photo} zoom={zoom} alt={t("paper.note.photo", { n: at + 1, total: photos.length })} className="min-h-[25%] flex-1 bg-muted" />
-      {question && (
-        // Large text: the photo keeps a part of the screen
-        <div className="flex min-h-0 max-h-[70%] flex-col border-t border-border">
-          <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0 flex-1">
-            <div className="px-4 py-3">{question}</div>
-          </ScrollArea>
-        </div>
-      )}
+      <div className={cn("flex min-h-0 flex-1", mobile ? "flex-col" : "flex-row")}>
+        <PhotoView photo={photo} zoom={zoom} alt={t("paper.note.photo", { n: at + 1, total: photos.length })} className="min-h-[25%] flex-1 bg-muted" />
+        {question && (
+          // Large text: the photo keeps a part of the screen
+          <div className={cn("flex min-h-0 flex-col border-border", mobile ? "max-h-[70%] border-t" : "w-[48%] border-l")}>
+            <ScrollArea className="flex min-h-0 flex-col" viewportClassName="h-auto min-h-0 flex-1">
+              <div className="px-4 py-3">{question}</div>
+            </ScrollArea>
+          </div>
+        )}
+      </div>
       <footer data-kb-hide="" className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-3 py-2">
-        <ZoomButtons zoom={zoom} />
+        <ZoomButtons zoom={zoom} quiet={!!question} />
         {!question && (
           <Button variant="ghost" size="touch" className="ml-auto text-destructive hover:text-destructive" onClick={() => setAsking(true)}>
             {t("paper.photo.remove")}

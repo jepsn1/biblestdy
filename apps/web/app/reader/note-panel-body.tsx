@@ -707,9 +707,9 @@ export function NotePanelBody({
   const paperHere = usePaperStatus()?.available === true || hasPhotos;
   const compare = usePaperCompare(note, mobile);
   const [asking, setAsking] = useState(false);
-  /** Phone: the photo, or a question about the text, is over it: the rest
-   * steps aside. */
-  const checkingText = mobile && (compare.open || asking);
+  /** The photo (phone), or a question about the text (little room), is over
+   * it: the rest steps aside. */
+  const checkingText = mobile ? compare.open || asking : tight && asking;
   const besidePhoto = !mobile && compare.open;
   /** The verses and topics are behind the row under the text. */
   const footed = (mobile || besidePhoto || tight) && !peek;

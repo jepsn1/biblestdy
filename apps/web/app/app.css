@@ -371,12 +371,15 @@
 
 /* MDXEditor (full-note panel): sit on our tokens instead of its defaults.
    Twice the class: its own rules come later, as strong as one. Its popups
-   (block type, link) stand outside the editor and take the same ink */
+   (block type, link) stand outside the editor and take the same ink
+   on our popups' paper */
 .mdxeditor.mdxeditor,
 .mdxeditor-popup-container.mdxeditor-popup-container {
   --baseText: var(--foreground);
   --baseTextContrast: var(--foreground);
   --baseBorder: var(--border);
+  --basePageBg: var(--popover);
+  --baseBase: var(--popover);
   font-family: inherit;
   color: var(--foreground);
 }

@@ -78,30 +78,32 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
 
   /** The viewer: opened from a photo, or with a check's question under it. */
   const [viewing, setViewing] = useState<{ pageId: string; asking: boolean } | null>(null);
+  /** No room for the photo, the text and a question at once. */
+  const small = mobile || tight;
   const photoOf = (check: PaperCheck | undefined) => photos.find((p) => p.id === check?.pageId);
   const checkPhoto = photoOf(checks.check);
   /** Beside the text already: nothing to open. */
-  const inPane = !mobile && compare.open && checkPhoto?.id === (compare.pageId ?? photos[0]?.id);
-  const seeCheck = checkPhoto && !inPane ? () => (mobile ? setViewing({ pageId: checkPhoto.id, asking: true }) : compare.show(checkPhoto.id)) : undefined;
+  const inPane = !small && compare.open && checkPhoto?.id === (compare.pageId ?? photos[0]?.id);
+  const seeCheck = checkPhoto && !inPane ? () => (small ? setViewing({ pageId: checkPhoto.id, asking: true }) : compare.show(checkPhoto.id)) : undefined;
   /** It was opened for a question: that is where the focus goes back to. */
   const asked = useRef(false);
   if (viewing) asked.current = viewing.asking;
   const viewed = viewing && photos.some((p) => p.id === viewing.pageId) ? viewing : null;
-  /** A phone asks about a word under its photo; there already, it stays
-   * while the questions have photos. */
+  /** Little room: a word is asked about under its photo; there already, it
+   * stays while the questions have photos. */
   function showFor(check: PaperCheck | undefined, under = false) {
-    const photo = mobile && (under || asksThePhoto(check)) ? photoOf(check) : undefined;
+    const photo = small && (under || asksThePhoto(check)) ? photoOf(check) : undefined;
     setViewing(photo ? { pageId: photo.id, asking: true } : null);
   }
   const openChecked = details?.checks.filter((c) => !c.done) ?? [];
   function startChecks() {
-    if (mobile) compare.hide(); // the question opens the photo itself
+    if (small) compare.hide(); // the question opens the photo itself
     checks.start();
     showFor(openChecked[firstOpen(openChecked)]);
   }
   const go = (to: number, under = false) => {
     checks.go(to);
-    if (mobile) showFor(checks.checks[to], under);
+    if (small) showFor(checks.checks[to], under);
   };
 
   const [seen, setSeen] = useState(false);
@@ -148,7 +150,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
   return (
     <div ref={root} data-note-paper="" className={cn(photos.length || strips ? "flex flex-col gap-2 pb-1.5 @min-[42rem]:contents" : "hidden")}>
       {/* One row: the photos, the way to see them, and what to check */}
-      {!(mobile && asking) && (
+      {!(small && asking) && (
         <div className="flex flex-auto flex-wrap items-center gap-2 empty:hidden">
           {photos.length > 0 && (
             <>
