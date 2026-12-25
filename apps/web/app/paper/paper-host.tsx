@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { useIsMobile } from "~/hooks/use-mobile";
+import { leaveOpen } from "~/lib/back-closes";
 import { bookLocale } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
 import { postNotice } from "~/lib/notices";
 import { holdUpdates } from "~/lib/ota-hold";
 import { useSignedInUser } from "~/lib/signed-in";
 import { freshNotes } from "../reader/use-notes";
-import { expectInsert, expectNote, insertExpected, isOnScreen, landOn } from "./arrivals";
+import { expectInsert, expectNote, insertExpected, isOnScreen, landOn, takesPlaceOf } from "./arrivals";
 import { stopChoosing } from "./camera";
 import { deviceHeldPages } from "./held-pages";
 import "../locales/paper";
@@ -90,6 +91,7 @@ function Host({ userId }: { userId: string }) {
         },
       );
       if (photos) session.add(photos);
+      if (r.target === "new" && r.replaces) takesPlaceOf(session.getState().readingId, r.replaces);
       return session;
     },
     [userId, put],
@@ -135,9 +137,9 @@ function Host({ userId }: { userId: string }) {
   }, [qc]);
 
   const openNote = useCallback(
-    (noteId: string) => {
+    (noteId: string, replace = false) => {
       const list = window.location.pathname.startsWith("/notes") ? window.location.search : "";
-      void navigate(`/notes/${noteId}${list}`);
+      void navigate(`/notes/${noteId}${list}`, { replace });
     },
     [navigate],
   );
@@ -146,11 +148,18 @@ function Host({ userId }: { userId: string }) {
     (noteId: string) => {
       leaving.current = true;
       landOn(noteId);
+      const replace = leaveOpen(); // Back from the note: where the sheet was opened
       close();
-      openNote(noteId);
+      openNote(noteId, replace);
     },
     [close, openNote],
   );
+
+  const toOthers = useCallback(() => {
+    const replace = leaveOpen();
+    close();
+    void navigate("/notes", { replace });
+  }, [close, navigate]);
 
   const refreshNotes = useCallback(() => {
     void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
@@ -227,7 +236,16 @@ function Host({ userId }: { userId: string }) {
     onList.current = location.pathname === "/notes" || (location.pathname.startsWith("/notes/") && !mobile);
   }, [location.pathname, mobile]);
 
-  // Photos an earlier visit couldn't send, now and when the network is back
+  // Photos an earlier visit couldn't send: now, when the network is back, and
+  // when a reading made room for another (three may wait at a time)
+  const sendHeld = useRef(() => {});
+  const onListNow = readings.map((r) => r.id).join();
+  const waited = useRef(onListNow);
+  useEffect(() => {
+    const left = waited.current.split(",").some((id) => id && !onListNow.includes(id));
+    waited.current = onListNow;
+    if (left) sendHeld.current();
+  }, [onListNow]);
   useEffect(() => {
     const send = () =>
       void sendHeldPages({ api: paperApi, held: deviceHeldPages, userId }, live.current?.session.getState().readingId).then(
@@ -236,6 +254,7 @@ function Host({ userId }: { userId: string }) {
           void qc.invalidateQueries({ queryKey: PAPER_HELD_KEY });
         },
       );
+    sendHeld.current = send;
     send();
     window.addEventListener("online", send);
     return () => window.removeEventListener("online", send);
@@ -269,6 +288,7 @@ function Host({ userId }: { userId: string }) {
         setSheet(live.current);
       }}
       onOpenNote={landAt}
+      onOthers={toOthers}
       keepsFocus={() => leaving.current}
     />
   );

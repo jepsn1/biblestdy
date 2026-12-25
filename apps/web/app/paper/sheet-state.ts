@@ -140,6 +140,15 @@ export function canSkip(s: Pick<SheetState, "pages">, id: string): boolean {
   return s.pages.some((p) => p.id !== id && p.state !== "skipped");
 }
 
+/** "Write it yourself" about a page that couldn't be read: beside pages that
+ * were, it is left out and written in the note they make; alone it makes way
+ * for a note to write in, and its photo goes unless others wait with it. */
+export function writeInstead(s: Pick<SheetState, "pages">, id: string): "skip" | "discard" | "keep" {
+  const others = s.pages.filter((p) => p.id !== id && p.state !== "skipped");
+  if (others.some((p) => p.state === "read")) return "skip";
+  return others.length ? "keep" : "discard";
+}
+
 /** Pages the next reading takes: all but those read already or left out. */
 export function toRead(s: Pick<SheetState, "pages">): number {
   return s.pages.filter((p) => p.state !== "read" && p.state !== "skipped").length;

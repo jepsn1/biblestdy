@@ -17,7 +17,7 @@ export function stopChoosing(): void {
  * their mind, and always in an app build that may not open the camera. App
  * updates are held until then.
  */
-export function choosePhotos(from: "camera" | "library", { several = true } = {}): Promise<File[]> {
+export function choosePhotos(from: PhotoSource, { several = true } = {}): Promise<File[]> {
   if (!canPhotograph()) return Promise.resolve([]);
   stopChoosing();
   const release = holdUpdates();
@@ -46,6 +46,16 @@ export function choosePhotos(from: "camera" | "library", { several = true } = {}
 export function imageFiles(data: Pick<DataTransfer, "files"> | null): File[] {
   if (!data || !canPhotograph()) return [];
   return [...data.files].filter(isImage);
+}
+
+/** Where a photo comes from. */
+export type PhotoSource = "camera" | "library";
+
+/** The ways to one more photo on a device held over the page: first the way
+ * the last one came, then the other, in words. Elsewhere the files only. */
+export function waysToMore(last: PhotoSource | null, hand = hasHandCamera()): [PhotoSource, PhotoSource?] {
+  if (!hand) return ["library"];
+  return last === "library" ? ["library", "camera"] : ["camera", "library"];
 }
 
 /** This device has a camera to hold over a page (a phone or tablet). */

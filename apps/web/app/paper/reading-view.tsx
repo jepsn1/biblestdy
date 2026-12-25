@@ -56,7 +56,7 @@ export function ReadingView({
               {slow && !done ? t("paper.reading.slow") : ""}
             </p>
           </div>
-          <div className="grid gap-3 min-[26rem]:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
             <Button variant="outline" size="xl" disabled={done} onClick={onMeanwhile}>
               {t("paper.reading.meanwhile")}
             </Button>
@@ -91,6 +91,7 @@ export function TroubleView({
   onSkip,
   onWriteSelf,
   onRetry,
+  onOthers,
 }: {
   state: SheetState;
   pagesLeft: number;
@@ -99,16 +100,17 @@ export function TroubleView({
   onRetake: (pageId: string) => void;
   onRetryPage: (pageId: string) => void;
   onSkip: (pageId: string) => void;
-  onWriteSelf: () => void;
+  onWriteSelf: (pageId: string) => void;
   /** Asks again for what the problem stopped. */
   onRetry: () => void;
+  onOthers: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="mx-auto flex max-w-[44rem] flex-col gap-5 px-5 pt-2 pb-[max(1.25rem,var(--corner-bottom))]">
         <SheetTitle>{t("paper.trouble.title")}</SheetTitle>
-        <ProblemNote problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} />
+        <ProblemNote problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} onOthers={onOthers} />
         <ul className="flex flex-col gap-4">
           {state.pages.map((page, i) => (
             <li key={page.id} className="flex flex-col gap-4 rounded-xl border border-border p-4 sm:flex-row">
@@ -124,7 +126,7 @@ export function TroubleView({
                       </Button>
                     )}
                     {page.errorCode !== "too_long" && (
-                      <Button variant="ghost" size="touch" onClick={onWriteSelf}>
+                      <Button variant="ghost" size="touch" disabled={state.busy} onClick={() => onWriteSelf(page.id)}>
                         {t("paper.trouble.self")}
                       </Button>
                     )}

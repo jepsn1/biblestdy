@@ -13,8 +13,9 @@ import { emptySheet, sheetReducer, type SheetAction, type SheetPage, type SheetS
 export interface PaperSession {
   getState(): SheetState;
   subscribe(listener: () => void): () => void;
-  /** Photos in the order given; those beyond the limit are left out. */
-  add(photos: (Blob | PreparedImage)[]): void;
+  /** Photos in the order given, last or right behind the page `after`; those
+   * beyond the limit are left out. The new pages' ids. */
+  add(photos: (Blob | PreparedImage)[], after?: string | null): string[];
   retake(pageId: string, photo: Blob): void;
   /** A quarter turn clockwise. */
   turn(pageId: string): void;
@@ -60,6 +61,22 @@ export interface SessionStart {
   resume?: PaperReading;
   /** Photos only this device has, to go on with. */
   unsent?: NewPaperReading;
+}
+
+/** Pages stand this far apart, so another can come in between; the server
+ * takes positions up to 999. */
+const APART = 64;
+const LAST = 999;
+
+/** A place right behind a page, or behind them all. Without room it is the
+ * page's own: of two at one place, the later one comes second. */
+function positionAfter(pages: readonly SheetPage[], after?: string | null): number {
+  const at = after ? pages.findIndex((p) => p.id === after) : -1;
+  const before = pages[at] ?? pages.at(-1);
+  if (!before) return 0;
+  const next = at < 0 ? undefined : pages[at + 1];
+  const room = next ? Math.floor((next.position - before.position) / 2) : LAST - before.position;
+  return before.position + Math.max(0, Math.min(APART, room));
 }
 
 export function paperSession(deps: SessionDeps, from: SessionStart): PaperSession {
@@ -219,11 +236,14 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    add(photos) {
+    add(photos, after) {
+      const added: string[] = [];
       const room = PAPER_MAX_PAGES - state.pages.length;
       for (const photo of photos.slice(0, Math.max(0, room))) {
         const pageId = deps.uuid();
-        dispatch({ type: "added", id: pageId, position: (state.pages.at(-1)?.position ?? -1) + 1 });
+        dispatch({ type: "added", id: pageId, position: positionAfter(state.pages, after) });
+        if (after) after = pageId;
+        added.push(pageId);
         queue(pageId, async () => {
           let image: PreparedImage;
           try {
@@ -238,6 +258,7 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
         });
       }
       if (photos.length > room) dispatch({ type: "problem", problem: "full" });
+      return added;
     },
     retake: (pageId, photo) => queue(pageId, () => replace(pageId, async () => photo)),
     turn: (pageId) => queue(pageId, () => replace(pageId, async () => pageOf(pageId)?.jpeg ?? api.photo(pageId), 1)),

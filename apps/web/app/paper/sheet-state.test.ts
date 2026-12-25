@@ -1,6 +1,6 @@
 import type { PaperPage, PaperReading } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { canSkip, emptySheet, finishedBetween, hasUnread, onServerOnly, readingNow, screenOf, sheetReducer, type SheetAction, type SheetState } from "./sheet-state";
+import { canSkip, emptySheet, finishedBetween, hasUnread, onServerOnly, readingNow, screenOf, sheetReducer, type SheetAction, type SheetState, writeInstead } from "./sheet-state";
 
 const page = (id: string, position: number, over: Partial<PaperPage> = {}): PaperPage => ({
   id, position, state: "uploaded", width: 3, height: 4, errorCode: null, ...over,
@@ -73,13 +73,22 @@ describe("readingNow", () => {
   });
 });
 
-it("offers to go on without a page only when another is left", () => {
+describe("a page that couldn't be read", () => {
   const of = (...states: PaperPage["state"][]) => ({
     pages: run({ type: "server", reading: reading({ pages: states.map((state, i) => page(String(i), i, { state })) }) }).pages,
   });
-  expect(canSkip(of("failed"), "0")).toBe(false);
-  expect(canSkip(of("failed", "read"), "0")).toBe(true);
-  expect(canSkip(of("failed", "skipped"), "0")).toBe(false);
+  it("can be gone on without only when another is left", () => {
+    expect(canSkip(of("failed"), "0")).toBe(false);
+    expect(canSkip(of("failed", "read"), "0")).toBe(true);
+    expect(canSkip(of("failed", "skipped"), "0")).toBe(false);
+  });
+  it("is written by hand without losing the pages that were read", () => {
+    expect(writeInstead(of("failed", "read"), "0")).toBe("skip");
+    expect(writeInstead(of("failed"), "0")).toBe("discard");
+    expect(writeInstead(of("failed", "skipped"), "0")).toBe("discard");
+    // Another page may still be read
+    expect(writeInstead(of("failed", "failed"), "0")).toBe("keep");
+  });
 });
 
 describe("finishedBetween", () => {

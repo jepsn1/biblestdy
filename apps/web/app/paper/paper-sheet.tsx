@@ -5,13 +5,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { useIsMobile } from "~/hooks/use-mobile";
+import { useBackCloses } from "~/lib/back-closes";
 import { holdUpdates } from "~/lib/ota-hold";
 import { onShellVersion } from "~/lib/shell-version";
 import { cn } from "~/lib/utils";
 import { useNoteActions } from "../reader/use-notes";
 import { PAPER_CONSENT_WORDING } from "../locales/paper";
 import "../locales/notes-home";
-import { choosePhotos, hasHandCamera, imageFiles } from "./camera";
+import { choosePhotos, imageFiles, waysToMore, type PhotoSource } from "./camera";
 import { Consent } from "./consent";
 import { canPhotograph, PAPER_STATUS_KEY, usePaperStatus, type PaperRequest } from "./open-paper";
 import { PageTray } from "./page-tray";
@@ -19,7 +20,7 @@ import { giveConsent } from "./paper-api";
 import type { PaperSession } from "./paper-session";
 import { ReadingView, TroubleView } from "./reading-view";
 import { Ask } from "./sheet-parts";
-import { hasUnread, screenOf } from "./sheet-state";
+import { hasUnread, screenOf, writeInstead } from "./sheet-state";
 import { forgetPhoto } from "./use-photo";
 import "./paper.css";
 
@@ -39,6 +40,8 @@ export interface PaperSheetProps {
   onRestart: (photos: NonNullable<Awaited<ReturnType<PaperSession["cancel"]>>>) => void;
   /** Leaves for a note, in place of the sheet. */
   onOpenNote: (noteId: string) => void;
+  /** Keeps the pages and goes to the unfinished ones, on Notes. */
+  onOthers: () => void;
   /** The sheet gives the focus to what comes after it. */
   keepsFocus: () => boolean;
 }
@@ -58,6 +61,7 @@ export function PaperSheet({
   onGone,
   onRestart,
   onOpenNote,
+  onOthers,
   keepsFocus,
 }: PaperSheetProps) {
   const { t } = useTranslation();
@@ -73,6 +77,11 @@ export function PaperSheet({
   const [notPhoto, setNotPhoto] = useState(false);
   /** A page with too much on it is taken as two: back to the pages. */
   const [fixing, setFixing] = useState(false);
+  /** …and the next photo is its other half: it goes right behind it. */
+  const [halved, setHalved] = useState<string | null>(null);
+  /** How each page's photo came, and the last one's: the next comes the same way. */
+  const sources = useRef(new Map<string, PhotoSource>());
+  const [source, setSource] = useState<PhotoSource | null>(null);
   const consented = status?.consented === true && state.problem !== "consent_required";
   const screen = !consented ? "consent" : fixing && state.status === "attention" ? "pages" : screenOf(state);
   const pagesLeft = status?.pagesLeft ?? 0;
@@ -83,6 +92,12 @@ export function PaperSheet({
     if (state.problem === "consent_required" || state.problem === "user") void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
   }, [state.problem, qc]);
 
+  function send(files: File[], from: PhotoSource, after?: string | null): string[] {
+    const ids = session.add(files, after);
+    for (const id of ids) sources.current.set(id, from);
+    if (ids.length) setSource(from);
+    return ids;
+  }
   /** Photos given with the request wait for the yes: nothing is sent before. */
   const waiting = useRef<File[]>([]);
   const taken = useRef<PaperRequest | null>(null);
@@ -97,8 +112,9 @@ export function PaperSheet({
     taken.current = request;
     waiting.current = [...(request.files ?? [])];
     if (!consented) return;
-    if (waiting.current.length) session.add(waiting.current.splice(0));
-    else if (request.target === "new" && request.photos) void request.photos.then((files) => latestAdd.current(files));
+    if (waiting.current.length) send(waiting.current.splice(0), "library");
+    else if (request.target === "new" && request.photos) void request.photos.then((files) => latestAdd.current(files, "camera"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `send` as of this request
   }, [request, session, consented]);
 
   async function agree() {
@@ -106,7 +122,7 @@ export function PaperSheet({
     qc.setQueriesData({ queryKey: PAPER_STATUS_KEY }, (s: typeof status) => s && { ...s, consented: true });
     void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
     session.resend();
-    if (waiting.current.length) session.add(waiting.current.splice(0));
+    if (waiting.current.length) send(waiting.current.splice(0), "library");
   }
 
   // Photos that couldn't be sent go once the network is back
@@ -125,15 +141,15 @@ export function PaperSheet({
     box.current?.querySelector<HTMLElement>("[data-sheet-title]")?.focus({ preventScroll: true });
   }, [view]);
 
-  const add = (files: File[]) => {
+  const add = (files: File[], from: PhotoSource) => {
     if (!files.length) return;
     if (!consented) {
       waiting.current.push(...files);
       return;
     }
-    const n = state.pages.length + 1;
-    session.add(files);
-    setSaid(t("paper.tray.added", { n }));
+    const [first] = send(files, from, halved);
+    setHalved(null);
+    if (first) setSaid(t("paper.tray.added", { n: session.getState().pages.findIndex((p) => p.id === first) + 1 }));
     setNotPhoto(false);
   };
   const latestAdd = useRef(add);
@@ -154,21 +170,34 @@ export function PaperSheet({
     else session.clearProblem();
   };
   async function retake(pageId: string) {
-    const [file] = await choosePhotos(hasHandCamera() ? "camera" : "library", { several: false });
+    const [from] = waysToMore(sources.current.get(pageId) ?? source);
+    const [file] = await choosePhotos(from, { several: false });
     if (!file) return;
+    sources.current.set(pageId, from);
     const failed = state.status === "attention" ? state.pages.find((p) => p.id === pageId) : undefined;
     forgetPhoto(qc, pageId);
     session.show(pageId);
     session.retake(pageId, file);
-    if (!failed || fixing) return;
-    if (failed.errorCode === "too_long") setFixing(true);
-    else read();
+    if (failed?.errorCode === "too_long") {
+      setFixing(true);
+      setHalved(pageId);
+    } else if (failed && !fixing) read();
   }
   async function write() {
     const note = await actions.create({ about: place });
     if (note) onOpenNote(note.id);
   }
-  const writeSelf = () => (request.target === "new" ? void write() : onClose());
+  /** A page that couldn't be read, written by hand: beside the pages that
+   * were, or in a blank note (into a note: in that one). */
+  async function writeSelf(pageId: string) {
+    const how = writeInstead(state, pageId);
+    if (how === "skip") return session.skipPage(pageId);
+    const note = request.target === "new" ? await actions.create({ about: place }) : null;
+    if (request.target === "new" && !note) return;
+    if (how === "discard" && (await session.discard())) onGone();
+    if (note) onOpenNote(note.id);
+    else onClose();
+  }
 
   function requestClose() {
     if (screen === "consent" || state.busy) return onClose();
@@ -176,6 +205,7 @@ export function PaperSheet({
     if (!state.pages.length) void session.discard().then((gone) => gone && onGone());
     onClose();
   }
+  useBackCloses(open && mobile, requestClose);
   async function deletePages() {
     setAsking(false);
     if (!(await session.discard())) return;
@@ -223,14 +253,14 @@ export function PaperSheet({
             setOver(false);
             if (!takesFiles || !canTake) return;
             const files = imageFiles(e.dataTransfer);
-            add(files);
+            add(files, "library");
             setNotPhoto(!files.length && e.dataTransfer.files.length > 0);
           }}
           onPaste={(e) => {
             const files = takesFiles ? imageFiles(e.clipboardData) : [];
             if (!files.length) return;
             e.preventDefault();
-            add(files);
+            add(files, "library");
           }}
         >
           <header className="flex min-h-14 shrink-0 items-center gap-3 py-1 pr-2 pl-5">
@@ -257,17 +287,21 @@ export function PaperSheet({
               state={state}
               pagesLeft={pagesLeft}
               canTake={canTake}
-              onPick={(from) => void choosePhotos(from).then((files) => latestAdd.current(files))}
+              source={source}
+              halved={halved !== null && state.pages.some((p) => p.id === halved)}
+              onPick={(from) => void choosePhotos(from).then((files) => latestAdd.current(files, from))}
               onRetake={(id) => void retake(id)}
               onTurn={(id) => {
                 session.turn(id);
                 forgetPhoto(qc, id);
+                setSaid(t("paper.tray.turned"));
               }}
               onRemove={remove}
               onShow={session.show}
               onRead={read}
               onRetry={retry}
               onWrite={request.target === "new" ? () => void write() : undefined}
+              onOthers={onOthers}
             />
           ) : screen === "attention" ? (
             <TroubleView
@@ -280,8 +314,9 @@ export function PaperSheet({
                 void session.retryPage(id);
               }}
               onSkip={(id) => void session.skipPage(id)}
-              onWriteSelf={writeSelf}
+              onWriteSelf={(id) => void writeSelf(id)}
               onRetry={read}
+              onOthers={onOthers}
             />
           ) : (
             <ReadingView state={state} done={screen === "finished"} onMeanwhile={onClose} onCancel={() => void cancelReading()} />

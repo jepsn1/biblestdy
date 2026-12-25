@@ -40,6 +40,38 @@ export function noteOpened(noteId: string) {
   if (ids.includes(noteId)) keep(ids.filter((id) => id !== noteId));
 }
 
+const REPLACES = "paper.replaces";
+
+function replaces(): [reading: string, note: string][] {
+  try {
+    const list = JSON.parse(localStorage.getItem(REPLACES) ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((x): x is [string, string] => Array.isArray(x) && x.length === 2 && x.every((s) => typeof s === "string")) : [];
+  } catch {
+    return [];
+  }
+}
+function keepReplaces(list: [string, string][]) {
+  try {
+    if (list.length) localStorage.setItem(REPLACES, JSON.stringify(list.slice(-MAX)));
+    else localStorage.removeItem(REPLACES);
+  } catch {
+    // storage blocked: both notes stay, and nothing asks about them
+  }
+}
+
+/** A page is taken again into a note of its own (the reading's id becomes
+ * the note's); its first note stays until the person has seen the new one. */
+export function takesPlaceOf(readingId: string, noteId: string) {
+  keepReplaces([...replaces().filter(([id]) => id !== readingId), [readingId, noteId]]);
+}
+/** The note this one was made to replace, until that is answered. */
+export function replacedBy(noteId: string): string | null {
+  return replaces().find(([id]) => id === noteId)?.[1] ?? null;
+}
+export function replaceAnswered(noteId: string) {
+  keepReplaces(replaces().filter(([id]) => id !== noteId));
+}
+
 let landing: string | null = null;
 
 /** The sheet closes and this note opens in its place: it takes the focus. */

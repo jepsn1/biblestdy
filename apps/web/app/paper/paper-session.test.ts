@@ -92,7 +92,7 @@ describe("paperSession", () => {
     expect(holds).toBe(1);
     await quiet();
     expect(server.calls.filter((c) => c === "create")).toHaveLength(1);
-    expect(s.getState().pages.map((p) => [p.id, p.position, p.upload])).toEqual([["id1", 0, "sent"], ["id2", 1, "sent"]]);
+    expect(s.getState().pages.map((p) => [p.id, p.position, p.upload])).toEqual([["id1", 0, "sent"], ["id2", 64, "sent"]]);
     expect(await deps.held.of("anna")).toEqual([]);
     expect(server.calls).not.toContain("start");
   });
@@ -277,6 +277,34 @@ describe("paperSession", () => {
     await vi.waitFor(() => expect(again.getState().pages.map((p) => [p.id, p.upload])).toEqual([["id1", "sent"], ["id2", "sent"]]));
     again.turn("id1"); // its photo is only on the server
     await vi.waitFor(async () => expect(await sentText("id1")).toBe("one↻"));
+  });
+
+  it("puts the other half of a page right behind it, here and on the server", async () => {
+    const s = paperSession(deps, from);
+    s.add([photo("one"), photo("two"), photo("three")]);
+    const [half] = s.add([photo("one, second half")], "id1");
+    // Two at once, in their order; the next one is last again
+    s.add([photo("a"), photo("b")], half);
+    expect(s.getState().pages.map((p) => p.id)).toEqual(["id1", half, "id5", "id6", "id2", "id3"]);
+    await quiet();
+    const there = [...server.readings.get("id0")!.pages].sort(([, a], [, b]) => a.position - b.position);
+    expect(there.map(([id]) => id)).toEqual(["id1", half, "id5", "id6", "id2", "id3"]);
+    s.remove("id5");
+    s.add([photo("last")]);
+    expect(s.getState().pages.at(-1)!.id).toBe("id7");
+  });
+
+  it("never asks for a place the server doesn't take, however often pages are swapped", async () => {
+    const s = paperSession(deps, from);
+    for (let i = 0; i < 40; i++) {
+      const [id] = s.add([photo(String(i))]);
+      if (i % 2) s.remove(id!);
+      if (s.getState().pages.length > 4) s.remove(s.getState().pages[0]!.id);
+    }
+    const { pages } = s.getState();
+    expect(Math.max(...pages.map((p) => p.position))).toBeLessThanOrEqual(999);
+    expect(pages.map((p) => Number(p.id.slice(2)))).toEqual(pages.map((p) => Number(p.id.slice(2))).toSorted((a, b) => a - b));
+    await quiet();
   });
 
   it("a page taken again after it couldn't be read: the new photo is read", async () => {

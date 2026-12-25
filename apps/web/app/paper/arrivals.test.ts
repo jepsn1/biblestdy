@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { expectInsert, expectNote, insertExpected, isFreshNote, isLanding, landed, landOn, noteOnScreen, noteOpened } from "./arrivals";
+import { expectInsert, expectNote, insertExpected, isFreshNote, isLanding, landed, landOn, noteOnScreen, noteOpened, replaceAnswered, replacedBy, takesPlaceOf } from "./arrivals";
 
 describe("notes on their way from paper", () => {
   beforeEach(() => {
@@ -22,6 +22,15 @@ describe("notes on their way from paper", () => {
   it("forget the oldest when they pile up", () => {
     for (let i = 0; i < 25; i++) expectNote(String(i));
     expect([isFreshNote("4"), isFreshNote("5"), isFreshNote("24")]).toEqual([false, true, true]);
+  });
+  it("one that replaces another knows it until that is answered", () => {
+    takesPlaceOf("new", "old");
+    takesPlaceOf("newer", "new");
+    expect([replacedBy("new"), replacedBy("newer"), replacedBy("old")]).toEqual(["old", "new", null]);
+    replaceAnswered("new");
+    expect([replacedBy("new"), replacedBy("newer")]).toEqual([null, "new"]);
+    localStorage.setItem("paper.replaces", "[1,[2]]");
+    expect(replacedBy("newer")).toBeNull();
   });
   it("take the focus once", () => {
     landOn("a");

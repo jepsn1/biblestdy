@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import { useIsMobile } from "~/hooks/use-mobile";
+import { useBackCloses } from "~/lib/back-closes";
 import { cn } from "~/lib/utils";
 import type { PaperProblem } from "./paper-api";
 import { onServerOnly, type SheetPage } from "./sheet-state";
@@ -23,7 +25,7 @@ export function PagePhoto({ page, alt, className }: { page: SheetPage; alt: stri
   return <img src={url} alt={alt} draggable={false} className={cn("size-full object-contain", className)} />;
 }
 
-export type ProblemLine = { text: string; retry: boolean; write: boolean };
+export type ProblemLine = { text: string; retry: boolean; write: boolean; /** The pages in the way can be seen on Notes. */ others?: boolean };
 
 /** A problem in words, and what can be done about it. */
 export function useProblemLine(): (problem: PaperProblem, pagesLeft: number) => ProblemLine | null {
@@ -36,8 +38,9 @@ export function useProblemLine(): (problem: PaperProblem, pagesLeft: number) => 
       case "service":
         return { text: t(`paper.problem.${problem}`), retry: true, write: false };
       case "busy":
+        return { text: t("paper.problem.busy"), retry: true, write: false, others: true };
       case "gone":
-        return { text: t(`paper.problem.${problem}`), retry: problem === "busy", write: false };
+        return { text: t("paper.problem.gone"), retry: false, write: false };
       case "user":
         return {
           text: pagesLeft > 0 ? t("paper.problem.userSome", { count: pagesLeft }) : t("paper.problem.user"),
@@ -65,12 +68,15 @@ export function ProblemNote({
   pagesLeft,
   onRetry,
   onWrite,
+  onOthers,
 }: {
   problem: PaperProblem | null;
   pagesLeft: number;
   onRetry: () => void;
   /** Absent: there is a note to go back to. */
   onWrite?: () => void;
+  /** Keeps these pages and goes to the others. */
+  onOthers?: () => void;
 }) {
   const { t } = useTranslation();
   const line = useProblemLine();
@@ -84,6 +90,11 @@ export function ProblemNote({
           {said.retry && (
             <Button variant="outline" size="touch" onClick={onRetry}>
               {t("paper.problem.retry")}
+            </Button>
+          )}
+          {said.others && onOthers && (
+            <Button variant="outline" size="touch" className="h-auto min-h-[48px] py-1.5 whitespace-normal" onClick={onOthers}>
+              {t("paper.problem.others")}
             </Button>
           )}
           {said.write && onWrite && (
@@ -112,6 +123,8 @@ export function Ask({
   choices: { label: string; onChoose: () => void; variant?: "paper" | "destructive" | "outline" | "ghost" }[];
   onClose: () => void;
 }) {
+  const mobile = useIsMobile();
+  useBackCloses(open && mobile, onClose);
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && onClose()}>
       <AlertDialogContent className="p-5 data-[size=default]:max-w-[min(26rem,calc(100%-2rem))] data-[size=default]:sm:max-w-[26rem]">

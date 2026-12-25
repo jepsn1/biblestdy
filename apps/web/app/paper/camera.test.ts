@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { updatesHeld } from "~/lib/ota-hold";
-import { choosePhotos, imageFiles, stopChoosing } from "./camera";
+import { choosePhotos, imageFiles, stopChoosing, waysToMore } from "./camera";
 
 /** A browser that opens the camera and says nothing until told. */
 class Input extends EventTarget {
@@ -39,6 +39,13 @@ describe("choosePhotos", () => {
     expect(await second).toEqual([]);
     expect(updatesHeld()).toBe(false);
   });
+});
+
+it("the next photo comes as the last one did, and the other way is one tap away", () => {
+  expect(waysToMore(null, true)).toEqual(["camera", "library"]);
+  expect(waysToMore("camera", true)).toEqual(["camera", "library"]);
+  expect(waysToMore("library", true)).toEqual(["library", "camera"]);
+  expect(waysToMore("camera", false)).toEqual(["library"]);
 });
 
 describe("imageFiles", () => {
