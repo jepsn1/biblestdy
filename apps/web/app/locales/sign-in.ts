@@ -55,6 +55,7 @@ const en = {
   differentEmail: "Use a different email",
 
   tooMany: "Too many tries just now. Wait an hour, then try again.",
+  passwordRests: "Too many tries just now. Go back and sign in with a code by email, or wait an hour.",
   offline: "No answer from Well-Worn Bible. Check your connection and try again.",
   passkeyFailed: "That didn't work. Try again, or use your email.",
   socialFailed: "That didn't work. Try again, or use your email.",
@@ -155,6 +156,7 @@ const da: typeof en = {
   differentEmail: "Brug en anden e-mail",
 
   tooMany: "For mange forsøg lige nu. Vent en time, og prøv igen.",
+  passwordRests: "For mange forsøg lige nu. Gå tilbage og log ind med en kode på e-mail, eller vent en time.",
   offline: "Intet svar fra Well-Worn Bible. Tjek din forbindelse, og prøv igen.",
   passkeyFailed: "Det lykkedes ikke. Prøv igen, eller brug din e-mail.",
   socialFailed: "Det lykkedes ikke. Prøv igen, eller brug din e-mail.",

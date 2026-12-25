@@ -42,8 +42,9 @@ export const AUTH_RATE_LIMIT = {
   // Postgres `rate_limit` table: survives restarts/deploys.
   storage: 'database',
   // Better Auth forgets every bucket idle for longer than THIS window, also
-  // the ones above: with a minute here an hour's limit lasted a minute.
-  window: HOUR,
+  // the ones above and those per address (attempts.ts): with a minute here an
+  // hour's limit lasted a minute.
+  window: 24 * HOUR,
   max: 100,
   customRules: {
     ...AUTH_RATE_RULES,

@@ -3,6 +3,7 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 import { emailOTP, magicLink } from 'better-auth/plugins';
 import { describe, expect, it } from 'vitest';
 import { CLIENT_IP_HEADER } from '../http/client-ip';
+import { ADDRESS_LIMITS } from './attempts';
 import {
   AUTH_IP_ADDRESS,
   AUTH_RATE_LIMIT,
@@ -117,6 +118,7 @@ describe('auth rate limiting (per IP)', () => {
   it('an hour lasts an hour: Better Auth prunes by the global window', () => {
     const longest = Math.max(
       ...Object.values(AUTH_RATE_LIMIT.customRules).map((r) => r.window),
+      ...Object.values(ADDRESS_LIMITS).map((r) => r.window),
     );
     expect(AUTH_RATE_LIMIT.window).toBeGreaterThanOrEqual(longest);
   });

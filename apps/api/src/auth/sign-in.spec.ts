@@ -43,6 +43,7 @@ interface Tables {
   account: Row[];
   verification: Row[];
   passkey: Row[];
+  rateLimit: Row[];
 }
 
 /** What was posted to Apple: path and form. */
@@ -57,6 +58,7 @@ function make() {
     account: [],
     verification: [],
     passkey: [],
+    rateLimit: [],
   };
   const auth = betterAuth({
     ...authOptions({
@@ -84,7 +86,8 @@ function make() {
     baseURL: WEB,
     secret: 'test-secret-test-secret-test-secret-123',
     database: memoryAdapter(tables as unknown as Record<string, Row[]>),
-    rateLimit: { enabled: false },
+    // Per IP off; the tries per address (attempts.ts) live in its table
+    rateLimit: { enabled: false, storage: 'database' },
     advanced: { disableOriginCheck: false },
     logger: { disabled: true },
   });
@@ -312,6 +315,7 @@ describe('password', () => {
       '/sign-up/email',
       '/request-password-reset',
       '/reset-password',
+      '/verify-password',
       '/email-otp/verify-email',
       '/email-otp/reset-password',
       '/email-otp/check-verification-otp',
@@ -327,6 +331,93 @@ describe('password', () => {
           )
         ).status,
       ).toBe(404);
+  });
+});
+
+describe('guessing, from any number of IPs', () => {
+  const ruth = 'ruth@example.com';
+  const guess = async (
+    t: ReturnType<typeof make>,
+    email: string,
+    n: number,
+  ) => {
+    const seen: number[] = [];
+    for (let i = 0; i < n; i++)
+      seen.push((await t.byPassword(email, `no${i}`)).status);
+    return seen;
+  };
+  const wrongCodes = async (t: ReturnType<typeof make>, n: number) => {
+    for (let i = 0; i < n; i++) {
+      if (i % 3 === 0) await t.sendCode(ruth);
+      await t.call('/sign-in/email-otp', { email: ruth, otp: 'no' });
+    }
+  };
+
+  it('rests the password after 20 tries, with or without an account', async () => {
+    const t = make();
+    await t.byCode(ruth, PASS);
+    for (const email of [ruth, 'nobody@example.com']) {
+      const seen = await guess(t, email, 21);
+      expect(seen.slice(0, 20)).not.toContain(429);
+      expect(seen[20]).toBe(429);
+    }
+    expect((await t.byPassword('RUTH@example.com', PASS)).status).toBe(429);
+    expect(JSON.stringify(t.tables.rateLimit)).not.toContain('ruth');
+  });
+
+  it('all at once is no way round it', async () => {
+    const t = make();
+    await t.byCode(ruth, PASS);
+    await guess(t, ruth, 1); // the row; Postgres keeps it single, memory doesn't
+    const all = await Promise.all(
+      Array.from({ length: 40 }, () => t.byPassword(ruth, 'no')),
+    );
+    expect(all.filter((a) => a.status === 401).length).toBe(19);
+  });
+
+  it('locks nobody out: a code works meanwhile and opens the password again', async () => {
+    const t = make();
+    await t.byCode(ruth, PASS);
+    await guess(t, ruth, 25);
+    expect((await t.byCode(ruth)).status).toBe(200);
+    expect((await t.byPassword(ruth, PASS)).status).toBe(200);
+  });
+
+  it('…and an hour after the first try it opens by itself', async () => {
+    const t = make();
+    await t.byCode(ruth, PASS);
+    await guess(t, ruth, 25);
+    for (const row of t.tables.rateLimit)
+      row.lastRequest = Number(row.lastRequest) - 3601_000;
+    expect((await t.byPassword(ruth, PASS)).status).toBe(200);
+  });
+
+  it('codes grow longer after wrong ones, still work, and shrink again', async () => {
+    const t = make();
+    await t.sendCode(ruth);
+    expect(t.codes.get(ruth)).toMatch(/^\d{6}$/);
+    await wrongCodes(t, 6);
+    const signedIn = await t.byCode(ruth);
+    expect(t.codes.get(ruth)).toMatch(/^\d{10}$/);
+    expect(signedIn.status).toBe(200);
+    await t.sendCode(ruth);
+    expect(t.codes.get(ruth)).toMatch(/^\d{6}$/);
+  });
+
+  it('mails sign-in codes only', async () => {
+    const t = make();
+    await t.byCode(ruth);
+    t.codes.clear();
+    for (const type of ['forget-password', 'email-verification'])
+      expect(
+        (
+          await t.call('/email-otp/send-verification-otp', {
+            email: ruth,
+            type,
+          })
+        ).status,
+      ).toBe(400);
+    expect(t.codes.size).toBe(0);
   });
 });
 
@@ -471,6 +562,22 @@ describe('Apple', () => {
     expect(t.tables.account).toHaveLength(1);
   });
 
+  it('…nor from the app, whose session comes in a header', async () => {
+    const t = make();
+    const signedIn = await t.call(
+      '/sign-in/social',
+      { provider: 'apple', idToken: { token: token() } },
+      { origin: SHELL },
+    );
+    const res = await t.call(
+      '/unlink-account',
+      { providerId: 'apple' },
+      { origin: SHELL, bearer: signedIn.headers.get('set-auth-token')! },
+    );
+    expect(res.body?.code).toBe('LAST_WAY_IN');
+    expect(t.tables.account).toHaveLength(1);
+  });
+
   it('connects to an account with another address, and lets go again', async () => {
     const t = make();
     const { cookie } = await t.byCode('ruth@example.com');
@@ -503,6 +610,36 @@ describe('Apple', () => {
 });
 
 describe('sessions', () => {
+  it('the app connects Google while its session is fresh, not later', async () => {
+    const t = make();
+    const signedIn = await t.byCode('ruth@example.com', undefined, {
+      origin: SHELL,
+    });
+    const bearer = signedIn.headers.get('set-auth-token')!;
+    const link = (sub: string, token = bearer) =>
+      t.call(
+        '/link-social',
+        {
+          provider: 'google',
+          idToken: {
+            token: google({
+              sub,
+              email: 'r@example.com',
+              email_verified: true,
+            }),
+          },
+        },
+        { origin: SHELL, bearer: token },
+      );
+    expect((await link('g1')).status).toBe(200);
+    expect(t.tables.account).toHaveLength(1);
+    for (const forged of [`${bearer}x`, bearer.split('.')[0], '%'])
+      expect((await link('g2', forged)).status).toBe(401);
+    for (const s of t.tables.session)
+      s.createdAt = new Date(Date.now() - 25 * 3600_000);
+    expect((await link('g2')).body?.code).toBe('SESSION_NOT_FRESH');
+  });
+
   it('a new way in needs a session younger than a day', async () => {
     const t = make();
     const { cookie } = await t.byCode('ruth@example.com');

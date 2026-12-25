@@ -4,8 +4,9 @@ import { APIError } from 'better-auth/api';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { emailOTP, magicLink } from 'better-auth/plugins';
 import { SHELL_ORIGINS } from '../http/shell-cors';
-import { accountRules } from './account-rules';
+import { accountRules, isUnderAttack } from './account-rules';
 import { appleClientSecret, revokeAppleToken } from './apple';
+import { makeCode } from './attempts';
 import { emailLanguage, type EmailLanguage } from './email';
 import { AUTH_IP_ADDRESS, AUTH_RATE_LIMIT } from './rate-limit';
 import { shellBearer } from './shell-bearer';
@@ -17,6 +18,7 @@ export const DISABLED_PATHS = [
   '/sign-up/email',
   '/request-password-reset',
   '/reset-password',
+  '/verify-password',
   '/send-verification-email',
   '/verify-email',
   '/change-email',
@@ -165,6 +167,7 @@ export function authOptions({
         },
       }),
       emailOTP({
+        generateOTP: (_, ctx) => makeCode(isUnderAttack(ctx?.context)),
         sendVerificationOTP: ({ email, otp }, ctx) => {
           send(email, { otp }, emailLanguage(ctx));
           return Promise.resolve();

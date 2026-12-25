@@ -14,8 +14,10 @@ import { parseArgs } from 'node:util';
 import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
 
-/** Marks the row as ours: a real person's account is never touched. */
 const NAME = 'Demo Reader';
+/** Marks the row as ours: a real person's account is never touched. In the id,
+ * since anyone may call themselves Demo Reader; other ids never have a dash. */
+const MARK = 'demo-';
 
 const { values: args } = parseArgs({
   options: {
@@ -38,12 +40,12 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 try {
   await db.query('BEGIN');
-  const { rows: [old] } = await db.query('SELECT id, name FROM "user" WHERE email = $1 FOR UPDATE', [email]);
-  if (old && old.name !== NAME) throw new Error('That address belongs to a real account. Choose another');
+  const { rows: [old] } = await db.query('SELECT id FROM "user" WHERE email = $1 FOR UPDATE', [email]);
+  if (old && !old.id.startsWith(MARK)) throw new Error('That address belongs to a real account. Choose another');
   // Its notes, marks, sessions and password go with the row
   if (old) await db.query('DELETE FROM "user" WHERE id = $1', [old.id]);
   if (!args.delete) {
-    const id = randomUUID();
+    const id = MARK + randomUUID();
     await db.query('INSERT INTO "user" (id, name, email, email_verified) VALUES ($1, $2, $3, true)', [id, NAME, email]);
     await db.query(
       `INSERT INTO account (id, account_id, provider_id, user_id, password) VALUES ($1, $2, 'credential', $2, $3)`,

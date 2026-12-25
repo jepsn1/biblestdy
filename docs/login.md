@@ -13,6 +13,7 @@ Ways in: a code (or link) by e-mail, e-mail + password, Google, Apple, passkeys 
 4. Adding a way in (Google, Apple, passkey) needs a session younger than a day. Older: the page asks for an e-mailed code first.
 5. The e-mailed code always works, so it is the way in nobody can remove. Exception: an address from Apple's "Hide My Email" depends on Apple, so Apple can't be disconnected from such an account.
 6. No message says whether an address has an account.
+7. Tries are limited per IP (`rate-limit.ts`) and per address (`attempts.ts`), the latter because an attacker can have thousands of IPs. After 20 password tries in an hour the password rests until the hour is over; a code still works, and opens it again. After 5 wrong codes in a day the codes sent to that address have ten digits instead of six. So a stranger's guessing locks nobody out.
 
 ## 2. What the server offers: `GET /api/sign-in-options`
 

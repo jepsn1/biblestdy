@@ -4,8 +4,10 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from 'better-auth/api';
+import { setRequestCookie } from 'better-auth/cookies';
 import { symmetricEncrypt } from 'better-auth/crypto';
 import { appleRefreshToken } from './apple';
+import { countTry, forgetTries, triesUsedUp } from './attempts';
 import type { AppleConfig } from './sign-in-config';
 
 /** Apple's "Hide My Email": the address works only while Apple is connected. */
@@ -13,7 +15,7 @@ export const isAppleRelay = (email: string) =>
   email.toLowerCase().endsWith('@privaterelay.appleid.com');
 
 const fail = (
-  status: 'BAD_REQUEST' | 'FORBIDDEN' | 'UNAUTHORIZED',
+  status: 'BAD_REQUEST' | 'FORBIDDEN' | 'UNAUTHORIZED' | 'TOO_MANY_REQUESTS',
   code: string,
   message: string,
 ) => new APIError(status, { code, message });
@@ -32,6 +34,34 @@ export function accountRules(apple: AppleConfig | null): BetterAuthPlugin {
     hooks: {
       before: [
         {
+          // Tries per address (attempts.ts), on top of those per IP
+          matcher: (ctx) =>
+            ctx.path === '/sign-in/email' && emailIn(ctx.body) !== null,
+          handler: createAuthMiddleware(async (ctx) => {
+            if (await countTry(ctx.context, 'password', emailIn(ctx.body)!))
+              return;
+            throw fail(
+              'TOO_MANY_REQUESTS',
+              'TOO_MANY_PASSWORD_TRIES',
+              'Too many tries',
+            );
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === '/email-otp/send-verification-otp',
+          handler: createAuthMiddleware(async (ctx) => {
+            // The other types belong to routes that are off, and are mailed
+            // to addresses with an account only
+            if (
+              (ctx.body as { type?: unknown } | undefined)?.type !== 'sign-in'
+            )
+              throw fail('BAD_REQUEST', 'INVALID_TYPE', 'Sign-in codes only');
+            const email = emailIn(ctx.body);
+            if (email && (await triesUsedUp(ctx.context, 'code', email)))
+              underAttack.add(ctx.context);
+          }),
+        },
+        {
           // Checked first: a short password mustn't use up the code
           matcher: (ctx) =>
             ctx.path === '/sign-in/email-otp' && hasNewPassword(ctx.body),
@@ -49,11 +79,18 @@ export function accountRules(apple: AppleConfig | null): BetterAuthPlugin {
           }),
         },
         {
+          matcher: (ctx) =>
+            ctx.path === '/sign-in/email-otp' && emailIn(ctx.body) !== null,
+          handler: createAuthMiddleware(async (ctx) => {
+            await countTry(ctx.context, 'code', emailIn(ctx.body)!);
+          }),
+        },
+        {
           // As Better Auth's own fresh-session check on passkeys: a new way in
           // outlives the session that added it
           matcher: (ctx) => ctx.path === '/link-social',
           handler: createAuthMiddleware(async (ctx) => {
-            const session = await getSessionFromCtx(ctx);
+            const session = await sessionOf(ctx);
             if (!session) throw fail('UNAUTHORIZED', 'UNAUTHORIZED', 'No');
             const age =
               Date.now() - new Date(session.session.createdAt).getTime();
@@ -67,8 +104,9 @@ export function accountRules(apple: AppleConfig | null): BetterAuthPlugin {
             (ctx.body as { providerId?: string } | undefined)?.providerId ===
               'apple',
           handler: createAuthMiddleware(async (ctx) => {
-            const session = await getSessionFromCtx(ctx);
-            if (session && isAppleRelay(session.user.email))
+            const session = await sessionOf(ctx);
+            if (!session) throw fail('UNAUTHORIZED', 'UNAUTHORIZED', 'No');
+            if (isAppleRelay(session.user.email))
               throw fail(
                 'BAD_REQUEST',
                 'LAST_WAY_IN',
@@ -78,6 +116,20 @@ export function accountRules(apple: AppleConfig | null): BetterAuthPlugin {
         },
       ],
       after: [
+        {
+          // The owner is in. A right code opens a resting password too
+          matcher: (ctx) =>
+            (ctx.path === '/sign-in/email' ||
+              ctx.path === '/sign-in/email-otp') &&
+            emailIn(ctx.body) !== null,
+          handler: createAuthMiddleware(async (ctx) => {
+            if (!ctx.context.newSession) return;
+            const email = emailIn(ctx.body)!;
+            await forgetTries(ctx.context, 'password', email);
+            if (ctx.path === '/sign-in/email-otp')
+              await forgetTries(ctx.context, 'code', email);
+          }),
+        },
         {
           matcher: (ctx) =>
             ctx.path === '/sign-in/email-otp' && hasNewPassword(ctx.body),
@@ -139,6 +191,34 @@ export function accountRules(apple: AppleConfig | null): BetterAuthPlugin {
       ],
     },
   };
+}
+
+/** Requests for a code to an address someone is guessing at. */
+const underAttack = new WeakSet<object>();
+export const isUnderAttack = (ctx: object | undefined) =>
+  !!ctx && underAttack.has(ctx);
+
+/** The session, the app's too: a hook that runs before the route doesn't get
+ * the cookie that shell-bearer.ts makes of the app's header. */
+function sessionOf(ctx: Parameters<typeof getSessionFromCtx>[0]) {
+  const header = ctx.headers?.get('authorization');
+  if (!header || !/^bearer /i.test(header)) return getSessionFromCtx(ctx);
+  const headers = new Headers(ctx.headers);
+  let token = header.slice(7).trim();
+  try {
+    token = decodeURIComponent(token);
+  } catch {
+    // as it is, then: no session will fit it
+  }
+  // Its signature is checked like any cookie's
+  const { name } = ctx.context.authCookies.sessionToken;
+  setRequestCookie(headers, name, token);
+  return getSessionFromCtx({ ...ctx, headers });
+}
+
+function emailIn(body: unknown): string | null {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  return typeof email === 'string' && email ? email : null;
 }
 
 function hasNewPassword(body: unknown): boolean {

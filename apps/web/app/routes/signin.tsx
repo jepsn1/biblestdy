@@ -159,7 +159,13 @@ export default function SignIn({ loaderData: { ways, last } }: Route.ComponentPr
   const withPassword = (e: React.FormEvent) => {
     e.preventDefault();
     void run("password", t("signin.wrong"), async () => {
-      orThrow(await authClient.signIn.email({ email, password }));
+      const answer = await authClient.signIn.email({ email, password });
+      // Too many tries: the other ways in still work
+      if (answer.error?.status === 429) {
+        setError(t("signin.passwordRests"));
+        return null;
+      }
+      orThrow(answer);
       return "password";
     });
   };
