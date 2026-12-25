@@ -103,7 +103,7 @@ export function TrashView() {
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           {/* The Bible's words are read, not a name: plain weight, and
               maybe in another language than the page (no hyphens) */}
-          <p className={cn("line-clamp-2 max-w-[40rem] font-serif text-reading break-words", words ? "font-normal" : "font-semibold hyphens-auto")}>{name}</p>
+          <p className={cn("line-clamp-2 max-w-[40rem] font-serif text-reading break-words @max-[30rem]:line-clamp-3", words ? "font-normal" : "font-semibold")}>{name}</p>
           <div className="text-control text-muted-foreground tabular-nums">
             {detail && detail !== name && <p className="line-clamp-2">{detail}</p>}
             {/* Two lines where they don't fit on one, without the dot */}
@@ -117,9 +117,12 @@ export function TrashView() {
           </div>
         </div>
         {done ? (
-          <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground">
+          // On a phone in the button's column, so the row keeps its lines
+          <p className="flex min-h-[48px] items-center gap-2 text-phone text-muted-foreground @max-[30rem]:flex-col @max-[30rem]:items-end @max-[30rem]:gap-0">
             {t("notes.restored")}
-            <span aria-hidden>·</span>
+            <span aria-hidden className="@max-[30rem]:hidden">
+              ·
+            </span>
             <Link to={href} className={cn("inline-flex min-h-[48px] items-center rounded-sm font-medium text-foreground underline underline-offset-4", focusRing)}>
               {kind === "notes" ? t("notes.openRestored") : t("notes.showRestored")}
             </Link>
@@ -143,18 +146,20 @@ export function TrashView() {
     // Safe areas (#251), as the Notes page; its column and header too, so the
     // title stands where a book's does
     <main className="flex h-dvh flex-col overflow-hidden bg-page pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
-      {/* Errors (a failed restore) — one line over the page (#257) */}
-      <InlineNotice
-        place="page"
-        className="mx-auto w-full max-w-[72rem] px-[min(1.25rem,24px)] md:px-[40px]"
-        lineClassName="mt-2 min-h-[48px] justify-start surface-card rounded-field px-[12px] py-1 text-left"
-      />
       <ScrollArea className="min-h-0 flex-1">
         <ScrollContent className="@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+var(--corner-bottom))] md:px-[40px] md:pt-4 md:pb-16">
           <div className="flex flex-col gap-1">
             <BackLink to="/notes">{t("notes.backToNotes")}</BackLink>
             <PageTitle count={<span className="block max-w-[36rem] text-pretty">{t("notes.trashIntro")}</span>}>{t("notes.trashTitle")}</PageTitle>
           </div>
+          {/* Errors (a failed restore) — one line (#257) between the header,
+              which stands still, and the cards; in sight further down too.
+              Without one it takes no room, nor its gap */}
+          <InlineNotice
+            place="page"
+            className="sticky top-2 z-10 -mb-7 has-data-notice-kind:mb-0"
+            lineClassName="min-h-[48px] flex-nowrap justify-between surface-card rounded-field py-1 pr-[15px] pl-[20px] text-left pointer-coarse:pr-[5px]"
+          />
           {isPending ? (
             <CardSkeleton of="notes" />
           ) : isError ? (

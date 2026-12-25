@@ -83,7 +83,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
   ].filter(Boolean);
 
   const open = cn(
-    "min-w-0 rounded-sm text-left font-serif text-reading font-semibold outline-none hyphens-auto break-words",
+    "min-w-0 rounded-sm text-left font-serif text-reading font-semibold outline-none break-words",
     // The whole row, and the focus ring round it
     "after:absolute after:inset-0 after:rounded-control after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
     "line-clamp-2",
