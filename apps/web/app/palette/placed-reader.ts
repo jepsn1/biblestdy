@@ -39,17 +39,18 @@ export function usePlacedReader(): { reader: ReaderActions; toRead: (ask?: Reade
     };
     // The verse at the top of the text, as when the reader itself is asked
     const verse = memory.recall("read", chapterHref({ book, chapter }))?.verse ?? 1;
+    const marginNotesOpen = localStorage.getItem("marginNotes") === "1"; // as routes/read.tsx keeps it
     const reader: ReaderActions = {
       book,
       chapter,
       translations: translations ?? [],
       translationId,
       switchTranslation: (id) => toRead((r) => r.switchTranslation(id)),
-      // Both say "Show …" here: never the other way
+      // It says "Show …" here: never the other way
       toggleConnections: () => toRead((r) => r.connectionsOpen || r.toggleConnections()),
       connectionsOpen: false,
-      toggleMarginNotes: () => toRead((r) => r.marginNotesOpen || r.toggleMarginNotes()),
-      marginNotesOpen: false,
+      toggleMarginNotes: () => toRead((r) => r.marginNotesOpen === marginNotesOpen && r.toggleMarginNotes()),
+      marginNotesOpen,
       prevHref: beside(-1),
       nextHref: beside(1),
       compareAt: translationId ? { translationId, book, chapter, startVerse: verse, endVerse: verse } : null,

@@ -10,15 +10,15 @@ import { useTabBarHidden } from "../tabs/bar-state";
 import { noticeStep } from "./filter-notice-step";
 
 /**
- * In Read on a phone, while one colour is brought out: "Blue in full, other
- * colours faded · Show all colours" on the message line over the tabs. It gives
+ * In Read on a phone, while one colour is brought out: "Only blue in
+ * full · Show all colours" on the message line over the tabs. It gives
  * way to any other message and comes back after it; closed with ×, it stays away
  * until the filter changes or Read is opened again (the This chapter drawer
  * keeps the way back).
  */
 export function FilterNotice() {
   const { t } = useTranslation();
-  const { title } = useColorName();
+  const { name } = useColorName();
   const filter = useHighlightFilter();
   const covered = useTabBarHidden(); // an open note takes the page's messages
   const shown = useNotice("page")?.id ?? null;
@@ -37,7 +37,7 @@ export function FilterNotice() {
     const step = noticeStep({ on: !!filter && !covered, shown, mine: mine.current, last: last.current });
     last.current = shown;
     if (step !== "post" || !filter) return;
-    const color = HIGHLIGHT_COLORS.filter((c) => isShown(filter, c)).map(title).join(", ");
+    const color = HIGHLIGHT_COLORS.filter((c) => isShown(filter, c)).map(name).join(", ");
     mine.current = postNotice("page", {
       kind: "info",
       message: t("searchPage.colourOn", { color }),
@@ -49,7 +49,7 @@ export function FilterNotice() {
         },
       },
     });
-  }, [filter, covered, shown, t, title]);
+  }, [filter, covered, shown, t, name]);
 
   return null;
 }

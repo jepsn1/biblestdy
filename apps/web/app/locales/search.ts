@@ -9,7 +9,7 @@ const en = {
   recent: "Recent places",
   clearRecent: "Clear recent places",
   recentCleared: "Recent places cleared",
-  colourOn: "{{color}} in full, other colours faded",
+  colourOn: "Only {{color}} in full",
   showAllColours: "Show all colours",
 };
 
@@ -17,7 +17,7 @@ const da: typeof en = {
   recent: "Seneste steder",
   clearRecent: "Ryd seneste steder",
   recentCleared: "Seneste steder er ryddet",
-  colourOn: "{{color}} vises tydeligt, andre farver er tonet ned",
+  colourOn: "Kun {{color}} vises tydeligt",
   showAllColours: "Vis alle farver",
 };
 

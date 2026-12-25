@@ -125,7 +125,7 @@ export function SearchPage() {
                 else fieldProps.onKeyDown(e);
               }}
               placeholder={shortHint ? t("palette.placeholderShort") : t("palette.placeholder")}
-              className={cn("h-auto min-h-[48px] py-1 pl-[calc(1.25rem+24px)] focus-visible:bg-raised", query ? "pr-[48px]" : "pr-[10px]")}
+              className={cn("h-[max(48px,2.75rem)] pl-[calc(1.25rem+24px)] focus-visible:bg-raised", query ? "pr-[48px]" : "pr-[10px]")}
             />
             {query && (
               <button
@@ -141,6 +141,8 @@ export function SearchPage() {
               </button>
             )}
           </div>
+          {/* Very large text on a small screen: the words come first (× clears,
+              a drag drops the keyboard) */}
           {typing && (
             <button
               type="button"
@@ -150,7 +152,7 @@ export function SearchPage() {
                 setQuery("");
                 input.current?.blur();
               }}
-              className="row-answers -mr-[8px] flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-control px-[8px] text-[clamp(16px,1rem,24px)] leading-tight font-medium"
+              className="row-answers -mr-[8px] hidden min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-control px-[8px] @min-[15rem]:flex text-[clamp(16px,1rem,24px)] leading-tight font-medium"
             >
               {t("palette.cancel")}
             </button>
