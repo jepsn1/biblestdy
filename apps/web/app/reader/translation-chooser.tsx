@@ -11,6 +11,7 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { ignoreShortcut } from "~/lib/shortcuts";
+import { useHoldNav } from "./nav-hold";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 import { snapshotCompareTarget } from "./compare-target";
 import { openCompare } from "./dialog-events";
@@ -62,6 +63,7 @@ export function TranslationChooser({
   const ui: Lang = i18n.language.startsWith("da") ? "da" : "en";
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  useHoldNav(open);
   const current = translations.find((x) => x.id === translationId) ?? translations[0];
 
   useEffect(() => {

@@ -8,6 +8,7 @@ import { useIsMobile } from "~/hooks/use-mobile";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import type { PwaInstall } from "~/hooks/use-pwa-install";
 import { openSettings } from "./account-settings";
+import { useHoldNav } from "./nav-hold";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 
 /** What it holds: its own chunk, out of the reader's first paint. */
@@ -52,6 +53,8 @@ export function MoreSheet({
   // Settings row: open the settings only once this sheet has fully closed
   // (its focus return to More done), so the two surfaces never race for focus
   const settingsNext = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  useHoldNav(open || leaving);
   useEffect(() => preloadWhenIdle(rowsModule), []);
   const { value: ui } = useLazyModule(rowsModule, open);
   const rows = ui && (
@@ -65,6 +68,7 @@ export function MoreSheet({
       onToggleConnections={onToggleConnections}
       onSettings={() => {
         settingsNext.current = true;
+        setLeaving(true);
         setOpen(false);
       }}
     />
@@ -72,6 +76,7 @@ export function MoreSheet({
   const afterClose = (isOpen: boolean) => {
     if (isOpen || !settingsNext.current) return;
     settingsNext.current = false;
+    setLeaving(false);
     openSettings(triggerRef.current);
   };
   const triggerProps = {

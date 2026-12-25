@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { signedInUser } from "~/lib/signed-in";
+import { isTabPhone } from "./bar-state";
 import { asksForPlace, spotAddress, tabMemory, type Spots } from "./tab-memory";
 import type { Tab } from "./tabs";
 
@@ -11,6 +12,11 @@ let timer = 0;
 export function saveSoon() {
   window.clearTimeout(timer);
   timer = window.setTimeout(memory.save, 400);
+}
+/** Log out, Delete account: nothing of it stays on the device. */
+export function forgetTabs() {
+  window.clearTimeout(timer);
+  memory.clear();
 }
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", memory.save);
@@ -28,13 +34,14 @@ export function started() {
  * reached by its tab, by Back or by opening the app; null when a link led here
  * (a link opens where it points) or nothing is kept. It is read once per page:
  * use it as the page mounts or changes address. `save` keeps the spot, as often
- * as you like.
+ * as you like. Phones only: a wide page starts afresh, so `back` is null there.
  */
 export function useTabSpot<T extends Tab>(tab: T): { back: Spots[T] | null; save: (spot: Spots[T]) => void } {
   const location = useLocation();
   const arrived = useNavigationType();
   const address = spotAddress(tab, location);
   const back = useMemo(() => {
+    if (!isTabPhone()) return null;
     const byTab = (location.state as { tab?: true } | null)?.tab === true;
     if (!(byTab || arrived === "POP" || starting) || asksForPlace(location.search)) return null;
     return memory.recall(tab, address);

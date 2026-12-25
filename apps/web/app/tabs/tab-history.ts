@@ -1,3 +1,4 @@
+import { signedInUser } from "~/lib/signed-in";
 import { tabOf, type Tab } from "./tabs";
 
 /**
@@ -18,11 +19,15 @@ export interface Move {
 
 const pathOf = (href: string) => href.split("?")[0]!;
 
-export function planSwitch(trail: readonly (string | null)[], idx: number, to: Tab, readHref: string): Move {
-  const here = trail[idx];
-  if (here && tabOf(pathOf(here)) === "read") return { back: 0, then: "push" };
+export function planSwitch(trail: readonly (string | null)[], idx: number, to: Tab, readHref: string, signedIn = true): Move {
+  const at = (i: number) => tabOf(pathOf(trail[i] ?? ""));
+  // Signed out Read and Search lead to sign-in: nothing of theirs is put under
+  // the page, so Back from there is this page. Notes and Settings: one entry each
+  if (!signedIn) return at(idx - 1) === to && (to === "notes" || to === "settings") ? { back: 1, then: "stay" } : { back: 0, then: "push" };
+  // Pressed while another tab was still loading: stay on this one's entry
+  if (at(idx) === "read") return { back: 0, then: to === "read" ? "replace" : "push" };
   let read = idx - 1;
-  while (read >= 0 && tabOf(pathOf(trail[read] ?? "")) !== "read") read--;
+  while (read >= 0 && at(read) !== "read") read--;
   if (to === "read") {
     if (read < 0) return { back: 0, then: "replace" };
     return { back: idx - read, then: pathOf(trail[read]!) === pathOf(readHref) ? "stay" : "replace" };
@@ -100,7 +105,7 @@ export function beforeSwitch(first: typeof before) {
 }
 
 export function switchTab(to: Tab, href: string, readHref: string, navigate: Go) {
-  before(() => run(planSwitch(known(), index(), to, readHref), href, readHref, navigate));
+  before(() => run(planSwitch(known(), index(), to, readHref, signedInUser() !== null), href, readHref, navigate));
 }
 
 export function goUp(root: string, navigate: Go) {

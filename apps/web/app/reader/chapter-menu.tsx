@@ -8,6 +8,7 @@ import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { postNotice } from "~/lib/notices";
 import { snapshotCompareTarget } from "./compare-target";
 import { openCompare } from "./dialog-events";
+import { useHoldNav } from "./nav-hold";
 
 /** What the drawer holds: its own chunk, out of the first paint. */
 const sheet = lazyModule(() => import("./chapter-sheet"));
@@ -28,6 +29,7 @@ export type ChapterMenuProps = {
 export function ChapterMenu({ canCompare, onOpenNotes, ...chapter }: ChapterMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  useHoldNav(open);
   const button = useRef<HTMLButtonElement>(null);
   /** Compare opens once this has closed and given the focus back. */
   const compareNext = useRef(false);

@@ -99,7 +99,8 @@ export type Command = PaletteAction & {
   inRead?: true;
 };
 
-export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof useNewNote>, "offered" | "start" | "paper">) {
+/** `replayTour`: the Search page's own, which goes to where the tour starts. */
+export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof useNewNote>, "offered" | "start" | "paper">, replayTour?: () => void) {
   const { t } = useTranslation();
   const theme = useThemePref();
   const style = useReaderStyle();
@@ -267,7 +268,8 @@ export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof us
       id: "replay-tour",
       label: t("tour.replay"),
       keywords: [...both("tour.replay"), ...both("tour.replayKeywords")],
-      run: showToursAgain,
+      opensDialog: !!replayTour,
+      run: replayTour ?? showToursAgain,
     },
   ];
   return actions;

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useNavigation } from "react-router";
+import { whenIdle } from "~/lib/lazy-module";
 import "../locales/tabs";
 import { tabAgain, useBarBottom, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
 import { goUp, markTrail, switchTab } from "./tab-history";
@@ -57,6 +58,11 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   if (shown.current !== current) setShown({ current, moved: !hidden });
   else if (hidden && shown.moved) setShown({ current, moved: false });
 
+  // The other tabs' code comes in once this page has settled: they open at once,
+  // and without a network too
+  const [idle, setIdle] = useState(false);
+  useEffect(() => whenIdle(() => setIdle(true)), []);
+
   const row = useBarBottom();
   const capsule = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
@@ -90,6 +96,7 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   const link = (tab: Tab) => ({
     to: hrefOf(tab),
     onClick: (e: MouseEvent) => press(e, tab),
+    prefetch: idle ? ("render" as const) : ("none" as const),
     draggable: false,
     "data-tab": tab,
     "data-no-press": "",

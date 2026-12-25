@@ -1,5 +1,5 @@
 import type { Translation } from "@biblestdy/shared";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { lazyModule, useLazyModule } from "~/lib/lazy-module";
 import { opensPalette } from "~/lib/shortcuts";
@@ -8,6 +8,7 @@ import { ChapterMenu } from "./chapter-menu";
 import { PhoneTop } from "./phone-top";
 import { openPalette } from "../palette/open-palette";
 import { schemeOf } from "./chapter-nav";
+import { useNavHeld } from "./nav-hold";
 import { PlaceChooser } from "./place-chooser";
 import { TranslationChooser } from "./translation-chooser";
 
@@ -39,7 +40,10 @@ export function loadWideNav(): Promise<unknown> {
 /** The reader's controls over the text: a bar, or on a phone (below 640, where
  * the tabs hold the rest) a floating row. */
 export function ReaderNav(props: NavProps) {
-  const phone = useTabPhone();
+  const narrow = useTabPhone();
+  const held = useNavHeld();
+  const [phone, setPhone] = useState(narrow);
+  if (phone !== narrow && !held) setPhone(narrow);
   const { value: wide } = useLazyModule(wideNav, !phone);
   if (phone) return <PhoneNav {...props} />;
   return wide ? <wide.WideNav {...props} /> : null;

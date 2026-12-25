@@ -40,7 +40,7 @@ describe("which page belongs to which tab", () => {
 describe("what a tab remembers", () => {
   function device() {
     const data = new Map<string, string>();
-    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
   }
 
   it("addresses and spots come back after a restart", () => {
@@ -64,6 +64,18 @@ describe("what a tab remembers", () => {
     a.remember("search", "/search", { words: "shepherd", top: 0 });
     a.save();
     expect(tabMemory(storage, () => "bo").recall("search", "/search")).toBeNull();
+  });
+
+  it("is gone once signed out, also what waited to be written", () => {
+    const storage = device();
+    const m = tabMemory(storage, () => "anna");
+    m.remember("search", "/search", { words: "shepherd", top: 0 });
+    m.save();
+    m.remember("search", "/search", { words: "shepherds", top: 0 });
+    m.clear();
+    m.save();
+    expect(storage.getItem(MEMORY_KEY)).toBeNull();
+    expect(m.recall("search", "/search")).toBeNull();
   });
 
   it("keeps the newest lists only", () => {
@@ -115,6 +127,18 @@ describe("Back and the tabs", () => {
   it("opened on another tab: Read is put under", () => {
     expect(planSwitch(["/notes"], 0, "settings", JHN)).toEqual({ back: 0, then: "push", putRead: true });
     expect(planSwitch([null, "/notes"], 1, "read", JHN)).toEqual({ back: 0, then: "replace" });
+  });
+  it("back to Read before the other tab had loaded: no second copy", () => {
+    expect(planSwitch([JHN], 0, "read", JHN)).toEqual({ back: 0, then: "replace" });
+  });
+  it("signed out: Back from sign-in is the page it was asked on", () => {
+    expect(planSwitch(["/settings"], 0, "search", JHN, false)).toEqual({ back: 0, then: "push" });
+    expect(planSwitch(["/settings"], 0, "read", JHN, false)).toEqual({ back: 0, then: "push" });
+    expect(planSwitch([JHN, "/settings"], 1, "search", JHN, false)).toEqual({ back: 0, then: "push" });
+  });
+  it("signed out: Notes and Settings, one entry each", () => {
+    expect(planSwitch(["/settings"], 0, "notes", JHN, false)).toEqual({ back: 0, then: "push" });
+    expect(planSwitch(["/settings", "/notes"], 1, "settings", JHN, false)).toEqual({ back: 1, then: "stay" });
   });
   it("up to the tab's first page", () => {
     expect(planUp([JHN, "/notes", "/notes?book=JHN"], 2, "/notes")).toEqual({ back: 1, then: "stay" });

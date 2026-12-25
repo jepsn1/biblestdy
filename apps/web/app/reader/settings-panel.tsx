@@ -40,6 +40,7 @@ import { SupportLinks } from "./support-links";
 import { replayTours } from "../notes/tour-memory";
 import { showToursAgain } from "../notes/tour-replay";
 import { useTabPhone } from "../tabs/bar-state";
+import { forgetTabs } from "../tabs/use-tab-spot";
 import { clearHeldPages } from "../paper/held-pages";
 import { PAPER_READINGS_KEY, PAPER_STATUS_KEY, usePaperStatus } from "../paper/open-paper";
 import "../locales/trust";
@@ -518,6 +519,7 @@ export function DeleteAccountDialog({
     // The server already revoked every session; clear the cookie client-side
     await authClient.signOut().catch(() => undefined);
     clearAllDrafts();
+    forgetTabs();
     void clearHeldPages();
     void navigate("/signin");
   }
@@ -588,6 +590,7 @@ export function SignOutDialog({
                 .signOut()
                 .then(() => {
                   clearAllDrafts();
+                  forgetTabs();
                   void clearHeldPages();
                   return navigate("/signin");
                 })

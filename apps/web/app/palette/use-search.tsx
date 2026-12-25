@@ -107,7 +107,7 @@ export function useSearch({
   const nameOf = useBookName();
   const locale = bookLocale(i18n.language);
   const listId = useId();
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(-1);
   const page = place === "page";
   const touch = place !== "dialog";
   const { notes } = useAllNotesQuery(on);

@@ -374,6 +374,8 @@
   --wash-current: color-mix(in oklch, var(--wash-ink) 9%, transparent);
   --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
   --wash-down: color-mix(in oklch, var(--wash-ink) 18%, transparent);
+  /* The tab you are on: a solid warm tone, a wash turns pink on near-white */
+  --tab-on: oklch(0.925 0.022 86);
   /* The groove of a segmented control: its chosen part is always lighter */
   --track: color-mix(in oklch, var(--wash-ink) 8%, transparent);
   --depth-rest:
@@ -408,6 +410,7 @@
   --surface-raised: oklch(1 0 0);
   --surface-door: oklch(1 0 0);
   --surface-over: oklch(0.955 0.002 286);
+  --tab-on: var(--wash-press);
   --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
   --wash-ink: var(--foreground);
   --shade: 0.21 0.006 286;
@@ -424,6 +427,7 @@
   --surface-float: oklch(0.25 0.013 78);
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
+  --tab-on: var(--wash-down);
   --track: rgb(0 0 0 / 25%);
   --shade: 0 0 0;
   --hair: color-mix(in oklch, var(--foreground) 10%, transparent);
@@ -2521,15 +2525,12 @@ main[data-kb] [data-notes-editor] > div {
   flex: 1 1 0;
 }
 .tab[aria-current] {
-  --tab-tint: var(--wash-press);
+  --tab-tint: var(--tab-on);
   color: var(--foreground);
 }
 .tab-capsule .tab[aria-current] {
   flex: 1 0 auto;
   padding-inline: 8px;
-}
-.dark .tab[aria-current] {
-  --tab-tint: var(--wash-down);
 }
 .tab[aria-current] svg {
   color: var(--paper-accent);
@@ -2596,6 +2597,7 @@ main[data-kb] [data-notes-editor] > div {
   .tab-capsule,
   .tab-search {
     border: 1px solid;
+    background-color: Canvas;
   }
   .tab-capsule {
     padding: 3px;
@@ -2622,6 +2624,9 @@ main[data-kb] [data-notes-editor] > div {
    the words, and nothing is squeezed */
 .tab-message [data-notice-kind] {
   position: relative;
+  /* It floats over cards: lighter than them in the dark, and lifted */
+  background-color: var(--surface-button);
+  box-shadow: var(--depth-float);
   & > span:first-child {
     flex: 1 1 9em;
     padding-block: 6px;
@@ -2642,6 +2647,12 @@ main[data-kb] [data-notes-editor] > div {
       width: 18px;
       height: 18px;
     }
+  }
+}
+/* What gets the keyboard's focus stands clear of the tabs, and of "New note" */
+@media (width < 640px) {
+  .status-fade [data-slot="scroll-area-viewport"] {
+    scroll-padding-block: 16px calc(var(--bar-bottom) + 84px);
   }
 }
 /* A page under the tabs: 24 of free space over them at its end */
@@ -2669,6 +2680,11 @@ main[data-kb] [data-notes-editor] > div {
     height: 8px;
     background-image: linear-gradient(var(--surface-page), transparent);
     pointer-events: none;
+  }
+  /* Its scrollbar ends where the tabs begin */
+  .status-fade > [data-slot="scroll-area-scrollbar"] {
+    height: calc(100% - var(--bar-bottom));
+    margin-bottom: var(--bar-bottom);
   }
   .new-note[data-new-note] {
     position: fixed;
@@ -2700,7 +2716,7 @@ main[data-kb] [data-notes-editor] > div {
   /* "‹ Notes" and "…" */
   .note-caps {
     gap: 8px;
-    padding: 8px 12px 14px;
+    padding: 8px var(--caps-side, 16px) 14px;
     & :is(button, a) {
       position: relative;
       flex-shrink: 0;
@@ -2710,6 +2726,7 @@ main[data-kb] [data-notes-editor] > div {
       min-height: 44px;
       margin: 0;
       padding: 0 16px 0 10px;
+      border: 0;
       border-radius: 22px;
       background-color: color-mix(in oklch, var(--surface-float) 94%, transparent);
       box-shadow: var(--depth-control);
@@ -2730,6 +2747,7 @@ main[data-kb] [data-notes-editor] > div {
       }
       @media (forced-colors: active) {
         border: 1px solid;
+        background-color: Canvas;
       }
     }
     & svg {
@@ -2747,7 +2765,7 @@ main[data-kb] [data-notes-editor] > div {
   /* In a page's own column, which has its own space over it */
   .note-caps-in {
     min-height: 0;
-    margin-inline: calc(12px - min(1.25rem, 24px));
+    margin-inline: calc(var(--caps-side, 16px) - min(1.25rem, 24px));
     padding: 0 0 14px;
   }
   /* The page shrunk for the keyboard: nothing under the tools but it */
@@ -2765,6 +2783,13 @@ main[data-kb] [data-notes-editor] > div {
     @media (forced-colors: active) {
       border: 1px solid;
     }
+  }
+  /* The text ends softly over them; note-editor.tsx keeps the caret's line out
+     of the fade */
+  [data-kb] .note-docked:focus-within > .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
+    padding-bottom: 20px;
+    scroll-padding-bottom: 20px;
+    mask-image: linear-gradient(to top, transparent, #000 20px);
   }
   [data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
     margin-top: 0;
@@ -2824,6 +2849,9 @@ main[data-kb] [data-notes-editor] > div {
   }
 }
 @media (width < 360px) {
+  .note-caps {
+    --caps-side: 12px;
+  }
   .new-note[data-new-note] {
     right: calc(12px + var(--safe-right));
   }
@@ -2934,6 +2962,7 @@ main[data-kb] [data-notes-editor] > div {
 @media (forced-colors: active) {
   .reader-top > button {
     border: 1px solid;
+    background-color: Canvas;
   }
 }
 @media print {

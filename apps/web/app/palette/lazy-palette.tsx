@@ -9,8 +9,6 @@ import type { ReaderActions } from "./commands";
 import { OPEN_PALETTE, palette, startTypeahead, takeTypeahead } from "./open-palette";
 import { takeAsk } from "./reader-ask";
 
-/** The Search page's chunk, fetched while reading: its tab opens at once. */
-const searchPage = lazyModule(() => import("./search-page"));
 const filterNotice = lazyModule(() => import("./filter-notice"));
 
 /**
@@ -33,14 +31,16 @@ export function LazyCommandPalette({
   reader: ReaderActions;
 }) {
   const { t } = useTranslation();
-  const phone = useTabPhone();
+  // A dialog opened wide stays one until it closes, however narrow it gets
+  const narrow = useTabPhone();
+  const [kept, setKept] = useState(false);
+  const dialog = open && (kept || !narrow);
+  if (dialog !== kept) setKept(dialog);
+  const phone = narrow && !dialog;
   const navigate = useNavigate();
   const [idle, setIdle] = useState(false);
   useEffect(() => whenIdle(() => setIdle(true)), []);
   const { value: mod, error, retry } = useLazyModule(palette, !phone && (idle || open));
-  useEffect(() => {
-    if (phone && idle) searchPage.preload();
-  }, [phone, idle]);
   useEffect(() => {
     if (!phone || !open) return;
     onOpenChange(false);

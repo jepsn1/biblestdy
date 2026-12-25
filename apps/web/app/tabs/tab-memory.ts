@@ -45,7 +45,7 @@ export function asksForPlace(search: string): boolean {
   return ["v", "note", "mark"].some((k) => params.has(k));
 }
 
-export function tabMemory(storage: Pick<Storage, "getItem" | "setItem"> | null, user: () => string | null) {
+export function tabMemory(storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null, user: () => string | null) {
   let store: Store | null = null;
   let dirty = false;
 
@@ -81,6 +81,16 @@ export function tabMemory(storage: Pick<Storage, "getItem" | "setItem"> | null, 
     },
     recall<T extends Tab>(tab: T, address: string): Spots[T] | null {
       return (kept(tab).spots.find(([a]) => a === address)?.[1] as Spots[T] | undefined) ?? null;
+    },
+    /** Signed out: the next person here finds nothing of it. */
+    clear() {
+      store = null;
+      dirty = false;
+      try {
+        storage?.removeItem(MEMORY_KEY);
+      } catch {
+        // Blocked: then nothing was written either
+      }
     },
     /** Writes what changed; the caller decides how often. */
     save() {

@@ -10,6 +10,7 @@ import { authClient } from "~/lib/auth-client";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import { cn } from "~/lib/utils";
 import { OPEN_SHORTCUTS, openColorNames } from "./dialog-events";
+import { useHoldNav } from "./nav-hold";
 import { PanelHeader, panelTitleClass } from "./panel-header";
 
 /** The rows + confirms (settings-panel.tsx): their own chunk, fetched once
@@ -97,13 +98,17 @@ export function AccountChip() {
   /** A dialog a row asks for opens once the settings have closed and given the
    * focus back: at once, they took it again from the open dialog. */
   const next = useRef<(() => void) | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  useHoldNav(open || leaving || deleteOpen || signOutOpen);
   const closeThen = (then: () => void) => () => {
     next.current = then;
+    setLeaving(true);
     setOpen(false);
   };
   const afterClose = (isOpen: boolean) => {
     const go = next.current;
     next.current = null;
+    setLeaving(false);
     if (!isOpen) go?.();
   };
 

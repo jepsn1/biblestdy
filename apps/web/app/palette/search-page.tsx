@@ -8,6 +8,7 @@ import { Input } from "~/components/ui/input";
 import { opensPalette } from "~/lib/shortcuts";
 import { cn, focusRing } from "~/lib/utils";
 import "../locales/search";
+import { replayTours } from "../notes/tour-memory";
 import { ScriptureCredit } from "../reader/scripture-credit";
 import { useKeyboardCover, useTabAgain } from "../tabs/bar-state";
 import { TabPage } from "../tabs/tab-page";
@@ -36,7 +37,10 @@ export function SearchPage() {
   const keyboard = useKeyboardCover();
   const { reader, toRead } = usePlacedReader();
   const newNote = useNewNote(reader, (id) => navigate(`/read/${reader.book}/${reader.chapter}?note=${id}`));
-  const commands = useCommands(reader, newNote);
+  const commands = useCommands(reader, newNote, () => {
+    replayTours();
+    void navigate("/notes"); // where it starts
+  });
 
   /** Where the results were left, until they are long enough to stand there. */
   const wanted = useRef(back?.top ?? 0);
@@ -146,6 +150,8 @@ export function SearchPage() {
           {typing && (
             <button
               type="button"
+              // It goes when the field loses the focus: no step for the Tab key (Esc clears)
+              tabIndex={-1}
               onPointerDown={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
