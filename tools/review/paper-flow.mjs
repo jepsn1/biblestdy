@@ -1,6 +1,6 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about a minute and reads about 9 pages of the user's 30 a day.
+// Takes about a minute and reads about 13 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
@@ -211,6 +211,77 @@ const flows = {
     await ctx.close();
   },
 
+  /** A blank note takes the page's heading as its title; Undo gives both back. */
+  async blank() {
+    const ctx = await contextFor({ fixture: "no-verses" });
+    const p = await home(ctx);
+    await button(p, "Write a note").click();
+    const id = await openId(p);
+    const title = p.locator("[data-note-title]");
+    const add = async () => {
+      await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
+      await choosePages(p, PAGES[0]);
+      await button(sheet(p), "Read and add").click();
+      await p.getByText("The page is added").waitFor({ timeout: 20_000 });
+    };
+    await add();
+    const given = await until(() => title.inputValue(), "the note has the page's title");
+    await until(async () => (await noteOf(id))?.title === given, "the title is saved");
+    must(!(await editor(p).innerText()).includes(given), "the heading is there twice");
+    await button(p, "Undo").click();
+    await until(async () => !(await title.inputValue()) && !(await editor(p).innerText()).trim(), "Undo leaves it blank");
+    await add();
+    await until(async () => {
+      const now = await noteOf(id);
+      return now.title === given && now.body.trim() && now.paper?.photos.length;
+    }, "the page is saved, with its photo");
+    await ctx.close();
+  },
+
+  /** The app dies after the page went in and before the note was saved: it is there once, saved, with its photo. */
+  async killed() {
+    const { id, body } = await newNote("Paper flow: killed", "The only line.");
+    const ctx = await contextFor({ fixture: "no-verses" });
+    const p = await openNote(ctx, id);
+    const save = `**/api/notes/${id}`;
+    await ctx.route(save, (r) => (r.request().method() === "PATCH" ? r.abort() : r.fallback()));
+    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read and add").click();
+    await p.getByText("The page is added").waitFor({ timeout: 20_000 });
+    const text = (await editor(p).innerText()).trim();
+    await p.close();
+    must((await noteOf(id)).body.trim() === body, "it was saved after all");
+    await ctx.unroute(save);
+    const again = await openNote(ctx, id);
+    await until(async () => (await noteOf(id)).paper?.photos.length === 1, "the note has its photo", 15_000);
+    must((await editor(again).innerText()).trim() === text, "the page isn't there exactly once");
+    must((await noteOf(id)).body.trim() !== body, "the page isn't saved");
+    await ctx.close();
+  },
+
+  /** The note changes on another device while its page is read: both texts are kept. */
+  async elsewhere() {
+    const { id } = await newNote("Paper flow: elsewhere", "Written here.");
+    const ctx = await contextFor({ fixture: "no-verses" });
+    const p = await openNote(ctx, id);
+    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
+    await choosePages(p, PAGES[0]);
+    await button(sheet(p), "Read and add").click();
+    await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
+    await p.close();
+    await call("PATCH", `/notes/${id}`, { body: "Written here.\n\nWritten elsewhere." });
+    await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status === "ready"), "the page is read", 15_000);
+    const again = await openNote(ctx, id);
+    await button(again, "Insert").click();
+    const saved = await until(async () => {
+      const now = await noteOf(id);
+      return now.paper?.photos.length && now;
+    }, "the page is saved, with its photo");
+    must(saved.body.startsWith("Written here.\n\nWritten elsewhere.\n\n"), "the other device's words are gone");
+    await ctx.close();
+  },
+
   /** Leaving while a page is read is safe: Notes says so, also after a reload. */
   async leave() {
     const ctx = await contextFor({ fixture: "slow" });
@@ -327,7 +398,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 10, `${status.pagesLeft} pages left today, about 9 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 14, `${status.pagesLeft} pages left today, about 13 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen
