@@ -6,6 +6,9 @@ import { emailLanguage, queueAuthEmail } from './email';
 import { AUTH_IP_ADDRESS, AUTH_RATE_LIMIT } from './rate-limit';
 import { SHELL_ORIGINS } from '../http/shell-cors';
 import { shellBearer } from './shell-bearer';
+import { baseURLFor } from './web-hosts';
+
+const WEB_URL = process.env.BETTER_AUTH_URL ?? 'http://localhost:5173';
 
 /**
  * Better Auth instance. Passwordless — no passwords, ever (see VISION.md:
@@ -16,7 +19,8 @@ import { shellBearer } from './shell-bearer';
  * Without RESEND_API_KEY (dev): link + code are logged to the api console.
  */
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:5173',
+  // Follows the visitor's domain when WEB_HOSTS lists more (web-hosts.ts)
+  baseURL: baseURLFor(WEB_URL, process.env.WEB_HOSTS),
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   user: {
@@ -47,10 +51,7 @@ export const auth = betterAuth({
   ],
   // The web origin, plus the Capacitor shell's (http/shell-cors.ts) — its
   // sign-in POSTs carry Origin: capacitor://localhost (iOS) / https://localhost
-  trustedOrigins: [
-    process.env.BETTER_AUTH_URL ?? 'http://localhost:5173',
-    ...SHELL_ORIGINS,
-  ],
+  trustedOrigins: [WEB_URL, ...SHELL_ORIGINS],
   // Per-IP throttling of OTP/magic-link/sign-in (rate-limit.ts), keyed on the
   // proxy-resolved client IP (http/client-ip.ts).
   rateLimit: AUTH_RATE_LIMIT,
