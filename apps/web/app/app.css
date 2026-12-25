@@ -706,6 +706,63 @@
   }
 }
 
+/* The book picker: a line of its columns, a book or a group's label. All one
+   height, so the columns stand level */
+@utility place-row {
+  @apply flex break-inside-avoid items-center pr-[4px] pl-[12px];
+  min-height: var(--line);
+  &.label {
+    @apply items-end pb-[2px] break-after-avoid;
+  }
+}
+/* As many columns as names fit in, four at most; one at 200% on a phone */
+@utility place-columns {
+  --line: max(32px, 2rem);
+  columns: 4 9rem;
+  column-gap: 4px;
+  @media (pointer: coarse) {
+    --line: max(48px, 2.5rem);
+  }
+  & > [data-single]:not(:first-child) {
+    margin-top: var(--line);
+  }
+}
+@utility place-chapters {
+  --cell: max(40px, 2rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
+  gap: 2px;
+  @media (pointer: coarse) {
+    --cell: max(48px, 2.25rem);
+  }
+  & a {
+    @apply flex items-center justify-center rounded-control text-control tabular-nums;
+    min-height: var(--cell);
+    @media (pointer: coarse) {
+      @apply text-phone;
+    }
+  }
+}
+/* A translation: its name, what it is, its rights. The chosen one is tinted and
+   all in full ink */
+@utility translation-row {
+  @apply flex w-full items-center gap-[12px] rounded-control px-[12px] py-[8px] text-left text-phone;
+  min-height: 48px;
+  & [data-detail] {
+    @apply block text-pretty text-muted-foreground;
+    &:not(.text-meta) {
+      @apply text-control;
+    }
+  }
+  &[aria-current="true"] {
+    background-color: var(--wash-current);
+  }
+  &[aria-current="true"] [data-detail],
+  &:active [data-detail] {
+    color: var(--foreground);
+  }
+}
+
 /* Reference spotlight (#210, one look for every path): the words outside
    the reference's whole verses step down to the muted ink, its verses stay
    in full ink over --link-wash-strong (HighlightMarks); the reader's own
@@ -1746,16 +1803,6 @@ main[data-kb] [data-notes-editor] > div {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-  }
-  /* The chosen translation: a trailing ✓ only, like an iOS list (Mads F5);
-     the word "Selected" stays for screen readers */
-  li > button[aria-current="true"] > span.shrink-0 {
-    font-size: 0;
-    gap: 0;
-  }
-  li > button[aria-current="true"] > span.shrink-0 > svg {
-    width: 20px;
-    height: 20px;
   }
 }
 

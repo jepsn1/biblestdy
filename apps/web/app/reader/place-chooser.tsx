@@ -175,7 +175,7 @@ export function PlaceChooser({
         <PopoverContent
           align="start"
           finalFocus={() => (returnTo.current?.isConnected ? returnTo.current : true)}
-          className="w-[44rem] max-w-[calc(100vw-2rem)] gap-0 p-0"
+          className="w-[48rem] max-w-[calc(100vw-2rem)] gap-0 p-0"
         >
           <PopoverTitle className="sr-only">{t("place.choose")}</PopoverTitle>
           {panel}
