@@ -1,7 +1,9 @@
+import { ChevronDown, Ellipsis, Eraser, FileText, Highlighter, MousePointer2, NotebookText, PenLine, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HIGHLIGHT_BG, NOTE_INK, NOTE_INK_TEXT } from "~/reader/highlight-colors";
 import { scribblePath } from "~/reader/scribble";
 import { Logo } from "~/components/logo";
+import { PASSAGES, TopicMark } from "./visuals";
 
 /** Static picture of the study surface for the landing page: a page of
  * Scripture with a marker highlight, a pen circle + margin scribble, and the
@@ -17,25 +19,36 @@ export function StudyMock() {
   const { t } = useTranslation();
 
   return (
-    <div
-      aria-hidden
-      className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-border bg-background shadow-[0_24px_60px_-30px_oklch(0.3_0.02_80/35%)] select-none"
-    >
-      {/* Reader chrome */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border px-[16px] py-2.5">
-        <Logo className="text-meta" />
-        <span className="font-mono text-meta text-muted-foreground">John 3 · WEB</span>
-        <span className="flex gap-1.5">
-          <span className="size-2 rounded-full bg-muted-foreground/30" />
-          <span className="size-2 rounded-full bg-muted-foreground/30" />
+    <div aria-hidden className="mx-auto max-w-[64rem] overflow-hidden rounded-card bg-background shadow-float select-none forced-colors:border">
+      {/* The reader's header */}
+      <div className="flex min-h-[46px] items-center gap-[16px] border-b border-hair bg-page px-[16px] text-control">
+        <Logo className="hidden text-control @min-[48rem]:inline" />
+        <span className="flex items-center gap-[4px] font-serif font-semibold whitespace-nowrap">
+          John 3 <ChevronDown className="size-4 text-muted-foreground" />
+        </span>
+        <span className="text-muted-foreground">WEB</span>
+        <span className="ml-auto hidden h-8 w-56 items-center gap-2 rounded-control bg-wash px-2.5 text-muted-foreground @min-[56rem]:flex">
+          <Search className="size-4" />
+          <span className="truncate">{t("palette.open")}</span>
+        </span>
+        <span className="flex items-center gap-1.5 font-medium @max-[56rem]:ml-auto">
+          <NotebookText className="size-4" />
+          <span className="@max-[24rem]:hidden">{t("nav.connectionsToggle")}</span>
         </span>
       </div>
 
-      <div className="grid grid-cols-1 @min-[40rem]:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid grid-cols-1 @min-[48rem]:grid-cols-[minmax(0,1fr)_21rem]">
         {/* The page */}
-        <div className="grid grid-cols-1 gap-6 px-[24px] py-8 @min-[40rem]:grid-cols-[minmax(0,1fr)_8.5rem] @min-[40rem]:px-10">
-          <div className="font-serif text-reading leading-[1.9] text-foreground">
-            <h3 className="mb-4 font-serif text-title font-medium">John 3</h3>
+        <div className="flex gap-[20px] px-[20px] py-[24px] @min-[48rem]:pl-[16px]">
+          {/* The tools */}
+          <div className="tool-strip hidden shrink-0 flex-col items-center self-start text-muted-foreground @min-[48rem]:flex">
+            {[MousePointer2, PenLine, FileText, Eraser, Highlighter].map((Tool, i) => (
+              <span key={i} className={i === 1 ? "rounded-control bg-wash-current p-[10px] text-foreground" : "p-[10px]"}>
+                <Tool className="size-4" />
+              </span>
+            ))}
+          </div>
+          <div className="min-w-0 flex-1 font-serif text-reading leading-[1.9]">
             <p>
               <Sup n={14} />
               As Moses lifted up the serpent in the wilderness, even so must the Son of Man be
@@ -75,46 +88,48 @@ export function StudyMock() {
               should be saved through him.
             </p>
           </div>
-
-          {/* Margin scribble */}
-          <div className="hidden @min-[40rem]:block">
-            <p
-              className="landing-late mt-52 -rotate-2 font-serif text-list leading-snug italic"
-              style={{ color: NOTE_INK_TEXT }}
-            >
+          {/* The margin: a thought beside its words, a note's chip */}
+          <div className="hidden w-[7.5rem] shrink-0 @min-[60rem]:block">
+            <span className="mt-[9.5rem] landing-late inline-flex h-6 note-chip text-meta font-medium">
+              <FileText className="size-3" />
+              {t("landing.mock.noteLabel")}
+            </span>
+            <p className="mt-[1.5rem] -rotate-2 landing-late font-serif text-list leading-snug italic" style={{ color: NOTE_INK_TEXT }}>
               {t("landing.mock.margin")}
             </p>
           </div>
         </div>
 
-        {/* The note beside it */}
-        <div className="landing-later border-t border-border bg-card px-[20px] py-6 @min-[40rem]:border-t-0 @min-[40rem]:border-l">
-          <p className="eyebrow">{t("landing.mock.noteLabel")}</p>
-          <h4 className="mt-2 font-serif text-reading font-medium">{t("landing.mock.noteTitle")}</h4>
-          <p className="mt-2 text-list leading-relaxed text-muted-foreground">
-            {t("landing.mock.noteBody")}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {["John 3:16", "Rom 5:8", "1 John 4:9"].map((ref) => (
-              <span
-                key={ref}
-                className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-meta text-muted-foreground"
-              >
-                {ref}
+        {/* The note beside it, its verses and topics at its foot */}
+        <div className="landing-later flex flex-col border-hair @max-[48rem]:border-t @min-[48rem]:border-l">
+          <div className="flex-1 px-[20px] pt-[12px] pb-[24px]">
+            <div className="flex items-center justify-between text-control font-medium">
+              <span className="flex items-center gap-[6px]">
+                <X className="size-4" />
+                {t("note.closeShort")}
               </span>
-            ))}
+              <span className="flex items-center gap-[6px]">
+                <Ellipsis className="size-4" />
+                {t("note.more")}
+              </span>
+            </div>
+            <p className="mt-3 font-serif text-title font-medium">{t("landing.mock.noteTitle")}</p>
+            <p className="mt-3 font-serif text-phone">{t("landing.mock.noteBody")}</p>
           </div>
-          <div className="mt-5 border-t border-border pt-4">
-            <p className="eyebrow">{t("landing.mock.topicsLabel")}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {[t("landing.mock.topic1"), t("landing.mock.topic2")].map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-secondary px-2 py-0.5 text-meta text-secondary-foreground"
-                >
-                  #{tag}
-                </span>
+          <div className="bg-pane px-[20px] pt-[12px] pb-[20px]">
+            <ul>
+              {PASSAGES.map(({ ref, text }) => (
+                <li key={ref} className="flex min-h-9 items-center gap-[12px] text-control">
+                  <span className="w-[5.5rem] shrink-0 font-medium" style={{ color: NOTE_INK_TEXT }}>
+                    {ref}
+                  </span>
+                  <span className="truncate font-serif text-muted-foreground">{text}</span>
+                </li>
               ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-[8px]">
+              <TopicMark>{t("landing.mock.topic1")}</TopicMark>
+              <TopicMark>{t("landing.mock.topic2")}</TopicMark>
             </div>
           </div>
         </div>

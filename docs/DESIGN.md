@@ -152,7 +152,7 @@ Only for deleting and for an error in a form. Logging out isn't deleting: a `sof
 - Sizes come only from the tokens; lint rejects anything else. `text-phone` is 16px everywhere, not only on phones. `text-list` (13) and `text-meta` (12) are for dense chrome and licence lines, not for pages.
 - Weights: 400 to read, 500 for names and buttons, 600 only beside weaker text. No 700. No `tracking-*` or `leading-*`.
 - Muted is `text-muted-foreground`. Never fade text with opacity (lint).
-- No capitals. The `eyebrow` utility is retired: use the 14/600 label.
+- No capitals. Small headings are the 14/600 `label`.
 - Counts and dates: `tabular-nums`.
 
 ### What the eye meets
@@ -239,9 +239,8 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
 | `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
 | `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red with `shadow-danger` → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
-| `default`, `outline`, `secondary`, `link` | older look | replace when you rework a screen |
 
-- Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. `default`, `sm`, `lg` and `icon*` are older. All corners are 10 and all buttons move by `answers-depth`.
+- Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. No size given = 32 high, for a control that sets its own size. All corners are 10 and all buttons move by `answers-depth`.
 - Icon first, then the word. The icon takes its size from the button.
 - Busy: same size and place, `aria-disabled`, the word says what goes on ("Sender…").
 - Disabled is 50%. Use `aria-disabled` (the handler checks it) when focus must stay.
@@ -423,7 +422,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **A photo** lies on `bg-pane` with 16 around it (24 beside a note on desktop), `rounded-chip shadow-rest`. One to be judged before it is read lies on `bg-track`, in the dialog.
 
-**Public pages.** Same surfaces. Sections 96 apart (64 on phone), `max-w-[64rem]`, hero 44, section titles 32. No full-width bands, no rules.
+**Public pages.** Same surfaces. Sections 96 apart (64 on phone), `max-w-[64rem]`, hero 44, section titles 32. No full-width bands, no rules. What is said (hero, the verse, the closing) is centred; what is shown (a section of cards or points) has its title on the edge line, like every page. Pictures of the app are built from its own tokens and parts (`tool-strip`, `note-chip`, `surface-card`), so they change with it; the text in them is WEB. Points with an icon stand on the page; promises and FAQ are one card each.
 
 ## 12. Do and don't
 
@@ -434,9 +433,9 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 | one card around a list | a card or a box per row or cell |
 | 32 of space between groups | a line between groups |
 | `soft` inside a card | `raised` on a card (only the lead card has one) |
-| one `variant="paper"` | two filled buttons, or `variant="default"` |
+| one `variant="paper"` | two filled buttons |
 | "26 noter" in muted 14 | a red or gold badge |
-| 14/600 sentence-case label | CAPITALS (`eyebrow`) |
+| 14/600 sentence-case label | CAPITALS |
 | `@min-[60rem]` | `lg:` |
 | `min-h-[48px]` | `h-12` on something with words |
 | `answers`, `answers-depth` | `transition-all` |

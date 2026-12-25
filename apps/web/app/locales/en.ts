@@ -463,6 +463,10 @@ export default {
     howNoteTitle: "Write a note",
     howNoteBody:
       "A full note for what needs more room: a sermon, a question, a study. It sits next to the text, not somewhere else.",
+    paperTitle: "Notes on paper?",
+    paperBody: "Take a photo of a page you wrote by hand, and it becomes a note, word for word. You can search it and correct it, and the photo stays with it.",
+    paperReader: "Claude, from Anthropic in the US, reads your handwriting. We ask you before the first photo.",
+    paperMore: "How we look after your photos",
     growEyebrow: "Study that stays",
     growTitle: "Nothing you learn gets lost",
     growBody:

@@ -27,7 +27,7 @@ The Notes pages have the look the owner approved. This was the plan for giving i
 | 17 | Editor toolbar and block menu. **Done 2026-12-25** | M | 2, 16 | |
 | 18 | Verses and topics under a note. **Done 2026-12-25** | L | 16 | |
 | 19 | Note chips, chapter strip, page foot. **Done 2026-12-25** | M | 11 | |
-| 20 | Landing page | L | all | its pictures of the app show the finished app |
+| 20 | Landing page. **Done 2026-12-25** | L | all | its pictures of the app show the finished app |
 
 1, then 2 and 3, come first. After that most packages can go in parallel, except where "Needs" says otherwise; two agents must not both edit `reader/note-panel-body.tsx` (16, 18) or `app.css`. One package = one pull request.
 
@@ -208,7 +208,7 @@ The Notes pages have the look the owner approved. This was the plan for giving i
 **Files.** `landing/{landing,study-mock,visuals}.tsx`, `reader/style-chooser.tsx` previews if shared.
 **What changes.** One page colour, sections apart by space. Cards by the recipe. `paper xl` and `raised xl`. FAQ as one card. The mock shows today's app (chips, round topics; no `#topics`, no window dots). Colour dots get a 44 touch area.
 **Must not change.** The text and its calm tone; WEB as the only Bible text; API.Bible in the footer.
-**Blocked by.** Owner question 6.
+**Done besides.** `eyebrow` and the old button variants and sizes are gone: nothing used them after this. The glow behind the headline too (one page colour). For the owner: the FAQ still answers "Who can see my notes?" with "we never share data"; photos of paper notes do go to Anthropic (`locales/trust.ts` says so).
 
 ---
 
@@ -221,7 +221,7 @@ Until he does, use the default.
 3. **Phone reader:** Search is both at the top and at the bottom. Drop one? *Default: keep both.* Built so.
 4. **Verse rows under a note:** actions hidden until you point at the row? *Default: yes, "…" on phones.* Built so; the owner hasn't seen it yet.
 5. **Editor:** drop heading levels 4 to 6 from the menu? *Default: keep.* Built so.
-6. **Landing:** show "photograph your paper notes"? It is on for everyone since 2026-12-25. *Default: yes, in package 20.*
+6. **Landing:** show "photograph your paper notes"? It is on for everyone since 2026-12-25. *Default: yes, in package 20.* Built: a card after "How you study", which also says who reads the photo and that we ask first.
 
 ## Evidence
 

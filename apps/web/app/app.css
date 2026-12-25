@@ -60,17 +60,6 @@
   }
 }
 
-/* The one section label (#66): small caps-style sans, muted — never gold. */
-@utility eyebrow {
-  font-family: var(--font-sans);
-  font-size: var(--text-meta);
-  line-height: var(--text-meta--line-height);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-muted-foreground);
-}
-
 @theme inline {
   /* Geist for UI chrome, Literata for Scripture & long-form reading */
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;

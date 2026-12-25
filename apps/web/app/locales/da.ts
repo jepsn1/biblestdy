@@ -502,6 +502,10 @@ const da: typeof en = {
     howNoteTitle: "Skriv en note",
     howNoteBody:
       "En hel note til det der kræver mere plads: en prædiken, et spørgsmål, et studie. Den ligger ved siden af teksten, ikke et andet sted.",
+    paperTitle: "Har du noter på papir?",
+    paperBody: "Tag et billede af en side du har skrevet i hånden, så bliver den til en note, ord for ord. Du kan søge i den og rette den, og billedet bliver ved noten.",
+    paperReader: "Claude fra Anthropic i USA læser din håndskrift. Vi spørger dig før det første billede.",
+    paperMore: "Sådan passer vi på dine billeder",
     growEyebrow: "Det du lærer, bliver hos dig",
     growTitle: "Intet du lærer, går tabt",
     growBody:
