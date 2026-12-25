@@ -1,4 +1,4 @@
-import { PAPER_MAX_BYTES, PAPER_MAX_EDGE, paperSizeFits } from "@biblestdy/shared";
+import { PAPER_MAX_BYTES, PAPER_MAX_EDGE, PAPER_THUMB_EDGE, PAPER_THUMB_MAX_BYTES, paperSizeFits } from "@biblestdy/shared";
 
 /**
  * A photo made ready to send: turned upright, sized to what the reader takes,
@@ -116,6 +116,32 @@ const encode = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new UndecodableImage())), "image/jpeg", quality),
   );
+
+/** The page small, for a note's row; null = this browser couldn't, and the
+ * photo stands in for it. */
+export async function thumbOf(jpeg: Blob): Promise<Blob | null> {
+  const canvas = document.createElement("canvas");
+  try {
+    const { img, done } = await decode(jpeg);
+    try {
+      const scale = Math.min(1, PAPER_THUMB_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const thumb = await encode(canvas, 0.75);
+      return thumb.size <= PAPER_THUMB_MAX_BYTES ? thumb : null;
+    } finally {
+      done();
+    }
+  } catch {
+    return null;
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
 
 /** `quarterTurns`: clockwise, on top of the photo's own rotation. */
 export async function prepareImage(file: Blob, quarterTurns = 0): Promise<PreparedImage> {

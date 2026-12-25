@@ -156,6 +156,28 @@ describe('PaperController', () => {
     expect((await t.call('GET', `photos/${page}`)).status).toBe(404);
   });
 
+  it('keeps a small copy beside the photo, if it is one', async () => {
+    const t = await make();
+    await t.call('PUT', 'consent', { version: 1 });
+    const { id } = await t.open();
+    const small = async (thumb?: Buffer) => {
+      const page = randomUUID();
+      const body = form();
+      if (thumb) body.set('thumb', new Blob([new Uint8Array(thumb)]), 't.jpg');
+      const put = await t.call('PUT', `readings/${id}/pages/${page}`, body);
+      expect(put.status).toBe(200);
+      const res = await t.call('GET', `photos/${page}/thumb`);
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      return Buffer.from(await res.arrayBuffer());
+    };
+    expect((await small(jpegOf(108, 144))).equals(jpegOf(108, 144))).toBe(true);
+    // None sent, not a picture, or not small: the photo stands in
+    for (const none of [undefined, Buffer.from('GIF89a'), jpegOf(300, 400)])
+      expect((await small(none)).equals(jpegOf())).toBe(true);
+    const missing = await t.call('GET', `photos/${randomUUID()}/thumb`);
+    expect(missing.status).toBe(404);
+  });
+
   it('needs to know which wording was agreed to', async () => {
     const t = await make();
     expect((await t.call('PUT', 'consent', {})).status).toBe(400);

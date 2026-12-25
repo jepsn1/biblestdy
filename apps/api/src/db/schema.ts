@@ -365,6 +365,8 @@ export const paperPage = pgTable(
     byteSize: integer('byte_size').notNull(),
     /** The JPEG, metadata stripped. */
     data: bytea('data').notNull(),
+    /** The same, small; null = none was sent. */
+    thumb: bytea('thumb'),
     /** What the reader returned; nulled once the reading is done. */
     raw: jsonb('raw').$type<unknown>(),
     createdAt: timestamp('created_at', { withTimezone: true })

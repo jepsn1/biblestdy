@@ -446,6 +446,14 @@ class DrizzleUserPaper implements UserPaper {
     return row?.data ?? null;
   }
 
+  async thumb(id: string): Promise<Buffer | null> {
+    const [row] = await this.tx
+      .select({ thumb: paperPage.thumb })
+      .from(paperPage)
+      .where(and(eq(paperPage.id, id), eq(paperPage.userId, this.userId)));
+    return row ? (row.thumb ?? this.photo(id)) : null;
+  }
+
   async results(readingId: string): Promise<Map<string, PageResult>> {
     const rows = await this.tx
       .select({ id: paperPage.id, raw: paperPage.raw })
@@ -465,7 +473,8 @@ class DrizzleUserPaper implements UserPaper {
     const { id, readingId, fixture, ...photo } = page;
     const values = {
       ...photo,
-      byteSize: photo.data.length,
+      thumb: photo.thumb ?? null,
+      byteSize: photo.data.length + (photo.thumb?.length ?? 0),
       state: 'uploaded' as const,
       errorCode: null,
       workerId: null,

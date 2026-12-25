@@ -31,6 +31,17 @@ export function usePhoto(pageId: string | null, local: Blob | null = null) {
   return { url: useObjectUrl(local ?? (pageId ? data : null)), failed: !local && isError, retry: () => void refetch() };
 }
 
+/** Its small copy, for a note's row: the photo itself is fetched when opened. */
+export function useThumb(pageId: string): string | null {
+  const { data } = useQuery({
+    // Under the photo's key: forgotten with it
+    queryKey: [...photoKey(pageId), "thumb"],
+    queryFn: () => paperApi.thumb(pageId),
+    staleTime: Infinity,
+  });
+  return useObjectUrl(data);
+}
+
 /** A photo turned or taken again: the copy asked for before is out of date. */
 export function forgetPhoto(qc: QueryClient, pageId: string) {
   qc.removeQueries({ queryKey: photoKey(pageId) });

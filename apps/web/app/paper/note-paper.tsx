@@ -18,7 +18,7 @@ import { PhotoViewer } from "./photo-viewer";
 import { Ask } from "./sheet-parts";
 import { useChecks } from "./use-checks";
 import { useInsert } from "./use-insert";
-import { usePhoto } from "./use-photo";
+import { useThumb } from "./use-photo";
 import "./paper.css";
 
 const NO_PHOTOS: NonNullable<Note["paper"]>["photos"] = [];
@@ -229,7 +229,7 @@ function Row({ sideways, children }: { sideways: boolean; children: ReactNode })
 
 /** The first photo, and how many there are; the viewer has them all. */
 function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string }; count: number; label: string; settle: boolean; onOpen: () => void }) {
-  const { url } = usePhoto(photo.id);
+  const url = useThumb(photo.id);
   return (
     <button
       type="button"

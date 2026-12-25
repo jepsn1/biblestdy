@@ -14,6 +14,10 @@ export const PAPER_MAX_PAGES = 6
 export const PAPER_MAX_BYTES = 4 * 1024 * 1024
 /** Longest edge in px. */
 export const PAPER_MAX_EDGE = 2576
+/** The small copy sent with it, for a note's row: longest edge in px, and
+ * bytes. */
+export const PAPER_THUMB_EDGE = 192
+export const PAPER_THUMB_MAX_BYTES = 40 * 1024
 /** ceil(w/28) * ceil(h/28) at most. */
 export const PAPER_MAX_TILES = 4784
 export const PAPER_TILE = 28
@@ -137,7 +141,8 @@ export interface NewPaperReading {
   locale: BookLocale
 }
 
-/** A note's photo; its bytes are at /api/paper/photos/:id. */
+/** A note's photo; its bytes are at /api/paper/photos/:id, a small copy at
+ * /api/paper/photos/:id/thumb. */
 export interface PaperPhoto {
   id: string
   width: number

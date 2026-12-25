@@ -7,6 +7,7 @@ import type {
 } from "@biblestdy/shared";
 import { ApiError, api, apiError, sessionExpired } from "~/lib/query";
 import { apiFetch } from "~/lib/session-transport";
+import { thumbOf } from "./prepare-image";
 
 /** The paper API as the sheet and the note use it. */
 export interface PaperApi {
@@ -25,6 +26,8 @@ export interface PaperApi {
   /** Cancels it, photos included; fine when it's gone already. */
   discard(readingId: string): Promise<void>;
   photo(pageId: string): Promise<Blob>;
+  /** The page's small copy. */
+  thumb(pageId: string): Promise<Blob>;
 }
 
 /** Why something didn't work, as the sheet says it. */
@@ -75,12 +78,14 @@ export const paperApi: PaperApi = {
   readings: () => api<PaperReading[]>("/api/paper/readings"),
   reading: (id) => api<PaperReading>(`/api/paper/readings/${id}`),
   create: (reading) => done(send("POST", "/readings", JSON.stringify(reading))),
-  putPage: (readingId, pageId, { jpeg, position }) => {
+  putPage: async (readingId, pageId, { jpeg, position }) => {
+    const thumb = await thumbOf(jpeg);
     const form = new FormData();
     // The fields before the file: the server knows them when it arrives
     form.append("position", String(position));
     const sample = fixture();
     if (sample) form.append("fixture", sample);
+    if (thumb) form.append("thumb", thumb, "thumb.jpg");
     form.append("photo", jpeg, "page.jpg");
     return done(send("PUT", `/readings/${readingId}/pages/${pageId}`, form));
   },
@@ -97,6 +102,7 @@ export const paperApi: PaperApi = {
     }
   },
   photo: async (pageId) => (await send("GET", `/photos/${pageId}`)).blob(),
+  thumb: async (pageId) => (await send("GET", `/photos/${pageId}/thumb`)).blob(),
 };
 
 export const giveConsent = (version: number) => done(send("PUT", "/consent", JSON.stringify({ version })));

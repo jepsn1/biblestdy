@@ -103,12 +103,14 @@ export function postgres(): () => Promise<StoreHarness> {
         `CREATE TABLE ${table} (LIKE public.${table} INCLUDING ALL)`,
       );
     }
-    const sql = await readFile(
-      join(__dirname, '../../migrations/2026-12-26-paper.sql'),
-      'utf8',
-    );
-    await pool.query(sql);
-    await pool.query(sql); // idempotent
+    for (const file of ['2026-12-26-paper', '2026-12-27-paper-thumb']) {
+      const sql = await readFile(
+        join(__dirname, `../../migrations/${file}.sql`),
+        'utf8',
+      );
+      await pool.query(sql);
+      await pool.query(sql); // idempotent
+    }
   });
   afterAll(async () => {
     await pool.end();

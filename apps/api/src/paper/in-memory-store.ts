@@ -17,6 +17,7 @@ import type { PageResult } from './prompt';
 type Page = PageRow & {
   userId: string;
   data: Buffer;
+  thumb?: Buffer;
   fixture?: string;
   result?: PageResult;
   workerId?: string;
@@ -141,6 +142,7 @@ export class InMemoryPaperStore implements PaperStore {
       pages: (ids) =>
         done(this.inOrder(ids).filter((p) => p.userId === userId)),
       photo: (id) => done(page(id)?.data ?? null),
+      thumb: (id) => done(page(id)?.thumb ?? page(id)?.data ?? null),
       results: (readingId) =>
         done(
           new Map(

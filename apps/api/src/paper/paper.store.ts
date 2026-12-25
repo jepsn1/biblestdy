@@ -63,6 +63,8 @@ export interface NewPage {
   width: number;
   height: number;
   data: Buffer;
+  /** The same, small. */
+  thumb?: Buffer;
   /** Which sample the fake reader answers with. */
   fixture?: string;
 }
@@ -95,6 +97,8 @@ export interface UserPaper {
   /** Of these readings, in page order. */
   pages(readingIds: string[]): Promise<PageRow[]>;
   photo(id: string): Promise<Buffer | null>;
+  /** Its small copy; the photo itself where there is none. */
+  thumb(id: string): Promise<Buffer | null>;
   /** What was read, by page id. */
   results(readingId: string): Promise<Map<string, PageResult>>;
   /** Adds a page, or replaces the one with its id. False when that id is

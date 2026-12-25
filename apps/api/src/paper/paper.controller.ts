@@ -15,7 +15,7 @@ import {
   Req,
   Res,
   StreamableFile,
-  UploadedFile,
+  UploadedFiles,
   UseFilters,
   UseGuards,
   UseInterceptors,
@@ -24,7 +24,7 @@ import {
   type ExceptionFilter,
   type ExecutionContext,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   PAPER_MAX_BYTES,
   type PaperDetails,
@@ -64,6 +64,12 @@ export class PaperUploadGuard implements CanActivate {
 }
 
 const Id = (name = 'id') => Param(name, ParseUUIDPipe);
+
+function jpegOf(data: Buffer, res: Response): StreamableFile {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return new StreamableFile(data, { type: 'image/jpeg', length: data.length });
+}
 
 /** Photos of paper notes: see PaperService. Every answer about a reading is
  * the whole reading. */
@@ -122,22 +128,29 @@ export class PaperController {
   @Put('readings/:id/pages/:pageId')
   @UseGuards(PaperUploadGuard)
   @UseInterceptors(
-    FileInterceptor('photo', {
-      limits: { fileSize: PAPER_MAX_BYTES, files: 1, fields: 5 },
-    }),
+    FileFieldsInterceptor(
+      [
+        { name: 'photo', maxCount: 1 },
+        { name: 'thumb', maxCount: 1 },
+      ],
+      { limits: { fileSize: PAPER_MAX_BYTES, files: 2, fields: 5 } },
+    ),
   )
   putPage(
     @Req() req: AuthedRequest,
     @Id() id: string,
     @Id('pageId') pageId: string,
     @Body() dto: PageDto,
-    @UploadedFile() photo?: Express.Multer.File,
+    @UploadedFiles()
+    files?: Partial<Record<'photo' | 'thumb', Express.Multer.File[]>>,
   ): Promise<PaperReading> {
+    const photo = files?.photo?.[0];
     if (!photo) throw new PaperRefused('not_jpeg');
     return this.paper.putPage(req.user.id, id, {
       id: pageId,
       position: dto.position,
       bytes: photo.buffer,
+      thumb: files?.thumb?.[0]?.buffer,
       fixture: dto.fixture,
     });
   }
@@ -208,13 +221,17 @@ export class PaperController {
     @Id('pageId') pageId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const data = await this.paper.photo(req.user.id, pageId);
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(data, {
-      type: 'image/jpeg',
-      length: data.length,
-    });
+    return jpegOf(await this.paper.photo(req.user.id, pageId), res);
+  }
+
+  /** The small copy, for the note's row. */
+  @Get('photos/:pageId/thumb')
+  async thumb(
+    @Req() req: AuthedRequest,
+    @Id('pageId') pageId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    return jpegOf(await this.paper.photo(req.user.id, pageId, 'thumb'), res);
   }
 
   @Delete('photos/:pageId')

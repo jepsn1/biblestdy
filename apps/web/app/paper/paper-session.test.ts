@@ -47,6 +47,7 @@ function fakeApi() {
     applied: async () => call("applied"),
     discard: async (id) => (await call("discard"), void readings.delete(id)),
     photo: async (pid) => (await call(`photo ${pid}`), [...readings.values()].flatMap((r) => [...r.pages]).find(([p]) => p === pid)![1].photo),
+    thumb: async (pid) => (await call(`thumb ${pid}`), new Blob()),
   };
   return { api, readings, calls, net };
 }

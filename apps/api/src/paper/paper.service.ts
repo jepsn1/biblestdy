@@ -2,6 +2,8 @@ import { NotFoundException } from '@nestjs/common';
 import {
   PAPER_MAX_BYTES,
   PAPER_MAX_PAGES,
+  PAPER_THUMB_EDGE,
+  PAPER_THUMB_MAX_BYTES,
   paperSizeFits,
   type NewPaperReading,
   type PaperDetails,
@@ -183,7 +185,14 @@ export class PaperService {
   async putPage(
     userId: string,
     readingId: string,
-    photo: { id: string; position: number; bytes: Buffer; fixture?: string },
+    photo: {
+      id: string;
+      position: number;
+      bytes: Buffer;
+      /** A small copy; one that isn't is left out. */
+      thumb?: Buffer;
+      fixture?: string;
+    },
   ): Promise<PaperReading> {
     if (photo.bytes.length > PAPER_MAX_BYTES) throw new PaperRefused('too_big');
     const jpeg = cleanJpeg(photo.bytes);
@@ -191,6 +200,7 @@ export class PaperService {
     if (!paperSizeFits(jpeg.width, jpeg.height)) {
       throw new PaperRefused('too_big');
     }
+    const thumb = photo.thumb && smallCopy(photo.thumb);
     const { limits, log } = this.deps;
     return this.store.forUser(userId, async (paper) => {
       const reader = await this.ready(paper);
@@ -216,6 +226,7 @@ export class PaperService {
           readingId,
           position: photo.position,
           ...jpeg,
+          ...(thumb && { thumb }),
           ...(reader.kind === 'fake' &&
             photo.fixture && { fixture: photo.fixture }),
         },
@@ -425,8 +436,14 @@ export class PaperService {
     };
   }
 
-  async photo(userId: string, pageId: string): Promise<Buffer> {
-    const data = await this.store.view(userId, (p) => p.photo(pageId));
+  async photo(
+    userId: string,
+    pageId: string,
+    size: 'full' | 'thumb' = 'full',
+  ): Promise<Buffer> {
+    const data = await this.store.view(userId, (p) =>
+      size === 'thumb' ? p.thumb(pageId) : p.photo(pageId),
+    );
     if (!data) throw new NotFoundException();
     return data;
   }
@@ -512,6 +529,15 @@ export class PaperService {
       expiresAt: new Date(r.updatedAt.getTime() + UNFINISHED_MS).toISOString(),
     };
   }
+}
+
+/** A photo's small copy, cleaned as the photo is; null = not one. */
+function smallCopy(bytes: Buffer): Buffer | null {
+  if (bytes.length > PAPER_THUMB_MAX_BYTES) return null;
+  const jpeg = cleanJpeg(bytes);
+  return jpeg && Math.max(jpeg.width, jpeg.height) <= PAPER_THUMB_EDGE
+    ? jpeg.data
+    : null;
 }
 
 const idOf = (x: { id: string }) => x.id;
