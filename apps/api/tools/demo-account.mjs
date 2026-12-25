@@ -103,6 +103,7 @@ async function place(ref, phrase) {
   if (!all) return null;
   const want = phrase ? phrase.split(' ').map(bare) : [];
   const at = phrase ? all.findIndex((_, i) => want.every((w, j) => bare(all[i + j] ?? '') === w)) : -1;
+  if (phrase && at < 0) console.warn(`${ref}: "${phrase}" isn't in this Bible, marked the verse`);
   const [startWord, endWord] = at < 0 ? [0, all.length - 1] : [at, at + want.length - 1];
   return {
     anchor: { translationId: bible.id, book, chapter, startVerse: verse, startWord, endVerse: verse, endWord },
@@ -121,16 +122,16 @@ const HIGHLIGHTS = [
   ['PSA.23.4', 'you are with me', 'green'],
 ];
 const MARGIN = [
-  ['JHN.3.2', 'came to him by night', 'why at night? compare v. 20', 'underline'],
+  ['JHN.3.2', 'came to Jesus by night', 'why at night? compare v. 20', 'underline'],
   ['JHN.3.5', 'born of water and spirit', 'Ezekiel 36: water and a new spirit', 'circle'],
   ['JHN.3.14', 'As Moses lifted up the serpent in the wilderness', 'Numbers 21', 'underline'],
-  ['PSA.23.1', "Yahweh is my shepherd", 'my shepherd, not only ours', 'circle'],
-  ['PSA.23.4', 'the valley of the shadow of death', 'from “he” to “you”, right here', 'underline'],
+  ['PSA.23.1', 'Yahweh is my', 'my shepherd, not only ours', 'circle'],
+  ['PSA.23.4', 'the valley of the shadow of', 'from “he” to “you”, right here', 'underline'],
 ];
 const NOTES = [
   {
     title: 'Nicodemus comes at night',
-    at: ['JHN.3.2', 'came to him by night'],
+    at: ['JHN.3.2', 'came to Jesus by night'],
     about: { book: 'JHN', chapter: 3, scheme: 'eng' },
     topics: ['light', 'new birth'],
     body: `Nicodemus is a teacher, and he comes when nobody can see him. John seems to enjoy the picture: the chapter starts in the dark and ends with coming to the light, [John 3:19-21](bible:JHN.3.19-21).

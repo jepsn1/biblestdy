@@ -17,7 +17,7 @@ Decisions for v1 (see `VISION.md` for product, issue #1 for the v1 PRD). Rationa
 | Backend | **NestJS** (TypeScript) | New-to-dev structured patterns (DI/modules/guards) = CV signal, still TS → reviewable, shares types. Aligns with deep-module design. |
 | Shared pkg | **Pure TS** — Reference module + anchor types | Used by both frontend and backend. |
 | DB | **Local Postgres** (shared `infra-postgres` on our own server, see jepsn1/infra) + **Drizzle ORM** | Relational; the "graph" is modest M:N joins (note↔passage, tags), not a graph DB. Self-hosted — no point in Neon when the box runs Postgres locally. Dev: `localhost:5432`, db `biblestdy`. (Was Neon; switched 2026-07-09.) |
-| Auth | **Better Auth** (self-hosted, users in local Postgres) | Framework-agnostic TS, built for separate-backend + SPA. Own-your-data + talk-track without from-scratch risk. Rejected: Clerk (declined), Auth.js (Next-centric/off-path), roll-your-own (footgun). |
+| Auth | **Better Auth** (self-hosted, users in local Postgres) | Framework-agnostic TS, built for separate-backend + SPA. Own-your-data + talk-track without from-scratch risk. Rejected: Clerk (declined), Auth.js (Next-centric/off-path), roll-your-own (footgun). Ways in: code/link by e-mail, password, Google, Apple, passkeys: `docs/login.md`. |
 | Scripture | **API.Bible** behind Scripture-provider interface | API text displayed/cached, not system-of-record. Swappable to self-hosted later. |
 | Tests | **Vitest** | Isolated behavior tests: Reference, Anchor, Annotation graph, Connections. |
 

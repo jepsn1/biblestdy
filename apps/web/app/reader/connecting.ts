@@ -31,6 +31,8 @@ export function returnedFromConnecting(): { provider: "google" | "apple"; error:
     if (!provider) return null;
     sessionStorage.removeItem(KEY);
     const error = new URLSearchParams(window.location.search).get("error");
+    // Said once: a reload or a shared link shouldn't carry it
+    if (error) window.history.replaceState(window.history.state, "", window.location.pathname);
     return { provider, error: error && /denied|cancel/.test(error) ? null : error };
   } catch {
     return null;

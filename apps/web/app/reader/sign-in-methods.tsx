@@ -214,13 +214,14 @@ export function SignInMethods({ email, as: Heading = "h3" }: { email: string; as
         {(["apple", "google"] as const).map((p) => {
           const mine = accounts.filter((a) => a.providerId === p);
           if (!mine.length && !ways[p]) return null;
-          const Mark = p === "apple" ? AppleMark : GoogleMark;
+          // Apple's mark is black or white, never our grey
+          const mark = p === "apple" ? <AppleMark className="text-foreground" /> : <GoogleMark />;
           const stays = p === "apple" && RELAY.test(email);
           if (!mine.length)
             return (
               <div key={p}>
                 <Row
-                  icon={<Mark />}
+                  icon={mark}
                   label={NAME[p]}
                   hint={t("signin.ways.notConnected")}
                   action={{
@@ -236,7 +237,7 @@ export function SignInMethods({ email, as: Heading = "h3" }: { email: string; as
           return mine.map((a) => (
             <div key={a.id}>
               <Row
-                icon={<Mark />}
+                icon={mark}
                 label={NAME[p]}
                 hint={t(stays ? "signin.ways.relay" : "signin.ways.connected")}
                 action={
@@ -421,6 +422,11 @@ function PasswordForm({
           error={error?.on === "current" && error.text}
         />
       )}
+      {how === "change" && (
+        <Button variant="soft" size="compact" className="-mt-2 self-start" onClick={onForgot}>
+          {t("signin.ways.lost")}
+        </Button>
+      )}
       {!sent && (
         <PasswordField
           label={t("signin.newPassword")}
@@ -434,13 +440,19 @@ function PasswordForm({
           error={error?.on === "new" && error.text}
         />
       )}
-      {sent && <CodeField email={email} value={code} onChange={setCode} error={error?.on === "code" && error.text} />}
+      {sent && (
+        <CodeField
+          lead={
+            <>
+              {t("signin.sentTo")} <span className="wrap-anywhere">{email}</span>. {t("signin.typeCodeApp")}
+            </>
+          }
+          value={code}
+          onChange={setCode}
+          error={error?.on === "code" && error.text}
+        />
+      )}
       <div className={BUTTONS}>
-        {how === "change" && (
-          <Button variant="ghost" size="touch" onClick={onForgot}>
-            {t("signin.ways.lost")}
-          </Button>
-        )}
         <Button variant="ghost" size="touch" onClick={onCancel}>
           {t("signin.ways.cancel")}
         </Button>
@@ -452,13 +464,13 @@ function PasswordForm({
   );
 }
 
-function CodeField({ email, value, onChange, error }: { email: string; value: string; onChange: (v: string) => void; error: React.ReactNode }) {
+function CodeField({ lead, value, onChange, error }: { lead: React.ReactNode; value: string; onChange: (v: string) => void; error: React.ReactNode }) {
   const { t } = useTranslation();
   const id = useId();
   return (
     <>
-      <p id={id} className="text-phone text-pretty">
-        {t("signin.sentTo")} <span className="wrap-anywhere">{email}</span>. {t("signin.typeCodeApp")}
+      <p id={id} className="text-phone text-pretty wrap-anywhere">
+        {lead}
       </p>
       <TextField
         label={t("signin.code")}
@@ -503,7 +515,7 @@ function ConfirmForm({ email, onConfirmed, onCancel }: { email: string; onConfir
         if (!busy) void confirm();
       }}
     >
-      <CodeField email={email} value={code} onChange={setCode} error={error} />
+      <CodeField lead={t("signin.ways.confirm", { email })} value={code} onChange={setCode} error={error} />
       <div className={BUTTONS}>
         <Button variant="ghost" size="touch" onClick={onCancel}>
           {t("signin.ways.cancel")}
