@@ -857,17 +857,17 @@ export function NotePanelBody({
           className={cn(page && !tight ? "text-display" : "text-title", tight && !writing && "max-h-[2lh]", checkingText && "hidden")}
         />
         {/* What it is about and its photo: one row where there is room */}
-        <div className="flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4">
-        {!tight && (
-          <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
-            {aboutRow}
-          </div>
-        )}
-        {paperHere && (
-          <div data-kb-hide="" className={cn("min-w-0 @min-[42rem]:flex-auto", folded && "hidden")}>
-            <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} onAsking={setAsking} />
-          </div>
-        )}
+        <div className="flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5">
+          {!tight && (
+            <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
+              {aboutRow}
+            </div>
+          )}
+          {paperHere && (
+            <div data-kb-hide="" className={folded ? "hidden" : "min-w-0 @min-[42rem]:contents"}>
+              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} onAsking={setAsking} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -1007,8 +1007,9 @@ export function NotePanelBody({
               data-note-rest={writing ? undefined : ""}
               className={cn("flex min-h-0 flex-1 flex-col", peek && "hidden")}
               onFocus={(e) => {
-                // A verse opened from its chip is still reading
-                if (!e.target.closest("[data-scripture-ref]")) setWriting(true);
+                // A verse opened from its chip is still reading; so is its
+                // drawer, which is in here for React only
+                if (e.currentTarget.contains(e.target) && !e.target.closest("[data-scripture-ref]")) setWriting(true);
               }}
               onBlur={(e) => {
                 if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
@@ -1024,7 +1025,7 @@ export function NotePanelBody({
               className={cn(
                 "flex shrink-0 flex-col border-t border-border",
                 peek ? "min-h-0 flex-1" : tight && refsOpen ? "h-[70%]" : "max-h-[60%]",
-                // So does the text beside its photo
+                // The text beside its photo gets the room
                 checkingText && !peek && "hidden",
               )}
             >
@@ -1078,12 +1079,12 @@ export function NotePanelBody({
 
       {/* Tags group study across the graph (issue #10) — chips open topic pages */}
       {!mobile && !besidePhoto && (
-      <div
-        data-kb-hide=""
-        className={cn("shrink-0 border-t border-border px-3 py-2", peek && "hidden")}
-      >
-        <NoteTagsRow noteId={note.id} />
-      </div>
+        <div
+          data-kb-hide=""
+          className={cn("shrink-0 border-t border-border px-3 py-2", peek && "hidden")}
+        >
+          <NoteTagsRow noteId={note.id} />
+        </div>
       )}
 
       {extras && (

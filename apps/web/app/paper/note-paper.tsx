@@ -103,14 +103,14 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, onAski
   }, [compare.open, mobile]);
 
   const lines = remarks.length > 0 && (
-    <ul className="min-w-0 flex-1 basis-52 text-phone text-muted-foreground">
+    <ul className="min-w-0 grow text-phone text-muted-foreground">
       {remarks.map((r) => (
         <li key={r}>{r}</li>
       ))}
     </ul>
   );
   return (
-    <div ref={root} data-note-paper="" className={cn("flex flex-col gap-2 pb-1.5 @min-[42rem]:pb-0.5", !photos.length && !strips && "hidden")}>
+    <div ref={root} data-note-paper="" className={cn(photos.length || strips ? "flex flex-col gap-2 pb-1.5 @min-[42rem]:contents" : "hidden")}>
       {/* One row: the photos, the way to see them, and what to check */}
       {!(mobile && asking) && (
         <Row sideways={tight}>
@@ -146,7 +146,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, onAski
 
       {pending && <PendingPage reading={pending} />}
       {insert.offered && <InsertOffer failed={insert.offered.failed} ready={bridge !== null} onInsert={insert.insert} onDiscard={insert.discard} />}
-      <div role="status" className="empty:hidden">
+      <div role="status" className="empty:hidden @min-[42rem]:basis-full">
         {insert.inserted && (
           <Strip text={t("paper.note.inserted")}>
             {insert.inserted.undo && (
@@ -169,7 +169,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, onAski
       )}
 
       {checks.open && !viewed?.asking && (
-        <section aria-label={t("paper.check.label")} data-paper-checks="" className="rounded-lg border border-paper-accent/45 bg-card">
+        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 rounded-lg border border-paper-accent/45 bg-card @min-[42rem]:basis-full">
           {/* Never more than the text it asks about can spare (large text) */}
           <ScrollArea viewportRef={card} viewportClassName="max-h-[45dvh]">
             <div className="flex flex-col gap-1 px-3 pt-2 pb-1">
@@ -217,7 +217,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, onAski
 
 /** The photo's row; `sideways` keeps it one line, scrolled across. */
 function Row({ sideways, children }: { sideways: boolean; children: ReactNode }) {
-  if (!sideways) return <div className="flex flex-wrap items-center gap-2 empty:hidden">{children}</div>;
+  if (!sideways) return <div className="flex flex-auto flex-wrap items-center gap-2 empty:hidden">{children}</div>;
   return (
     <ScrollArea orientation="horizontal" className="-mx-3" viewportClassName="overscroll-x-contain">
       <div data-sideways="" className="flex w-max items-center gap-2 px-3 py-0.5">
@@ -250,7 +250,7 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
 /** A line about a page, with what can be done. */
 function Strip({ text, children }: { text: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-paper-accent/45 bg-card px-3 py-1.5">
+    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 @min-[42rem]:basis-full rounded-lg border border-paper-accent/45 bg-card px-3 py-1.5">
       <p className="min-w-0 flex-1 basis-28 text-phone font-medium">{text}</p>
       {children}
     </div>
