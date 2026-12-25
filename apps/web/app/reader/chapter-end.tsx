@@ -97,7 +97,7 @@ function Step({ step, dir, state }: { step: EndStep; dir: "prev" | "next"; state
   const full = t(dir === "next" ? "reader.nextInto" : "reader.prevChapterTo", { ref: step.ref });
   const words = mine ? t(mine.failed ? "reader.openFailed" : "reader.opening", { ref: step.ref }) : dir === "next" ? full : step.ref;
   // The small line under it: what a tap does now, or that a new book begins
-  const small = mine?.failed ? t("error.tryAgain") : step.newBook && !opening && dir === "next" ? t("reader.newBook") : null;
+  const small = mine?.failed ? t("error.tryAgain") : step.newBook && dir === "next" ? t("reader.newBook") : null;
   return (
     <Hint label={full} shortcut={step.hintKey} side="top">
       <Button
@@ -111,7 +111,7 @@ function Step({ step, dir, state }: { step: EndStep; dir: "prev" | "next"; state
         // A spotlight lasts over a chapter step, as on the paged foot
         data-foot-end
         onClick={() => !opening && step.onClick()}
-        className={cn("min-h-[56px] basis-[max-content] font-sans font-semibold", dir === "next" ? "grow-[999] justify-between pl-5 text-left" : "min-w-[96px] grow")}
+        className={cn("min-h-[56px] basis-[max-content] font-sans font-semibold wrap-anywhere aria-disabled:opacity-100 @max-[14rem]:px-2 @max-[14rem]:text-control @max-[14rem]:[&_svg]:hidden", dir === "next" ? "grow-[999] justify-between pl-5 text-left" : "min-w-[96px] grow")}
       >
         <span className="flex min-w-0 flex-col">
           <span>{words}</span>
