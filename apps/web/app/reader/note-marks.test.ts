@@ -230,6 +230,7 @@ describe("aboutChapter", () => {
     expect(aboutChapter("MAL", 4, "WEB")).toEqual({ book: "MAL", chapter: 4, scheme: "eng" });
     expect(aboutChapter("MAL", 4, undefined)).toEqual({ book: "MAL", chapter: 4, scheme: "eng" });
   });
+  it("is the book where that is its one chapter", () => expect(aboutChapter("JUD", 1, "BPH")).toEqual({ book: "JUD" }));
 });
 
 describe("naming a link (#211)", () => {

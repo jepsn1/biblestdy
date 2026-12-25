@@ -1,3 +1,4 @@
+import { chapterCount } from './books.js'
 import type { Scheme } from './versification.js'
 
 /**
@@ -11,6 +12,12 @@ import type { Scheme } from './versification.js'
 export type NoteAbout =
   | { book: string; chapter?: undefined; scheme?: undefined }
   | { book: string; chapter: number; scheme: Scheme }
+
+/** About a chapter; of a book with one chapter that is the book: nobody says
+ * "Judasbrevet, kapitel 1". */
+export function aboutChapterOf(book: string, chapter: number, scheme: Scheme): NoteAbout {
+  return chapterCount(book, scheme) === 1 ? { book } : { book, chapter, scheme }
+}
 
 /** True if the two name the same place (null = not chosen). */
 export function sameAbout(a: NoteAbout | null, b: NoteAbout | null): boolean {

@@ -28,6 +28,17 @@ export interface FoundReference {
    * what follows ("Jonas 3 dage"), so it may be no reference at all.
    * 'number': Danish "I Joh 3,16" is 1 John, or "in John". */
   doubt?: 'count' | 'number'
+  /** A look elsewhere ("jf. Sl 23", or in brackets), not where the page is. */
+  aside?: true
+}
+
+/** A book named without a number: "Romerbrevet". */
+export interface NamedBook {
+  start: number
+  end: number
+  book: string
+  /** All its line holds, as a heading does. */
+  alone: boolean
 }
 
 export interface FindOptions {
@@ -383,6 +394,11 @@ function bareIsReference(text: string, start: number, end: number): boolean {
   return /^[\s>#*_+|-]*$/.test(before) && /^[*_]*(?:[ \t]*(?:\n|$|[):|])|[ \t]+[-–—][ \t])/.test(after)
 }
 
+/** Where "v. 5" counts from under a book's name: a book of one chapter is
+ * that chapter too. */
+const wholeBook = (book: string, n: Numbering): Reference =>
+  schemeChapterCount(book, n.scheme) === 1 ? { book, chapter: 1 } : { book }
+
 /** Whether the name at start..end is all its line holds: a heading. */
 function fillsLine(text: string, start: number, end: number): boolean {
   const newline = text.indexOf('\n', end)
@@ -391,16 +407,18 @@ function fillsLine(text: string, start: number, end: number): boolean {
   return /^[\s>#*_\0]*$/.test(before) && /^[\s*_:\0]*$/.test(after)
 }
 
-/** Every reference in text order, and the context to carry to the next page. */
+/** Every reference and every book named without one, in text order, and the
+ * context to carry to the next page. */
 export function findReferences(
   markdown: string,
   options: FindOptions,
-): { matches: FoundReference[]; context: Reference | null } {
+): { matches: FoundReference[]; named: NamedBook[]; context: Reference | null } {
   const text = blank(markdown)
   const numbering = numberingFrom(options.numbering)
   const names = namesFor(options.locale)
   const page = new Page(text, names, numbering, options.locale)
   const matches: FoundReference[] = []
+  const named: NamedBook[] = []
 
   const place: {
     /** Where the page is: what "v. 5" and "kap. 9" count from. */
@@ -421,14 +439,15 @@ export function findReferences(
     const hangsOn = place.aside !== null && JOINT.test(text.slice(place.aside.end, start))
     const at = { book: ref.book, chapter: ref.chapter }
     // One in doubt doesn't move the page either
-    if (doubt || hangsOn || inBrackets(text, start) || CUE.test(lineBefore(text, start))) place.aside = { end, at }
+    const aside = hangsOn || inBrackets(text, start) || CUE.test(lineBefore(text, start))
+    if (doubt || aside) place.aside = { end, at }
     else {
       place.main = at
       place.aside = null
     }
     place.named = null
     for (const item of items) {
-      matches.push({ ...item, written: markdown.slice(item.start, item.end), source, inBounds: inBounds(item.ref, numbering), ...(doubt && { doubt }) })
+      matches.push({ ...item, written: markdown.slice(item.start, item.end), source, inBounds: inBounds(item.ref, numbering), ...(doubt && { doubt }), ...(aside && { aside: true as const }) })
     }
     return end
   }
@@ -482,7 +501,9 @@ export function findReferences(
       }
       if (items.length === 0) {
         place.named = { end: name.end, book: name.book.id }
-        if (fillsLine(text, name.start, name.end)) place.main = { book: name.book.id }
+        const alone = fillsLine(text, name.start, name.end)
+        named.push({ start: name.start, end: name.end, book: name.book.id, alone })
+        if (alone) place.main = wholeBook(name.book.id, numbering)
       }
       go(name.end)
       continue
@@ -500,7 +521,7 @@ export function findReferences(
     const run = /^[\p{L}\p{N}]+/u.exec(text.slice(i))!
     go(i + run[0].length)
   }
-  return { matches, context: place.main }
+  return { matches, named, context: place.main }
 }
 
 /** A reader's own answer ("LEV 14:5", "LEV 14:3-5"), in the page's numbering;

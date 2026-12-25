@@ -1,4 +1,5 @@
 import {
+  aboutChapterOf,
   type Anchor,
   refTouchesChapter,
   resolveInChapter,
@@ -66,7 +67,7 @@ export function needsMap(notes: Note[], translationId: string): boolean {
 /** What a new note is about when it starts beside a chapter, in the reading
  * translation's numbering. */
 export function aboutChapter(book: string, chapter: number, abbreviation: string | undefined): NoteAbout {
-  return { book, chapter, scheme: schemeOf(abbreviation) };
+  return aboutChapterOf(book, chapter, schemeOf(abbreviation));
 }
 
 /** The translations (ids) a note's anchors in this book (or this chapter of

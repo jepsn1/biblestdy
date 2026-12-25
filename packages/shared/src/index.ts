@@ -11,7 +11,7 @@ export {
   type BookId,
   type BookSuggestion,
 } from './books.js'
-export { DANISH_BOOKS, type BookLocale } from './book-names.js'
+export { DANISH_BOOKS, ONE_PSALM, type BookLocale } from './book-names.js'
 export { parseReference, formatReference, compareReferences, type Reference } from './reference.js'
 export type { Translation, Verse, Section, Chapter, TextBlock } from './scripture.js'
 export {
@@ -40,7 +40,7 @@ export {
   type NewNote,
   type NoteConflict,
 } from './anchor.js'
-export { sameAbout, type NoteAbout } from './note-about.js'
+export { aboutChapterOf, sameAbout, type NoteAbout } from './note-about.js'
 export {
   PAPER_MAX_PAGES,
   PAPER_MAX_BYTES,
@@ -68,7 +68,7 @@ export {
 } from './paper.js'
 // Types only: the functions need the versification data, so they live at
 // '@biblestdy/shared/reference-finder' and '@biblestdy/shared/note-place'.
-export type { FoundReference, FindOptions } from './reference-finder.js'
+export type { FoundReference, FindOptions, NamedBook } from './reference-finder.js'
 export type { PlacedNote, ReadingChapter, NoteSection } from './note-place.js'
 export type { ChapterConnections } from './connections.js'
 export type { Tag } from './tags.js'

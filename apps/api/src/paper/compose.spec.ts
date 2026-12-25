@@ -139,6 +139,16 @@ describe('links', () => {
     ]);
   });
 
+  it('names a single psalm as one', () => {
+    const psalm: NoteAbout = { book: 'PSA', chapter: 23, scheme: 'org' };
+    const label = (locale: 'da' | 'en') =>
+      verses(
+        compose([page('Om v. 4', [['v. 4', null]])], { place: psalm, locale }),
+      )[0].suggestion?.label;
+    expect(label('da')).toBe('Salme 23,4');
+    expect(label('en')).toBe('Psalm 23:4');
+  });
+
   it('asks about a verse that only the starting place explains', () => {
     const note = compose([page('Om v. 5', [['v. 5', null]])], { place: LEV14 });
     expect(note.linked).toBe(0);
@@ -283,6 +293,64 @@ describe('the note', () => {
       '[3 Mos 14,3](bible:LEV.14.3 "written").[5](bible:LEV.14.5 "written")\n\ntekst',
     );
     expect(note.checks).toEqual([]);
+  });
+
+  it('looks past what the heading only compares with', () => {
+    const headed = (heading: string, place: NoteAbout | null) =>
+      compose([page('tekst', [], { heading })], { place });
+    const john: NoteAbout = { book: 'JHN', chapter: 10, scheme: 'org' };
+    for (const h of ['Den gode hyrde (jf. Sl 23)', 'Den gode hyrde, se Sl 23'])
+      expect(headed(h, john).about).toEqual(john);
+    expect(headed('Joh 10 (jf. Sl 23)', null).about).toEqual(john);
+    const asked = headed('Den gode hyrde (jf. Sl 23)', null);
+    expect(asked.about).toBeNull();
+    expect(asked.checks[0].books).toEqual(['PSA']);
+    // Linked all the same
+    expect(asked.linked).toBe(1);
+  });
+
+  it('is about the book a heading names, and offers one it only mentions', () => {
+    const headed = (heading: string, place: NoteAbout | null = null) =>
+      compose([page('Se 1 Mos 1,1', [], { heading })], { place });
+    expect(headed('Romerbrevet').about).toEqual({ book: 'ROM' });
+    expect(headed('Romerbrevet', LEV14).about).toEqual({ book: 'ROM' });
+    const some = headed('Romerbrevet – oversigt');
+    expect(some.about).toBeNull();
+    expect(some.checks[0].books).toEqual(['ROM', 'GEN']);
+    expect(headed('Romerbrevet – oversigt', LEV14).about).toEqual(LEV14);
+    // A name the reader wasn't sure of is offered, not taken
+    const doubtful = headed('⟦Romerbrevet|Romerne⟧');
+    expect(doubtful.about).toBeNull();
+    expect(doubtful.checks[0].books).toEqual(['ROM', 'GEN']);
+  });
+
+  it('is about the whole book when the heading spans chapters', () => {
+    const about = (heading: string) =>
+      compose([page('tekst', [], { heading })]).about;
+    for (const h of [
+      'Matt 5-7: Bjergprædikenen',
+      'Matt 5:3-7:27',
+      'Matt 5 og 6',
+    ])
+      expect(about(h)).toEqual({ book: 'MAT' });
+    expect(about('1 Mos 1-11')).toEqual({ book: 'GEN' });
+    // One chapter with others beside it stays that chapter
+    const five = { book: 'MAT', chapter: 5, scheme: 'org' };
+    expect(about('Matt 5,3.5')).toEqual(five);
+    expect(about('Matt 5 (jf. Matt 7)')).toEqual(five);
+    expect(about('Matt 5 og Luk 6')).toEqual(five);
+  });
+
+  it('names no chapter of a book that has one', () => {
+    const note = compose([
+      page('v. 5', [['v. 5', null]], { heading: 'Judas 3' }),
+    ]);
+    expect(note.about).toEqual({ book: 'JUD' });
+    // "v. 5" still counts from it
+    const from = compose([page('v. 5', [['v. 5', null]])], {
+      place: { book: 'JUD' },
+    });
+    expect(verses(from)[0].suggestion?.href).toBe('bible:JUD.1.5');
   });
 
   it('is else about where the person started', () => {

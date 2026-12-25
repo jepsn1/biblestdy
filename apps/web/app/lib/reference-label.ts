@@ -1,7 +1,4 @@
-import { bookName, DANISH_BOOKS, type BookId, type BookLocale, type Reference } from "@biblestdy/shared";
-
-/** One psalm is "Salme 23" / "Psalm 23", the book "Salmerne" / "Psalms". */
-const ONE_PSALM: Record<BookLocale, string> = { da: "Salme", en: "Psalm" };
+import { bookName, DANISH_BOOKS, ONE_PSALM, type BookId, type BookLocale, type Reference } from "@biblestdy/shared";
 
 /** "<name> 3,16–18": the numbers of a reference after a book name. */
 function withNumbers(name: string, ref: Reference, locale: BookLocale): string {

@@ -1,6 +1,6 @@
 import type { Note } from './anchor.js'
 import { anchorReference } from './anchor.js'
-import { bookIndex } from './books.js'
+import { bookIndex, chapterCount } from './books.js'
 import type { ScriptureRef } from './scripture-href.js'
 import { CANONICAL, localRef, numberingOf, refTouchesChapterIn, type Numbering, type NumberingLike, type Scheme } from './versification.js'
 
@@ -23,8 +23,11 @@ export interface ReadingChapter {
 }
 
 /** First match wins, each note once: lands in this chapter; about the whole
- * book; elsewhere in this book; about another book but cites this one. */
+ * book (a book of one chapter: the same place); elsewhere in this book; about another book but cites this one. */
 export type NoteSection = 'chapter' | 'book' | 'rest' | 'mentioned'
+
+/** Its chapter and the book are one place, whatever the note calls it. */
+export const oneChapter = (book: string) => chapterCount(book) === 1
 
 /** The books (USFM ids) a note stands under, in Bible order; empty = "No book". */
 export function shelvesOf(note: PlacedNote): string[] {
@@ -67,7 +70,7 @@ export function sectionFor(note: PlacedNote, at: ReadingChapter, abbrOf: AbbrOf)
   const lands =
     aboutTouches(note, at) ||
     citedIn(note, at.book, abbrOf).some(({ ref, from }) => refTouchesChapterIn(ref, at.abbr, at.book, at.chapter, from))
-  if (lands) return 'chapter'
+  if (lands || (about?.book === at.book && oneChapter(at.book))) return 'chapter'
   if (about?.book === at.book) return about.chapter === undefined ? 'book' : 'rest'
   if (!cites(note, at.book)) return null
   return about ? 'mentioned' : 'rest'
@@ -105,7 +108,7 @@ const comparePlaces = (a: Place, b: Place) => a.chapter - b.chapter || a.verse -
 /** The chapter a note stands under on its book's page: About's, else the
  * earliest cited, in `abbr`'s numbering; null = the whole book. */
 export function homeChapter(note: PlacedNote, book: string, abbr: string, abbrOf: AbbrOf): number | null {
-  return firstPlace(note, book, abbr, abbrOf)?.chapter ?? null
+  return oneChapter(book) ? null : (firstPlace(note, book, abbr, abbrOf)?.chapter ?? null)
 }
 
 /** `onShelf`: notes on this book's shelf. `mentioned`: notes about another

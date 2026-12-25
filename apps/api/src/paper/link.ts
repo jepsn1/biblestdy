@@ -1,5 +1,6 @@
 import {
   bookName,
+  ONE_PSALM,
   formatScriptureHref,
   getBook,
   sameScriptureRef,
@@ -239,10 +240,12 @@ function suggest(
   return { suggestion: { href, label: refLabel(ref, o.locale) } };
 }
 
-/** "3 Mosebog 14,5" / "Leviticus 14:5". */
+/** "3 Mosebog 14,5" / "Leviticus 14:5"; one psalm is "Salme 23,4". */
 function refLabel(ref: ScriptureRef, locale: BookLocale): string {
   const sep = locale === 'da' ? ',' : ':';
-  let label = `${bookName(ref.book, locale)} ${ref.chapter}`;
+  const name =
+    ref.book === 'PSA' ? ONE_PSALM[locale] : bookName(ref.book, locale);
+  let label = `${name} ${ref.chapter}`;
   if (ref.verse === undefined) return label;
   label += `${sep}${ref.verse}`;
   if (ref.endVerse === undefined) return label;

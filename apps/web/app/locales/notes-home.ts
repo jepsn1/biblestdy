@@ -62,6 +62,7 @@ const en = {
   psalm: "Psalm {{n}}",
   wholeBook: "Whole book",
   otherChapters: "Other chapters",
+  otherPsalms: "Other psalms",
   mentioned: "Mentioned in other notes",
   // A note's row
   from: "from {{book}}",
@@ -144,6 +145,7 @@ const da: typeof en = {
   psalm: "Salme {{n}}",
   wholeBook: "Hele bogen",
   otherChapters: "Andre kapitler",
+  otherPsalms: "Andre salmer",
   mentioned: "Nævnt i andre noter",
   from: "fra {{book}}",
   readVerse: "Læs i Bibelen:",

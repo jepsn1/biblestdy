@@ -78,7 +78,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   const heading: Record<NoteSection, string> = {
     chapter: chapterHeading(t, book, chapter),
     book: t("notesHome.wholeBook"),
-    rest: t("notesHome.otherChapters"),
+    rest: t(book === "PSA" ? "notesHome.otherPsalms" : "notesHome.otherChapters"),
     mentioned: t("notesHome.mentioned"),
   };
   const row = (n: Note, section: NoteSection) => {

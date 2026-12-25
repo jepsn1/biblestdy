@@ -2,6 +2,9 @@ import type { BookId } from './books.js'
 
 export type BookLocale = 'en' | 'da'
 
+/** One psalm is "Salme 23" / "Psalm 23"; the book is "Salmerne" / "Psalms". */
+export const ONE_PSALM: Record<BookLocale, string> = { da: 'Salme', en: 'Psalm' }
+
 /**
  * Danish book names (#53): display name first, then extra lowercase parse
  * aliases (Bibelselskabet abbreviations + the full official title). The

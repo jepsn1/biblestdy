@@ -1,4 +1,6 @@
 import {
+  aboutChapterOf,
+  chapterCount,
   sameScriptureRef,
   type BookLocale,
   type NoteAbout,
@@ -12,7 +14,8 @@ import {
   numberingOf,
   type Scheme,
 } from '@biblestdy/shared/versification';
-import { cleanPage, quoteAt } from './clean';
+import { findReferences } from '@biblestdy/shared/reference-finder';
+import { cleanPage, quoteAt, type CleanPage } from './clean';
 import { linkPage, type LinkedPage } from './link';
 import { inlinesOf, writeMarkdown, type Block, type Inline } from './markdown';
 import type { PageResult } from './prompt';
@@ -54,7 +57,8 @@ export function composeNote(
   let title = '';
   let markdown = '';
   let headingAbout: NoteAbout | null = null;
-  let firstBook: string | null = null;
+  /** The one-tap answers to "which book", likeliest first. */
+  const books: string[] = [];
   let linked = 0;
   let renumbered = false;
   const checks: PaperCheck[] = [];
@@ -64,6 +68,7 @@ export function composeNote(
     at: {
       book: place.book,
       ...(place.chapter !== undefined && { chapter: place.chapter }),
+      ...(chapterCount(place.book) === 1 && { chapter: 1 }),
     },
     scheme: place.scheme,
   };
@@ -84,21 +89,22 @@ export function composeNote(
     renumbered ||= links.links.some(
       (l) => !sameScriptureRef(l.written, l.canonical),
     );
-    firstBook ??= links.links[0]?.canonical.book ?? null;
     page.left_out.forEach((kind) => leftOut.add(kind));
 
     const { heading, blocks } = clean;
     if (heading && n === 0) title = clip(heading.text, MAX_TITLE);
     if (heading && n === 0 && target === 'new') {
-      const named = links.links.filter((l) => l.inline === heading);
-      if (named.length > 0) {
-        const { book, chapter } = named[0].written;
-        headingAbout = { book, chapter, scheme };
-        blocks.unshift(referenceLine(heading, named));
+      const said = placeOf(heading, links, clean, { language, numbering });
+      headingAbout = said.about;
+      books.push(...said.books);
+      const linkedHere = links.links.filter((l) => l.inline === heading);
+      if (linkedHere.length > 0) {
+        blocks.unshift(referenceLine(heading, linkedHere));
       }
     } else if (heading) {
       blocks.unshift({ type: 'heading', depth: 2, inline: heading });
     }
+    books.push(...links.links.slice(0, 1).map((l) => l.canonical.book));
     const text = writeMarkdown(blocks);
     if (text) markdown += (markdown ? '\n\n' : '') + text;
     if (markdown.length > MAX_BODY) return { ok: false, tooLongAt: id };
@@ -107,7 +113,7 @@ export function composeNote(
 
   const about = target === 'new' ? (headingAbout ?? place) : null;
   if (target === 'new' && !about && pages.length > 0) {
-    checks.unshift(bookCheck(pages[0].id, firstBook));
+    checks.unshift(bookCheck(pages[0].id, books));
   }
   return {
     ok: true,
@@ -156,6 +162,58 @@ function numberingFor(
   if (language === 'da') return 'BPH';
   if (language === 'en' && !reading?.language.startsWith('en')) return 'NIV';
   return reading?.abbreviation ?? 'NIV';
+}
+
+/** What may stand between the parts of "Matt 5-7" and "Joh 3 og 5". */
+const TOGETHER = /^\s*(?:[-–—.,;&+]|og|and|samt|til|to|through)*\s*$/i;
+
+/**
+ * What a heading says the page is about: its first reference that isn't a
+ * look elsewhere ("jf. Sl 23"), or the book it names and nothing else.
+ * Several chapters are the book: About names one at most. A book named among
+ * other words is only offered.
+ */
+function placeOf(
+  heading: Inline,
+  { links }: LinkedPage,
+  { doubts }: CleanPage,
+  { language, numbering }: { language: BookLocale; numbering: string },
+): { about: NoteAbout | null; books: string[] } {
+  const { scheme } = numberingOf(numbering);
+  const { matches, named } = findReferences(heading.text, {
+    locale: language,
+    numbering,
+    context: null,
+  });
+  const aside = (start: number) =>
+    matches.some((m) => m.start === start && m.aside);
+  const main = links.find((l) => l.inline === heading && !aside(l.start));
+  if (main) {
+    const { book, chapter, endChapter = chapter } = main.written;
+    let last = endChapter;
+    let end = main.end;
+    for (const m of matches) {
+      if (m.start < end) continue;
+      if (m.ref.book !== book || m.aside) break;
+      if (!TOGETHER.test(heading.text.slice(end, m.start))) break;
+      last = m.ref.endChapter ?? m.ref.chapter;
+      if (last !== chapter) break;
+      end = m.end;
+    }
+    const about = aboutChapterOf(book, chapter, scheme);
+    return { about: last === chapter ? about : { book }, books: [] };
+  }
+  const sure = named.find(
+    (n) =>
+      n.alone &&
+      !doubts.some(
+        (d) => d.inline === heading && d.start < n.end && d.end > n.start,
+      ),
+  );
+  return {
+    about: sure ? { book: sure.book } : null,
+    books: named.map((n) => n.book),
+  };
 }
 
 /** The heading became the title, which can't hold a link: its references
@@ -210,7 +268,7 @@ function checksOf(
 }
 
 /** Pages often name no book. The person is asked; nothing is guessed. */
-function bookCheck(pageId: string, linkedBook: string | null): PaperCheck {
+function bookCheck(pageId: string, books: string[]): PaperCheck {
   return {
     id: `${pageId}-book`,
     kind: 'book',
@@ -219,7 +277,7 @@ function bookCheck(pageId: string, linkedBook: string | null): PaperCheck {
     before: '',
     after: '',
     alternatives: [],
-    books: linkedBook ? [linkedBook] : [],
+    books: [...new Set(books)].slice(0, 2),
     done: false,
   };
 }

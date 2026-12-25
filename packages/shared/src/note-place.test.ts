@@ -158,3 +158,15 @@ describe('groups and counts', () => {
     expect(bookCounts(notes, 'REV')).toEqual({ onShelf: 0, mentioned: 0 })
   })
 })
+
+describe('a book of one chapter', () => {
+  const notes = [note('whole', { book: 'JUD' }), note('one', eng('JUD', 1)), note('cites', null, ['JUD.1.5'])]
+  it('is one group on its page', () => {
+    const groups = groupForBook(notes, 'JUD', 'BPH', abbrOf)
+    expect(ids(groups.book)).toEqual(['whole', 'one', 'cites'])
+    expect(groups.chapters).toEqual([])
+  })
+  it('and beside the reader', () => {
+    expect(ids(groupForChapter(notes, at('JUD', 1), abbrOf).chapter)).toEqual(['whole', 'one', 'cites'])
+  })
+})

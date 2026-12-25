@@ -328,3 +328,18 @@ describe('parseReading', () => {
     for (const bad of ['', 'LEV', 'XYZ 1:1', 'LEV 14:5-3', 'LEV 0:1', 'LEV 14-15', 'LEV 14:5, 7', 'v. 5']) expect(read(bad), bad).toBeNull()
   })
 })
+
+describe('what stands beside a page', () => {
+  const find = (text: string) => findReferences(text, { locale: 'da', numbering: 'BPH', context: null })
+  it('marks a look elsewhere', () => {
+    const asides = (text: string) => find(text).matches.map((m) => m.aside === true)
+    expect(asides('Joh 10 (jf. Sl 23 og Es 40)')).toEqual([false, true, true])
+    expect(asides('Joh 10, se også Sl 23. Rom 8')).toEqual([false, true, false])
+  })
+  it('lists books named without a number, and whether their line holds more', () => {
+    expect(find('Romerbrevet\nOm Hebræerbrevet og Joh 3').named).toEqual([
+      { start: 0, end: 11, book: 'ROM', alone: true },
+      { start: 15, end: 28, book: 'HEB', alone: false },
+    ])
+  })
+})
