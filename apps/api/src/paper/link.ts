@@ -106,6 +106,8 @@ export function linkPage(
     const theirs = readings.filter((r) => r.start < m.end && r.end > m.start);
     const refs = theirs.flatMap((r) => r.refs);
     const agrees = refs.some((r) => sameScriptureRef(r, m.ref));
+    // "Jonas 3 dage": no reference, unless the reader took it for one
+    if (m.doubt === 'count' && theirs.length === 0) continue;
     const doubtful = page.doubts.some(
       (d) => d.inline === at.inline && d.start < at.end && d.end > at.start,
     );
@@ -113,7 +115,12 @@ export function linkPage(
       canonical !== null &&
       !doubtful &&
       !isCarried(m) &&
-      (m.source === 'explicit' ? refs.length === 0 || agrees : agrees);
+      (m.source === 'explicit' && !m.doubt
+        ? refs.length === 0 || agrees
+        : agrees);
+    // It names its place, yet the reader read another: one of the two is
+    // wrong, so neither is offered as the answer
+    const disputed = m.source === 'explicit' && refs.length > 0 && !agrees;
     placed.push({
       start: m.start,
       end: m.end,
@@ -128,7 +135,11 @@ export function linkPage(
             });
             out.links.push({ ...at, written: m.ref, canonical });
           }
-        : () => out.doubts.push({ ...at, ...suggest(m.ref, canonical, o) }),
+        : () =>
+            out.doubts.push({
+              ...at,
+              ...(!disputed && suggest(m.ref, canonical, o)),
+            }),
     });
   }
 

@@ -79,7 +79,33 @@ describe('links', () => {
   it('asks when the reader reads another verse than the words say', () => {
     const note = compose([page('Joh 3,16', [['Joh 3,16', 'JHN 3:18']])]);
     expect(note.linked).toBe(0);
-    expect(verses(note)[0].suggestion?.href).toBe('bible:JHN.3.16');
+    // One of them is wrong: neither is offered as the answer
+    expect(verses(note)).toMatchObject([{ quote: 'Joh 3,16' }]);
+    expect(verses(note)[0]).not.toHaveProperty('suggestion');
+  });
+
+  it('asks whether "I Joh 3,16" is 1 John, unless the reader says so', () => {
+    const text = 'I Joh 3,16 siger Jesus det';
+    const alone = compose([page(text)]);
+    expect(alone.markdown).toBe(text);
+    expect(verses(alone)[0].suggestion?.href).toBe('bible:1JN.3.16');
+    const other = compose([page(text, [['I Joh 3,16', 'JHN 3:16']])]);
+    expect(other.linked).toBe(0);
+    expect(verses(other)[0]).not.toHaveProperty('suggestion');
+    expect(
+      compose([page(text, [['I Joh 3,16', '1JN 3:16']])]).markdown,
+    ).toContain('(bible:1JN.3.16 "written")');
+  });
+
+  it('takes a name and a count for a chapter only if the reader does', () => {
+    const count = compose([page('Jonas 3 dage i fisken')]);
+    expect(count.markdown).toBe('Jonas 3 dage i fisken');
+    expect(verses(count)).toEqual([]);
+    const text = 'Johannes 3 møder vi Nikodemus';
+    expect(verses(compose([page(text)]))).toEqual([]);
+    expect(compose([page(text, [['Johannes 3', 'JHN 3']])]).markdown).toContain(
+      '[Johannes 3](bible:JHN.3 "written")',
+    );
   });
 
   it('takes "14,3.5" as two verses, listed in one entry or two', () => {
@@ -117,6 +143,33 @@ describe('links', () => {
     const note = compose([page('Om v. 5', [['v. 5', null]])], { place: LEV14 });
     expect(note.linked).toBe(0);
     expect(verses(note)[0].suggestion?.href).toBe('bible:LEV.14.5');
+  });
+
+  it('reads the starting chapter in the numbering it was given in', () => {
+    const from = (place: NoteAbout, language: 'da' | 'en', text: string) => {
+      const note = compose([page(text, [[text, null]], { language })], {
+        place,
+      });
+      return verses(note).map((c) => c.suggestion?.href ?? null);
+    };
+    // Danish Joel 3 is the end of English Joel 2: no verse is offered
+    const joel3: NoteAbout = { book: 'JOL', chapter: 3, scheme: 'org' };
+    expect(from(joel3, 'en', 'v. 1')).toEqual([null]);
+    expect(from(joel3, 'da', 'v. 1')).toEqual(['bible:JOL.2.28']);
+    // Danish Joel 4 is English Joel 3, both ways
+    expect(from({ ...joel3, chapter: 4 }, 'en', 'v. 1')).toEqual([
+      'bible:JOL.3.1',
+    ]);
+    const english3: NoteAbout = { book: 'JOL', chapter: 3, scheme: 'eng' };
+    expect(from(english3, 'da', 'v. 1')).toEqual(['bible:JOL.3.1']);
+  });
+
+  it('converts the chapter between pages in two languages too', () => {
+    const note = compose([
+      page('Joel 4,1'),
+      page('v. 2', [['v. 2', null]], { language: 'en' }),
+    ]);
+    expect(verses(note)[0].suggestion?.href).toBe('bible:JOL.3.2');
   });
 
   it('asks about a verse that does not exist, without a suggestion', () => {

@@ -7,7 +7,11 @@ import {
   type PaperTarget,
   type Reference,
 } from '@biblestdy/shared';
-import { numberingOf } from '@biblestdy/shared/versification';
+import {
+  mapRange,
+  numberingOf,
+  type Scheme,
+} from '@biblestdy/shared/versification';
 import { cleanPage, quoteAt } from './clean';
 import { linkPage, type LinkedPage } from './link';
 import { inlinesOf, writeMarkdown, type Block, type Inline } from './markdown';
@@ -55,22 +59,27 @@ export function composeNote(
   let renumbered = false;
   const checks: PaperCheck[] = [];
   const leftOut = new Set<PaperLeftOut>();
-  let carried: Reference | null = place && {
-    book: place.book,
-    ...(place.chapter !== undefined && { chapter: place.chapter }),
+  /** Where the page before left off, and whose chapter numbers that uses. */
+  let carried: { at: Reference; scheme?: Scheme } | null = place && {
+    at: {
+      book: place.book,
+      ...(place.chapter !== undefined && { chapter: place.chapter }),
+    },
+    scheme: place.scheme,
   };
 
   for (const [n, { id, page }] of pages.entries()) {
     const language = page.language === 'other' ? locale : page.language;
     const numbering = numberingFor(page.language, input.reading);
+    const { scheme } = numberingOf(numbering);
     const clean = cleanPage(page, language);
     const links = linkPage(clean, page.references, {
       language,
       locale,
       numbering,
-      carried,
+      carried: carried && inScheme(carried.at, carried.scheme, scheme),
     });
-    carried = links.context;
+    carried = links.context && { at: links.context, scheme };
     linked += links.links.length;
     renumbered ||= links.links.some(
       (l) => !sameScriptureRef(l.written, l.canonical),
@@ -84,7 +93,7 @@ export function composeNote(
       const named = links.links.filter((l) => l.inline === heading);
       if (named.length > 0) {
         const { book, chapter } = named[0].written;
-        headingAbout = { book, chapter, scheme: numberingOf(numbering).scheme };
+        headingAbout = { book, chapter, scheme };
         blocks.unshift(referenceLine(heading, named));
       }
     } else if (heading) {
@@ -112,6 +121,30 @@ export function composeNote(
       renumbered,
     },
   };
+}
+
+/** A place in another numbering of chapters. Only a chapter that is one whole
+ * chapter there too comes along: Danish Joel 3 is the end of English Joel 2,
+ * so "v. 1" would count from the wrong verse. Else just the book. */
+function inScheme(
+  at: Reference,
+  from: Scheme | undefined,
+  to: Scheme,
+): Reference {
+  const { book, chapter } = at;
+  if (chapter === undefined || from === undefined || from === to) return at;
+  const over = (c: number, a: Scheme, b: Scheme) => {
+    const plain = (scheme: Scheme) => ({ scheme, overrides: [] });
+    const slices = mapRange({ book, chapter: c }, plain(a), plain(b));
+    const chapters = new Set(
+      slices.filter((s) => s.kind !== 'unmapped').map((s) => s.chapter),
+    );
+    return chapters.size === 1 ? [...chapters][0] : null;
+  };
+  const there = over(chapter, from, to);
+  return there !== null && over(there, to, from) === chapter
+    ? { book, chapter: there }
+    : { book };
 }
 
 /** Whose verse numbers a page uses: Danish Bibles count the Old Testament the
