@@ -1655,7 +1655,7 @@ export function PaginatedChapter({
           /* Phone: one ragged-right column, scrolled vertically. The ink
              layers share the region's box, so they scroll with the text. */
           <ScrollArea ref={scrollRef} data-chapter-sheet className="h-full">
-            <div ref={regionRef} className="relative isolate">
+            <div ref={regionRef} data-chapter-region className="relative isolate">
               <div
                 ref={contentBoxRef}
                 className="relative px-4 pt-8 pb-16"

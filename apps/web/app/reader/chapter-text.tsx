@@ -8,7 +8,6 @@ import {
 } from "@biblestdy/shared";
 import { BookCopy, Copy, Eraser, FileText, Link2, PenLine, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { authClient } from "~/lib/auth-client";
 import { bookLocale } from "~/lib/book-name";
 import type { ReaderTool } from "./tool-palette";
@@ -323,24 +322,9 @@ export function ChapterText({
   /** A handle (or a long press) is stretching the selection. */
   const [dragging, setDragging] = useState(false);
   const handles = useRef<SelectionHandlesApi>(null);
-  /** The text scrolled lately: the pill waits until it settles. */
-  const [scrolling, setScrolling] = useState(false);
-  const withHandles = !!mobile && !!touchSel;
-  useEffect(() => {
-    if (!withHandles) return;
-    let settle = 0;
-    const onScroll = () => {
-      setScrolling(true);
-      window.clearTimeout(settle);
-      settle = window.setTimeout(() => setScrolling(false), 150);
-    };
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => {
-      document.removeEventListener("scroll", onScroll, { capture: true });
-      window.clearTimeout(settle);
-      setScrolling(false);
-    };
-  }, [withHandles]);
+  /** Phones: the scrolled box around the text, outside its type (the pill's place). */
+  const [region, setRegion] = useState<HTMLElement | null>(null);
+  useEffect(() => setRegion(rootRef.current?.closest<HTMLElement>("[data-chapter-region]") ?? null), [mobile]);
   // What the palette's / translation sheet's Compare acts on (#167)
   const compareKey = `${chapter.translationId}/${chapter.book}.${chapter.chapter}`;
   useEffect(() => {
@@ -1466,7 +1450,7 @@ export function ChapterText({
         </Fragment>
       ))}
 
-      {/* The handles scroll with the words; the pill floats over the page */}
+      {/* Handles and pill lie in the scrolled text and move with the words */}
       {mobile && (
         <Suspense>
           <SelectionHandles
@@ -1486,27 +1470,23 @@ export function ChapterText({
           />
         </Suspense>
       )}
-      {holding &&
-        selAnchor &&
-        !dragging &&
-        !scrolling &&
-        createPortal(
-          <SelectionPill
-            ends={selectionEnds}
-            anchor={selAnchor}
-            label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
-            range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
-            color={HIGHLIGHT_SWATCH[defaultColor]}
-            onHighlight={() => void highlightNow(selAnchor)}
-            onNote={() => {
-              setTouchSel(null);
-              onAddNote(selAnchor);
-            }}
-            onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
-            onClose={() => setTouchSel(null)}
-          />,
-          document.body,
-        )}
+      {holding && selAnchor && !dragging && region && (
+        <SelectionPill
+          host={region}
+          ends={selectionEnds}
+          anchor={selAnchor}
+          label={`${t("menu.selectionLabel")}, ${anchorReferenceLabel(selAnchor, locale)}`}
+          range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
+          color={HIGHLIGHT_SWATCH[defaultColor]}
+          onHighlight={() => void highlightNow(selAnchor)}
+          onNote={() => {
+            setTouchSel(null);
+            onAddNote(selAnchor);
+          }}
+          onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
+          onClose={() => setTouchSel(null)}
+        />
+      )}
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

@@ -1,6 +1,6 @@
 # Phone selection: when does the menu open? (#206)
 
-> **Changed 2026-12-25 (owner: "exactly like iOS native text selection").** The handles are iOS's (stem + knob, the start's on top), live in the scrolled text (`selection-handles.tsx`), go to the nearest word edge and flip past each other; a loupe shows the text under the finger; a long press selects too, also on words with ink; the pill sits **above** the selection (C1 overruled), below only without room. Rules from WebKit's source, sizes from Flutter's Cupertino controls.
+> **Changed 2026-12-25 (owner: "exactly like iOS native text selection").** The handles are iOS's (stem + knob, the start's on top), live in the scrolled text (`selection-handles.tsx`), go to the nearest word edge and flip past each other; a loupe shows the text under the finger; a long press selects too, also on words with ink; the pill sits **above** the selection (C1 overruled), below only without room; it lies in the text and scrolls with it, changing sides when it would leave the screen (items 5, 7 and 8 no longer hold). Rules from WebKit's source, sizes from Flutter's Cupertino controls.
 
 **Date:** 2026-11-17. **Panel:** all 8 personas (owner's call). One findings round, then one ok/objection round on a decisions draft. No screenshots: the question was about behaviour, and the code was enough evidence.
 
