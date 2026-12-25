@@ -2,6 +2,7 @@ import type { Note, PaperCheck, PaperReading } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { CircleQuestionMark } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { announce } from "~/lib/announce";
@@ -175,10 +176,11 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
               variant="soft"
               size="touch"
               data-check-start=""
-              className={cn("text-paper-accent hover:text-foreground", tight && "px-3")}
+              className={cn(tight && "px-3")}
               aria-label={tight ? t("paper.check.start", { count: openChecks }) : undefined}
               onClick={startChecks}
             >
+              {!tight && <CircleQuestionMark aria-hidden className="text-paper-accent" />}
               {tight ? t("paper.check.startShort", { count: openChecks }) : t("paper.check.start", { count: openChecks })}
             </Button>
           )}
@@ -252,10 +254,10 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
       )}
 
       {checks.open && !viewed?.asking && (
-        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mb-0.5 surface-card rounded-field @min-[42rem]:basis-full">
+        <section aria-label={t("paper.check.label")} data-paper-checks="" className="mt-1 mb-0.5 surface-card @min-[42rem]:basis-full">
           {/* Never more than the text it asks about can spare (large text) */}
           <ScrollArea viewportRef={card} viewportClassName="max-h-[45dvh]">
-            <div className="flex flex-col gap-1 px-3 pt-2 pb-1">
+            <div className="flex flex-col gap-1 px-[20px] pt-3 pb-2">
               <CheckQuestion checks={{ ...checks, go }} mobile={mobile} onSeePage={seeCheck} onDone={checks.close} />
               {lines}
             </div>
@@ -328,11 +330,11 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-chip bg-muted shadow-rest answers-depth hover:shadow-lift active:shadow-press", settle && "paper-settle", focusRing)}
+      className={cn("relative block size-[48px] shrink-0 overflow-hidden rounded-chip bg-wash-fill shadow-rest answers-depth hover:shadow-lift active:shadow-press", settle && "paper-settle", focusRing)}
     >
       {url && <img src={url} alt="" draggable={false} className="size-full object-cover object-top" />}
       {count > 1 && (
-        <span aria-hidden className="absolute right-0 bottom-0 rounded-tl-md bg-background/90 px-1.5 text-control leading-tight font-medium tabular-nums">
+        <span aria-hidden className="absolute right-0 bottom-0 rounded-tl-chip bg-raised px-1.5 text-control leading-tight font-medium tabular-nums">
           {count}
         </span>
       )}
@@ -343,8 +345,8 @@ function Thumb({ photo, count, label, settle, onOpen }: { photo: { id: string };
 /** A line about a page, with what can be done. */
 function Strip({ text, children }: { text: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center gap-x-3 gap-y-2 surface-card rounded-field py-1.5 pr-1.5 pl-3 @min-[42rem]:basis-full">
-      <p className="min-w-0 flex-1 basis-28 text-phone font-medium">{text}</p>
+    <div className="note-strip @min-[42rem]:basis-full">
+      <p className="min-w-0 flex-1 basis-28 text-phone font-medium text-foreground">{text}</p>
       {children}
     </div>
   );

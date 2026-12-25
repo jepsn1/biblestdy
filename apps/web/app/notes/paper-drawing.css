@@ -38,7 +38,7 @@
   --sheet-under: oklch(0.5 0.006 286);
   --sheet-fold: oklch(0.6 0.008 286);
   --sheet-rule: rgb(20 20 30 / 18%);
-  --sheet-ink: oklch(0.46 0.15 32);
+  --sheet-ink: oklch(0.3 0.006 286);
 }
 /* On the filled button: bright, whatever the look */
 .paper-sheets[data-on-accent] {
@@ -54,10 +54,14 @@
 }
 .style-clean .paper-sheets[data-on-accent] {
   --sheet: oklch(1 0 0);
-  --sheet-low: oklch(0.965 0.004 40);
-  --sheet-under: oklch(0.9 0.02 35);
-  --sheet-fold: oklch(0.86 0.02 35);
-  --sheet-ink: oklch(0.5 0.15 32);
+  --sheet-low: oklch(0.965 0.002 286);
+  --sheet-under: oklch(0.89 0.004 286);
+  --sheet-fold: oklch(0.85 0.005 286);
+  --sheet-edge: rgb(20 20 30 / 14%);
+  --sheet-rule: rgb(20 20 30 / 14%);
+  --sheet-ink: oklch(0.3 0.006 286);
+  --sheet-near: rgb(0 0 0 / 24%);
+  --sheet-far: rgb(0 0 0 / 24%);
 }
 
 .paper-sheets > * {

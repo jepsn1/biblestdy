@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "~/components/ui/drawer";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale } from "~/lib/book-name";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { VerseField } from "../notes/add-reference";
 import { filterMarks, type PageMark } from "../notes/page-marks";
 import { MarkRow } from "./mark-row";
@@ -53,23 +53,19 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
     else all[Math.max(0, Math.min(all.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
   }
   const onPage = shown.length > 0 && (
-    <section aria-labelledby={headId} className="mt-1 flex min-h-0 flex-col gap-1">
-      <h3 id={headId} className="px-0.5 font-sans text-meta font-medium text-muted-foreground">
+    <section aria-labelledby={headId} className="flex min-h-0 flex-col gap-1.5">
+      <h3 id={headId} className="label">
         {t("note.typeaheadOnPage")}
       </h3>
-      <ScrollArea viewportClassName="max-h-[min(18rem,40dvh)]">
+      <ScrollArea className="-mx-[10px]" viewportClassName="max-h-[min(18rem,40dvh)]">
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys between the buttons */}
-        <ul ref={listRef} onKeyDown={onListKey} className="flex flex-col gap-0.5 p-0.5">
+        <ul ref={listRef} onKeyDown={onListKey} className="flex flex-col gap-0.5">
           {shown.map((m) => (
             <li key={m.href}>
               <button
                 type="button"
                 onClick={() => close(m.ref, m.mark)}
-                className={cn(
-                  "flex min-h-11 w-full items-center rounded-md px-2 py-1.5 text-list hover:bg-accent/60",
-                  !mobile && "pointer-fine:min-h-9",
-                  focusRing,
-                )}
+                className={cn("row-answers flex min-h-[48px] w-full items-center rounded-control px-[10px] py-1.5 text-list", !mobile && "pointer-fine:min-h-[36px]")}
               >
                 <MarkRow mark={m} locale={locale} kind={describe(m)} />
               </button>
@@ -97,13 +93,15 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
   // Focus goes back to the note by the editor's own hand (verse-button)
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && close()}>
-      <DrawerContent className="px-[20px] pb-4" initialFocus={inputRef} finalFocus={false}>
+      <DrawerContent showCloseButton className="px-[20px] pb-4" initialFocus={inputRef} finalFocus={false}>
         <DrawerHeader className="mb-6 px-0">
-          <DrawerTitle>{t("note.insertVerseTitle")}</DrawerTitle>
+          <DrawerTitle className="pr-[40px]">{t("note.insertVerseTitle")}</DrawerTitle>
           <DrawerDescription>{t("note.insertVerseDescription")}</DrawerDescription>
         </DrawerHeader>
-        {field}
-        {onPage}
+        <div className="flex min-h-0 flex-col gap-6">
+          {field}
+          {onPage}
+        </div>
       </DrawerContent>
     </Drawer>
   ) : (

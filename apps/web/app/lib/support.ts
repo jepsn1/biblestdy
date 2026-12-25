@@ -1,5 +1,5 @@
 /**
- * Where "Support biblestdy" points (Settings): Instagram and its group chat.
+ * Where "Support Well-Worn Bible" points (Settings): Instagram and its group chat.
  * Only ever a quiet link the reader goes looking for — never a notice, popup
  * or banner over the reading (API.Bible Non-Commercial Agreement: "minor,
  * non-intrusive links" only; "interstitials or disruptive messaging ... are

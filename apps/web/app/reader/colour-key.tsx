@@ -9,7 +9,7 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { isShown, setHighlightFilter, toggleColor, useHighlightFilter, type HighlightFilter } from "~/lib/highlight-filter";
 import { cleanLabels, saveHighlightLabels, upFirst, useColorName, useHighlightLabels } from "~/lib/highlight-labels";
 import { notifyError } from "~/lib/notify";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 
 const OPEN_KEY = "colourKeyOpen";
@@ -163,10 +163,10 @@ export function ColourKey({ room }: { room?: number }) {
       aria-labelledby={`${ids}-title`}
       {...(!tight && { [COLOUR_KEY_ATTR]: "" })}
       className={cn(
-        "pointer-events-auto flex flex-col rounded-[calc(var(--radius-md)+0.25rem+1px)] border border-border bg-background p-1 text-meta shadow-xs",
+        "pointer-events-auto flex flex-col text-list",
         tight
-          ? "absolute bottom-0 left-full ml-2 w-max max-w-[18rem] shadow-md"
-          : "absolute bottom-reader-inset left-reader-inset z-20 max-w-[min(18rem,calc(100%-2*var(--spacing-reader-inset)))]",
+          ? "absolute bottom-0 left-full ml-2 w-max max-w-[18rem] surface-float rounded-field p-[6px]"
+          : "tool-strip absolute bottom-reader-inset left-reader-inset z-20 max-w-[min(18rem,calc(100%-2*var(--spacing-reader-inset)))]",
         // Naming: room for the fields, over the page while it lasts
         editing && "w-72 max-w-[calc(100vw-2rem)]",
       )}
@@ -185,11 +185,7 @@ export function ColourKey({ room }: { room?: number }) {
               aria-expanded={listed}
               aria-controls={`${ids}-list`}
               onClick={() => (tight ? putAway() : toggleOpen(!open))}
-              className={cn(
-                "flex h-7 items-center gap-1.5 rounded-md px-2 whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground",
-                listed && "min-w-0 flex-1",
-                focusRing,
-              )}
+              className={cn("key-row whitespace-nowrap text-muted-foreground", listed && "min-w-0 flex-1")}
             >
               {!listed && (
                 <span aria-hidden className="flex -space-x-0.5">
@@ -200,7 +196,7 @@ export function ColourKey({ room }: { room?: number }) {
                   ))}
                 </span>
               )}
-              <span id={`${ids}-title`} className={cn("font-medium", listed && "truncate")}>
+              <span id={`${ids}-title`} className={cn(listed ? "truncate font-semibold" : "font-medium")}>
                 {t("colourKey.title")}
               </span>
               {/* Folded with a filter on: say so, so it isn't forgotten */}
@@ -211,7 +207,7 @@ export function ColourKey({ room }: { room?: number }) {
               <button
                 type="button"
                 onClick={() => filterBy(null)}
-                className={cn("h-7 shrink-0 rounded-md px-2 font-medium hover:bg-muted", focusRing)}
+                className="key-row shrink-0 font-medium"
               >
                 {t("colourKey.showAll")}
               </button>
@@ -219,7 +215,7 @@ export function ColourKey({ room }: { room?: number }) {
           </div>
           {listed && (
             <ScrollArea className={ROWS_SCROLL}>
-            <ul id={`${ids}-list`} className="flex flex-col p-0.5">
+            <ul id={`${ids}-list`} className="flex flex-col">
               {HIGHLIGHT_COLORS.map((c) => {
                 const on = isShown(filter, c);
                 return (
@@ -230,11 +226,7 @@ export function ColourKey({ room }: { room?: number }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => filterBy(toggleColor(filter, c))}
-                        className={cn(
-                          "flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left hover:bg-muted",
-                          !on && "text-muted-foreground",
-                          focusRing,
-                        )}
+                        className={cn("key-row w-full min-w-0", !on && "text-muted-foreground")}
                       >
                         {swatch(c, on)}
                         <span className="truncate">{title(c)}</span>
@@ -244,7 +236,7 @@ export function ColourKey({ room }: { room?: number }) {
                 );
               })}
               {/* Naming lives with the names; quiet, as most never rename */}
-              <li className="mt-0.5 border-t border-border pt-0.5">
+              <li className="mt-1.5">
                 <button
                   ref={nameRef}
                   type="button"
@@ -252,10 +244,7 @@ export function ColourKey({ room }: { room?: number }) {
                     setSaid(null);
                     setEditing(true);
                   }}
-                  className={cn(
-                    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground",
-                    focusRing,
-                  )}
+                  className="key-row w-full whitespace-nowrap text-muted-foreground"
                 >
                   <Tag aria-hidden className="size-3.5 shrink-0" />
                   {t("colorNames.open")}
@@ -285,7 +274,7 @@ export function ColourKey({ room }: { room?: number }) {
       }}
     >
       {live}
-      <div className="rounded-[calc(var(--radius-lg)+0.25rem+1px)] border border-border bg-background p-1 shadow-xs">
+      <div className="tool-strip">
         <Hint label={t("colourKey.title")} side="right">
           <button
             ref={chipRef}
@@ -294,11 +283,7 @@ export function ColourKey({ room }: { room?: number }) {
             aria-expanded={popped}
             aria-controls={popped ? `${ids}-list` : undefined}
             onClick={() => setPopped((v) => !v)}
-            className={cn(
-              "flex size-9 items-center justify-center rounded-lg hover:bg-muted",
-              popped && "bg-muted",
-              focusRing,
-            )}
+            className="tool-button"
           >
             <span aria-hidden className="grid grid-cols-2 gap-0.5">
               {HIGHLIGHT_COLORS.map((c) => (
@@ -401,10 +386,10 @@ function NamesForm({ titleId, onDone }: { titleId: string; onDone: (saved: boole
         })}
       </ul>
       <div className="flex justify-end gap-1">
-        <Button type="button" variant="ghost" size="sm" onClick={() => onDone(false)}>
+        <Button type="button" variant="ghost" size="compact" onClick={() => onDone(false)}>
           {t("colorNames.cancel")}
         </Button>
-        <Button type="submit" size="sm">
+        <Button type="submit" variant="paper" size="compact">
           {t("colorNames.save")}
         </Button>
       </div>

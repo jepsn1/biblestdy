@@ -929,26 +929,15 @@ export function AnnotationMarks({
             "pointer-events-auto absolute flex h-6 items-center pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-['']",
             chip.side === "left" ? "justify-end" : "justify-start",
             focusRing,
-            "rounded-sm",
+            "rounded-chip",
           );
           const style = { left: chip.x, top: chip.y, width: chip.width };
-          // A typeset tab (#211): transparent, a 45% ink hairline; filled
-          // while its note is open or it is spotlit; another note open: the
-          // muted ink, still 4.5:1
+          // A chip in the note's ink (#211, `note-chip`); solid while its note
+          // is open or it is spotlit; another note open: muted, still 4.5:1
           const tab = (
             <span
-              className={cn(
-                "flex h-6 max-w-full items-center gap-1 overflow-hidden rounded-sm border font-sans text-list leading-none whitespace-nowrap transition-colors motion-reduce:transition-none",
-                !filled && "hover:bg-accent",
-                labelled ? "px-1.5" : "w-6 justify-center",
-              )}
-              style={
-                filled
-                  ? { color: "var(--background)", background: NOTE_INK, borderColor: NOTE_INK }
-                  : state === "back"
-                    ? { color: "var(--muted-foreground)", borderColor: "var(--border)" }
-                    : { color: NOTE_INK_TEXT, borderColor: "color-mix(in oklab, var(--note-ink) 45%, transparent)" }
-              }
+              data-chip={filled ? "on" : state}
+              className={cn("note-chip flex h-6 max-w-full overflow-hidden text-list", !labelled && "w-6 justify-center p-0!")}
             >
               {m.group ? <Files className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
               {labelled && <span className="overflow-hidden text-ellipsis">{text}</span>}
@@ -1143,7 +1132,7 @@ export function AnnotationMarks({
                       setEditingId(original ? original.key : p.key);
                     }}
                     className={cn(
-                      "-mx-1 block w-[calc(100%+0.5rem)] rounded-sm px-1 font-serif text-list leading-snug italic transition-colors hover:bg-accent/50",
+                      "-mx-1 block w-[calc(100%+0.5rem)] rounded-sm px-1 font-serif text-list leading-snug italic transition-colors hover:bg-wash",
                       p.copy ? "cursor-pointer" : dragging ? "cursor-grabbing" : "cursor-grab",
                       focusRing,
                     )}

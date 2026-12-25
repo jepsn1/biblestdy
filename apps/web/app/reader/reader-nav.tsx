@@ -54,9 +54,8 @@ export function ReaderNav({
       aria-label={t("nav.label")}
       // Safe areas (#251): the bar's colour runs under the status bar and a
       // landscape notch; its controls stay clear of both
-      className="relative shrink-0 border-b border-border bg-background/85 pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)"
+      className="relative shrink-0 border-b border-hair bg-page pt-[calc(var(--safe-top)+1px)] pr-(--safe-right) pl-(--safe-left)"
     >
-      <div className="h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
       {/* One row (a second row costs reading height on every phone page).
           One shed order, decided by CSS on the row's own width in rem — a
           container, so text size and window count alike, nothing measured
@@ -72,7 +71,7 @@ export function ReaderNav({
         <Link
           to="/"
           aria-label={t("nav.home")}
-          className={cn("mr-1 hidden shrink-0 rounded-md select-none @4xl/nav:inline", focusRing)}
+          className={cn("relative top-px mr-[16px] hidden shrink-0 rounded-chip select-none @4xl/nav:inline", focusRing)}
         >
           <Logo className="text-control" />
         </Link>
@@ -107,10 +106,10 @@ export function ReaderNav({
             just "Notes". Phones reach it through the labelled More sheet. */}
         <Hint label={t("nav.connectionsLabel")} shortcut="mod+.">
           <Button
-            variant={connectionsOpen ? "secondary" : "ghost"}
-            size="sm"
+            variant="ghost"
+            size="compact"
             // Into More below 36rem (MORE_BELOW_REM) and on phones
-            className="hidden shrink-0 gap-1.5 px-2.5 sm:@min-[36rem]/nav:inline-flex"
+            className="hidden aria-pressed:bg-wash-current sm:@min-[36rem]/nav:inline-flex"
             aria-label={t("nav.connectionsLabel")}
             aria-pressed={connectionsOpen}
             {...{ [PANEL_TOGGLE]: "connections" }}
@@ -136,7 +135,7 @@ export function ReaderNav({
           <Hint label={t("nav.install")}>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="compact"
               className="hidden sm:inline-flex"
               aria-label={t("nav.install")}
               onClick={() => void pwa.install()}
@@ -152,7 +151,7 @@ export function ReaderNav({
                 render={
                   <Button
                     variant="ghost"
-                    size="icon-sm"
+                    size="compact"
                     className="hidden sm:inline-flex"
                     aria-label={t("nav.install")}
                   />
@@ -165,11 +164,11 @@ export function ReaderNav({
               <p className="font-serif text-reading font-medium">{t("nav.installIosTitle")}</p>
               <ol className="flex flex-col gap-1.5 text-meta text-muted-foreground">
                 <li className="flex items-center gap-2">
-                  <Share className="size-4 shrink-0 text-primary" />
+                  <Share className="size-4 shrink-0 text-muted-foreground" />
                   {t("nav.installIosStep1")}
                 </li>
                 <li className="flex items-center gap-2">
-                  <SquarePlus className="size-4 shrink-0 text-primary" />
+                  <SquarePlus className="size-4 shrink-0 text-muted-foreground" />
                   {t("nav.installIosStep2")}
                 </li>
               </ol>

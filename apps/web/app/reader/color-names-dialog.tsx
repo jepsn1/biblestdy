@@ -71,15 +71,16 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-col gap-6">
+      <div className="flex flex-col gap-3">
         <ul className="flex flex-col gap-2">
           {HIGHLIGHT_COLORS.map((c) => (
             <li key={c} className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span
                 aria-hidden
-                className="size-5 shrink-0 rounded-full ring-1 ring-foreground/15"
+                className="size-5 shrink-0 rounded-full ring-1 ring-hair"
                 style={{ background: HIGHLIGHT_SWATCH[c] }}
               />
-              <label htmlFor={`${ids}-${c}`} className="w-20 shrink-0 text-control text-muted-foreground">
+              <label htmlFor={`${ids}-${c}`} className="label w-20 shrink-0">
                 {/* Always the colour itself, so the field says which one it renames */}
                 {upFirst(t(`menu.colors.${c}`))}
               </label>
@@ -97,9 +98,10 @@ function ColorNamesForm({ onDone }: { onDone: () => void }) {
             </li>
           ))}
         </ul>
-      <p id={`${ids}-hint`} className="text-meta text-muted-foreground">
-        {t("colorNames.hint", { max: HIGHLIGHT_LABEL_MAX })}
-      </p>
+        <p id={`${ids}-hint`} className="text-control text-pretty text-muted-foreground">
+          {t("colorNames.hint", { max: HIGHLIGHT_LABEL_MAX })}
+        </p>
+      </div>
       <DialogFooter>
         <Button type="button" variant="ghost" size="touch" onClick={onDone}>
           {t("colorNames.cancel")}

@@ -19,7 +19,7 @@ import { PageTray } from "./page-tray";
 import { giveConsent } from "./paper-api";
 import type { PaperSession } from "./paper-session";
 import { ReadingView, TroubleView } from "./reading-view";
-import { Ask } from "./sheet-parts";
+import { Ask, NOTICE } from "./sheet-parts";
 import { hasUnread, screenOf, writeInstead } from "./sheet-state";
 import { forgetPhoto } from "./use-photo";
 import "./paper.css";
@@ -221,7 +221,44 @@ export function PaperSheet({
 
   // Dropped or pasted into the open sheet
   const [over, setOver] = useState(false);
+  /** A step that says something and asks: no larger than that takes. */
+  const small = screen === "consent" || (screen === "pages" && !state.pages.length);
   const takesFiles = screen === "pages" || screen === "consent";
+
+  /** Anywhere on the screen: the sheet itself may be small. */
+  const drop = (files: DataTransfer | null) => {
+    setOver(false);
+    if (!takesFiles || !canTake || !files) return;
+    const images = imageFiles(files);
+    add(images, "library");
+    setNotPhoto(!images.length && files.files.length > 0);
+  };
+  const latestDrop = useRef({ drop, takesFiles });
+  useEffect(() => {
+    latestDrop.current = { drop, takesFiles };
+  });
+  useEffect(() => {
+    if (!open) return;
+    const onOver = (e: DragEvent) => {
+      e.preventDefault();
+      setOver(latestDrop.current.takesFiles);
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!e.relatedTarget) setOver(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      latestDrop.current.drop(e.dataTransfer);
+    };
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [open]);
 
   return (
     <>
@@ -234,28 +271,16 @@ export function PaperSheet({
           initialFocus={() => box.current?.querySelector<HTMLElement>("[data-sheet-title]") ?? true}
           finalFocus={() => !keepsFocus()}
           data-paper-sheet={screen}
+          data-paper-over={over || undefined}
           className={cn(
             "flex flex-col gap-0 overflow-hidden",
             mobile
-              ? "pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)"
-              : "h-[min(46rem,calc(100dvh-3rem))] sm:max-w-[min(60rem,calc(100%-3rem))]",
-            over && "ring-4 ring-paper-accent",
+              ? "bg-page pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)"
+              : small
+                ? "max-h-[calc(100dvh-3rem)] sm:max-w-[min(34rem,calc(100%-3rem))]"
+                : "h-[min(46rem,calc(100dvh-3rem))] sm:max-w-[min(60rem,calc(100%-3rem))]",
+            over && "bg-over ring-2 ring-paper-accent",
           )}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(takesFiles);
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            if (!takesFiles || !canTake) return;
-            const files = imageFiles(e.dataTransfer);
-            add(files, "library");
-            setNotPhoto(!files.length && e.dataTransfer.files.length > 0);
-          }}
           onPaste={(e) => {
             const files = takesFiles ? imageFiles(e.clipboardData) : [];
             if (!files.length) return;
@@ -263,10 +288,10 @@ export function PaperSheet({
             add(files, "library");
           }}
         >
-          <header className="flex min-h-14 shrink-0 items-center gap-[12px] py-1 pr-[8px] pl-[20px]">
+          <header className="flex min-h-14 shrink-0 items-center gap-[12px] py-1 pr-[8px] pl-[20px] md:pl-[24px]">
             <DialogTitle className="font-sans text-phone leading-normal font-medium text-muted-foreground">{t("paper.title")}</DialogTitle>
             {status?.sample && (
-              <span className="min-w-0 truncate rounded-full border border-border px-[10px] py-0.5 text-control text-muted-foreground">{t("paper.sample")}</span>
+              <span className="min-w-0 truncate rounded-chip bg-wash-fill px-[8px] py-0.5 text-control text-muted-foreground">{t("paper.sample")}</span>
             )}
             <Button variant="ghost" size="touch" className="ml-auto shrink-0 px-[16px]" onClick={requestClose}>
               {t("paper.close")}
@@ -275,7 +300,7 @@ export function PaperSheet({
           <p role="status" className="sr-only">
             {said}
           </p>
-          <div role="alert">{notPhoto && takesFiles && <p className="mx-5 mb-2 rounded-lg border border-border bg-muted px-4 py-3 text-phone">{t("notesHome.notPhoto")}</p>}</div>
+          <div role="alert">{notPhoto && takesFiles && <p className={cn("mx-[20px] mb-3 md:mx-[24px]", NOTICE)}>{t("notesHome.notPhoto")}</p>}</div>
           {screen === "consent" ? (
             <Consent
               old={!!status && status.consentVersion !== PAPER_CONSENT_WORDING}
@@ -337,7 +362,7 @@ export function PaperSheet({
               onClose();
             },
           },
-          { label: t("paper.leave.delete"), onChoose: () => void deletePages() },
+          { label: t("paper.leave.delete"), variant: "soft", onChoose: () => void deletePages() },
           { label: t("paper.leave.back"), variant: "ghost", onChoose: () => setAsking(false) },
         ]}
       />

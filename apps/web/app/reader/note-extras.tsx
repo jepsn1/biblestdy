@@ -62,7 +62,7 @@ export function NoteFoot({
   const verses = overviewRows(body, note.anchors).length;
   const Chevron = open ? ChevronDown : ChevronUp;
   return (
-    <div data-note-foot="" className="flex flex-wrap items-center justify-between gap-x-2 px-1">
+    <div data-note-foot="" className="flex flex-wrap items-center justify-between gap-x-2 px-[calc(var(--note-edge)-13px)]">
       <Button
         variant="ghost"
         size="touch"
@@ -71,7 +71,7 @@ export function NoteFoot({
         // Keeps the editor's focus (and the phone keyboard) while it opens
         onMouseDown={(e) => e.preventDefault()}
         onClick={onToggle}
-        className="px-2 font-normal text-muted-foreground aria-expanded:bg-transparent"
+        className="px-[12px] text-left font-normal text-muted-foreground aria-expanded:bg-transparent"
       >
         <span className="tabular-nums">
           {verses ? t("noteEditor.verses", { count: verses }) : t("noteEditor.verses")}
@@ -82,13 +82,13 @@ export function NoteFoot({
         <Chevron aria-hidden />
       </Button>
       {open ? (
-        <Button variant="ghost" size="touch" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="px-2">
+        <Button variant="ghost" size="touch" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="px-[12px]">
           <Plus aria-hidden />
           {t("note.verseButton")}
         </Button>
       ) : (
         onFromPaper && (
-          <Button variant="ghost" size="touch" aria-label={t("noteEditor.photograph")} onClick={onFromPaper} className="px-2">
+          <Button variant="ghost" size="touch" aria-label={t("noteEditor.photograph")} onClick={onFromPaper} className="px-[12px]">
             <Camera aria-hidden />
             {t("notesHome.fromPaper")}
           </Button>

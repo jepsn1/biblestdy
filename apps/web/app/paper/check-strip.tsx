@@ -106,10 +106,9 @@ export function CheckQuestion({
           {answersOf(check, found).map((a, i) => (
             <Button
               key={label(a)}
-              variant="outline"
+              // The likely one leads
+              variant={i === 0 && a.kind !== "pickBook" ? "paper" : "soft"}
               size="touch"
-              // The likely one, marked by its edge: a grey fill reads as off
-              className={cn(i === 0 && a.kind !== "pickBook" && "border-paper-accent bg-paper-accent/10 hover:bg-paper-accent/20 dark:border-paper-accent dark:bg-paper-accent/15 dark:hover:bg-paper-accent/25")}
               disabled={CHANGES[a.kind] && !checks.ready}
               aria-disabled={busy}
               onClick={() => checks.answer(a)}
@@ -122,15 +121,17 @@ export function CheckQuestion({
       <p role="alert" className="text-phone text-destructive empty:hidden">
         {checks.failed ? t("paper.check.failed") : ""}
       </p>
-      <div className="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-1 @min-[42rem]:ml-auto">
+      {/* While a word is typed under the photo, that is all there is to do.
+          Large text: the answers scroll, the way on stays in sight */}
+      <div className={cn("-mx-1 flex flex-wrap items-center gap-x-1 gap-y-1 @max-[14rem]:mx-0 @max-[14rem]:gap-x-2 @min-[42rem]:ml-auto", typing && "hidden", underPhoto && "sticky -bottom-3 z-10 bg-page md:bg-float")}>
         {total > 1 && (
-          <Button variant="ghost" size="touch" className="px-2" aria-disabled={at === 0} onClick={() => at > 0 && checks.go(at - 1)}>
+          <Button variant="ghost" size="touch" className="px-2 @max-[14rem]:px-0" aria-disabled={at === 0} onClick={() => at > 0 && checks.go(at - 1)}>
             {t("paper.check.previous")}
           </Button>
         )}
         {total > 1 && (
           // Stays when there is no next: the focus may be on it
-          <Button ref={next} variant={done && !last ? "default" : "ghost"} size="touch" className={done && !last ? "px-4" : "px-2"} aria-disabled={last} onClick={() => !last && checks.go(at + 1)}>
+          <Button ref={next} variant={done && !last ? "paper" : "ghost"} size="touch" className={done && !last ? "px-4" : "px-2 @max-[14rem]:px-0"} aria-disabled={last} onClick={() => !last && checks.go(at + 1)}>
             {t("paper.check.next")}
           </Button>
         )}
@@ -139,7 +140,7 @@ export function CheckQuestion({
             {t("paper.note.see")}
           </Button>
         )}
-        <Button ref={finish} variant={last && done ? "default" : "ghost"} size="touch" className={cn("ml-auto", last && done ? "px-4" : "px-2")} onClick={onDone}>
+        <Button ref={finish} variant={last && done ? "paper" : "ghost"} size="touch" className={cn("ml-auto", last && done ? "px-4" : "px-2 @max-[14rem]:px-0")} onClick={onDone}>
           {t("paper.check.done")}
         </Button>
       </div>

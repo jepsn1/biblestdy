@@ -39,10 +39,10 @@ export function PaletteTrigger() {
       <Hint label={t("palette.open")} shortcut="mod+K">
         <Button
           variant="ghost"
-          size="sm"
+          size="compact"
           // Phones (#262 panel P3, 5–1): the magnifier alone, a 44px round
           // chip; the bottom bar's worded "Søg" keeps the word on the page
-          className="ml-auto gap-1.5 px-2 @min-[48rem]/nav:hidden nav-chip"
+          className="ml-auto @min-[48rem]/nav:hidden nav-chip"
           aria-label={t("palette.open")}
           aria-haspopup="dialog"
           aria-keyshortcuts={live("Meta+K Control+K /")}
@@ -80,13 +80,13 @@ export function PaletteTrigger() {
         onPointerEnter={palette.preload}
         onFocus={palette.preload}
         onClick={() => open()}
-        className="ml-auto hidden h-7 max-w-72 min-w-40 grow basis-0 items-center gap-2 rounded-md border border-input bg-transparent px-2 text-list text-muted-foreground hover:bg-muted @min-[48rem]/nav:flex"
+        className="nav-search ml-auto hidden max-w-72 min-w-40 grow basis-0 @min-[48rem]/nav:flex"
       >
-        <Search className="size-3.5 shrink-0" aria-hidden />
+        <Search aria-hidden />
         <span className="min-w-0 flex-1 truncate text-left">{t("palette.open")}</span>
         <span className="flex shrink-0 gap-2 pointer-coarse:hidden" aria-hidden>
-          <kbd className="font-sans text-meta">{mod}K</kbd>
-          {live("/") && <kbd className="font-sans text-meta">/</kbd>}
+          <kbd className="font-sans">{mod}K</kbd>
+          {live("/") && <kbd className="font-sans">/</kbd>}
         </span>
       </button>
     </>

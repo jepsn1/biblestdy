@@ -87,6 +87,21 @@ export function lineOf(rects: Rect[], ref: Rect): Rect {
   return lineRuns([ref, ...same])[0];
 }
 
+/** The menu's room above or below, with which it needn't cover the words. */
+const MENU_ROOM = 260;
+
+/** Where a menu's anchor starts: at the first of the selected lines over
+ * `line` in its column, so it covers none of them; at `line` itself when the
+ * selection leaves the menu too little room on either side. */
+export function menuTop(rects: Rect[], line: Rect, screen: number): number {
+  // In reading order: back from the line, up to where the text jumps down (the
+  // foot of the column before)
+  let i = rects.findIndex((r) => Math.abs(r.top - line.top) < 3 && r.left >= line.left - 1 && r.right <= line.right + 1);
+  let top = line.top;
+  while (i > 0 && rects[i - 1].top < top + 3) top = Math.min(top, rects[--i].top);
+  return Math.max(top, screen - line.bottom) >= MENU_ROOM ? top : line.top;
+}
+
 /** A note chip that wants a slot in the margin rail. */
 export type RailRequest = {
   id: string;

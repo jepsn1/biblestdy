@@ -1,10 +1,11 @@
 import type { Translation } from "@biblestdy/shared";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ListSkeleton } from "~/components/list-skeleton";
+import { CardSkeleton } from "~/components/list-skeleton";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useBookName } from "~/lib/book-name";
 import { lazyModule, useLazyModule } from "~/lib/lazy-module";
+import { cn } from "~/lib/utils";
 import { usePaperRequest } from "../paper/open-paper";
 import { LoadError } from "./marks-load-error";
 import { PanelHeader, panelTitleClass } from "./panel-header";
@@ -81,8 +82,8 @@ export function BookNotes({ onClose, ...list }: BookNotesProps & { onClose: () =
   }
 
   return (
-    <aside ref={asideRef} aria-labelledby={headingId} className={mobile ? "flex h-full w-full flex-col" : "flex h-full w-full flex-col bg-background"}>
-      <PanelHeader onClose={onClose} closeLabel={t("connections.close")}>
+    <aside ref={asideRef} aria-labelledby={headingId} className={cn("flex h-full w-full flex-col", !mobile && "bg-pane")}>
+      <PanelHeader className="pt-2 pr-[12px] pb-1 pl-[20px]" onClose={onClose} closeLabel={t("connections.close")}>
         <h2 id={headingId} ref={headingRef} tabIndex={-1} data-panel-focus className={`${panelTitleClass} outline-none`}>
           {t("connections.title", { book: nameOf(list.book) })}
         </h2>
@@ -93,9 +94,9 @@ export function BookNotes({ onClose, ...list }: BookNotesProps & { onClose: () =
           message={t("common.loadFailed")}
           onRetry={loadAgain}
           focusAfter={() => headingRef.current}
-          className="px-4 pt-4"
+          className="px-[20px] pt-4"
         />
-        {panel ? <panel.BookNotesPanel {...list} /> : !error && <ListSkeleton sections={[3, 2]} className="p-2 pt-3" />}
+        {panel ? <panel.BookNotesPanel {...list} /> : !error && <div className="px-[20px] pt-8"><CardSkeleton of="notes" flat /></div>}
       </ScrollArea>
     </aside>
   );

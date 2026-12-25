@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { cn, focusRing } from "~/lib/utils";
-import { SheetTitle } from "./sheet-parts";
+import { FORM, SheetTitle } from "./sheet-parts";
 
 /** Asked once, before any photo leaves the device. `old`: the server asks for
  * another wording than this one, so there is nothing to say yes to here. */
@@ -22,20 +22,22 @@ export function Consent({ old, onYes, onNo }: { old: boolean; onYes: () => Promi
     }
   }
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <div className="mx-auto flex max-w-[34rem] flex-col gap-6 px-5 py-6 md:py-12">
-        <SheetTitle>{t("paper.consent.title")}</SheetTitle>
-        <div id={words} className="flex flex-col gap-4 text-reading text-pretty">
-          <p>{t("paper.consent.sent")}</p>
-          <p>{t("paper.consent.kept")}</p>
-          <p>{t("paper.consent.why")}</p>
+    <ScrollArea {...FORM}>
+      <div className="flex flex-col gap-6 px-[20px] pt-2 pb-[max(1.25rem,var(--corner-bottom))] md:px-[24px] md:pb-[24px]">
+        <div className="flex flex-col gap-3">
+          <SheetTitle>{t("paper.consent.title")}</SheetTitle>
+          <div id={words} className="flex flex-col gap-3 text-reading text-pretty">
+            <p>{t("paper.consent.sent")}</p>
+            <p>{t("paper.consent.kept")}</p>
+            <p>{t("paper.consent.why")}</p>
+          </div>
         </div>
         {/* A new tab: the photo just chosen waits here */}
         <a
           href="/privacy#paper"
           target="_blank"
           rel="noreferrer"
-          className={cn("inline-flex min-h-[48px] items-center self-start rounded-md text-phone underline underline-offset-4 hover:decoration-2", focusRing)}
+          className={cn("-my-3 inline-flex min-h-[48px] items-center self-start rounded-chip text-phone text-muted-foreground underline underline-offset-4 answers hover:text-foreground active:text-foreground", focusRing)}
         >
           {t("paper.consent.more")}
         </a>
@@ -54,7 +56,7 @@ export function Consent({ old, onYes, onNo }: { old: boolean; onYes: () => Promi
               {t("paper.consent.yes")}
             </Button>
           )}
-          <Button variant="outline" size="xl" onClick={onNo}>
+          <Button variant="soft" size="xl" onClick={onNo}>
             {t("paper.consent.no")}
           </Button>
         </div>

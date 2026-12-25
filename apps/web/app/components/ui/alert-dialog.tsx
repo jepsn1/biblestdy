@@ -150,7 +150,7 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  variant = "ghost",
+  variant = "soft",
   size = "touch",
   ...props
 }: AlertDialogPrimitive.Close.Props &

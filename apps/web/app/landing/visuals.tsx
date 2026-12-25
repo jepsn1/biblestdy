@@ -1,11 +1,10 @@
 import { HIGHLIGHT_COLORS, type HighlightColor } from "@biblestdy/shared";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ChevronDown, Ellipsis, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HIGHLIGHT_BG, HIGHLIGHT_SWATCH, NOTE_INK, NOTE_INK_TEXT } from "~/reader/highlight-colors";
 import { bracketPath, scribblePath } from "~/reader/scribble";
 import { cn, focusRing } from "~/lib/utils";
-import { Logo } from "~/components/logo";
 
 /** Landing-page illustrations: small, real-looking pieces of the reader
  * (same tokens, inks and scribble geometry as the app), no data. Scripture
@@ -30,8 +29,10 @@ export function InkUnderline({ children }: { children: React.ReactNode }) {
     // Also runs when the font lands, the language or the text size changes:
     // each gives the box another size
     const observer = new ResizeObserver(() => {
-      const at = box.current!.getBoundingClientRect();
-      const rects = [...words.current!.getClientRects()];
+      // Can still fire once after the page is left
+      if (!box.current || !words.current) return;
+      const at = box.current.getBoundingClientRect();
+      const rects = [...words.current.getClientRects()];
       setLines(rects.map((r, i) => ({ x: r.left - at.left, y: (at.height / rects.length) * (i + 1), width: r.width })));
     });
     observer.observe(box.current!);
@@ -69,7 +70,7 @@ export function HighlightDemo() {
   const { t } = useTranslation();
   const [color, setColor] = useState<HighlightColor>("gold");
   return (
-    <div className="flex h-full flex-col justify-between gap-4">
+    <div className="flex flex-1 flex-col justify-between gap-3">
       <p aria-hidden className="font-serif text-reading leading-relaxed">
         <span
           className="rounded-[3px] px-0.5 box-decoration-clone transition-[background-image]"
@@ -78,10 +79,10 @@ export function HighlightDemo() {
           Yahweh is my shepherd;
         </span>{" "}
         I shall lack nothing.
-        <span className="mt-1 block font-mono text-meta text-muted-foreground">Psalm 23:1</span>
+        <span className="mt-1 block font-sans text-control text-muted-foreground">Psalm 23:1</span>
       </p>
-      <div role="group" aria-label={t("landing.vis.tryColours")} className="flex flex-wrap items-center gap-2">
-        <span className="w-full text-meta text-muted-foreground">{t("landing.vis.tryColours")}</span>
+      <div role="group" aria-label={t("landing.vis.tryColours")} className="flex flex-wrap items-center">
+        <span className="w-full text-control text-muted-foreground">{t("landing.vis.tryColours")}</span>
         {HIGHLIGHT_COLORS.map((c) => (
           <button
             key={c}
@@ -90,12 +91,18 @@ export function HighlightDemo() {
             aria-pressed={color === c}
             onClick={() => setColor(c)}
             className={cn(
-              "size-6 rounded-full border border-border transition-transform hover:scale-110",
-              color === c && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
+              // 44 under a finger, its row as wide as the text above it
+              "-ml-[8px] flex size-[44px] items-center justify-center rounded-full not-first-of-type:-ml-[6px]",
               focusRing,
             )}
-            style={{ background: HIGHLIGHT_SWATCH[c] }}
-          />
+          >
+            <span
+              className="flex size-[28px] items-center justify-center rounded-full shadow-[inset_0_0_0_1px_var(--hair)]"
+              style={{ background: HIGHLIGHT_SWATCH[c] }}
+            >
+              {color === c && <Check aria-hidden className="size-4 text-[oklch(0.25_0.02_80)]" strokeWidth={2.5} />}
+            </span>
+          </button>
         ))}
       </div>
     </div>
@@ -142,7 +149,7 @@ export function MarginDemo() {
           </span>{" "}
           and know that I am God.”
         </p>
-        <p className="mt-1 font-mono text-meta text-muted-foreground">Psalm 46:10</p>
+        <p className="mt-1 text-control text-muted-foreground">Psalm 46:10</p>
         <p
           className="mt-3 -rotate-2 font-serif text-list leading-snug italic"
           style={{ color: NOTE_INK_TEXT }}
@@ -154,32 +161,31 @@ export function MarginDemo() {
   );
 }
 
-/** Card art: a little note document with its passages. */
+/** A verse as it stands in a list of notes. Drawn, not to be pressed. */
+export function VerseMark({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex min-h-6 items-center rounded-chip bg-wash-fill px-[8px] text-control font-medium text-foreground">{children}</span>;
+}
+/** A topic, as under a note. */
+export function TopicMark({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex min-h-8 items-center rounded-full bg-wash-fill px-[14px] text-control font-medium text-foreground">{children}</span>;
+}
+
+/** Card art: a note as it lies in the list. */
 export function NoteDemo() {
   const { t } = useTranslation();
   return (
-    <div aria-hidden className="rounded-md border border-border bg-card p-3 shadow-sm">
-      <p className="font-serif text-phone font-medium">{t("landing.vis.noteTitle")}</p>
-      <p className="mt-1 text-list leading-snug text-muted-foreground">{t("landing.vis.noteBody")}</p>
-      <div className="mt-2 space-y-1">
-        <div className="h-1.5 w-11/12 rounded-full bg-muted-foreground/15" />
-        <div className="h-1.5 w-3/4 rounded-full bg-muted-foreground/15" />
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1">
-        {["Ps 46:10", "1 Kgs 19:12"].map((ref) => (
-          <span
-            key={ref}
-            className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-meta text-muted-foreground"
-          >
-            {ref}
-          </span>
-        ))}
+    <div aria-hidden className="surface-card rounded-field p-[16px]">
+      <p className="font-serif text-reading font-semibold">{t("landing.vis.noteTitle")}</p>
+      <p className="mt-1 font-serif text-control text-muted-foreground">{t("landing.vis.noteBody")}</p>
+      <div className="mt-3 flex flex-wrap gap-[8px]">
+        <VerseMark>Ps 46:10</VerseMark>
+        <VerseMark>1 Kgs 19:12</VerseMark>
       </div>
     </div>
   );
 }
 
-const PASSAGES = [
+export const PASSAGES = [
   {
     ref: "John 3:16",
     text: "For God so loved the world, that he gave his only born Son…",
@@ -201,13 +207,13 @@ const PASSAGES = [
 export function ConnectionsDiagram() {
   const { t } = useTranslation();
   return (
-    <figure className="mx-auto max-w-4xl">
+    <figure>
       <div aria-hidden>
-        <div className="grid grid-cols-1 gap-3 @min-[40rem]:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-3">
           {PASSAGES.map((p) => (
-            <div key={p.ref} className="rounded-lg border border-border bg-background p-4">
-              <p className="font-mono text-meta text-muted-foreground">{p.ref}</p>
-              <p className="mt-2 font-serif text-control leading-relaxed">
+            <div key={p.ref} className="surface-card p-[20px]">
+              <p className="text-control text-muted-foreground">{p.ref}</p>
+              <p className="mt-1 font-serif text-phone">
                 <span className="rounded-[3px] px-0.5 box-decoration-clone" style={wash(p.hl)}>
                   {p.text}
                 </span>
@@ -233,26 +239,17 @@ export function ConnectionsDiagram() {
               stroke={NOTE_INK}
               strokeWidth={1.5}
               strokeLinecap="round"
-              strokeDasharray="1 5"
               vectorEffect="non-scaling-stroke"
             />
           ))}
         </svg>
-        <div className="mx-auto mt-3 max-w-sm rounded-lg border border-primary/40 bg-card p-5 shadow-[0_18px_40px_-28px_oklch(0.3_0.02_80/45%)] @min-[40rem]:mt-0">
-          <p className="eyebrow">{t("landing.mock.noteLabel")}</p>
-          <p className="mt-1 font-serif text-reading font-medium">{t("landing.mock.noteTitle")}</p>
-          <p className="mt-1 text-control leading-relaxed text-muted-foreground">
-            {t("landing.mock.noteBody")}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {[t("landing.mock.topic1"), t("landing.mock.topic2")].map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full bg-secondary px-2 py-0.5 text-meta text-secondary-foreground"
-              >
-                #{tag}
-              </span>
-            ))}
+        <div className="mx-auto mt-4 max-w-[26rem] surface-card bg-door p-[20px] @min-[40rem]:mt-0">
+          <p className="label">{t("landing.mock.noteLabel")}</p>
+          <p className="mt-1 font-serif text-lead font-medium">{t("landing.mock.noteTitle")}</p>
+          <p className="mt-1 font-serif text-phone text-muted-foreground">{t("landing.mock.noteBody")}</p>
+          <div className="mt-4 flex flex-wrap gap-[8px]">
+            <TopicMark>{t("landing.mock.topic1")}</TopicMark>
+            <TopicMark>{t("landing.mock.topic2")}</TopicMark>
           </div>
         </div>
       </div>
@@ -273,18 +270,19 @@ export function LooksRow() {
     { cls: "dark style-clean", style: t("readerStyle.clean"), theme: t("theme.dark") },
   ];
   return (
-    <div className="grid grid-cols-1 gap-3 @min-[20rem]:grid-cols-2">
+    <figure>
+    <div className="grid grid-cols-1 gap-4 @min-[20rem]:grid-cols-2">
       {looks.map((l) => (
         <figure key={l.cls} className="m-0">
           <div
             aria-hidden
             className={cn(
               l.cls,
-              "rounded-lg border border-border bg-background p-4 text-foreground shadow-sm",
+              "rounded-card bg-background p-[20px] text-foreground shadow-rest forced-colors:border",
             )}
           >
-            <p className="font-serif text-phone font-medium">John 1</p>
-            <p className="mt-2 font-serif text-list leading-relaxed">
+            <p className="font-serif text-lead font-medium">John 1</p>
+            <p className="mt-1 font-serif text-phone">
               <sup className="mr-0.5 font-sans text-[0.65em] text-muted-foreground">1</sup>
               <span className="rounded-[2px] box-decoration-clone" style={wash("gold")}>
                 In the beginning was the Word,
@@ -292,12 +290,14 @@ export function LooksRow() {
               and the Word was with God, and the Word was God.
             </p>
           </div>
-          <figcaption className="mt-1.5 text-center text-meta text-muted-foreground">
+          <figcaption className="mt-1.5 text-center text-control text-muted-foreground">
             {l.style} · {l.theme}
           </figcaption>
         </figure>
       ))}
     </div>
+      <figcaption className="mt-4 text-center text-control text-muted-foreground">{t("landing.vis.looksCaption")}</figcaption>
+    </figure>
   );
 }
 
@@ -306,18 +306,15 @@ export function PhoneMock() {
   const { t } = useTranslation();
   return (
     <figure className="m-0 flex flex-col items-center">
-      <div
-        aria-hidden
-        className="w-56 max-w-full rounded-[2.25rem] border-[6px] border-foreground/85 bg-background p-1 shadow-[0_24px_50px_-30px_oklch(0.3_0.02_80/50%)]"
-      >
-        <div className="mx-auto mt-1 h-1.5 w-14 rounded-full bg-foreground/20" />
-        <div className="px-4 pt-4 pb-3">
-          <div className="flex items-center justify-between">
-            <Logo className="text-meta" />
-            <span className="font-mono text-meta text-muted-foreground">WEB</span>
+      <div aria-hidden className="w-64 max-w-full rounded-[2.5rem] bg-foreground/85 p-[7px] shadow-float dark:bg-(--hair)">
+        <div className="overflow-hidden rounded-[calc(2.5rem-7px)] bg-background">
+          <div className="flex items-center gap-[8px] border-b border-hair bg-page px-[18px] pt-[14px] pb-[8px] text-control">
+            <span className="font-serif font-semibold">John 1</span>
+            <ChevronDown className="-ml-1 size-4 text-muted-foreground" />
+            <span className="text-muted-foreground">WEB</span>
+            <Ellipsis className="ml-auto size-4" />
           </div>
-          <p className="mt-4 font-serif text-title font-medium">John 1</p>
-          <p className="mt-2 font-serif text-control leading-[1.8]">
+          <p className="px-[18px] pt-4 pb-5 font-serif text-phone leading-[1.75]">
             <sup className="mr-0.5 font-sans text-[0.65em] text-muted-foreground">4</sup>
             In him was life, and{" "}
             <span className="rounded-[2px] box-decoration-clone" style={wash("amber")}>
@@ -326,16 +323,17 @@ export function PhoneMock() {
             <sup className="mr-0.5 font-sans text-[0.65em] text-muted-foreground">5</sup>
             The light shines in the darkness, and the darkness hasn’t overcome it.
           </p>
-          <div className="mt-5 flex items-center justify-between border-t border-border pt-2 text-muted-foreground">
+          <div className="flex items-center justify-between bg-page px-[14px] pt-[12px] pb-[22px] text-list font-medium shadow-dock">
             <ChevronLeft className="size-4" />
-            <span className="font-mono text-meta">1 / 4</span>
+            <span className="flex items-center gap-[6px]">
+              <Search className="size-4" />
+              {t("nav.search")}
+            </span>
             <ChevronRight className="size-4" />
           </div>
         </div>
       </div>
-      <figcaption className="mt-3 text-center text-meta text-muted-foreground">
-        {t("landing.vis.phoneCaption")}
-      </figcaption>
+      <figcaption className="mt-4 max-w-64 text-center text-control text-pretty text-muted-foreground">{t("landing.vis.phoneCaption")}</figcaption>
     </figure>
   );
 }

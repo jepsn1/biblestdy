@@ -116,7 +116,7 @@ export function PhotoView({ photo, zoom, alt, className }: { photo: PaperPhoto; 
         {failed ? (
           <div role="alert" className="flex max-w-xs flex-col items-center gap-3 p-6 text-center text-phone">
             <p>{t("paper.photo.failed")}</p>
-            <Button variant="outline" size="touch" onClick={retry}>
+            <Button variant="raised" size="touch" onClick={retry}>
               {t("paper.photo.retry")}
             </Button>
           </div>
@@ -132,28 +132,17 @@ export function PhotoView({ photo, zoom, alt, className }: { photo: PaperPhoto; 
   );
 }
 
-/** `quiet`: words alone, for the bar under a photo that shares the screen. */
-export function ZoomButtons({ zoom, quiet = false }: { zoom: Zoom; quiet?: boolean }) {
+/** `brief`: without the signs, where the bar has a pager too. */
+export function ZoomButtons({ zoom, brief = false }: { zoom: Zoom; brief?: boolean }) {
   const { t } = useTranslation();
-  if (quiet)
-    return (
-      <>
-        <Button variant="ghost" size="touch" className={QUIET} aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
-          {t("paper.photo.smaller")}
-        </Button>
-        <Button variant="ghost" size="touch" className={QUIET} aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
-          {t("paper.photo.larger")}
-        </Button>
-      </>
-    );
   return (
     <>
-      <Button variant="outline" size="touch" className="px-3" aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
-        <Minus aria-hidden />
+      <Button variant="soft" size="touch" className="px-3 pointer-fine:min-h-[40px]" aria-disabled={!zoom.canShrink} onClick={zoom.shrink}>
+        {!brief && <Minus aria-hidden className="@max-[14rem]:hidden" />}
         {t("paper.photo.smaller")}
       </Button>
-      <Button variant="outline" size="touch" className="px-3" aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
-        <Plus aria-hidden />
+      <Button variant="soft" size="touch" className="px-3 pointer-fine:min-h-[40px]" aria-disabled={!zoom.canGrow} onClick={zoom.grow}>
+        {!brief && <Plus aria-hidden className="@max-[14rem]:hidden" />}
         {t("paper.photo.larger")}
       </Button>
     </>

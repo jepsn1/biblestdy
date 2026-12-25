@@ -22,7 +22,7 @@ export function TitleField({
   onEnter: () => void;
   oneLine: boolean;
   lines?: 2 | 3;
-  /** Its text size. */
+  /** Its text size (and, where that is large, hyphens). */
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -77,7 +77,7 @@ export function TitleField({
       aria-label={t("note.titleLabel")}
       className={cn(
         // Its lines are lower than g and p reach: room under the last one
-        "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-medium hyphens-auto placeholder:text-muted-foreground",
+        "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-medium break-words placeholder:text-muted-foreground",
         oneLine ? "max-h-[calc(1lh+0.15em)] overflow-hidden" : cn("max-h-[calc(3lh+0.15em)]", lines === 2 && "not-focus:max-h-[calc(2lh+0.15em)]"),
         className,
         focusTitle,

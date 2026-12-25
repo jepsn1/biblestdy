@@ -1,14 +1,16 @@
 import { chapterCount, type Scheme } from "@biblestdy/shared";
-import { ArrowLeft, CornerDownLeft, Search } from "lucide-react";
+import { ChevronLeft, CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
+import { Chip } from "~/components/chip";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { placesToOffer, readRecent, START_PLACES } from "~/lib/recent-passages";
 import { referenceLabel } from "~/lib/reference-label";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { chapterHref } from "./chapter-nav";
 import { canonGroups, filterPlaces, placeLabel } from "./place-filter";
 
@@ -19,10 +21,6 @@ import { canonGroups, filterPlaces, placeLabel } from "./place-filter";
  */
 
 export type Step = "books" | "chapters";
-
-/** The current place, one mark everywhere (the strip's): ink, weight, a 2px
- * rule under it in --primary (gold in Paper, ink in Clean). Never a fill. */
-const CURRENT = "font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4";
 
 /** Filter + books, then a book's chapters — one panel, two steps. */
 export function PlacePanel({
@@ -159,10 +157,12 @@ export function PlacePanel({
         aria-selected={id === activeId}
         onClick={() => pickBook(id)}
         onPointerMove={() => id !== activeId && setActive(id)}
+        // Typing, the tint is what Enter opens; else it is where you are, and
+        // a fainter one what the arrows or the pointer are on
         className={cn(
-          "flex min-h-8 cursor-pointer break-inside-avoid items-center rounded-sm px-2 font-serif text-control max-sm:min-h-11",
-          id === activeId && query ? "bg-muted" : "hover:bg-muted",
-          current && CURRENT,
+          "place-row cursor-pointer rounded-chip font-serif text-phone break-words answers active:bg-wash-press",
+          (query ? id === activeId : current) ? "bg-wash-current" : id === active && "bg-wash",
+          current && "font-medium",
         )}
       >
         {nameOf(id)}
@@ -180,11 +180,11 @@ export function PlacePanel({
 
   return (
     <div role="presentation" data-place-step={step} onKeyDown={onPanelKey} className="flex min-h-0 flex-1 flex-col">
-      {/* The filter: the palette's underline field, not a boxed form */}
-      <div className="flex shrink-0 flex-col border-b border-border px-3">
-        <div className="flex items-center gap-2">
-          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <input
+      {/* The filter; a hairline once the list has gone under it */}
+      <div className="shrink-0 border-b border-transparent px-[12px] pt-[12px] pb-[12px] has-[+div>[data-overflow-y-start]]:border-hair max-md:px-[20px] max-md:pt-[4px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-[14px] size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
             ref={inputRef}
             data-place-filter=""
             type="text"
@@ -205,25 +205,25 @@ export function PlacePanel({
               if (step !== "books") setStep("books");
             }}
             onKeyDown={onInputKey}
-            className="h-10 min-w-0 flex-1 bg-transparent text-control outline-none placeholder:text-muted-foreground max-sm:text-phone"
+            className="pr-[10px] pl-[calc(1.25rem+24px)]"
           />
         </div>
         {hint && (
-          <p id={`${ids}-hint`} className="-mt-1 flex items-center gap-1.5 pb-1.5 pl-6 text-meta text-muted-foreground">
-            <CornerDownLeft className="size-3.5" aria-hidden />
+          <p id={`${ids}-hint`} className="flex items-center gap-[8px] pt-[8px] pl-[14px] text-control text-muted-foreground">
+            <CornerDownLeft className="mx-0.5 size-4 shrink-0" aria-hidden />
             {t("place.enterOpens", { place: hint })}
           </p>
         )}
       </div>
 
       <div ref={viewport} className="flex min-h-0 flex-1 flex-col">
-        <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(80dvh,46rem)] max-sm:max-h-[60dvh]">
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(80dvh,52rem)] max-sm:max-h-[60dvh]">
           {step === "books" ? (
             <>
             {!query && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
-            <div id={`${ids}-books`} role="listbox" tabIndex={-1} aria-label={t("place.books")} className="@container px-2 pt-1 pb-3 outline-none">
+            <div id={`${ids}-books`} role="listbox" tabIndex={-1} aria-label={t("place.books")} className="flex flex-col gap-[24px] px-[8px] pt-[4px] pb-[20px] outline-none">
               {filter.books.length === 0 && (
-                <p role="presentation" className="px-2 py-3 text-control text-muted-foreground">
+                <p role="presentation" className="px-[12px] font-serif text-reading text-muted-foreground">
                   {t("place.noMatch", { q: query.trim() })}
                 </p>
               )}
@@ -231,22 +231,21 @@ export function PlacePanel({
                 const tid = `${ids}-${testament}`;
                 return (
                   <div key={testament} role="presentation">
-                    <div id={tid} className="eyebrow sticky top-0 z-10 bg-float px-2 pt-3 pb-1">
+                    <div id={tid} className="px-[12px] font-serif text-reading font-medium text-muted-foreground">
                       {t(testament === "old" ? "place.oldTestament" : "place.newTestament")}
                     </div>
                     {/* Columns read downwards like a contents page, and ↑/↓
                         follow them. The canon's groups (#143) flow in them,
-                        each under a quiet label; a one-book group (Acts,
-                        Revelation) is its own label: just the gap */}
-                    <div className="columns-2 gap-x-1 @min-[30rem]:columns-3 @min-[40rem]:columns-4">
-                      {groups.map(({ key, ids: books }, gi) => {
+                        each under its label. Labels and books are one height,
+                        so the lines stand level across the columns; a one-book
+                        group (Acts, Revelation) is its own label: just the
+                        gap */}
+                    <div className={cn("place-columns", query && "columns-1")}>
+                      {groups.map(({ key, ids: books }) => {
                         const gid = `${ids}-g-${key}`;
                         return (
-                          <div key={key} role="group" aria-labelledby={`${tid} ${gid}`} className={cn(gi > 0 && "mt-3")}>
-                            <div
-                              id={gid}
-                              className={cn("break-after-avoid px-2 py-0.5 text-meta text-muted-foreground", books.length === 1 && "sr-only")}
-                            >
+                          <div key={key} role="group" aria-labelledby={`${tid} ${gid}`} data-single={books.length === 1 || undefined}>
+                            <div id={gid} className={books.length === 1 ? "sr-only" : "place-row label"}>
                               {t(`place.groups.${key}`)}
                             </div>
                             {books.map(option)}
@@ -262,19 +261,19 @@ export function PlacePanel({
           ) : (
             <>
             {offerOnChapters && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
-            <nav aria-label={t("reader.stripLabel", { book: nameOf(stepBook) })} className="px-3 pt-2 pb-4">
+            <nav aria-label={t("reader.stripLabel", { book: nameOf(stepBook) })} className="px-[12px] pb-[20px] max-md:px-[20px]">
               {/* The grid's arrow keys (the links stay plain links in a list) */}
               <div role="presentation" onKeyDown={onGridKey}>
-              <div className="mb-2 flex items-center gap-2">
-                <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={backToBooks}>
-                  <ArrowLeft data-icon="inline-start" aria-hidden />
+              <div className="mb-[4px] flex flex-wrap items-center gap-x-[8px]">
+                <Button variant="ghost" size="touch" className="-ml-[8px] gap-1 pr-[12px] pl-0 text-muted-foreground" onClick={backToBooks}>
+                  <ChevronLeft aria-hidden />
                   {t("place.allBooks")}
                 </Button>
-                <h2 className="min-w-0 truncate font-serif text-control font-semibold">{nameOf(stepBook)}</h2>
+                <h2 className="min-w-0 font-serif text-lead font-medium break-words">{nameOf(stepBook)}</h2>
               </div>
               <ul
                 ref={grid}
-                className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1 max-sm:grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))]"
+                className="place-chapters"
               >
                 {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
                   const current = stepBook === book && n === chapter;
@@ -288,11 +287,7 @@ export function PlacePanel({
                         tabIndex={stop ? 0 : -1}
                         aria-current={current ? "page" : undefined}
                         aria-label={t("reader.stripChapter", { n })}
-                        className={cn(
-                          "flex size-10 items-center justify-center rounded-sm text-list tabular-nums hover:bg-muted max-sm:size-11",
-                          focusRing,
-                          current ? CURRENT : "text-foreground",
-                        )}
+                        className="row-answers aria-[current]:bg-wash-current aria-[current]:font-medium"
                       >
                         {n}
                       </Link>
@@ -329,40 +324,39 @@ function PlacesOffer({ book, chapter, onDone }: { book: string; chapter: number;
   const recent = offer.continueAt ? [offer.continueAt, ...offer.recent] : [];
   const starts = offer.start ? START_PLACES.filter((s) => s.book !== book || s.chapter !== chapter) : [];
   if (recent.length === 0 && starts.length === 0) return null;
-  const link = cn("rounded-sm font-serif text-control hover:underline underline-offset-4", focusRing);
   return (
-    <div className="flex flex-col gap-3 border-b border-border px-4 pt-3 pb-3">
+    <div className="flex flex-col gap-[20px] px-[20px] pt-[4px] pb-[24px]">
       {recent.length > 0 && (
         <section aria-labelledby={`${id}-recent`}>
-          <h2 id={`${id}-recent`} className="eyebrow pb-1">
+          <h2 id={`${id}-recent`} className="label pb-[8px]">
             {t("place.recent")}
           </h2>
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <ul className="flex flex-wrap gap-x-[8px] gap-y-[8px] pointer-coarse:gap-y-[16px]">
             {recent.map((r, i) => (
               <li key={`${r.book}/${r.chapter}`}>
-                <Link to={chapterHref(r, r.page ?? 0)} onClick={onDone} className={cn(link, "inline-flex min-h-8 items-center max-sm:min-h-11", i === 0 && "font-medium")}>
+                <Chip kind="verse" to={chapterHref(r, r.page ?? 0)} onClick={onDone}>
                   {i === 0
                     ? r.page
                       ? t("place.continueAtPage", { place: label(r), page: r.page + 1 })
                       : t("place.continueAt", { place: label(r) })
                     : label(r)}
-                </Link>
+                </Chip>
               </li>
             ))}
           </ul>
         </section>
       )}
       {starts.length > 0 && (
-        <section aria-labelledby={`${id}-start`} className="@container">
-          <h2 id={`${id}-start`} className="eyebrow pb-1">
+        <section aria-labelledby={`${id}-start`} >
+          <h2 id={`${id}-start`} className="label pb-[8px]">
             {t("place.start")}
           </h2>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-1 @min-[30rem]:grid-cols-4">
+          <ul className="-mx-[12px] grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-[2px]">
             {starts.map((s) => (
               <li key={`${s.book}/${s.chapter}`}>
-                <Link to={chapterHref(s)} onClick={onDone} className={cn(link, "flex min-h-11 flex-col justify-center py-1")}>
+                <Link to={chapterHref(s)} onClick={onDone} className="row-answers flex min-h-[56px] flex-col justify-center rounded-control px-[12px] py-[6px] font-serif text-phone font-medium">
                   {label(s)}
-                  <span className="font-sans text-meta text-muted-foreground">{t(`place.lines.${s.line}`)}</span>
+                  <span className="font-sans text-control font-normal text-muted-foreground">{t(`place.lines.${s.line}`)}</span>
                 </Link>
               </li>
             ))}

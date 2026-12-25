@@ -134,7 +134,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (kind === "notFound") {
     return (
       <ErrorScreen title={t("error.notFoundTitle")} message={detail ?? t("error.notFoundBody")}>
-        <Link to="/" className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
+        <Link to="/" className={cn(buttonVariants({ variant: "paper", size: "xl" }))}>
           <BookOpen aria-hidden />
           {t("error.backToReading")}
         </Link>
@@ -150,16 +150,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const retry = () => (navigator.onLine ? window.location.reload() : void revalidator.revalidate());
   return (
     <ErrorScreen title={title} message={message}>
-      <Button size="lg" className="h-10 px-4" onClick={retry}>
+      <Button variant="paper" size="xl" onClick={retry}>
         <RotateCw aria-hidden className={cn(revalidator.state === "loading" && "animate-spin")} />
         {t("error.tryAgain")}
       </Button>
-      <Link to="/" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
+      <Link to="/" className={cn(buttonVariants({ variant: "raised", size: "xl" }))}>
         <BookOpen aria-hidden />
         {t("error.backToReading")}
       </Link>
       {stack && (
-        <pre className="mt-6 max-w-3xl min-w-0 basis-full overflow-x-auto rounded-md bg-muted p-4 text-left text-meta">
+        <pre className="mt-3 min-w-0 basis-full text-meta break-words whitespace-pre-wrap text-muted-foreground">
           <code>{stack}</code>
         </pre>
       )}

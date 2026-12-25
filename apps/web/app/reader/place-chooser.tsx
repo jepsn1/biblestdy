@@ -130,7 +130,7 @@ export function PlaceChooser({
   // (A short name — "Job", "Ruth" — is already that short: it keeps its width.)
   const short = !known || nameOf(book).length <= 8;
   const triggerClass = cn(
-    "-ml-1 justify-start gap-1.5 pl-1.5 text-control",
+    "-ml-1 justify-start pl-1.5",
     short ? "shrink-0" : "min-w-[calc(5em+3.5rem)] max-w-max shrink grow basis-0",
   );
   const panel = (
@@ -159,7 +159,7 @@ export function PlaceChooser({
           render={
             <Button
               variant="ghost"
-              size="sm"
+              size="compact"
               data-nav-book=""
               aria-label={label}
               aria-haspopup="dialog"
@@ -175,7 +175,7 @@ export function PlaceChooser({
         <PopoverContent
           align="start"
           finalFocus={() => (returnTo.current?.isConnected ? returnTo.current : true)}
-          className="w-[44rem] max-w-[calc(100vw-2rem)] gap-0 p-0"
+          className="w-[48rem] max-w-[calc(100vw-2rem)] gap-0 p-0"
         >
           <PopoverTitle className="sr-only">{t("place.choose")}</PopoverTitle>
           {panel}

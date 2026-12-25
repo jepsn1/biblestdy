@@ -1,8 +1,10 @@
+import { APP_NAME } from "~/lib/app-info";
 import { cn } from "~/lib/utils";
 
 // The logo (#250, panel 2026-11-18): a lowercase-b monogram whose bowl drops a
-// notched ribbon marker ("your place is kept"), set beside the Geist Mono
-// wordmark. currentColor, so Paper gold / Clean ink and light/dark come free.
+// notched ribbon marker ("your place is kept"; b for Bible), set beside the
+// name in Literata, in every look: the logo is a sign, not text, so it doesn't
+// follow the reader style. currentColor, so Paper gold / Clean ink and light/dark come free.
 // Sized in em: it scales with the text (200 %, large text). The tab and
 // home-screen icons are drawn from the same shape (public/, tools/brand).
 // No @biblestdy/shared here: root/error-page import this (SPA prerender).
@@ -18,8 +20,8 @@ export function LogoMark({ className }: { className?: string }) {
       focusable="false"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2.2}
-      // Stroke 2.2/24 × 1.2em ≈ 0.11em = Geist Mono 600 stem (measured). The
+      strokeWidth={2.1}
+      // Stroke 2.1/24 × 1.2em ≈ 0.105em: as heavy as Literata 600's stems. The
       // bowl's base (y 18.6) sits on the text baseline; the ribbon hangs below
       className={cn("inline-block shrink-0 align-[-0.27em]", className)}
     >
@@ -30,14 +32,14 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-/** Mark + wordmark. The text "biblestdy" is the accessible name of a link
+/** Mark + wordmark. The app's name is the accessible name of a link
  * around it. Font size comes from the caller (text-control, text-reading…). */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-block font-mono font-semibold tracking-tight whitespace-nowrap text-primary", className)}>
-      {/* A clear gap, wider than a mono space, so it never reads "b biblestdy" */}
-      <LogoMark className="mr-[0.55em]" />
-      biblestdy
+    <span className={cn("wordmark", className)}>
+      {/* A clear gap, wider than a word space, so it never reads "b Well-Worn" */}
+      <LogoMark className="mr-(--mark-gap)" />
+      {APP_NAME}
     </span>
   );
 }

@@ -13,9 +13,9 @@ describe('renderAuthEmail', () => {
       otp: '123456',
       lang: 'da',
     });
-    expect(subject).toBe('Din loginkode til biblestdy');
+    expect(subject).toBe('Din loginkode til Well-Worn Bible');
     expect(html).toContain('lang="da"');
-    expect(html).toContain('>Log ind på biblestdy</a>');
+    expect(html).toContain('>Log ind på Well-Worn Bible</a>');
     expect(html).toContain('Eller indtast denne kode:');
     expect(html).toContain(
       'Har du ikke bedt om denne e-mail, kan du bare ignorere den.',
@@ -31,9 +31,9 @@ describe('renderAuthEmail', () => {
       otp: '123456',
       lang: 'en',
     });
-    expect(subject).toBe('Your sign-in code for biblestdy');
+    expect(subject).toBe('Your sign-in code for Well-Worn Bible');
     expect(html).toContain('lang="en"');
-    expect(html).toContain('>Sign in to biblestdy</a>');
+    expect(html).toContain('>Sign in to Well-Worn Bible</a>');
     expect(html).toContain('Or enter this code:');
     expect(text).toContain('Code: 123456');
   });

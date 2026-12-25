@@ -1,6 +1,9 @@
 import * as React from "react"
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
+import { XIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
+import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 
 type DrawerContextProps = {
@@ -109,9 +112,13 @@ function DrawerSwipeHandle({
 function DrawerContent({
   className,
   stack = true,
+  showCloseButton = false,
   children,
   ...props
 }: DrawerPrimitive.Popup.Props & {
+  /** An × on the title's line, as a dialog's. For a drawer without a
+   * PanelHeader, which has its own. */
+  showCloseButton?: boolean
   /** false: a drawer opened on this one leaves it as it is (#281) — no
    * shrink to the child's height, no fade, scale or dimming. The note's
    * sheet: a chip's preview or the verse picker over it never collapses
@@ -120,6 +127,7 @@ function DrawerContent({
    * height while nested — harmless. */
   stack?: boolean
 }) {
+  const { t } = useTranslation()
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
@@ -192,6 +200,15 @@ function DrawerContent({
             )}
           >
             {children}
+            {showCloseButton && (
+              <DrawerPrimitive.Close
+                data-slot="drawer-close"
+                aria-label={t("common.close")}
+                render={<Button variant="ghost" className="absolute top-[12px] right-[8px] size-[48px] text-muted-foreground" />}
+              >
+                <XIcon className="size-5" />
+              </DrawerPrimitive.Close>
+            )}
           </DrawerPrimitive.Content>
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>

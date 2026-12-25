@@ -42,7 +42,7 @@ import type en from './en';
  */
 const da: typeof en = {
   nav: {
-    home: "biblestdy forside",
+    home: "Well-Worn Bible, forside",
     shortcuts: "Tastaturgenveje",
     label: "Kapitelnavigation",
     search: "Søg",
@@ -60,7 +60,7 @@ const da: typeof en = {
     installIosTitle: "Installér p\u00e5 denne iPhone/iPad",
     installIosStep1: "Tryk p\u00e5 Del-knappen i Safaris v\u00e6rkt\u00f8jslinje",
     installIosStep2: "V\u00e6lg \u00bbF\u00f8j til hjemmesk\u00e6rm\u00ab",
-    installIosWhy: "biblestdy \u00e5bner i fuld sk\u00e6rm som en rigtig app \u2014 uden browserens knapper og adresselinje.",
+    installIosWhy: "Well-Worn Bible \u00e5bner i fuld sk\u00e6rm som en rigtig app \u2014 uden browserens knapper og adresselinje.",
     settingsHint: "Tema, tekststørrelse, sprog, genveje og din konto",
     allNotes: "Alle noter",
     allNotesHint: "Alle de noter, du har skrevet, med søgning",
@@ -199,7 +199,7 @@ const da: typeof en = {
     compare: "Sammenlign oversættelser",
     compareHint: "Se de samme vers i andre oversættelser",
     annotationPlaceholder: "Din annotering…",
-    saveHint: "⌘↵ for at gemme",
+    saveHint: "{{mod}}↵ for at gemme",
     save: "Gem",
     remove: "Fjern",
     removeHighlight: "Fjern fremhævning",
@@ -231,8 +231,8 @@ const da: typeof en = {
     more: "Mere",
     moreLabel: "Mere til noten",
     deleteNoteAsk: "Slet note…",
-    confirmDelete: "Slet \u00bb{{title}}\u00ab? Den kan gendannes i 30 dage under Senest slettet.",
-    confirmDeleteUntitled: "Slet denne note? Den kan gendannes i 30 dage under Senest slettet.",
+    confirmDelete: "Slet \u00bb{{title}}\u00ab?\nDen kan gendannes i 30 dage under Senest slettet.",
+    confirmDeleteUntitled: "Slet denne note?\nDen kan gendannes i 30 dage under Senest slettet.",
     keep: "Behold",
     draftRestored: "Ikke-gemte ændringer er gendannet",
     draftNewer: "Nyere ikke-gemt tekst fra {{time}} på denne enhed",
@@ -386,7 +386,7 @@ const da: typeof en = {
     removeChapterTopic: "Fjern emnet {{name}} fra {{ref}}",
   },
   signin: {
-    metaTitle: "Log ind — biblestdy",
+    metaTitle: "Log ind — Well-Worn Bible",
     title: "Log ind",
     subtitle: "Velkommen. Skriv din e-mail, så sender vi dig en kode \u2014 ingen adgangskode.",
     email: "E-mail",
@@ -398,12 +398,12 @@ const da: typeof en = {
     sentTo: "Sendt til",
     typeCode: "Indtast koden, eller klik på linket i samme e-mail.",
     typeCodeApp: "Indtast koden fra e-mailen.",
-    code: "Bekræftelseskode",
+    code: "Kode",
     verify: "Bekræft og log ind",
     verifying: "Bekræfter…",
     codeError: "Koden passede ikke. Tjek den, eller brug linket i din e-mail.",
     codeErrorApp: "Koden passede ikke. Tjek den, og prøv igen.",
-    differentEmail: "← Brug en anden e-mail",
+    differentEmail: "Brug en anden e-mail",
     operatedBy: "Drives af {{name}} · Danmark",
   },
   theme: {
@@ -470,7 +470,7 @@ const da: typeof en = {
     deleteCancel: "Behold min konto",
   },
   landing: {
-    metaTitle: "biblestdy — et stille sted at studere Bibelen",
+    metaTitle: "Well-Worn Bible — et stille sted at studere Bibelen",
     metaDescription:
       "Læs Skriften, fremhæv det der taler til dig, og gem dine noter ved de tekster de hører til. Gratis, privat, på dansk og engelsk.",
     signIn: "Log ind",
@@ -478,7 +478,7 @@ const da: typeof en = {
     heroTitleA: "Skriften først.",
     heroTitleB: "Dine noter ved siden af.",
     heroBody:
-      "biblestdy er et stille sted at læse Bibelen, fremhæve det du lægger mærke til, og gemme dine tanker ved de tekster de hører til \u2014 så du kan finde dem igen.",
+      "Well-Worn Bible er et stille sted at læse Bibelen, fremhæve det du lægger mærke til, og gemme dine tanker ved de tekster de hører til \u2014 så du kan finde dem igen.",
     ctaStart: "Begynd at læse",
     ctaHow: "Se hvordan det virker",
     ctaNote: "Gratis. Du logger ind med din e-mail \u2014 vi sender dig en kode. Ingen adgangskode, ingen reklamer, ingen sporing.",
@@ -488,7 +488,7 @@ const da: typeof en = {
     whyBody1:
       "Målet er ikke at læse Bibelen for læsningens skyld, og heller ikke at samle noter. Skrifterne peger på Jesus Kristus \u2014 og i ham er livet.",
     whyBody2:
-      "Derfor prøver biblestdy at holde sig i baggrunden. Teksten kommer først \u2014 med ro til at lytte, og et sted at gemme det du lærer.",
+      "Derfor prøver Well-Worn Bible at holde sig i baggrunden. Teksten kommer først \u2014 med ro til at lytte, og et sted at gemme det du lærer.",
     howEyebrow: "Sådan læser du",
     howTitle: "Som med blyant og papir",
     howBody:
@@ -502,6 +502,10 @@ const da: typeof en = {
     howNoteTitle: "Skriv en note",
     howNoteBody:
       "En hel note til det der kræver mere plads: en prædiken, et spørgsmål, et studie. Den ligger ved siden af teksten, ikke et andet sted.",
+    paperTitle: "Har du noter på papir?",
+    paperBody: "Tag et billede af en side du har skrevet i hånden, så bliver den til en note, ord for ord. Du kan søge i den og rette den, og billedet bliver ved noten.",
+    paperReader: "Claude fra Anthropic i USA læser din håndskrift. Vi spørger dig før det første billede.",
+    paperMore: "Sådan passer vi på dine billeder",
     growEyebrow: "Det du lærer, bliver hos dig",
     growTitle: "Intet du lærer, går tabt",
     growBody:
@@ -550,8 +554,8 @@ const da: typeof en = {
     madeBy: "Lavet af Marcus",
     faq: {
       who: {
-        q: "Hvem står bag biblestdy?",
-        a: "Hej, jeg hedder Marcus. Jeg bygger og driver biblestdy selv, som privatperson i Danmark \u2014 intet firma, ingen reklamer, intet til salg. Følg med på Instagram, eller skriv til marcus@jepsn.com.",
+        q: "Hvem står bag Well-Worn Bible?",
+        a: "Hej, jeg hedder Marcus. Jeg bygger og driver Well-Worn Bible selv, som privatperson i Danmark \u2014 intet firma, ingen reklamer, intet til salg. Følg med på Instagram, eller skriv til marcus@jepsn.com.",
       },
       new: {
         q: "Ny i Bibelen? Er det her for mig?",
@@ -559,7 +563,7 @@ const da: typeof en = {
       },
       free: {
         q: "Koster det noget?",
-        a: "Nej. Læsning, fremhævninger, annoteringer, noter og emner er gratis, og det bliver de ved med at være. Ingen reklamer. biblestdy er bygget af én person i Danmark.",
+        a: "Nej. Læsning, fremhævninger, annoteringer, noter og emner er gratis, og det bliver de ved med at være. Ingen reklamer. Well-Worn Bible er bygget af én person i Danmark.",
       },
       translations: {
         q: "Hvilke bibeloversættelser kan jeg læse?",
@@ -567,11 +571,11 @@ const da: typeof en = {
       },
       private: {
         q: "Hvem kan se mine noter?",
-        a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Ingen andre kan læse det, og vi sælger eller deler aldrig data.",
+        a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Andre brugere kan ikke se det, og vi sælger aldrig dine data. Tager du et billede af en side, sendes billedet til Anthropic i USA, hvor Claude læser det. Vi spørger dig først.",
       },
       phone: {
         q: "Virker det på min telefon eller iPad?",
-        a: "Ja, i browseren. Sådan lægger du den på hjemmeskærmen på iPhone eller iPad: åbn biblestdy.com i Safari, tryk på Del-knappen (firkanten med en pil op), og vælg \u00bbFøj til hjemmeskærm\u00ab. Så ligger den sammen med dine andre apps og åbner i fuld skærm.",
+        a: "Ja, i browseren. Sådan lægger du den på hjemmeskærmen på iPhone eller iPad: åbn wellwornbible.com i Safari, tryk på Del-knappen (firkanten med en pil op), og vælg \u00bbFøj til hjemmeskærm\u00ab. Så ligger den sammen med dine andre apps og åbner i fuld skærm.",
       },
       group: {
         q: "Kan vi bruge det i en bibelkreds?",
@@ -612,13 +616,13 @@ const da: typeof en = {
     coffee: "Køb mig en kaffe",
     follow: "Følg på Instagram (@{{handle}})",
     chat: "Kom med i gruppechatten på Instagram",
-    settings: "Støt biblestdy",
+    settings: "Støt Well-Worn Bible",
   },
   share: {
     short: "Del",
     friend: "Del med en ven",
     hintChapter: "Send en ven et link til {{place}}",
-    hintHome: "Send en ven et link til biblestdy",
+    hintHome: "Send en ven et link til Well-Worn Bible",
     menuTitle: "Del med en ven",
     copy: "Kopiér link",
     copied: "Kopieret",
@@ -627,15 +631,15 @@ const da: typeof en = {
     facebook: "Facebook eller Messenger",
     whatsapp: "WhatsApp",
     email: "E-mail",
-    title: "{{place}} på biblestdy",
-    message: "Læs {{place}} med mig på biblestdy.",
-    messageHome: "Læs Bibelen med mig på biblestdy.",
+    title: "{{place}} på Well-Worn Bible",
+    message: "Læs {{place}} med mig på Well-Worn Bible.",
+    messageHome: "Læs Bibelen med mig på Well-Worn Bible.",
   },
   copyright: {
-    metaTitle: "Ophavsret — biblestdy",
+    metaTitle: "Ophavsret — Well-Worn Bible",
     title: "Bibeltekst og ophavsret",
     intro:
-      "biblestdy viser disse bibeloversættelser uændret, med tilladelse fra rettighedshaverne. Her er hver oversættelses oplysning, med rettighedshaverens egen tekst citeret som den er givet (på engelsk):",
+      "Well-Worn Bible viser disse bibeloversættelser uændret, med tilladelse fra rettighedshaverne. Her er hver oversættelses oplysning, med rettighedshaverens egen tekst citeret som den er givet (på engelsk):",
     loading: "Henter…",
     loadError: "Kunne ikke hente de fulde ophavsretsoplysninger. Prøv igen om lidt.",
     quotations: "Bibelvers mærket {{abbr}} er fra {{name}}.",
@@ -742,7 +746,7 @@ const da: typeof en = {
     smaller: "Mindre tekst (nu {{size}})",
   },
   privacy: {
-    metaTitle: "Privatliv — biblestdy",
+    metaTitle: "Privatliv — Well-Worn Bible",
     title: "Privatliv",
     updated: "Senest opdateret",
     storeTitle: "Hvad vi gemmer",
@@ -754,12 +758,12 @@ const da: typeof en = {
     fumsBody:
       "Vores server — ikke din browser — fortæller API.Bibles Fair Use-system at et kapitel er vist: en kode for kapitlet og to tilfældige id'er som serveren danner ud fra dit login (ét pr. enhed, ét pr. dag), og som ingen andre kan føre tilbage til dig. Aldrig din e-mail, dit navn, din IP-adresse eller noget du skriver, og intet gemmes på din enhed til det. Retsgrundlag: vores legitime interesse i at måtte vise teksten.",
     deleteTitle: "Sletning af dine data",
-    operatorTitle: "Hvem står bag biblestdy",
+    operatorTitle: "Hvem står bag Well-Worn Bible",
     operatorBody:
-      "biblestdy drives af {{name}}, privatperson i Danmark, som er dataansvarlig for dine data. Kontakt: {{email}}.",
+      "Well-Worn Bible drives af {{name}}, privatperson i Danmark, som er dataansvarlig for dine data. Kontakt: {{email}}.",
     contactTitle: "Spørgsmål eller hjælp",
     contactBody: "Skriv til os — support- og privatlivsspørgsmål i samme indbakke:",
-    backToApp: "Tilbage til biblestdy",
+    backToApp: "Forsiden",
   },
   readingLimit: {
     title: "Tid til et pust",
@@ -854,13 +858,13 @@ const da: typeof en = {
   },
   error: {
     title: "Noget gik galt",
-    unexpected: "Der opstod en uventet fejl.",
+    unexpected: "Siden kunne ikke vises. Prøv igen om lidt.",
     notFoundTitle: "Siden findes ikke",
     notFoundBody: "Vi kunne ikke finde den side.",
     offlineTitle: "Du er offline",
     offlineBody: "Tjek din internetforbindelse, og prøv igen.",
-    unreachableTitle: "Kan ikke få forbindelse til biblestdy",
-    unreachableBody: "Tjek din internetforbindelse, og prøv igen. Er du online, er biblestdy måske nede et øjeblik.",
+    unreachableTitle: "Kan ikke få forbindelse til Well-Worn Bible",
+    unreachableBody: "Tjek din internetforbindelse, og prøv igen. Er du online, er Well-Worn Bible måske nede et øjeblik.",
     tryAgain: "Prøv igen",
     backToReading: "Tilbage til læsningen",
     home: "Forside",

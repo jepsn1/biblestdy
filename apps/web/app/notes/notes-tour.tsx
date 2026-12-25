@@ -2,7 +2,7 @@ import { scriptureLinks } from "@biblestdy/shared";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { cn, focusRing } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import "../locales/tour";
 import { afterTyping, claimTour, releaseTour, skipAllTours, writeTour } from "./tour-memory";
 import { readTour, tourDue, type TourId } from "./tour-state";
@@ -321,7 +321,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     const el = find(step);
     if (!el) return;
     const described = focusTarget(el);
-    el.setAttribute("data-tour-active", step?.inset ? "inset" : "");
+    el.setAttribute("data-tour-active", step?.inset ? "inset" : step?.bare ? "bare" : "");
     const prior = described.getAttribute("aria-describedby");
     described.setAttribute("aria-describedby", prior ? `${prior} ${textId}` : textId);
     if (!keepFocus && focusedStep.current !== place.index) {
@@ -367,7 +367,11 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
   // (and the scrim's hole round the target)
   function placeArrow() {
     const el = find(step);
-    if (step && el) scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), holePad(step)));
+    if (step && el) {
+      const pad = holePad(step);
+      const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) + pad;
+      scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), pad, radius, step.bare ? 0 : pad));
+    }
     const arrow = arrowRef.current;
     const card = cardRef.current;
     if (!arrow || !card || !el) return;
@@ -469,7 +473,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
             data-tour-card=""
             onKeyDown={onCardKey}
             className={cn(
-              "group/tour w-auto max-w-[min(18rem,calc(100vw-32px))] gap-2.5 px-[16px] py-[14px]",
+              "group/tour w-auto max-w-[min(20rem,calc(100vw-32px))] gap-3 p-[16px]",
               // At most a 120ms fade; still under reduced motion
               "animate-none! transition-opacity duration-[120ms] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
             )}
@@ -488,32 +492,17 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
             <span id={labelId} className="sr-only">
               {t("tour.label", { n: place.n, total: place.total })}
             </span>
-            <p id={textId} className="text-control text-pretty">
+            <p id={textId} className="text-control text-pretty pointer-coarse:text-phone">
               {t(step.text)}
             </p>
-            <div className="flex items-center gap-1">
-              <span aria-hidden className="mr-auto pr-2 text-meta text-muted-foreground tabular-nums">
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              <span aria-hidden className="mr-auto pr-2 text-control whitespace-nowrap text-muted-foreground tabular-nums">
                 {t("tour.count", { n: place.n, total: place.total })}
               </span>
-              <button
-                type="button"
-                onMouseDown={keep}
-                onClick={() => end("skip")}
-                className={cn(
-                  "h-7 rounded-md px-1.5 text-list text-muted-foreground hover:text-foreground hover:underline underline-offset-2 pointer-coarse:h-11",
-                  focusRing,
-                )}
-              >
+              <Button variant="ghost" size="compact" onMouseDown={keep} onClick={() => end("skip")} className="text-muted-foreground">
                 {t("tour.skip")}
-              </button>
-              <Button
-                ref={nextRef}
-                variant="secondary"
-                size="sm"
-                onMouseDown={keep}
-                onClick={next}
-                className="border-border px-2.5 text-list font-medium"
-              >
+              </Button>
+              <Button ref={nextRef} variant="soft" size="compact" onMouseDown={keep} onClick={next}>
                 {t(last ? "tour.done" : "tour.next")}
               </Button>
             </div>

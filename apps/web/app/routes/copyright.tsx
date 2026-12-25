@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { CardSkeleton } from "~/components/list-skeleton";
+import { BackLink, PageTitle } from "~/components/page-header";
+import { ProsePage } from "~/components/prose-page";
 import { API_BIBLE_URL } from "~/lib/app-info";
 import i18n from "~/lib/i18n";
 import { api } from "~/lib/query";
-import { cn, focusRing } from "~/lib/utils";
-import { Logo } from "~/components/logo";
 
 /**
  * Public copyright page (API.Bible ToS §7.1) — NO auth: the landing page's
@@ -67,7 +67,7 @@ export default function Copyright() {
     if (sorted.length === 0) return;
     const entry = hash ? document.getElementById(hash) : null;
     entry?.scrollIntoView({ block: "start" });
-    const heading = entry?.querySelector<HTMLElement>("h2") ?? document.getElementById("copyright-title");
+    const heading = entry?.querySelector<HTMLElement>("h2") ?? document.querySelector<HTMLElement>("[data-list-title]");
     heading?.focus({ preventScroll: true });
   }, [hash, sorted.length]);
 
@@ -76,138 +76,103 @@ export default function Copyright() {
   const inApp = location.key !== "default";
   const from = (location.state as { from?: unknown } | null)?.from;
   const back = inApp ? (
-    <button
-      type="button"
-      onClick={() => void navigate(-1)}
-      className={cn("-ml-2 inline-flex min-h-11 items-center rounded-md px-2 text-control text-muted-foreground hover:text-foreground", focusRing)}
-    >
-      ← {typeof from === "string" ? t("copyright.backTo", { ref: from }) : t("copyright.back")}
-    </button>
+    <BackLink onBack={() => void navigate(-1)}>{typeof from === "string" ? t("copyright.backTo", { ref: from }) : t("copyright.back")}</BackLink>
   ) : (
-    <Link to="/" className={cn("-ml-2 inline-flex min-h-11 items-center rounded-md px-2 text-control text-muted-foreground hover:text-foreground", focusRing)}>
-      ← {t("privacy.backToApp")}
-    </Link>
+    <BackLink to="/">{t("privacy.backToApp")}</BackLink>
   );
+  const notices = NOTICES[ui];
 
   return (
-    // Safe areas (#251): clear of the status bar and a landscape notch; the
-    // page scrolls on under the home indicator and ends above it
-    <main className="h-dvh overflow-hidden pt-(--safe-top) pr-(--safe-right) pl-(--safe-left)">
-      <ScrollArea className="h-full" viewportClassName="pb-(--corner-bottom)">
-        <div className="mx-auto max-w-xl px-6 py-12">
-          {/* The way back first: a tap on a credit line lands here */}
-          <div className="mb-8 flex items-center justify-between gap-4">
-            {back}
-            <Link to="/" className="flex select-none items-baseline gap-1.5">
-              <Logo className="text-reading" />
-            </Link>
+    <ProsePage back={back} title={<PageTitle>{t("copyright.title")}</PageTitle>}>
+      <div className="flex flex-col gap-7">
+        <p className="-mt-8 text-phone text-pretty">{t("copyright.intro")}</p>
+        {query.isPending && (
+          <div role="status">
+            <span className="sr-only">{t("copyright.loading")}</span>
+            <CardSkeleton of="notes" />
           </div>
-
-          <h1 id="copyright-title" tabIndex={-1} className="font-serif text-title font-medium outline-none">
-            {t("copyright.title")}
-          </h1>
-          <p className="mt-2 text-control leading-relaxed text-muted-foreground">{t("copyright.intro")}</p>
-
-          {query.isPending && (
-            <p className="mt-8 text-control text-muted-foreground" role="status">
-              {t("copyright.loading")}
-            </p>
-          )}
-          {query.isError && (
-            <p className="mt-8 text-control text-muted-foreground" role="status">
-              {t("copyright.loadError")}
-            </p>
-          )}
-
-          {sorted.map((tr) => {
-            const info = translationInfo(tr.abbreviation);
-            const vars = { abbr: tr.abbreviation, name: tr.name };
-            return (
-              // The entry the credit line led to is marked (a rule, no motion)
-              <section
-                key={tr.id}
-                id={tr.abbreviation}
-                data-current={tr.abbreviation === hash || undefined}
-                className="mt-8 scroll-mt-6 data-current:-ml-4 data-current:border-l-2 data-current:border-primary data-current:pl-3.5"
-              >
-                <h2 tabIndex={-1} className="font-serif text-reading font-medium outline-none">
-                  {info?.name ?? tr.name} <span className="font-mono text-control text-muted-foreground">({tr.abbreviation})</span>
-                </h2>
-                {isPublicDomain(tr) ? (
-                  <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-                    {t("copyright.publicDomain", vars)}
-                  </p>
-                ) : (
-                  <>
-                    <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-                      {t("copyright.quotations", vars)}
+        )}
+        {query.isError && (
+          <p className="font-serif text-reading text-muted-foreground" role="status">
+            {t("copyright.loadError")}
+          </p>
+        )}
+        {sorted.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {sorted.map((tr) => {
+              const info = translationInfo(tr.abbreviation);
+              const vars = { abbr: tr.abbreviation, name: tr.name };
+              return (
+                // The entry the credit line led to is the lighter card; the
+                // holder's own words stand out from ours by their full ink
+                <section
+                  key={tr.id}
+                  id={tr.abbreviation}
+                  data-current={tr.abbreviation === hash || undefined}
+                  className="prose-part surface-card scroll-mt-4 p-[20px] text-muted-foreground data-current:bg-door data-current:shadow-lift"
+                >
+                  <h2 tabIndex={-1} className="text-foreground">
+                    {info?.name ?? tr.name} <span className="font-sans text-control font-normal text-muted-foreground">({tr.abbreviation})</span>
+                  </h2>
+                  {isPublicDomain(tr) ? (
+                    <p>{t("copyright.publicDomain", vars)}</p>
+                  ) : (
+                    <>
+                      <p>{t("copyright.quotations", vars)}</p>
+                      {/* Verbatim from the metadata */}
+                      {tr.copyright && (
+                        <blockquote lang="en" className="text-foreground">
+                          {tr.copyright}
+                        </blockquote>
+                      )}
+                      <p>
+                        {/* The template's "Used by permission. All rights
+                            reserved." unless the holder's line says it already */}
+                        {!/all rights reserved/i.test(tr.copyright ?? "") && `${t("copyright.reserved")} `}
+                        {t("copyright.restrictions", vars)}
+                      </p>
+                    </>
+                  )}
+                  {info?.holder && (
+                    <p>
+                      {t(isPublicDomain(tr) ? "copyright.maintainer" : "copyright.holder")}{" "}
+                      <a href={info.holder.url} target="_blank" rel="noopener noreferrer" className="text-foreground">
+                        {info.holder.name}
+                        <span className="sr-only"> {t("copyright.newTab")}</span>
+                      </a>
                     </p>
-                    {/* The holder's own words, verbatim from the metadata —
-                        set apart from our sentences around them */}
-                    {tr.copyright && (
-                      <blockquote lang="en" className="mt-2 border-l-2 border-border pl-3 text-control leading-relaxed text-foreground">
-                        {tr.copyright}
-                      </blockquote>
-                    )}
-                    <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-                      {/* The template's "Used by permission. All rights
-                          reserved." unless the holder's line says it already */}
-                      {!/all rights reserved/i.test(tr.copyright ?? "") && `${t("copyright.reserved")} `}
-                      {t("copyright.restrictions", vars)}
-                    </p>
-                  </>
-                )}
-                {info?.holder && (
-                  <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-                    {t(isPublicDomain(tr) ? "copyright.maintainer" : "copyright.holder")}{" "}
-                    <a
-                      href={info.holder.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline-offset-2 hover:underline"
-                    >
-                      {info.holder.name}
-                      <span className="sr-only"> {t("copyright.newTab")}</span>
-                    </a>
-                  </p>
-                )}
-              </section>
-            );
-          })}
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-          <section className="mt-10 border-t border-border pt-8">
-            <h2 className="font-serif text-reading font-medium">{t("copyright.sourceTitle")}</h2>
-            <p className="mt-2 text-control leading-relaxed text-muted-foreground">
-              {t("copyright.sourceBody")}{" "}
-              <a
-                href={API_BIBLE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline-offset-2 hover:underline"
-              >
-                API.Bible
-                <span className="sr-only"> {t("copyright.newTab")}</span>
-              </a>
-              .
-            </p>
-            <p className="mt-2 text-control leading-relaxed text-muted-foreground">{t("copyright.limits")}</p>
-          </section>
+      <section className="prose-part">
+        <h2>{t("copyright.sourceTitle")}</h2>
+        <p>
+          {t("copyright.sourceBody")}{" "}
+          <a href={API_BIBLE_URL} target="_blank" rel="noopener noreferrer">
+            API.Bible
+            <span className="sr-only"> {t("copyright.newTab")}</span>
+          </a>
+          .
+        </p>
+        <p>{t("copyright.limits")}</p>
+      </section>
 
-          {/* Third-party notices: the versification map (#166) ships in the
-              app, and its MIT notice must go with it (the minified chunk
-              drops comments) */}
-          <section className="mt-10 border-t border-border pt-8">
-            <h2 className="font-serif text-reading font-medium">{NOTICES[language.startsWith("da") ? "da" : "en"].title}</h2>
-            <p className="mt-2 text-control leading-relaxed text-muted-foreground">{NOTICES[language.startsWith("da") ? "da" : "en"].versification}</p>
-            <pre lang="en" className="mt-3 font-mono text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
-              {LIBPALASO_LICENSE}
-            </pre>
-          </section>
-
-          <div className="mt-12">{back}</div>
-        </div>
-      </ScrollArea>
-    </main>
+      {/* Third-party notices: the versification map (#166) ships in the
+          app, and its MIT notice must go with it (the minified chunk
+          drops comments) */}
+      <section className="prose-part">
+        <h2>{notices.title}</h2>
+        <p>{notices.versification}</p>
+        <pre lang="en" className="font-sans text-control whitespace-pre-wrap text-muted-foreground">
+          {LIBPALASO_LICENSE}
+        </pre>
+      </section>
+    </ProsePage>
   );
 }
 

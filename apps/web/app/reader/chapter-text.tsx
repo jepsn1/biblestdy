@@ -15,12 +15,13 @@ import type { ReaderTool } from "./tool-palette";
 import { announceCopied, notifyCopyFailed, notifyCopyLimit } from "~/lib/notify";
 import { showVerses } from "~/lib/print-limit";
 import { singleKeyOff } from "~/lib/shortcuts";
+import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { cn, focusField, focusRing } from "~/lib/utils";
 import { AnnotationEditor } from "./annotation-editor";
 import { anchorReferenceLabel, canCopy, formatCopy } from "./copy-attribution";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE, NOTE_INK_WASH } from "./highlight-colors";
-import { inFlowInkKey, lineOf, type Rect } from "./ink-geometry";
+import { inFlowInkKey, lineOf, menuTop, type Rect } from "./ink-geometry";
 import { useReflow } from "./use-measure";
 import {
   ActionMenu,
@@ -713,8 +714,10 @@ export function ChapterText({
             : { verse: anchor.endVerse, word: anchor.endWord };
         const el = wordEl(at.verse, at.word);
         if (!el) return DOMRect.fromRect(EMPTY_RECT);
-        const line = lineOf(anchorRects(anchor), wordEnds(el)?.last ?? plain(el.getBoundingClientRect()));
-        return new DOMRect(line.left, line.top, line.right - line.left, line.bottom - line.top);
+        const rects = anchorRects(anchor);
+        const line = lineOf(rects, wordEnds(el)?.last ?? plain(el.getBoundingClientRect()));
+        const top = menuTop(rects, line, window.innerHeight);
+        return new DOMRect(line.left, top, line.right - line.left, line.bottom - top);
       },
     }),
     [],
@@ -1180,12 +1183,12 @@ export function ChapterText({
   /** Copy + Compare translations: one group, Compare right after Copy
    * (#167). On phones it sits right after the colours, so it shows without
    * scrolling at 150% text. */
-  const copyGroup = (anchor: Anchor, icons = true) => (
+  const copyGroup = (anchor: Anchor) => (
     <>
-      <ActionMenuItem hint={t("menu.copyHint")} icon={icons ? <Copy aria-hidden /> : undefined} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
+      <ActionMenuItem hint={t("menu.copyHint")} icon={<Copy aria-hidden />} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
         {t("menu.copy")}
       </ActionMenuItem>
-      <ActionMenuItem hint={t("menu.compareHint")} icon={icons ? <BookCopy aria-hidden /> : undefined} shortcut="p" onSelect={() => startCompare(anchor)}>
+      <ActionMenuItem hint={t("menu.compareHint")} icon={<BookCopy aria-hidden />} shortcut="p" onSelect={() => startCompare(anchor)}>
         {t("menu.compare")}
       </ActionMenuItem>
     </>
@@ -1241,7 +1244,7 @@ export function ChapterText({
         <p
           lang={i18n.language}
           data-first-use-hint
-          className="mb-6 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-1.5 font-sans text-control text-muted-foreground [break-inside:avoid]"
+          className="mb-6 flex items-center justify-between gap-2 rounded-control border border-transparent bg-wash px-3 py-1.5 font-sans text-control text-muted-foreground [break-inside:avoid]"
         >
           {t(mobile ? "reader.firstUseHintPhone" : "reader.firstUseHint")}
           <button
@@ -1250,7 +1253,7 @@ export function ChapterText({
             title={t("reader.dismissHint")}
             onClick={onDismissHint}
             className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-foreground",
+              "flex size-6 shrink-0 items-center justify-center rounded-chip hover:bg-wash hover:text-foreground",
               focusRing,
             )}
           >
@@ -1380,10 +1383,9 @@ export function ChapterText({
                           className={cn(
                             // 24px to see, 44px to touch (an invisible ring
                             // round it); the label a quiet tab, as in the margin
-                            "relative -my-1 mr-1 inline-flex h-6 max-w-full items-center gap-1 rounded-full border px-1.5 align-middle font-sans text-[max(0.75rem,0.6em)] leading-none font-medium whitespace-nowrap before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:bg-accent",
+                            "note-chip relative -my-1 mr-1 inline-flex h-6 max-w-full align-middle text-[max(0.75rem,0.6em)] font-medium before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
                             focusRing,
                           )}
-                          style={{ color: NOTE_INK_TEXT, borderColor: "color-mix(in oklab, var(--note-ink) 45%, transparent)" }}
                         >
                           <FileText aria-hidden className="size-3 shrink-0" />
                           <span className="min-w-0 truncate">{mk.text}</span>
@@ -1468,7 +1470,7 @@ export function ChapterText({
                         onPointerEnter={() => onFocusAnnotation(a.id)}
                         onPointerLeave={() => onFocusAnnotation(null)}
                         className={cn(
-                          "my-1 block w-full rounded-sm border-l-2 py-0.5 pl-2 text-left indent-0 font-serif text-[0.8em] leading-snug italic hover:bg-accent/50",
+                          "my-1 block w-full rounded-sm border-l-2 py-0.5 pl-2 text-left indent-0 font-serif text-[0.8em] leading-snug italic hover:bg-wash",
                           focusRing,
                         )}
                         style={{
@@ -1586,9 +1588,9 @@ export function ChapterText({
       >
         {menu?.kind === "attach" &&
           allNotes.map((n) => (
-            <ActionMenuItem key={n.id} onSelect={() => onAttachNote(n.id, menu.anchor)}>
+            <ActionMenuItem key={n.id} icon={<FileText aria-hidden />} onSelect={() => onAttachNote(n.id, menu.anchor)}>
               <span className="min-w-0 flex-1 truncate font-serif">{n.title || t("note.untitled")}</span>
-              <span className="shrink-0 font-mono text-meta text-muted-foreground">
+              <span className="shrink-0 text-control text-muted-foreground">
                 {n.anchors.length > 0 && anchorReferenceLabel(n.anchors[0], locale)}
                 {n.anchors.length > 1 && ` +${n.anchors.length - 1}`}
               </span>
@@ -1672,7 +1674,7 @@ export function ChapterText({
             </ActionMenuItem>
             {addToNote(menu.annotation)}
             {copyGroup(menu.annotation)}
-            <ActionMenuSeparator />
+            <ActionMenuSeparator line />
             <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveAnnotation(menu.annotation.id)}>
               {t("marks.remove")}
             </ActionMenuItem>
@@ -1691,7 +1693,7 @@ export function ChapterText({
             <ActionMenuSeparator />
             {mobile && (
               <>
-                {copyGroup(menu.highlight, false)}
+                {copyGroup(menu.highlight)}
                 <ActionMenuSeparator />
               </>
             )}
@@ -1699,9 +1701,9 @@ export function ChapterText({
               {t("menu.createNote")}
             </ActionMenuItem>
             {addToNote(menu.highlight)}
-            {!mobile && copyGroup(menu.highlight, false)}
-            <ActionMenuSeparator />
-            <ActionMenuItem destructive onSelect={() => onRemoveHighlight(menu.highlight.id)}>
+            {!mobile && copyGroup(menu.highlight)}
+            <ActionMenuSeparator line />
+            <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveHighlight(menu.highlight.id)}>
               {t("menu.removeHighlight")}
             </ActionMenuItem>
           </>
@@ -1737,7 +1739,7 @@ export function ChapterText({
           )}
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint")}</span>
+          <span className="text-meta whitespace-nowrap text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint", { mod: modKey() })}</span>
           {/* On a phone the keyboard is up: two halves of one line, not stacked */}
           <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
             <Button variant="ghost" size="touch" onClick={(e) => discardDraft(e.detail === 0)}>

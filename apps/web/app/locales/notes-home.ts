@@ -25,7 +25,7 @@ const en = {
   dropIntoNote: "Let go to add the page to this note",
   choosePhoto: "Choose a photo",
   notPhoto: "That can't be opened here. Choose a JPEG or PNG.",
-  elsewhere: "Notes on paper? Photograph them at biblestdy.com.",
+  elsewhere: "Notes on paper? Photograph them at wellwornbible.com.",
   // The index
   back: "Back to",
   bible: "Bible",
@@ -111,7 +111,7 @@ const da: typeof en = {
   dropIntoNote: "Slip for at føje siden til noten",
   choosePhoto: "Vælg billede",
   notPhoto: "Den fil kan ikke åbnes her. Vælg et JPEG eller PNG.",
-  elsewhere: "Noter på papir? Tag billeder af dem på biblestdy.com.",
+  elsewhere: "Noter på papir? Tag billeder af dem på wellwornbible.com.",
   back: "Tilbage til",
   bible: "Bibelen",
   search: "Søg i dine noter",

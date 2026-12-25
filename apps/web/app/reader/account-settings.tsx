@@ -25,7 +25,7 @@ export function openSettings(returnTo?: HTMLElement | null) {
 }
 
 const chipClass =
-  "flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-primary/15 text-meta font-semibold text-primary transition-colors hover:bg-primary/25";
+  "flex size-7 shrink-0 select-none items-center justify-center rounded-full bg-wash-press text-meta font-semibold";
 
 const KEEP_PLACE = { side: "none", align: "none", fallbackAxisSide: "none" } as const;
 
@@ -95,30 +95,18 @@ export function AccountChip() {
     setOpen(next);
   }
 
-  function askDelete() {
+  /** A dialog a row asks for opens once the settings have closed and given the
+   * focus back: at once, they took it again from the open dialog. */
+  const next = useRef<(() => void) | null>(null);
+  const closeThen = (then: () => void) => () => {
+    next.current = then;
     setOpen(false);
-    setDeleteOpen(true);
-  }
-
-  /** Log out (moved here from the books sidebar): confirmed first — signing
-   * in again means fetching a new email code. */
-  function askSignOut() {
-    setOpen(false);
-    setSignOutOpen(true);
-  }
-
-  /** Colour names: the settings close first, the dialog takes over (focus
-   * comes back to the chip). */
-  function showColorNames() {
-    setOpen(false);
-    openColorNames(backTo());
-  }
-
-  /** The `?` list (#65) — the popover closes first, the dialog takes over. */
-  function showShortcuts() {
-    setOpen(false);
-    window.dispatchEvent(new Event(OPEN_SHORTCUTS));
-  }
+  };
+  const afterClose = (isOpen: boolean) => {
+    const go = next.current;
+    next.current = null;
+    if (!isOpen) go?.();
+  };
 
   // Idle, or the chip reached for: the panel arrives before it opens
   const [wanted, setWanted] = useState(false);
@@ -129,15 +117,16 @@ export function AccountChip() {
   const content = ui ? (
     <ui.SettingsContent
       email={email}
-      onSignOut={askSignOut}
-      onDelete={askDelete}
-      onColorNames={showColorNames}
-      onShortcuts={isMobile ? undefined : showShortcuts}
+      // Confirmed first: to sign in again takes a new e-mail code
+      onSignOut={closeThen(() => setSignOutOpen(true))}
+      onDelete={closeThen(() => setDeleteOpen(true))}
+      onColorNames={closeThen(() => openColorNames(backTo()))}
+      onShortcuts={isMobile ? undefined : closeThen(() => window.dispatchEvent(new Event(OPEN_SHORTCUTS)))}
       onReplayTour={() => setOpen(false)}
     />
   ) : (
     // Not here yet (a cold open): a quiet line, or a way to try again
-    <p role="status" className="py-6 text-center text-meta text-muted-foreground">
+    <p role="status" className="py-6 text-phone text-muted-foreground">
       {error ? (
         <button type="button" className="underline underline-offset-2" onClick={retry}>
           {t("common.loadFailed")} {t("notice.retry")}
@@ -159,7 +148,7 @@ export function AccountChip() {
             ref={chipRef}
             type="button"
             aria-label={t("settings.open")}
-            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
+            className="hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex"
             onPointerEnter={want}
             onFocus={want}
             onClick={() => openFromChip(true)}
@@ -167,14 +156,14 @@ export function AccountChip() {
             <span className={chipClass}>{initial}</span>
             <span className="text-control">{t("settings.short")}</span>
           </button>
-          <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+          <Drawer open={open} onOpenChange={setOpen} onOpenChangeComplete={afterClose} showSwipeHandle>
             {/* Content-sized (#62): grows with the rows, capped at 92dvh */}
-            <DrawerContent className="[--drawer-content-max-height:92dvh]" finalFocus={backTo}>
+            <DrawerContent className="bg-page [--drawer-content-max-height:92dvh]" finalFocus={backTo}>
               <PanelHeader className="pl-[20px]" onClose={() => setOpen(false)} closeLabel={t("settings.close")}>
                 <DrawerTitle className={panelTitleClass}>{t("settings.title")}</DrawerTitle>
               </PanelHeader>
               <ScrollArea className="min-h-0 flex-1">
-                <div className="px-[20px] pt-2 pb-8">{content}</div>
+                <div className="sheet-end px-[20px] pt-2">{content}</div>
               </ScrollArea>
             </DrawerContent>
           </Drawer>
@@ -183,7 +172,7 @@ export function AccountChip() {
         // A settings surface, not a menu: Tab stays inside until it closes
         // (Esc, the close button, or a press outside) — then focus is back
         // on the chip
-        <Popover open={open} onOpenChange={openFromChip} modal="trap-focus">
+        <Popover open={open} onOpenChange={openFromChip} onOpenChangeComplete={afterClose} modal="trap-focus">
           <Hint label={t("settings.open")}>
             <PopoverTrigger
               render={
@@ -197,7 +186,7 @@ export function AccountChip() {
                     // hidden below sm here too: the first render (isMobile
                     // not known yet) mustn't show, or measure, the chip
                     // …and under a 36rem row, where More holds Settings (#144)
-                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 hover:bg-muted aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
+                    "hidden shrink-0 items-center gap-2 rounded-full pr-2.5 font-medium answers hover:bg-wash active:bg-wash-press aria-expanded:bg-wash-current sm:@min-[36rem]/nav:flex",
                   )}
                 />
               }
@@ -221,7 +210,7 @@ export function AccountChip() {
             finalFocus={backTo}
             // A short screen (a phone on its side) scrolls the rows, clear
             // of the home indicator (#251: collision padding)
-            className="max-h-[calc(var(--available-height)-11px)] w-[26rem] max-w-[calc(100vw-32px)] gap-0 p-0"
+            className="max-h-[calc(var(--available-height)-11px)] w-[26rem] max-w-[calc(100vw-32px)] gap-0 bg-page p-0"
           >
             {/* The × is the popover's Close part: Base UI traps focus only with one */}
             <PanelHeader
@@ -233,7 +222,7 @@ export function AccountChip() {
               <PopoverTitle className={panelTitleClass}>{t("settings.title")}</PopoverTitle>
             </PanelHeader>
             <ScrollArea className="flex min-h-0 flex-1 flex-col" viewportClassName="max-h-[calc(var(--available-height)-41px-2rem)]">
-              <div className="px-[20px] pt-2 pb-4">{content}</div>
+              <div className="px-[20px] pt-2 pb-[20px]">{content}</div>
             </ScrollArea>
           </PopoverContent>
         </Popover>
