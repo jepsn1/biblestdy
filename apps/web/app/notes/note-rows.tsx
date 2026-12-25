@@ -26,7 +26,7 @@ export function NoteRows({
 }) {
   const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
   return (
-    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-3" : "surface-card p-2")}>
+    <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-[12px]" : "surface-card p-[8px]")}>
       {notes.map((note) => (
         <li
           key={note.id}
@@ -56,7 +56,7 @@ export function NoteRows({
 export function GhostLine({ ghost }: { ghost: Ghost }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-14 items-center px-3 py-2 text-phone">
+    <div className="flex min-h-14 items-center px-[12px] py-2 text-phone">
       <UndoInPlace
         label={t("notes.deleted", { title: noteTitle(ghost.note, t("note.untitled")) })}
         focus={ghost.focus}

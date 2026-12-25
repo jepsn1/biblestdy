@@ -8,7 +8,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 
 | # | Package | Size | Needs | You will see |
 |---|---|---|---|---|
-| 1 | Foundation: names, muted text, shared parts | M | – | almost nothing (that is the test) |
+| 1 | Foundation: names, muted text, shared parts. **Done 2026-12-25** | M | – | almost nothing (that is the test) |
 | 2 | Everything that opens on top: the shells | M | 1 | menus and dialogs across the app stop being flat |
 | 3 | Base controls: field, switch, segments, small button | M | 1 | forms and settings look made on purpose |
 | 4 | Landing bugs | S | – | four visible faults gone |

@@ -93,24 +93,24 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
     <div
       data-note-row={note.id}
       className={cn(
-        "group/row relative flex flex-col gap-1 rounded-control p-3",
+        "group/row relative flex flex-col gap-1 rounded-control",
         // With room for it the date stands at the end of the title's line
         list
-          ? "min-h-[76px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
-          : "min-h-[56px] justify-center",
+          ? "min-h-[76px] p-[12px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
+          : "min-h-[56px] justify-center p-3",
         current ? "answers bg-wash-current" : "row-answers",
       )}
     >
       {to !== undefined ? (
-        <Link to={to} aria-current={current ? "page" : undefined} className={open}>
+        <Link to={to} data-no-press="" aria-current={current ? "page" : undefined} className={open}>
           {title}
         </Link>
       ) : (
-        <button type="button" onClick={onOpen} aria-current={current || undefined} className={open}>
+        <button type="button" onClick={onOpen} data-no-press="" aria-current={current || undefined} className={open}>
           {title}
         </button>
       )}
-      {preview && <p className={cn("line-clamp-2 max-w-[68ch] font-serif text-phone break-words @min-[40rem]/note:col-span-2", quiet)}>{preview}</p>}
+      {preview && <p className={cn("line-clamp-2 max-w-[40rem] font-serif text-phone break-words @min-[40rem]/note:col-span-2", quiet)}>{preview}</p>}
       {(list || bookLabel || !!writtenIn?.length) && (
         <p className={cn(
             "flex flex-wrap items-center gap-x-2 text-control",

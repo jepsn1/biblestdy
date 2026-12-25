@@ -109,7 +109,7 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
       data-door-bar=""
       inert={!shown}
       className={cn(
-        "absolute inset-x-0 bottom-0 z-30 bg-page px-[min(1.25rem,24px)] pt-1 pb-(--corner-bottom) shadow-dock transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
+        "absolute inset-x-0 bottom-0 z-30 bg-page px-[min(1.25rem,24px)] pt-1 pb-(--corner-bottom) shadow-dock forced-colors:border-t transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none",
         !shown && "invisible translate-y-full",
       )}
     >

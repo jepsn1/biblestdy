@@ -6,5 +6,5 @@ import { cn } from "~/lib/utils";
  * list. */
 export function Card({ as: Tag = "div", className, ...props }: ({ as?: "div" } & ComponentProps<"div">) | ({ as: "ul" } & ComponentProps<"ul">)) {
   const Element = Tag as "div";
-  return <Element className={cn("flex flex-col surface-card p-2", className)} {...(props as ComponentProps<"div">)} />;
+  return <Element className={cn("flex flex-col surface-card p-[8px]", className)} {...(props as ComponentProps<"div">)} />;
 }

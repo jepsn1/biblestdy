@@ -6,7 +6,7 @@ import { Link, useNavigate, useNavigationType, useSearchParams } from "react-rou
 import { InlineNotice } from "~/components/inline-notice";
 import { BackLink, PageTitle } from "~/components/page-header";
 import { SearchField } from "~/components/search-field";
-import { ListSkeleton } from "~/components/list-skeleton";
+import { CardSkeleton, ListSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { useIsMobile } from "~/hooks/use-mobile";
@@ -248,7 +248,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         </Button>
       </div>
     );
-  else if (!loaded || !list) body = <ListSkeleton sections={[5]} className="-mx-2" />;
+  else if (!loaded || !list) body = <CardSkeleton of={home ? "names" : "notes"} flat={layout === "pane"} />;
   else if (hits)
     body = hits.length ? (
       <FlatNotes notes={hits} title={t("notesHome.listLabel")} />
@@ -313,7 +313,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         <ScrollContent
           className={cn(
             "@container mx-auto flex w-full max-w-[72rem] flex-col gap-7 px-[min(1.25rem,24px)] pt-2",
-            wide && "px-10 pt-4 pb-16",
+            wide && "px-[40px] pt-4 pb-16",
             layout === "pane" && "pb-8",
             // Room for the bar that comes when the doors have scrolled away
             layout === "phone" && "pb-[calc(56px+1.5rem+var(--corner-bottom))]",

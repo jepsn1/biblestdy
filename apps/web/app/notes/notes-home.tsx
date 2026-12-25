@@ -44,7 +44,7 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
   return (
     <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-[12px]" : CARD.narrow)}>
       {ghost && <GhostLine ghost={ghost} />}
-      <div className={cn("@min-[60rem]:mb-6", alone)}>
+      <div className={cn("@min-[60rem]:mb-7.5", alone)}>
         <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(notes.length)} data-shelf="all" />
       </div>
       <div className={cn("grid grid-cols-1 items-start gap-x-8 gap-y-0.5", testaments.length > 1 && "@min-[60rem]:grid-cols-2")}>
@@ -59,7 +59,7 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
         ))}
       </div>
       {index.none > 0 && (
-        <div className={cn("@min-[60rem]:mt-8", alone)}>
+        <div className={cn("@min-[60rem]:mt-7.5", alone)}>
           <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count(index.none)} data-shelf="none" />
         </div>
       )}

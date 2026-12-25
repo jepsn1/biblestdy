@@ -1394,7 +1394,8 @@ main[data-kb] [data-notes-editor] > div {
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
-    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press]) {
+    /* Not where it has a pressed step of its own: one darkening */
+    :where(button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"]):active:not(:disabled, [aria-disabled="true"], [data-no-press], [class*=" active:bg-"], .row-answers) {
       background-image: linear-gradient(var(--press), var(--press));
     }
   }
@@ -1414,6 +1415,10 @@ main[data-kb] [data-notes-editor] > div {
   }
   .group\/button:not(.h-auto) {
     min-width: 44px;
+  }
+  /* A finger's press only darkens; the 1px nudge is the mouse's */
+  .group\/button:active {
+    translate: none;
   }
 }
 

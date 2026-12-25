@@ -39,11 +39,11 @@ export function SkeletonLines({
         {limited ? t("reader.slowDown") : t("reader.loadingChapter")}
       </p>
       <div aria-hidden className="flex flex-col gap-[0.65em]">
-        {numeral && <Skeleton className="h-[2.2em] w-[1.6em] rounded-sm motion-reduce:animate-none" />}
+        {numeral && <Skeleton className="h-[2.2em] w-[1.6em] rounded-sm" />}
         {Array.from({ length: lines }, (_, i) => (
           <Skeleton
             key={i}
-            className="h-[0.9em] rounded-sm motion-reduce:animate-none [animation-duration:2.4s]"
+            className="h-[0.9em] rounded-sm [animation-duration:2.4s]"
             style={{ width: `${WIDTHS[i % WIDTHS.length]}%` }}
           />
         ))}
@@ -59,7 +59,7 @@ export function ChapterSkeleton({ limited }: { limited: boolean }) {
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="mx-auto w-full max-w-[38rem] px-6 pt-10 pb-16 font-serif text-reading">
-        <Skeleton aria-hidden className="mb-8 h-[1.8em] w-[40%] rounded-sm motion-reduce:animate-none" />
+        <Skeleton aria-hidden className="mb-8 h-[1.8em] w-[40%] rounded-sm" />
         <SkeletonLines lines={WIDTHS.length} limited={limited} />
       </div>
     </ScrollArea>
