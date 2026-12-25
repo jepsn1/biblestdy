@@ -112,6 +112,33 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Depth (see "Depth" below): bg-raised, bg-wash, shadow-rest … By what a
+     thing is, not by step: chip 6, control 10 (buttons, rows), field 12,
+     card 16 */
+  --color-page: var(--surface-page);
+  --color-pane: var(--surface-pane);
+  --color-raised: var(--surface-raised);
+  --color-over: var(--surface-over);
+  --color-door: var(--surface-door);
+  --color-button: var(--surface-button);
+  --color-wash: var(--wash);
+  --color-wash-fill: var(--wash-fill);
+  --color-wash-current: var(--wash-current);
+  --color-wash-press: var(--wash-press);
+  --color-wash-down: var(--wash-down);
+  --color-hair: var(--hair);
+  --shadow-rest: var(--depth-rest);
+  --shadow-control: var(--depth-control);
+  --shadow-lift: var(--depth-lift);
+  --shadow-press: var(--depth-press);
+  --shadow-dock: var(--depth-dock);
+  --shadow-accent: var(--depth-accent);
+  --shadow-accent-lift: var(--depth-accent-lift);
+  --radius-chip: 0.375rem;
+  --radius-control: 0.625rem;
+  --radius-field: 0.75rem;
+  --radius-card: 1rem;
+  --ease-settle: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /*
@@ -304,6 +331,137 @@
   --selection: oklch(0.7 0.11 250 / 30%);
   --link-wash: oklch(0.72 0.1 245 / 14%);
   --link-wash-strong: oklch(0.72 0.1 245 / 22%);
+}
+
+/*
+ * Depth (2026-12-25, "align with Notion's finish"): how a thing stands on the
+ * page. Three steps of paper (pane, page, raised) and, on whatever is raised,
+ * a hairline ring with soft shadows under it, never an outline alone. What can
+ * be pressed answers with a wash of ink: `wash` under the pointer,
+ * `wash-press` under the finger, `wash-current` where you are, `wash-fill`
+ * for chips and soft buttons at rest. Muted text holds 4.5:1 on `wash`; on
+ * the stronger ones it turns to --foreground.
+ * Every shadow has the same layers in the same order, so they blend into each
+ * other: highlight, ring, contact, near, far.
+ */
+:root,
+.style-paper,
+.force-light,
+.style-clean {
+  --surface-page: var(--background);
+  --surface-pane: var(--card);
+  --surface-raised: oklch(0.988 0.007 90);
+  --surface-door: oklch(0.982 0.017 88); /* where a photo goes in: a breath of the accent */
+  --surface-button: var(--surface-raised);
+  /* A grey wash looks like dirt on cream: Paper's is a warm brown */
+  --surface-over: oklch(0.962 0.032 88); /* a file held over it */
+  --wash-ink: oklch(0.42 0.075 78);
+  --shade: 0.26 0.03 75;
+  --hair: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --wash: color-mix(in oklch, var(--wash-ink) 6%, transparent);
+  --wash-fill: color-mix(in oklch, var(--wash-ink) 8%, transparent);
+  --wash-current: color-mix(in oklch, var(--wash-ink) 9%, transparent);
+  --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
+  --wash-down: color-mix(in oklch, var(--wash-ink) 18%, transparent);
+  --depth-rest:
+    inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 1px 2px oklch(var(--shade) / 5%), 0 4px 8px -2px oklch(var(--shade) / 4%),
+    0 14px 28px -8px oklch(var(--shade) / 4%);
+  --depth-control:
+    inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 1px 2px oklch(var(--shade) / 6%), 0 3px 8px -2px oklch(var(--shade) / 5%),
+    0 0 0 transparent;
+  --depth-lift:
+    inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 2px 4px oklch(var(--shade) / 6%), 0 6px 14px -2px oklch(var(--shade) / 6%),
+    0 18px 36px -8px oklch(var(--shade) / 10%);
+  --depth-press: inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent;
+  --depth-dock: 0 -1px 0 var(--hair), 0 -2px 6px oklch(var(--shade) / 3%), 0 -12px 28px oklch(var(--shade) / 7%);
+  --depth-accent:
+    inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 2px oklch(var(--shade) / 20%),
+    0 4px 10px -2px color-mix(in oklch, var(--paper-accent) 28%, transparent);
+  --depth-accent-lift:
+    inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 3px oklch(var(--shade) / 24%),
+    0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 40%, transparent);
+}
+.style-clean {
+  /* White cards need a page that isn't: a breath of grey under them */
+  --surface-page: oklch(0.973 0.001 286);
+  --surface-pane: oklch(0.964 0.001 286);
+  --surface-raised: oklch(1 0 0);
+  --surface-door: oklch(0.99 0.006 35);
+  --surface-over: oklch(0.972 0.014 35);
+  --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
+  --wash-ink: var(--foreground);
+  --shade: 0.21 0.006 286;
+}
+.dark,
+.dark .style-paper {
+  --surface-page: var(--background);
+  --surface-pane: oklch(0.195 0.011 80);
+  --surface-raised: oklch(0.225 0.012 78);
+  --surface-door: oklch(0.24 0.019 80);
+  --surface-button: oklch(0.285 0.014 78);
+  --surface-over: oklch(0.285 0.032 80);
+  --wash-ink: oklch(0.92 0.03 88);
+  --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
+  --shade: 0 0 0;
+  --hair: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --depth-rest:
+    inset 0 1px 0 rgb(255 255 255 / 4%), 0 0 0 1px var(--hair), 0 1px 2px rgb(0 0 0 / 30%), 0 4px 8px -2px rgb(0 0 0 / 22%),
+    0 14px 28px -8px rgb(0 0 0 / 30%);
+  --depth-control:
+    inset 0 1px 0 rgb(255 255 255 / 5%), 0 0 0 1px var(--hair), 0 1px 2px rgb(0 0 0 / 30%), 0 3px 8px -2px rgb(0 0 0 / 28%), 0 0 0 transparent;
+  --depth-lift:
+    inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px var(--hair), 0 2px 4px rgb(0 0 0 / 35%), 0 6px 14px -2px rgb(0 0 0 / 30%),
+    0 18px 36px -8px rgb(0 0 0 / 45%);
+  --depth-dock: 0 -1px 0 var(--hair), 0 -2px 6px rgb(0 0 0 / 20%), 0 -12px 28px rgb(0 0 0 / 30%);
+  --depth-accent:
+    inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 2px rgb(0 0 0 / 40%),
+    0 4px 10px -2px rgb(0 0 0 / 35%);
+  --depth-accent-lift:
+    inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 3px rgb(0 0 0 / 45%),
+    0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 26%, transparent);
+}
+.dark.style-clean {
+  --surface-pane: oklch(0.175 0.005 286);
+  --surface-raised: oklch(0.215 0.006 286);
+  --surface-door: oklch(0.228 0.01 32);
+  --surface-button: oklch(0.275 0.006 286);
+  --surface-over: oklch(0.27 0.028 35);
+  --wash-ink: var(--foreground);
+}
+
+/* The Notes page's quiet text: two lines of small grey serif on a dark card
+   tire the eye at 4.5:1, and Clean's page is a step darker than its white */
+.dark:not(.style-clean) [data-notes-page] {
+  --muted-foreground: oklch(0.7 0.02 85);
+}
+.style-clean:not(.dark) [data-notes-page] {
+  --muted-foreground: oklch(0.505 0.014 286);
+}
+
+/* Windows' high contrast drops shadows and fills: focus and edges need lines
+   (cards and buttons bring their own border there) */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid;
+    outline-offset: 2px;
+  }
+}
+
+/* A row or a chip answering the pointer: colour only, and quick */
+@utility answers {
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+/* A card or a button: its shadow and its place too. Asked for less motion,
+   only its colour changes */
+@utility answers-depth {
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 180ms var(--ease-settle),
+    translate 180ms var(--ease-settle);
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
 }
 
 /* Reference spotlight (#210, one look for every path): the words outside
@@ -790,12 +948,12 @@
 .mdxeditor [class*="_placeholder_"] {
   color: var(--muted-foreground);
 }
-/* The toolbar's block-type select: on the page, outlined (it was a white
-   box, even on Charcoal), its "Block type" placeholder in our muted ink —
+/* The toolbar's block-type select: a soft fill like the buttons (it was a
+   white box, even on Charcoal), its "Block type" placeholder in our muted ink —
    not a 1.9:1 grey of its own */
 .mdxeditor [class*="_selectTrigger_"] {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--border);
+  background-color: var(--wash-fill);
+  border-radius: var(--radius-chip);
 }
 .mdxeditor [class*="_selectTrigger_"][data-placeholder] > span:first-child {
   color: var(--muted-foreground);

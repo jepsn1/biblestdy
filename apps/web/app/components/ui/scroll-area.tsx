@@ -67,4 +67,11 @@ function ScrollBar({
   )
 }
 
-export { ScrollArea, ScrollBar }
+/** Around content that changes height while the area stands still (a search
+ * that finds two rows of thirty): without it the bar keeps its old length. */
+function ScrollContent(props: ScrollAreaPrimitive.Content.Props) {
+  // Base UI's own min-width lets content push the area wider than it is
+  return <ScrollAreaPrimitive.Content {...props} style={{ minWidth: 0 }} />
+}
+
+export { ScrollArea, ScrollBar, ScrollContent }

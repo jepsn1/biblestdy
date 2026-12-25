@@ -38,18 +38,17 @@ export function BookNotes({ book, notes }: { book: string; /** With one just del
       {stray && <GhostLine ghost={ghost} />}
       {listed.length === 0 && <p className="font-serif text-reading text-muted-foreground">{t("notesHome.bookEmpty", { book: nameOf(book) })}</p>}
       {groups.book.length > 0 && (
-        <NoteGroup title={t("notesHome.wholeBook")}>{(id) => <NoteRows grouped notes={groups.book} labelledBy={id} within={{ book }} />}</NoteGroup>
+        <NoteGroup title={t("notesHome.wholeBook")}>{(id) => <NoteRows notes={groups.book} labelledBy={id} within={{ book }} />}</NoteGroup>
       )}
       {groups.chapters.map(({ chapter, notes: inIt }) => (
         <NoteGroup key={chapter} title={chapterHeading(t, book, chapter)}>
-          {(id) => <NoteRows grouped notes={inIt} labelledBy={id} within={{ book }} />}
+          {(id) => <NoteRows notes={inIt} labelledBy={id} within={{ book }} />}
         </NoteGroup>
       ))}
       {groups.mentioned.length > 0 && (
         <NoteGroup title={t("notesHome.mentioned")}>
           {(id) => (
             <NoteRows
-              grouped
               notes={groups.mentioned}
               labelledBy={id}
               within={{ book }}

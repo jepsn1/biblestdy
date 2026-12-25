@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "~/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-control font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:active:not-aria-[haspopup]:translate-y-0 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-control font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px motion-reduce:active:not-aria-[haspopup]:translate-y-0 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:active:not-aria-[haspopup]:translate-y-0 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -24,7 +24,12 @@ const buttonVariants = cva(
           "bg-destructive text-destructive-foreground hover:bg-destructive/90 aria-disabled:hover:bg-destructive focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         // "Photograph a page" and the paper sheet's main action
         paper:
-          "bg-paper-accent text-paper-accent-foreground hover:bg-paper-accent/90 aria-disabled:hover:bg-paper-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "answers-depth rounded-control border-0 forced-colors:border bg-paper-accent text-paper-accent-foreground shadow-accent hover:bg-[color-mix(in_oklch,var(--paper-accent),black_9%)] active:bg-[color-mix(in_oklch,var(--paper-accent),black_16%)] active:shadow-press aria-disabled:bg-paper-accent aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        // Beside it, on the page: a small card (app.css "Depth")
+        raised:
+          "answers-depth rounded-control border-0 forced-colors:border bg-button shadow-control hover:shadow-lift dark:hover:bg-[color-mix(in_oklch,var(--surface-button),white_4%)] active:bg-[color-mix(in_oklch,var(--surface-button),var(--wash-ink)_9%)] active:shadow-press aria-disabled:shadow-control focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:text-muted-foreground",
+        // On something raised: a fill, no edge of its own
+        soft: "answers rounded-control border-0 forced-colors:border bg-wash-fill hover:bg-wash-press active:bg-wash-down aria-disabled:bg-wash-fill",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -44,7 +49,7 @@ const buttonVariants = cva(
         // which would undercut them
         touch:
           "h-auto min-h-[48px] min-w-[48px] max-w-full shrink gap-2 px-4 py-2 text-phone whitespace-normal [&_svg:not([class*='size-'])]:size-5",
-        xl: "h-auto min-h-[56px] min-w-[56px] max-w-full shrink gap-2.5 px-5 py-3 text-reading whitespace-normal [&_svg:not([class*='size-'])]:size-6",
+        xl: "h-auto min-h-[56px] min-w-[56px] max-w-full shrink gap-2.5 px-5 py-3 text-reading whitespace-normal [&_svg:not([class*='size-'])]:size-5.5",
         door: "h-auto min-h-[72px] w-full shrink justify-start gap-4 px-5 py-4 text-left text-reading whitespace-normal [&_svg:not([class*='size-'])]:size-7",
       },
     },

@@ -35,6 +35,7 @@ Checked against the worktree at `59bda7f` by reading code, plus runs of the shar
 "Page" means a paper page here. The reader's Bible pages are "chapters". UI and code word: **paper / papir**.
 - **A12. Owner decisions (2026-12-25; answer section 16 and the licence gate in section 9).** Licence risk accepted for now, API.Bible not asked. Limits stand: 30 pages/day per user, $5/day and $50/month in all. The photo stays, private, with its note as its reference until deleted. Turning Claude on in production is still its own step (`PAPER_READER=claude`).
 - **A13. Only notes are kept (2026-12-25).** The reader first says what the photo `shows`: `notes` or `other` (something else, or anything with nudity, sexual content or real injuries). `other` and a refusal by Claude (`not_notes`, `refused`) wipe the photo and its small copy as the answer is stored; the page can be retaken, skipped or written by hand. Not covered: a photo waits on the server until it is read (at most 7 days if never sent), text on a page is not judged, and the model can be wrong.
+- **A14. Finish of the Notes pages (2026-12-25; wins over sections 4–5 on looks, not on words or behaviour).** Depth from surfaces, not outlines: lists lie on raised cards (hairline ring, soft shadows), one per testament on a wide page, one per chapter on a book's page, one in all on a phone; beside an open note the list is flat on its own pane. No dashes, bare borders, row dividers or red counts; at most an inset hairline between notes on one card. The drop area and the slab carry two drawn sheets of paper (`paper-drawing.tsx`), which rise when a file is held over the page; they make way for large text. The drop area is tinted a breath of the accent (`bg-door`) so it leads the page, and a click on its drawing is a click on its button. `PageEdges` is gone: the number in words is enough. "All notes" and "No book" are cards of their own on a wide page. On a wide book page the two buttons stand beside the title; a note's date stands on its title's line. Tokens: "Depth" in `app.css` (`bg-raised`, `bg-door`, `bg-button`, `bg-wash*`, `shadow-rest/control/lift/accent`, `rounded-chip/control/field/card`), buttons `raised` and `soft`.
 
 ---
 
@@ -151,6 +152,8 @@ Nothing in Notes is below 14px. Touch targets ≥48px (≥44px in the app's keyb
 ---
 
 ## 5. Screens
+
+(Looks: see A14.)
 
 ### 5.1 Notes home, phone
 ```
@@ -613,7 +616,7 @@ export function useOpenReadings(): PaperReading[]
 `apps/api/src/paper/*`: `paper.module`, `.controller`, `.dto`, `.service`, `.store` (interface, Drizzle, in-memory), `worker`, `reader`, `claude-reader`, `fake-reader`, `fixtures/`, `prompt`, `clean`, `link`, `jpeg`, `limits`. Also `app.module.ts`, `account/*`, `trash/purge*`.
 
 ### WP4 Notes home
-`routes/notes.tsx`; `notes/`: `notes-home.tsx`, `book-page.tsx`, `topic-page.tsx` (with `TopicChapters`), `note-row.tsx`, `paper-slab.tsx`, `new-note-choice.tsx`, `page-edges.tsx`, `pending-row.tsx`, `note-list.ts`, `trash-view.tsx`; `locales/notes-home.ts`; `lib/plain-text.ts` (strip `<u>` and escapes in previews).
+`routes/notes.tsx`; `notes/`: `notes-home.tsx`, `book-page.tsx`, `topic-page.tsx` (with `TopicChapters`), `note-row.tsx`, `paper-slab.tsx`, `new-note-choice.tsx`, `pending-row.tsx`, `note-list.ts`, `trash-view.tsx`; `locales/notes-home.ts`; `lib/plain-text.ts` (strip `<u>` and escapes in previews).
 
 ### WP5 Editor
 `reader/note-panel.tsx`, `note-editor.tsx`, `dock-bar.tsx`, `references-overview.tsx`, `scripture-ref-node.tsx`, `scripture-chip.tsx`, `ref-bridge.tsx`, `ref-typeahead.tsx`, `panel-header.tsx`, `tag-chips.tsx`, `note-drawer.ts`, `lib/note-drafts.ts`, new `reader/paper-bridge.tsx`, `notes/about-row.tsx`, `notes/about-picker.tsx`. Bridge interface, used by WP7:

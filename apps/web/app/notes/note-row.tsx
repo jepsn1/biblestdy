@@ -62,7 +62,8 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
   const verses = localizer ? rowVerses(note, localizer, bookLocale(i18n.language), within) : [];
   const more = verses.length - MOST_VERSES;
   const fromPaper = (note.paper?.photos.length ?? 0) > 0;
-  const quiet = current ? "text-accent-foreground" : "text-muted-foreground";
+  // Full ink where the wash under it is strong
+  const quiet = cn("answers", current ? "text-foreground" : "text-muted-foreground group-has-[>:is(a,button):active]/row:text-foreground");
 
   const details: ReactNode[] = [
     list && (
@@ -73,7 +74,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
     bookLabel && <span>{bookLabel}</span>,
     list && fromPaper && (
       <span className="inline-flex items-center gap-1.5">
-        <FileText aria-hidden className="size-4 text-passage" />
+        <FileText aria-hidden className="size-4" />
         {t("notesHome.fromPaper")}
       </span>
     ),
@@ -81,9 +82,9 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
   ].filter(Boolean);
 
   const open = cn(
-    "rounded-sm text-left font-serif text-reading font-medium outline-none hyphens-auto break-words",
+    "min-w-0 rounded-sm text-left font-serif text-reading font-semibold outline-none hyphens-auto break-words",
     // The whole row, and the focus ring round it
-    "after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring",
+    "after:absolute after:inset-0 after:rounded-control after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
     "line-clamp-2",
   );
 
@@ -91,9 +92,12 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
     <div
       data-note-row={note.id}
       className={cn(
-        "relative flex flex-col gap-1 rounded-xl px-3 py-3 transition-colors hover:bg-accent/60 motion-reduce:transition-none",
-        list ? "min-h-[88px] md:min-h-[76px]" : "min-h-[56px] justify-center",
-        current && "bg-accent",
+        "group/row answers relative flex flex-col gap-1 rounded-control p-3",
+        // With room for it the date stands at the end of the title's line
+        list
+          ? "min-h-[76px] @min-[40rem]/note:grid @min-[40rem]/note:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/note:content-start @min-[40rem]/note:gap-x-6"
+          : "min-h-[56px] justify-center",
+        current ? "bg-wash-current" : "hover:bg-wash has-[>:is(a,button):active]:bg-wash-press",
       )}
     >
       {to !== undefined ? (
@@ -105,9 +109,13 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
           {title}
         </button>
       )}
-      {preview && <p className={cn("line-clamp-2 font-serif text-phone break-words", quiet)}>{preview}</p>}
+      {preview && <p className={cn("line-clamp-2 max-w-[68ch] font-serif text-phone break-words @min-[40rem]/note:col-span-2", quiet)}>{preview}</p>}
       {(list || bookLabel || !!writtenIn?.length) && (
-        <p className={cn("flex flex-wrap items-center gap-x-2 text-control", quiet)}>
+        <p className={cn(
+            "flex flex-wrap items-center gap-x-2 text-control",
+            list && "mt-1 @min-[40rem]/note:col-start-2 @min-[40rem]/note:row-start-1 @min-[40rem]/note:mt-1 @min-[40rem]/note:max-w-[24rem] @min-[40rem]/note:flex-row-reverse @min-[40rem]/note:self-start",
+            quiet,
+          )}>
           {details.map((detail, i) => (
             <Fragment key={i}>
               {i > 0 && <span aria-hidden>·</span>}
@@ -117,7 +125,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
         </p>
       )}
       {verses.length > 0 && (
-        <div data-tour={list ? "notes-verses" : undefined} className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 self-start">
+        <div data-tour={list ? "notes-verses" : undefined} className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 self-start @min-[40rem]/note:col-span-2 pointer-coarse:gap-y-4">
           {verses.slice(0, MOST_VERSES).map((v) => (
             <Verse key={v.label} verse={v} onVerse={onVerse} className={list ? "text-control" : "text-phone"} />
           ))}
@@ -135,14 +143,14 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
 
 function Verse({ verse, onVerse, className }: { verse: RowVerse; onVerse?: (verse: NoteVerse) => void; className: string }) {
   const { t } = useTranslation();
-  if (!onVerse) return <span className={cn("text-passage tabular-nums", className)}>{verse.label}</span>;
+  if (!onVerse) return <span className={cn("text-muted-foreground tabular-nums", className)}>{verse.label}</span>;
   return (
     // 32px to the eye, 48px to the finger
     <button
       type="button"
       onClick={() => onVerse(verse.verse)}
       className={cn(
-        "relative z-10 inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-md border border-border bg-background px-2.5 font-medium text-foreground tabular-nums outline-none after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] hover:border-passage hover:text-passage focus-visible:ring-2 focus-visible:ring-ring",
+        "relative z-10 inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip bg-wash-fill px-2.5 font-medium text-foreground tabular-nums outline-none answers after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] hover:bg-wash-press active:bg-wash-down focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

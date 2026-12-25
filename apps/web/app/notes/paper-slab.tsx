@@ -21,13 +21,9 @@ export interface PaperSlabProps {
   className?: string;
 }
 
-/** The edges of the pages under the slab: two hairlines of its own colour. */
-const PAGES_UNDER =
-  "shadow-[0_4px_0_-2px_var(--background),0_5px_0_-2px_var(--paper-accent),0_8px_0_-4px_var(--background),0_9px_0_-4px_var(--paper-accent)] mb-2";
-
 const SIZE: Record<PaperSlabProps["variant"], string> = {
-  slab: cn("min-h-[88px] rounded-xl", PAGES_UNDER),
-  empty: cn("min-h-[max(200px,40dvh)] rounded-2xl", PAGES_UNDER),
+  slab: "min-h-[136px] rounded-card",
+  empty: "min-h-[max(220px,40dvh)] rounded-card",
   button: "min-h-[56px]",
 };
 
@@ -37,7 +33,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
   const { t } = useTranslation();
   const offered = usePaperOffered();
   const start = useStartPaper();
-  if (offered === undefined) return <Skeleton aria-hidden className={cn("w-full rounded-lg", SIZE[variant], variant !== "button" && "shadow-none", className)} />;
+  if (offered === undefined) return <Skeleton aria-hidden className={cn("w-full rounded-control", SIZE[variant], className)} />;
   if (!offered) return null;
 
   if (variant === "button")
@@ -48,12 +44,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       </Button>
     );
 
-  const words = (
-    <span className="flex max-w-full min-w-0 flex-col gap-0.5 break-words hyphens-auto">
-      <span className="text-lead font-bold">{t("notesHome.slab")}</span>
-      <span className="text-phone font-normal">{t("notesHome.slabSub")}</span>
-    </span>
-  );
+  const empty = variant === "empty";
   return (
     <Button
       variant="paper"
@@ -61,21 +52,27 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       data-tour="notes-paper"
       className={cn(
         // px: large text needs the width more than the edges do
-        "@container relative overflow-visible px-[20px]",
+        "@container relative flex-col items-stretch gap-3 overflow-hidden p-[20px]",
         SIZE[variant],
-        variant === "empty" && "flex-col items-stretch justify-between gap-6 p-6",
+        empty ? "justify-start" : "justify-between",
         className,
       )}
       onClick={() => start(place)}
     >
-      {variant === "empty" && <PaperDrawing className="mx-auto size-auto h-[max(120px,22dvh)]" />}
-      {/* Large text: the words need the whole width */}
-      <span className="flex w-full min-w-0 items-center gap-4 @max-[14rem]:flex-col @max-[14rem]:items-start @max-[14rem]:gap-2">
-        <span className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-paper-accent-foreground/15">
-          <Camera aria-hidden className="size-[28px]" />
-        </span>
-        {words}
+      <Camera aria-hidden className="size-7" />
+      <span className="relative z-10 flex max-w-full min-w-0 flex-col break-words hyphens-auto">
+        <span className="text-lead font-semibold">{t("notesHome.slab")}</span>
+        <span className="text-phone font-normal">{t("notesHome.slabSub")}</span>
       </span>
+      {/* The page, slid in from below, as wide as the words leave room for.
+          Large text needs all of it */}
+      <PaperDrawing
+        onAccent
+        className={cn(
+          "absolute",
+          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "right-[4px] bottom-[calc(var(--w)*-0.34)] [--w:min(6.25rem,calc(100cqw+20px-13.5rem))] @max-[17rem]:hidden @min-[30rem]:right-6 @min-[30rem]:[--w:8rem]",
+        )}
+      />
     </Button>
   );
 }
@@ -109,24 +106,31 @@ export function PaperBand({
   return (
     <div
       data-tour="notes-paper"
+      data-paper-over={over || undefined}
       className={cn(
-        "flex items-center gap-8 rounded-2xl border-2 border-dashed px-8 py-7 transition-colors motion-reduce:transition-none @min-[60rem]:px-12",
-        large ? "min-h-[max(280px,40dvh)]" : "min-h-[200px]",
-        over ? "border-solid border-paper-accent bg-paper-accent/10" : "border-paper-accent/45 bg-card",
+        "answers-depth relative flex items-center rounded-card px-6 py-8 @min-[36rem]:pr-[13.5rem] @min-[60rem]:pr-[20rem] @min-[60rem]:pl-10",
+        large ? "min-h-[clamp(300px,40dvh,380px)]" : "min-h-[216px]",
+        over
+          ? "bg-over shadow-lift ring-2 ring-paper-accent"
+          : "bg-door shadow-rest",
+        "forced-colors:border",
       )}
     >
-      <PaperDrawing className={cn("w-auto text-paper-accent @max-[36rem]:hidden", large ? "h-52" : "h-36")} />
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
+      {/* Its foot is behind the card's edge; its head may rise past the top */}
+      <span aria-hidden className="paper-pocket pointer-events-none absolute inset-0 [clip-path:inset(-4rem_0_0_0_round_0_0_1rem_1rem)] @max-[36rem]:hidden">
+        <PaperDrawing onPick={() => void choose()} className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
+      </span>
+      <div className="relative flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex flex-col gap-1">
           <p className="font-serif text-title font-medium text-balance">{t(over ? "notesHome.dropNow" : "notesHome.dropTitle")}</p>
-          <p className="text-phone text-muted-foreground">{t("notesHome.dropBody", { keys: `${modKey()}V` })}</p>
+          <p className={cn("text-phone", over ? "text-foreground" : "text-muted-foreground")}>{t("notesHome.dropBody", { keys: `${modKey()}V` })}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="paper" size="xl" onClick={() => void choose()}>
+          <Button variant="paper" size="xl" data-stir="" data-choose="" onClick={() => void choose()}>
             <Camera aria-hidden />
             {t("notesHome.choosePhoto")}
           </Button>
-          <Button variant="outline" size="xl" data-tour="notes-new" onClick={onWrite}>
+          <Button variant="raised" size="xl" data-tour="notes-new" onClick={onWrite}>
             <PenLine aria-hidden />
             {t("notesHome.write")}
           </Button>

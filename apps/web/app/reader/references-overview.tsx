@@ -281,7 +281,7 @@ export function ReferencesOverview({
   const [said, setSaid] = useState("");
 
   const heading = (
-    <h3 className="eyebrow min-w-0 text-control whitespace-nowrap">
+    <h3 className="min-w-0 font-sans text-control font-semibold whitespace-nowrap text-muted-foreground">
       {t("note.references")}
       {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
     </h3>
@@ -688,7 +688,7 @@ export function ReferencesOverview({
             {t("note.emptyAfter")}
           </p>
         ) : (
-          <ScrollArea className="min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
+          <ScrollArea className="-ml-1.5 min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
             <div data-measure="body" className="pr-2.5">
               <div
                 className={cn(

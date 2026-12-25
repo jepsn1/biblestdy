@@ -108,7 +108,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
             {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
           </p>
           <PaperSlab variant="button" place={about} className="w-full" />
-          <Button variant={offered === false ? "default" : "outline"} size="xl" className="w-full" onClick={() => void write()}>
+          <Button variant={offered === false ? "default" : "raised"} size="xl" className="w-full" onClick={() => void write()}>
             <PenLine aria-hidden />
             {t("notesHome.write")}
           </Button>
@@ -123,7 +123,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <Button variant="outline" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
+          <Button variant="raised" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
             <Plus aria-hidden />
             {t("notesHome.newNote")}
           </Button>
@@ -158,7 +158,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
                 <Link
                   to={`/notes?topic=${encodeURIComponent(topic.name)}`}
                   className={cn(
-                    "inline-flex items-center rounded-full border border-border bg-muted/50 px-4 text-phone text-muted-foreground hover:text-foreground",
+                    "inline-flex items-center rounded-full bg-wash-fill px-4 text-phone font-medium answers hover:bg-wash-press active:bg-wash-down",
                     target,
                     focusRing,
                   )}
