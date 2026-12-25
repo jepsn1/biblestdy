@@ -60,19 +60,27 @@ function DialogContent({
 }) {
   const { t } = useTranslation()
   const close = showCloseButton && (
-    <DialogPrimitive.Close
-      data-slot="dialog-close"
-      render={
-        <Button
-          variant="ghost"
-          // Its middle on the title's line, its × at the text's edge
-          className="absolute top-[12px] right-[8px] size-[48px] pointer-fine:top-[22px] pointer-fine:right-[16px] pointer-fine:size-[36px]"
-        />
-      }
+    <span
+      className={cn(
+        // Its middle on the title's line, its × at the text's edge
+        "absolute top-[12px] right-[8px] z-20 rounded-control pointer-fine:top-[22px] pointer-fine:right-[16px]",
+        // Text that scrolls goes under it
+        variant === "card" && "bg-float"
+      )}
     >
-      <XIcon className="size-5" />
-      <span className="sr-only">{t("common.close")}</span>
-    </DialogPrimitive.Close>
+      <DialogPrimitive.Close
+        data-slot="dialog-close"
+        render={
+          <Button
+            variant="ghost"
+            className="flex size-[48px] pointer-fine:size-[36px]"
+          />
+        }
+      >
+        <XIcon className="size-5" />
+        <span className="sr-only">{t("common.close")}</span>
+      </DialogPrimitive.Close>
+    </span>
   )
   return (
     <DialogPortal>
@@ -98,15 +106,13 @@ function DialogContent({
               )}
             >
               {children}
-              {close}
             </div>
           </ScrollArea>
         ) : (
-          <>
-            {children}
-            {close}
-          </>
+          children
         )}
+        {/* Beside the scroller, not in it: always within reach */}
+        {close}
       </DialogPrimitive.Popup>
     </DialogPortal>
   )

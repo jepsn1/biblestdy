@@ -136,6 +136,7 @@
   --shadow-dock: var(--depth-dock);
   --shadow-float: var(--depth-float);
   --shadow-accent: var(--depth-accent);
+  --shadow-danger: var(--depth-danger);
   --shadow-accent-lift: var(--depth-accent-lift);
   --radius-chip: 0.375rem;
   --radius-control: 0.625rem;
@@ -171,6 +172,7 @@
   --secondary-foreground: oklch(0.26 0.02 80);
   --muted: oklch(0.925 0.012 88);
   --muted-foreground: oklch(0.5 0.02 82);
+  --switch-off: oklch(0.6 0.02 82);
   /* Passage (section) headings: rubric red, like a printed Bible's section
      heads — muted brick, darker and lower-chroma than --destructive, not a
      highlight hue (washes) nor the pen's blue. 6.3:1 on --background */
@@ -233,6 +235,7 @@
   --muted: oklch(0.25 0.01 80);
   /* ≥ 4.5:1 on every surface up to a chip's fill, not only on the page */
   --muted-foreground: oklch(0.7 0.02 85);
+  --switch-off: oklch(0.56 0.02 85);
   --passage: oklch(0.75 0.1 40); /* warm terracotta rubric, 8.3:1 */
   --accent: oklch(0.28 0.02 85);
   --accent-foreground: oklch(0.92 0.015 90);
@@ -284,6 +287,7 @@
   --secondary-foreground: oklch(0.21 0.006 286);
   --muted: oklch(0.967 0.001 286);
   --muted-foreground: oklch(0.505 0.014 286);
+  --switch-off: oklch(0.62 0.012 286);
   --passage: oklch(0.5 0.15 32); /* rubric red on white, 6.5:1 */
   --paper-accent: var(--passage);
   --paper-accent-foreground: oklch(1 0 0);
@@ -318,6 +322,7 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.21 0.006 286);
   --muted-foreground: oklch(0.705 0.015 286);
+  --switch-off: oklch(0.56 0.012 286);
   --passage: oklch(0.75 0.12 38); /* 8.6:1 */
   --paper-accent-foreground: oklch(0.2 0.02 40);
   --accent: oklch(0.27 0.006 286);
@@ -388,6 +393,9 @@
   --depth-accent:
     inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 2px oklch(var(--shade) / 20%),
     0 4px 10px -2px color-mix(in oklch, var(--paper-accent) 28%, transparent);
+  --depth-danger:
+    inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--destructive), black 12%), 0 1px 2px oklch(var(--shade) / 20%),
+    0 4px 10px -2px color-mix(in oklch, var(--destructive) 28%, transparent);
   --depth-accent-lift:
     inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 3px oklch(var(--shade) / 24%),
     0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 40%, transparent);
@@ -433,6 +441,9 @@
     0 24px 56px -12px rgb(0 0 0 / 60%);
   --depth-accent:
     inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 2px rgb(0 0 0 / 40%),
+    0 4px 10px -2px rgb(0 0 0 / 35%);
+  --depth-danger:
+    inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--destructive), black 10%), 0 1px 2px rgb(0 0 0 / 40%),
     0 4px 10px -2px rgb(0 0 0 / 35%);
   --depth-accent-lift:
     inset 0 1px 0 rgb(255 255 255 / 30%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 10%), 0 1px 3px rgb(0 0 0 / 45%),
@@ -521,6 +532,11 @@
   &[data-popup-open] {
     background-color: var(--wash);
   }
+  /* The chosen one stays the strongest, also under the pointer */
+  &[data-checked],
+  &[aria-selected="true"] {
+    background-color: var(--wash-current);
+  }
   &:active {
     background-color: var(--wash-press);
     color: var(--foreground);
@@ -582,7 +598,7 @@
   width: calc(var(--switch) * 1.8);
   height: var(--switch);
   border-radius: 9999px;
-  background-color: var(--muted-foreground);
+  background-color: var(--switch-off);
   transition: background-color 120ms ease-out;
   &::before {
     content: "";
@@ -1193,18 +1209,33 @@
 .mdxeditor-popup-container [class*="_linkDialogEditForm_"] {
   gap: 12px;
 }
-.mdxeditor-popup-container [class*="_linkDialogInputWrapper_"] {
+.mdxeditor-popup-container [class*="_formField_"] {
+  gap: 8px;
+  & label {
+    font-size: var(--text-control);
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+}
+.mdxeditor-popup-container [class*="_textInput_"][class] {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--radius-field);
   background-color: var(--wash);
-  &:focus-within {
+  font-size: var(--text-phone);
+  &:focus-visible {
+    outline: none;
     background-color: transparent;
     box-shadow: inset 0 0 0 2px var(--ring);
   }
-}
-.mdxeditor-popup-container [class*="_linkDialogInput_"][class] {
-  min-height: 40px;
-  font-size: var(--text-phone);
+  @media (forced-colors: active) {
+    border: 1px solid;
+    &:focus-visible {
+      outline: 2px solid;
+    }
+  }
 }
 .mdxeditor-popup-container :is([class*="_primaryButton_"], [class*="_secondaryButton_"])[class] {
   min-height: 40px;
@@ -1636,10 +1667,10 @@ main[data-kb] [data-notes-editor] > div {
   }
 }
 
-/* Segmented choices on touch: 44px (#262 D7) */
+/* Segmented choices on touch: 44px (#262 D7), taller with large text */
 @media (pointer: coarse) {
   [data-slot="toggle-group-item"] {
-    min-height: 44px;
+    min-height: clamp(44px, 2.75rem, 56px);
   }
 }
 /* …and the chosen one where shadows and tints are gone */

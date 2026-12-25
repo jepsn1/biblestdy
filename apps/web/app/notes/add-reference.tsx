@@ -150,7 +150,7 @@ export function VerseField({
           {submitLabel}
         </Button>
       </div>
-      <p id={statusId} aria-live="polite" className={`min-h-4 px-0.5 text-meta ${problem ? "text-destructive" : "text-muted-foreground"}`}>
+      <p id={statusId} aria-live="polite" className={`px-0.5 text-meta empty:-mt-1 ${problem ? "text-destructive" : "text-muted-foreground"}`}>
         {problem ?? (preview ? t(previewKey, { ref: preview }) : "")}
       </p>
     </form>

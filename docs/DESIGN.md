@@ -57,9 +57,10 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 | `shadow-press` | a button held down |
 | `shadow-dock` | a bar fixed to the bottom; a drawer (its shadow falls upwards) |
 | `shadow-accent` | the filled button |
+| `shadow-danger` | the red button |
 | `shadow-float` | menu, popover, dialog |
 
-- Each has its edge built in: a 1px ring in `--hair` (`shadow-accent`: a darker accent; `shadow-dock`: only a line on top). Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
+- Each has its edge built in: a 1px ring in `--hair` (`shadow-accent`, `shadow-danger`: a darker accent, a darker red; `shadow-dock`: only a line on top). Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
 - Cards never lift on hover; their rows tint.
 - `shadow-accent-lift` exists but is unused. The filled button darkens on hover, it doesn't lift.
 - High contrast mode removes shadows, so anything with one also carries `forced-colors:border`.
@@ -160,7 +161,7 @@ Rank by size, *or* by weight plus colour. Never by a rule, capitals or the accen
 
 - Previews `line-clamp-2`, at most `max-w-[40rem]`. (Not `ch`: 68 of them is about 100 characters on Clean.)
 - Text to be read: `max-w-[36rem] text-pretty`; long documents `max-w-[40rem]`. Short headings `text-balance`.
-- Row titles `line-clamp-2 break-words hyphens-auto`; Bible words standing as a title: weight 400, no hyphens (they may be in another language than the page). Page titles, buttons and chips wrap and are never cut. `truncate` only on back links.
+- Row titles `line-clamp-2 break-words`, without `hyphens-auto`: a cut title would end in "spe-…". Three lines on a phone where the title is all there is to choose by (Recently deleted). Bible words standing as a title: weight 400. Page titles, buttons and chips wrap and are never cut. `truncate` only on back links.
 - Details are joined with " · ". Dates and counts never break.
 - At most three chips in a row, then "+2".
 
@@ -230,7 +231,7 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
 | `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press`; muted or red words turn full ink while pressed |
-| `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
+| `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red with `shadow-danger` → 9% darker → 13% darker (more is too dark for its words in the dark looks) |
 | `default`, `outline`, `secondary`, `link` | older look | replace when you rework a screen |
 
 - Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` (32 desktop, 44 touch, 14px text) in toolbars, headers, settings rows and tour tips. `default`, `sm`, `lg` and `icon*` are older. All corners are 10 and all buttons move by `answers-depth`.
@@ -327,7 +328,7 @@ Everyday words, short, calm. Sentence case. Buttons start with a verb. No exclam
 ## 9. Accessibility
 
 - In all four looks: text at least 4.5:1; focus rings and marks that carry a state (switch, checkbox, check) at least 3:1. Hairlines and field fills are quieter than that on purpose: the label and the words carry the meaning.
-- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text and red (4.5:1), the switch, the tick and the focus ring (3:1), in all four looks and for a look shown inside another page. A new surface goes on its list.
+- `lib/contrast.test.ts` works the ratios out from `app.css` for muted text and red (4.5:1), the switch (on and off), the tick and the focus ring (3:1), in all four looks and for a look shown inside another page. A new surface goes on its list.
 - In dark, muted *text* on `bg-button` is too weak once tinted: button labels are full ink, only the icon is muted.
 - Focus: `focusRing` from `lib/utils.ts` (2px, full `--ring`), inset on rows. Never `outline-none` alone, never the accent.
 - Never colour alone. Result counts are `aria-live="polite"`.
@@ -368,13 +369,13 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Dialog.** `surface-float`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content; when that is more than the screen (large text) all of it scrolls inside. `variant="frame"` gives the surface alone, for a dialog with its own edges and scroller (search, compare, photo).
 - Serif title 24, left; 4; text 16 muted; 24; buttons.
-- Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. No footer band or line.
-- A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save".
+- Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. Where the keyboard is always up (a note in the margin) two halves of one line instead. No footer band or line.
+- A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save". It stands still while the text scrolls under it.
 - Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
 
 **Drawer (phone).** As a dialog but `shadow-dock`, padding 20; its colour runs on below the screen's edge by itself, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
 
-**Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 16 from the screen's edges, always on the same side, scrolling inside; × 36. The header gets its hairline once scrolled.
+**Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 8 under the header, 16 from the screen's right edge and bottom, never flipped, scrolling inside; × 36. (Its place is built; the cards are package 8.) The header gets its hairline once scrolled.
 
 **Toolbar.** Floating (reader tools): one `bg-raised shadow-control` strip, 36 targets, `rounded-control`, no lines between tools, 8 more space between groups. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it.
 
@@ -382,9 +383,9 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Choice cards** (style, big either/or): `shadow-rest`; chosen gets a 2px accent ring and a check. **Choice grids** (chapters): no box per cell, 48 cells (40 with a mouse), hover `bg-wash`, chosen as above.
 
-**Segmented control** (`components/segmented.tsx`). Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch, 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts (the label beside it has `grow-[999]`). At large text it may take two lines. Icons go when the `@container` is under 16rem.
+**Segmented control** (`components/segmented.tsx`). Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch (56 at large text), 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts (the label beside it has `grow-[999]`). At large text five parts stand three and two, in equal columns, never one alone. Icons go when the `@container` is under 16rem.
 
-**Switch.** One look, `switch-look` in `app.css`: `ui/switch.tsx`, or a bare mark in a row that is itself the toggle button. 36×20, growing with the text to 54×30, thumb `bg-background` with a small shadow, on = `bg-primary`, off dark enough to see (3:1). The switch alone shows the state; the row isn't tinted too.
+**Switch.** One look, `switch-look` in `app.css`: `ui/switch.tsx`, or a bare mark in a row that is itself the toggle button. 36×20, growing with the text to 54×30, thumb `bg-background` with a small shadow, on = `bg-primary`, off = `--switch-off`, a grey just dark enough to see (3:1) and clearly weaker than on. The switch alone shows the state; the row isn't tinted too.
 
 **Checkbox.** 18, corner 6, edge in muted ink; ticked = `bg-primary`. Its words are its label and tick it too. Switch and checkbox show focus as an outline 2 away from them, because on Paper the ring has the colour of "on".
 
@@ -394,7 +395,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Row actions.** With a mouse they appear on hover *and* on keyboard focus, muted. On touch one 48 "…" per row. Never in the accent colour.
 
-**Notice line, "delete this?" strip.** (`InlineNotice`; built so on Recently deleted, on the page's column, 48 high; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action.
+**Notice line, "delete this?" strip.** (`InlineNotice`; built so on Recently deleted, 48 high; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action. Between the header and the first card, so the title stands still, and `sticky top-2`; text on the text line (20), × at the right end.
 
 **Tooltip.** Stays dark (`bg-foreground`), `rounded-chip`, 12px, keys as plain text.
 

@@ -1738,7 +1738,8 @@ export function ChapterText({
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint")}</span>
-          <span className="ml-auto flex gap-2">
+          {/* On a phone the keyboard is up: two halves of one line, not stacked */}
+          <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
             <Button variant="ghost" size="touch" onClick={(e) => discardDraft(e.detail === 0)}>
               {t("menu.cancel")}
             </Button>

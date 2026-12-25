@@ -152,10 +152,13 @@ describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
     expect(tooWeak(path, "--muted-foreground", SURFACES, ["--track"])).toEqual([]);
     expect(tooWeak(path, "--foreground", ["--surface-button"], [null])).toEqual([]);
   });
-  // WCAG 1.4.11; the switch's off is --muted-foreground, its thumb the page
+  // WCAG 1.4.11; the switch's thumb has the page's colour
   it("a switch, a tick and the focus ring stand out, on and off", () => {
-    for (const mark of ["--primary", "--muted-foreground", "--ring"]) {
+    for (const mark of ["--primary", "--switch-off", "--ring"]) {
       expect(tooWeak(path, mark, SURFACES, [null, "--wash"], 3)).toEqual([]);
     }
+    // Off is quieter than on
+    const strength = (mark: string) => contrast(parse(tokensOf(path).get(mark)!), parse(tokensOf(path).get("--surface-float")!));
+    expect(strength("--switch-off")).toBeLessThan(strength("--primary") * 0.8);
   });
 });

@@ -22,10 +22,10 @@ const buttonVariants = cva(
         // The last step of a deletion, instead of `paper`. Solid: red text on
         // a red tint was under 4.5:1
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklch,var(--destructive),black_9%)] active:bg-[color-mix(in_oklch,var(--destructive),black_13%)] aria-disabled:bg-destructive focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "border-0 forced-colors:border bg-destructive text-destructive-foreground shadow-danger hover:bg-[color-mix(in_oklch,var(--destructive),black_9%)] active:bg-[color-mix(in_oklch,var(--destructive),black_13%)] active:shadow-press disabled:shadow-none aria-disabled:bg-destructive aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         // "Photograph a page" and the paper sheet's main action
         paper:
-          "border-0 forced-colors:border bg-paper-accent text-paper-accent-foreground shadow-accent hover:bg-[color-mix(in_oklch,var(--paper-accent),black_9%)] active:bg-[color-mix(in_oklch,var(--paper-accent),black_16%)] active:shadow-press aria-disabled:bg-paper-accent aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "border-0 forced-colors:border bg-paper-accent text-paper-accent-foreground shadow-accent hover:bg-[color-mix(in_oklch,var(--paper-accent),black_9%)] active:bg-[color-mix(in_oklch,var(--paper-accent),black_16%)] active:shadow-press disabled:shadow-none aria-disabled:bg-paper-accent aria-disabled:shadow-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         // Beside it, on the page: a small card (app.css "Depth")
         raised:
           "border-0 forced-colors:border bg-button shadow-control hover:shadow-lift dark:hover:bg-[color-mix(in_oklch,var(--surface-button),white_4%)] active:bg-[color-mix(in_oklch,var(--surface-button),var(--wash-ink)_9%)] active:shadow-press aria-disabled:shadow-control focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:text-muted-foreground",
