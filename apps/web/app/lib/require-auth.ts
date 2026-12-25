@@ -27,12 +27,20 @@ export async function requireAuth({
     | { data: SessionData | null; isPending: boolean }
     | undefined;
   if (cached && known && !known.isPending && known.data?.session) return signedIn(known.data);
-  const { data } = await authClient.getSession();
+  const { data, error } = await authClient.getSession();
   if (!data?.session) {
+    // No answer (a limit, the server down, no network) isn't "signed out":
+    // the error page and its retry, not sign-in
+    if (error && error.status !== 401) throw sessionUnknown(error.status);
     setSignedInUser(null);
     throw redirect(next ? signinHref(next) : "/signin");
   }
   return signedIn(data);
+}
+
+/** As the error page reads it (route-error): never answered, or refused. */
+function sessionUnknown(status: number): Error {
+  return status ? new Error(`session check: ${status}`) : new TypeError("Failed to fetch");
 }
 
 /** Unsaved note drafts (lib/note-drafts) are this user's; old ones go. */
