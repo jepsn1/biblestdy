@@ -19,7 +19,7 @@ biblestdy looks like good paper on a tidy desk. The page is a calm, warm cream. 
 ## 1. Principles
 
 1. **Depth, never outlines.** A thing stands out by being lighter than what it lies on, with a hairline edge and a soft shadow. Never by a border alone.
-2. **One main action.** One filled button in view. Everything else is quieter.
+2. **One main action.** One filled button in view (the page behind an open dialog doesn't count). Everything else is quieter.
 3. **Space before lines.** Groups are separated by 32px of nothing.
 4. **Content in serif, controls in sans.** You see at once what is yours and what is the app.
 5. **Everything pressable answers**, quickly and quietly. Nothing else moves.
@@ -45,7 +45,7 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 
 - Higher is lighter, in dark too. A dialog darker than the cards behind it is wrong.
 - The pane is darker than the page in light, lighter in dark. Use the token, never "one step darker".
-- `bg-card`, `bg-popover`, `bg-muted`, `bg-accent`, `bg-secondary` are the older palette. In light, `card` is *darker* than the page. Don't use them on reworked screens. (`bg-accent` is an old grey, not the accent colour.)
+- `bg-card`, `bg-popover`, `bg-muted`, `bg-accent`, `bg-secondary` are the older palette. On Paper light, `card` is *darker* than the page. Don't use them on reworked screens. (`bg-accent` is an old grey, not the accent colour.)
 
 ### Edge and shadow (one token does both)
 
@@ -59,7 +59,7 @@ All tokens live in `app.css` (search for "Depth"). Use the class; never a raw co
 | `shadow-accent` | the filled button |
 | `shadow-float` [NEW] | menu, popover, dialog, drawer |
 
-- Each has its 1px ring (`--hair`) built in. Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
+- Each has its edge built in: a 1px ring in `--hair` (`shadow-accent`: a darker accent; `shadow-dock`: only a line on top). Never add `border` or `ring-1` to it. Never use Tailwind's `shadow-sm/md/lg`.
 - Cards never lift on hover; their rows tint.
 - `shadow-accent-lift` exists but is unused. The filled button darkens on hover, it doesn't lift.
 - High contrast mode removes shadows, so anything with one also carries `forced-colors:border`.
@@ -82,6 +82,7 @@ Translucent ink over whatever is below: warm brown on Paper, text colour on Clea
 | `bg-wash-down` | 18% | chip and `soft` pressed |
 
 - Muted text is fine on `wash` and `wash-fill`. On `wash-current` and stronger it turns `text-foreground`.
+- `bg-track` [NEW] is the groove of a segmented control: 8% ink in light, black at 25% in dark, so the chosen part is always the lighter one.
 - Don't stack washes (a fill with another fill on hover). Go up one step in the table.
 
 ### Hairlines
@@ -107,7 +108,11 @@ Nested corners follow each other: menu 12 with 6 padding gives rows 6; card 16 w
 
 ### The accent
 
-`paper-accent`: gold on Paper, brick red on Clean, light versions in dark. It is used for the filled button, small status icons, the drop ring and the ink in the drawing. Never for headings, counts, links, chevrons or "you are here". Don't use `bg-primary` for the main button: on Clean it is near black. (The variant is called `paper`. Don't rename it `accent`: that name is taken by the old grey.)
+`paper-accent`: gold on Paper, brick red on Clean, light versions in dark. It is used for the filled button, small status icons, the drop ring, the ring round a chosen choice card and the ink in the drawing. Never for headings, counts, links, chevrons or "you are here". Don't use `bg-primary` for the main button: on Clean it is near black. Two things only look like exceptions: the logo (`Logo`, gold on Paper, black or white on Clean) and a switch that is on (`bg-primary`). Leave both. (The variant is called `paper`. Don't rename it `accent`: that name is taken by the old grey.)
+
+### Red
+
+Only for deleting and for an error in a form. Today's reds are too weak as text on a tint, and shrill on Clean light. [NEW] values for `--destructive`: Paper light `oklch(0.53 0.18 25)`, Clean light `oklch(0.54 0.2 26)`, Paper dark `oklch(0.7 0.17 25)`; Clean dark stays. All hold 4.5:1 on page, pane, card and float, also under `bg-wash`. A red row stays red on hover (`bg-wash`) and turns full ink while pressed.
 
 ## 3. Type and hierarchy
 
@@ -126,8 +131,10 @@ Nested corners follow each other: menu 12 with 6 padding gives rows 6; card 16 w
 | Row that is only a name | `font-serif text-lead font-medium` | 20/28 | foreground |
 | Row title with text under it | `font-serif text-reading font-semibold` | 18/28 | foreground |
 | Group heading (a chapter, a book, topics) | `font-serif text-reading font-medium` | 18/28 | muted |
-| Label over a column, a settings group, a menu group | `text-control font-semibold` | 14/20 | muted |
+| Label over a column, a field, a settings group, a menu group | `text-control font-semibold` | 14/20 | muted |
 | Preview | `font-serif text-phone` | 16/24 | muted |
+| Row in settings | `text-phone` | 16/24 | foreground |
+| Text under a dialog's title | `text-phone` | 16/24 | muted |
 | Empty or error sentence | `font-serif text-reading` | 18/28 | muted |
 | Long text about the app (privacy, terms) | `text-phone` | 16/24 | foreground |
 | Count under a title, helper line, back link, field text | `text-phone` (back link `font-medium`) | 16/24 | muted; typed text foreground |
@@ -163,10 +170,11 @@ Rank by size, *or* by weight plus colour. Never by a rule, capitals or the accen
 |---|---|
 | 2 | one-line rows |
 | 4 | a title and what explains it |
-| 8 | card edge and rows; chips |
+| 8 | card edge and rows; chips; label and field; field and its error |
 | 10 | a heading and its card |
-| 12 | row edge and text; button and button; search and its list |
-| 24 | text and buttons on a lead card; dialog padding |
+| 12 | row edge and text; button and button (8 in a narrow pane); search and its list |
+| 20 | card edge and text; the last field and the button; dialog padding on phones |
+| 24 | text and buttons on a lead card or in a dialog; dialog padding |
 | 28 | page blocks (header, lead card, list) |
 | 32 | groups; columns |
 | 40 | desktop page margin |
@@ -176,7 +184,9 @@ Off the scale only: 6 inside a small component, 9 between multi-line rows (room 
 
 **Two vertical lines hold every page together:**
 1. **Edge line**: title, cards and fields start at the same x. The back link's box starts 8 to the left (`-ml-2`) so its arrow sits on the line.
-2. **Text line**: card edge + 20 (card 8 + row 12). Labels above a card use `px-[20px]`. Dates and chevrons end 20 from the right edge.
+2. **Text line**: card edge + 20 (card 8 + row 12). Dates and chevrons end 20 from the right edge.
+
+Which line for words *outside* a card? Titles, serif group headings, single sentences and page footers: the edge line. Only the small 14/600 label over a card: the text line (`px-[20px]`). The lead card is the one exception: its text starts at 40 (24 when narrow; the phone's slab 20).
 
 The 8 + 12 split lets the hover tint reach past the text, as in Notion. Never `p-5` on a card.
 
@@ -197,12 +207,13 @@ The 8 + 12 split lets the hover tint reach past the text, as in Notion. Never `p
 ## 5. Layout
 
 - **The document never scrolls.** `h-dvh` shell; scrolling only in `ScrollArea` > `ScrollContent`.
-- **Column:** `@container mx-auto flex w-full max-w-[72rem] flex-col gap-7`. List screens keep this frame even with little in it, so the title doesn't jump between pages. Prose: `max-w-[40rem]`. Sign-in: `max-w-[26rem]`.
+- **Column:** `@container mx-auto flex w-full max-w-[72rem] flex-col gap-7`. List screens keep this frame even with little in it, so the title doesn't jump between pages. Prose: `max-w-[40rem]`. Anything narrow (sign-in, error page, dialog, settings panel): `26rem`, the one narrow width.
 - **Margins:** phone `px-[min(1.25rem,24px)] pt-2` (20), desktop 40, `pt-4 pb-16`.
 - **Edges of the screen:** `--safe-top/left/right`; every bottom edge `--corner-bottom` (it clears the rounded glass), never `--safe-bottom`.
-- **Header:** back link, 4, title, 4, count. One tool may stand at the title's right (`flex flex-wrap items-end justify-between gap-x-8 gap-y-4`) and wraps under it when tight.
+- **Header:** back link (or the logo, when there is nowhere to go back to: same 48 high row), 4, title, 4, count or one line of text. One tool may stand at the title's right (`flex flex-wrap items-end justify-between gap-x-8 gap-y-4`) and wraps under it when tight.
 - **Columns:** container queries, never `lg:`. `@min-[60rem]`: two columns with 32 between, or an 11rem margin holding the group heading beside its card. `@min-[40rem]` on a row: details move up to the title's line. `max-md:` and `useIsMobile` only choose the phone or desktop shell.
 - Two columns: `items-start`. A short card ends early.
+- **Short pages** (sign-in, not found): the same left-aligned header, not centred text. On desktop the column starts `18dvh` down and grows downward, so the title stands still from step to step. On phones it starts at the top like any page. Always inside `ScrollArea`.
 - **Phone:** main buttons stacked, full width, 12 apart; one card for the whole list; column labels `sr-only`.
 - **Beside open content:** 24rem `bg-pane`, padding 20, no cards, rows `-mx-[12px]` so text meets the title's line.
 - **200% text:** columns become one, drawings go first, nothing scrolls sideways at 390 wide.
@@ -218,25 +229,31 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 | `paper` | the main action, one in view | accent → 9% darker → 16% darker, flat |
 | `raised` | second action on a page or the door card | `shadow-control` → `shadow-lift` → tinted, flat |
 | `soft` | any action inside a card, dialog or pane | 8% → 13% → 18% ink |
-| `ghost` | the way out beside another button ("Keep") | nothing → tint |
-| `destructive` | the last step of a deletion | solid red |
+| `ghost` | the way out beside another button ("Keep") | nothing → `wash` → `wash-press` [NEW] (now the old grey, corner 8) |
+| `destructive` | the last step of a deletion; stands *instead of* `paper` | solid red; corner 10 and `answers-depth` [NEW] |
 | `default`, `outline`, `secondary`, `link` | older look | replace when you rework a screen |
 
 - Sizes: `xl` on pages; `touch` in cards, dialogs, forms, panes; `door` for a big choice with an icon; `compact` [NEW] (32 desktop, 44 touch, 14px text) in toolbars, headers and tour tips. `xs` to `lg` and `icon*` are older.
 - Icon first, then the word. The icon takes its size from the button.
+- Busy: same size and place, `aria-disabled`, the word says what goes on ("Sender…").
 - Disabled is 50%. Use `aria-disabled` (the handler checks it) when focus must stay.
 - Pressed is *one* darkening. On touch, `app.css` already lays 8% ink on anything pressed; don't add a second (`data-no-press` opts out).
 
-### Field: `SearchField` in `notes/list-parts.tsx`
+### Field: `SearchField` in `notes/list-parts.tsx`; `TextField` [NEW] for forms
 
-48 high, `rounded-field`, 16px text, no border or shadow. `bg-wash` → hover `bg-wash-current` → focus `bg-raised` with a 2px inner edge in `--ring`. 20px icon left; a clear button only when filled; Escape clears. 352 wide on desktop (`w-[22rem]`), full width on phone. Every text field follows this. The label stands above it in 14/600; an error stands under it in 14px `text-destructive`, tied with `aria-describedby`.
+48 high, `rounded-field`, 16px text, no border or shadow. `bg-wash` → hover `bg-wash-current` → focus: the 2px inner edge in `--ring`, filled with the surface *around* it (`bg-raised` on a page; transparent on a card or in a dialog). A field that has focus from the start shows the edge too. Search: 20px icon left; a clear button only when filled; Escape clears; 352 wide on desktop (`w-[22rem]`), full width on phone.
+
+Every other text field looks the same, 14 inside padding. Label above in 14/600, 8 between; error below in 14px red, 8 between, `role="alert"` and tied with `aria-describedby`; the field itself doesn't turn red. A code from an e-mail is an ordinary field with `tabular-nums`: not mono, not spaced out.
+
+**A form on a page:** title and one line of text stand on the page; under them (28) one card, padding 20, with the fields and one full-width `paper touch` button. The same on phone and desktop. "Use another e-mail" is the back link, not a second button.
+
 
 ### Rows
 
 | | One-line (`IndexRow`) | Multi-line (`NoteRow`) | Status (`Row` in `pending-row.tsx`) |
 |---|---|---|---|
 | Holds | name, count in words, 16px chevron | title, preview, chips, date | 20px accent icon, text, detail, `soft` button |
-| Between rows | 2 | 9 with hairline | 9 with hairline |
+| Between rows | 2 | 9 with hairline | 9 with hairline [NEW] (now 0, line at the row's top) |
 
 - Hover `bg-wash`. Pressed `bg-wash-press`, muted turns full ink. Current `bg-wash-current`, full ink, `aria-current`, no hover. Focus: 2px ring *inside* the row (`focus-visible:ring-inset`).
 - The title's link covers the whole row (`after:absolute after:inset-0`). Other buttons are siblings above it (`relative z-10`), never inside.
@@ -250,22 +267,29 @@ Use these; don't build look-alikes. Always merge classes with `cn()`. (A raw `bu
 
 ### Headings: `PageTitle`, `NoteGroup`, `BackLink`
 
-The back link is named by where it goes ("‹ Noter"), never "Back". A list without a visible heading gets an `sr-only` one.
+The back link is named by where it goes ("‹ Noter"), never "Back". Pressed, it turns full ink. A list without a visible heading gets an `sr-only` one.
 
-### Lead card (`PaperBand`, `PaperSlab`)
+### Text links
 
-At most one per screen, for the job the screen exists for. `bg-door shadow-rest`, at least 216 high, left inset 40 (24 when narrow), title 24, two `xl` buttons. With a file over it: `bg-over shadow-lift ring-2 ring-paper-accent`. Never dashed.
+In running text: the text's own colour, `underline underline-offset-4`. A quiet link alone on a page ("Recently deleted"): the same, muted, 48 high, full ink on hover. A row of small links at the foot of a page (language, privacy): 14 muted, no underline, 48 high, on the edge line. Never gold or blue (blue is for Bible references).
+
+### Lead card
+
+At most one per screen, for the job the screen exists for.
+- **Desktop, `PaperBand`:** `bg-door shadow-rest rounded-card`, at least 216 high, left inset 40 (24 when narrow), serif title 24, two `xl` buttons. With a file over it: `bg-over shadow-lift ring-2 ring-paper-accent`. Never dashed.
+- **Phone, `PaperSlab`:** the card *is* the button: `paper`, `rounded-card`, at least 136 high (180 on a wide touch screen), padding 20, icon 28, words in sans 20/600 and 16.
 
 ### Bottom bar: `DoorBar`
 
-Phone only, when the main buttons have scrolled away. `bg-page shadow-dock`, 56 + `--corner-bottom`, equal `touch` buttons, `inert` while hidden. Give the list the same room at its end.
+Phone only, when the main buttons have scrolled away. `bg-page shadow-dock`, 4 + 56 + `--corner-bottom`, equal `touch` buttons, `inert` while hidden. Give the list the same room at its end.
 
 ### Empty, loading, error, deleted
 
 - **Empty:** one serif sentence. No card, icon or picture. First use only: a heading, a line and the lead card.
-- **Loading:** a skeleton with the shape and *surface* of what comes (a card for a card). It stands still under reduced motion.
-- **Error:** the same kind of sentence with a `raised touch` Retry, `role="alert"`. Not red, no box.
-- **Deleted:** `UndoInPlace` in the row's place. Never a toast (`lib/no-toasts.test.ts`).
+- **Loading:** a skeleton with the shape and *surface* of what comes (a card for a card) [NEW: now it lies straight on the page]. It stands still under reduced motion [NEW: now it always pulses].
+- **A part didn't load:** the same kind of sentence with a `raised touch` Retry, `role="alert"`. Not red, no box.
+- **A whole page is an error** (not found, crash): a short page. `h1` 32, one serif sentence, then `paper xl` for the best way on and `raised xl` for the other. No card, no picture.
+- **Deleted:** `UndoInPlace` in the row's place (a chapter's topic uses the page's notice line). Never a toast (`lib/no-toasts.test.ts`).
 
 ## 7. Icons, drawing, motion
 
@@ -302,7 +326,7 @@ Everyday words, short, calm. Sentence case. Buttons start with a verb. No exclam
 
 ## 9. Accessibility
 
-- Text at least 4.5:1, focus ring and control edges at least 3:1, in all four looks.
+- In all four looks: text at least 4.5:1; focus rings and marks that carry a state (switch, checkbox, check) at least 3:1. Hairlines and field fills are quieter than that on purpose: the label and the words carry the meaning.
 - **Trap:** the stronger muted colour is set only under `[data-notes-page]` in `app.css`. Elsewhere muted text falls to 4.17:1 on a chip in Paper dark and 4.48:1 on a hovered row in Clean light. The rollout's first package makes it global; do that before restyling any other page.
 - In dark, muted *text* on `bg-button` is too weak once tinted: button labels are full ink, only the icon is muted.
 - Focus: `focusRing` from `lib/utils.ts` (2px, full `--ring`), inset on rows. Never `outline-none` alone, never the accent.
@@ -321,18 +345,34 @@ Two styles times light and dark: **Paper** (default) and **Clean** (`.style-clea
 | Depth from | shadow | tone, plus a faint top light | shadow | tone, plus a faint top light |
 
 - If a screen needs a rule for one look, the token is wrong. Fix the token.
-- Tokens must keep working on a part of a page (`.style-paper`, `.force-light`): the style chooser and the landing page show several looks at once.
+- Tokens must keep working on a part of a page (`.style-paper`, `.force-light`): the style chooser and the landing page show several looks at once. One gap today: `.style-clean` *inside* `.dark` gets Clean's light surfaces, because the depth tokens are only set for `.dark.style-clean` on one element. Package 1 closes it.
 - Look at all four. Paper light flatters; Clean light shows missing depth; Paper dark shows weak text.
 
 ## 11. Rules for what the Notes pages don't have
 
 Decided from an audit of every screen. Not yet built or seen by the owner: show him the first screen that uses each.
 
-**Menu, popover, select.** `bg-float shadow-float rounded-field`, 6 padding; panel-sized popovers `rounded-card`. Rows: 36 with 14px text on desktop, 48 with 16px on touch (44 where the menu may fill only half the screen), icon 16 or 20 muted, `rounded-chip`. Hover *and* keyboard highlight: `bg-wash`, full ink. Groups 8 apart; one hairline at most, before a deletion. The deletion is last and in red text. Shortcuts: plain muted text at the end.
+![Mock-ups: settings, sign-in, a menu, a dialog](design/mock-floats.jpg)
 
-**Dialog.** `bg-float shadow-float rounded-card`, padding 24 (20 on phone). Serif title 24, left; body 16; 24 to the buttons. Buttons `touch`: one `paper`, the rest `soft` or `ghost`. No footer band or line. × at the top right; "Cancel" only beside "Save". As tall as its content. Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
+(Static mock-ups made from these rules, not the app.)
 
-**Drawer (phone).** As a dialog, with `rounded-card` on top and `--corner-bottom` below. Titles left. If it holds groups of settings it is `bg-page` with cards on it (Settings and More only). Its movement, snap points and the half-screen limit don't change.
+`shadow-float`, light: `inset 0 1px 0 transparent, 0 0 0 1px var(--hair), 0 2px 4px oklch(var(--shade) / 6%), 0 8px 20px -4px oklch(var(--shade) / 10%), 0 24px 56px -12px oklch(var(--shade) / 18%)`. Dark: highlight `rgb(255 255 255 / 5%)`, the same ring, then black at 35, 40 and 60%.
+
+**Menu, select.** `bg-float shadow-float rounded-field`, 6 padding, at least 208 wide, 4 from its button; the button stays `bg-wash-current` while it is open.
+- Rows: 36 with 14px text on desktop, 48 with 16px on touch (44 where the menu may fill only half the screen). Side padding 10 (12 on touch), icon 16 (20) muted, 10 to the text, `rounded-chip`.
+- Hover *and* keyboard highlight: `bg-wash`; text is full ink, a deletion stays red.
+- Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last.
+- Shortcuts: plain muted text at the end.
+
+**Dialog.** `bg-float shadow-float rounded-card`, `26rem` wide with at least 16 to the screen's edge, padding 24 (20 on phone), as tall as its content.
+- Serif title 24, left; 4; text 16 muted; 24; buttons.
+- Buttons `touch`: one `paper` (or `destructive`), and `ghost` for the way out. Desktop: at the right, the main one last. Phone: full width, stacked, the main one on top. No footer band or line.
+- A question ("Delete?") has no ×: "Keep" is the way out. Every other dialog has one at the top right (36, 48 on touch, icon 20); "Cancel" only beside "Save".
+- Backdrop: black at 20% light, 40% dark, no blur, the same for dialogs and drawers.
+
+**Drawer (phone).** As a dialog, padding 20, `rounded-card` on top and `--corner-bottom` below. Handle 40×4 in `bg-wash-down`, title left, × right. Second choices in it are `soft`, not `raised`. Its movement, snap points and the half-screen limit don't change.
+
+**Settings and More** are the one float that is a small page: `bg-page shadow-float` with a card per group on it, on phone *and* desktop. (Flat groups on `bg-float` were tried: they looked empty and flat beside Notes. In dark its edge comes from the ring and the cards.) On desktop: `26rem` wide, padding 20, `rounded-card`, 16 from the screen's edges, always on the same side, scrolling inside; × 36. The header gets its hairline once scrolled.
 
 **Toolbar.** Floating (reader tools): one `bg-raised shadow-control` strip, 36 targets, `rounded-control`, no lines between tools, 8 more space between groups. In the page (editor): no surface, 32 targets with 18 icons on desktop, a hairline only when text scrolls under it.
 
@@ -340,15 +380,15 @@ Decided from an audit of every screen. Not yet built or seen by the owner: show 
 
 **Choice cards** (style, big either/or): `shadow-rest`; chosen gets a 2px accent ring and a check. **Choice grids** (chapters): no box per cell, 48 cells (40 with a mouse), hover `bg-wash`, chosen as above.
 
-**Segmented control.** Track `bg-wash-fill rounded-control`, 3 padding; chosen part `bg-button shadow-control`. In dark the chosen part is *lighter* than its track.
+**Segmented control.** Track `bg-track rounded-control`, 3 padding. Parts 30 high on desktop, 44 on touch, 14px text, corner 7; the chosen one `bg-button shadow-control`, full ink, medium; the others muted. If it doesn't fit beside its label it goes under it, full width, in equal parts. Icons only where there is room.
 
 **Switch.** One component (`ui/switch.tsx`; `.tgl` goes). 36×20, thumb `bg-background` with a small shadow, on = `bg-primary`, off dark enough to see (3:1). The switch alone shows the state; the row isn't tinted too.
 
-**Settings row.** 56 high, label 16, hint 14 muted under it, control at the right; rows share one card per group with a 14/600 label above. Questions that open (FAQ) are the same row with a turning chevron; the answer opens inside the card.
+**Settings row.** At least 56 high, label 16 regular, hint 14 muted under it, control at the right (a button is `soft compact`); 2 between rows, no hairlines. One card per group, a 14/600 label above, 32 between groups. A row that opens something has a chevron; one that leaves the app has `ExternalLink`, 16. "Delete account" is a red row on a last card of its own, without a label. Questions that open (FAQ) are the same row with a turning chevron; the answer opens inside the card.
 
 **Row actions.** With a mouse they appear on hover *and* on keyboard focus, muted. On touch one 48 "…" per row. Never in the accent colour.
 
-**Notice, undo, "delete this?" strip.** `bg-raised shadow-rest rounded-field`, one line, one action.
+**Notice line, "delete this?" strip.** (`InlineNotice`; on Notes it still has a bottom border.) `bg-raised shadow-rest rounded-field`, one line, one action.
 
 **Tooltip.** Stays dark (`bg-foreground`), `rounded-chip`, 12px, keys as plain text.
 
@@ -366,7 +406,7 @@ Decided from an audit of every screen. Not yet built or seen by the owner: show 
 | `bg-wash` on hover | `bg-muted`, `bg-accent` |
 | one card around a list | a card or a box per row or cell |
 | 32 of space between groups | a line between groups |
-| `soft` inside a card | `raised` on a card |
+| `soft` inside a card | `raised` on a card (only the lead card has one) |
 | one `variant="paper"` | two filled buttons, or `variant="default"` |
 | "26 noter" in muted 14 | a red or gold badge |
 | 14/600 sentence-case label | CAPITALS (`eyebrow`) |
@@ -394,15 +434,15 @@ Decided from an audit of every screen. Not yet built or seen by the owner: show 
 
 Yes to all twelve, or it isn't done.
 
-1. Half-closed eyes: do you see two or three clear levels of surface?
-2. Is there exactly one filled button (or none)?
+1. Half-closed eyes: do you see two or three clear levels of surface? (A page that is only a sentence and buttons has none.)
+2. Is there exactly one filled button (or none), not counting the page behind a dialog?
 3. Is the title clearly the largest text, and the only one of its size?
-4. Do title, cards and fields share a left line, and all text in cards another?
+4. Do title, cards and fields share a left line, and all text in cards another (lead card aside)?
 5. Are groups held apart by space, with no line you could remove?
-6. Is every raised thing lighter than what it lies on, also in dark?
+6. Is every raised thing lighter than what it lies on, also in dark? (Settings lies on `bg-page`: look at its cards.)
 7. Is there no bare outline, dashed line, grey band or box in a box?
 8. Is content in serif, and are controls in sans?
-9. Is the accent only on the button and small signs of status?
+9. Is the accent only on the button and small signs of status (and the logo)?
 10. Can a thumb hit everything, with 48 for the main things?
 11. Does it hold at 200% text and with the longest Danish names?
 12. Put it beside the Notes home: does it look like the same app, made by the same hand?

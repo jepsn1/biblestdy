@@ -31,7 +31,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 
 1, then 2 and 3, come first. After that most packages can go in parallel, except where "Needs" says otherwise; two agents must not both edit `reader/note-panel-body.tsx` (16, 18) or `app.css`. One package = one pull request.
 
-**Stop after 5 and show the owner** Recently deleted, one menu and one dialog, on phone and desktop. The rules for floats (DESIGN.md section 11) are decided but not yet approved.
+**Stop after 5 and show the owner** Recently deleted, one menu and one dialog, on phone and desktop. The rules for floats (DESIGN.md section 11) are decided but not yet approved; static mock-ups are in `docs/design/mock-floats.jpg`.
 
 ## True for every package
 
@@ -56,18 +56,18 @@ The Notes pages have the look the owner approved. This is the plan for giving it
    | Repeated today | Where | Becomes, e.g. |
    |---|---|---|
    | card recipe | `CARD` in `note-rows.tsx`; twice more in `paper/note-paper.tsx` with `rounded-field` | `@utility surface-card` |
-   | row answer: `hover:bg-wash active:bg-wash-press` + inset focus ring | `notes-home`, `note-row`, and by hand in 5 reader files | `@utility row-answers` |
+   | row answer: `hover:bg-wash active:bg-wash-press` + inset focus ring | `notes-home`, `note-row`, and by hand in `notes/about-row`, `reader/from-paper-tool`, `reader/verse-button` | `@utility row-answers` |
    | inset hairline between rows (a 9-class string) | `note-rows`, `pending-row` | `@utility row-hairline` |
    | chip: fill, press, down | `notes-home`, `note-row`, `topic-page`, `about-row`, `tag-chips`, `book-notes-panel` | a `Chip` component |
    | label 14/600 muted | `notes-home` | `@utility label` |
 
    `cn()` doesn't know custom utilities: a class meant to override one is settled by order in the CSS, not by order in the string. Test the overrides you use.
 3. **Move shared parts** out of `notes/` to `components/`: `BackLink`, `PageTitle`, `SearchField` (its words and tour attribute become props), a `Card`, `IndexRow`, the status `Row`. `NoteGroup`'s heading layout without its Notes context.
-4. **Add the new tokens** `bg-float` and `shadow-float` (one step above `shadow-lift`, same five layers in the same order), and register the shadow in `lib/utils.ts`. Starting values, light: ring, `0 2px 4px / 6%`, `0 8px 20px -4px / 10%`, `0 24px 48px -12px / 16%`; dark: about three times as strong.
-5. **Small corrections to the Notes pages** where they contradict themselves: `ListSkeleton` stands on a card; pending rows 9 apart; chapter chips step to `wash-press` instead of stacking; side padding in px (`px-[12px]`, `p-[8px]`, `px-[40px]`); 32 above the testament labels (now 26); previews `max-w-[40rem]`; the skeleton stands still under reduced motion; on touch a button darkens once and doesn't also move 1px.
+4. **Add the new tokens** `bg-float` and `shadow-float` (values in DESIGN.md sections 2 and 11) and `bg-track`; register the shadow in `lib/utils.ts`. Change `--destructive` to the three values in DESIGN.md section 2 ("Red"). Set Clean dark's depth tokens for `.dark .style-clean` too (a look inside a dark page), without catching `.force-light.style-clean`: the older token block for Clean shows how.
+5. **Small corrections to the Notes pages** where they contradict themselves: `ListSkeleton` stands on a card; pending rows 9 apart, with the same hairline as notes; chapter chips step to `wash-press` instead of stacking; side padding in px (`px-[12px]`, `p-[8px]`, `px-[40px]`); 32 above the testament labels (now 26) and above "No book" (now 34); previews `max-w-[40rem]`; the skeleton stands still under reduced motion; on touch a button darkens once and doesn't also move 1px; a pressed `BackLink` turns full ink (`active:text-foreground`; now 4.43:1 and 4.18:1 in the light looks); `DoorBar` gets `forced-colors:border-t`.
 
 **Must not change.** Anything else on the Notes pages. The variant name `paper`.
-**Check.** Notes shots before and after are identical apart from point 5. Muted text at least 4.5:1 on page, pane, raised, door and float, with and without `wash`, in four looks: add a test that computes it from the tokens. Reader text under a spotlight still reads (it uses the muted colour).
+**Check.** Notes shots before and after are identical apart from point 5 and the new red. Muted text at least 4.5:1 on page, pane, raised, door and float, with and without `wash`, in four looks; the same for the red. Add a test that computes it from the tokens. Check the new red where it is used now: `grep -rn destructive`. Reader text under a spotlight still reads (it uses the muted colour).
 
 ## 2. Shells (M)
 
@@ -81,7 +81,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 ## 3. Base controls (M)
 
 **Files.** `components/ui/{input,switch,toggle-group,toggle,checkbox,button}.tsx`, `components/hint.tsx`, `reader/settings-panel.tsx` (segments), `reader/more-sheet.tsx` and `app.css` (`.tgl`).
-**What changes.** Fields as in `SearchField`; 48 high in forms. Segments with a raised chosen part. One switch; `.tgl` goes. Checkbox 18, corner 6. Key hints without a box. New button size `compact`. Give `button.tsx`'s base `answers-depth` instead of `transition-all`.
+**What changes.** `TextField` as in DESIGN.md section 6 (label, field, error), 48 high; `Input` loses its border and its `dark:` colours. `ghost` answers with washes and gets corner 10, `destructive` corner 10. Segments on `bg-track`. One switch; `.tgl` goes. Checkbox 18, corner 6. Key hints without a box. New button size `compact`. Give `button.tsx`'s base `answers-depth` instead of `transition-all`.
 **Must not change.** The 44 floor on touch; 16px text in fields on phones (iOS zooms otherwise); "off" visible at 3:1.
 **Check.** `lib/utils.test.ts`; keyboard through all segments and switches.
 
@@ -103,7 +103,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 ## 6. Sign-in and error pages (S)
 
 **Files.** `routes/signin.tsx`, `components/error-page.tsx`, `routes/not-found.tsx`, `root.tsx`; `reader/reader-error.tsx` shares the message.
-**What changes.** Sign-in: a raised card, 26rem, padding 32, title 32, body 16, field 48, full-width `paper touch`. On phones no card. Placed in the upper third so the form doesn't jump between its two steps. "Another e-mail" becomes the back link above the title. Language, privacy and owner in one quiet, wrapping row. Errors 14px, tied to the field, `role="alert"`. Error pages: centred, no card, `paper` and `raised`, `touch`. Give `ErrorScreen` a `ScrollArea` (large text can probably be cut off now; read in the code, not tested). New words for "An unexpected error occurred."
+**What changes.** Both follow DESIGN.md: "Short pages" (section 5), "A form on a page" and "A whole page is an error" (section 6); the mock-up picture in section 11 shows sign-in. In the second step "Use another e-mail" is the back link and takes the logo's place, so nothing moves. Language, privacy and owner: small links at the foot. Give `ErrorScreen` a `ScrollArea` (large text can probably be cut off now; read in the code, not tested). New words for "An unexpected error occurred."
 **Must not change.** Autofocus, `one-time-code`, code only in the app. `error-page.tsx` must not import `@biblestdy/shared` (it breaks prerendering).
 **Check.** Sign in for real on dev by code and by link; keyboard up on a phone. It is the only way in.
 **Blocked by.** Owner question 1 for Clean; go on with red.
@@ -118,7 +118,7 @@ The Notes pages have the look the owner approved. This is the plan for giving it
 ## 8. Settings, More, account dialogs (M)
 
 **Files.** `reader/{settings-panel,account-settings,more-sheet,support-links,panel-header}.tsx`.
-**What changes.** `bg-page` inside, cards by group: Account, Reading, Notes, Support. One row style. No `Separator`. Log out and Delete account: serif title, no footer band, `touch` buttons.
+**What changes.** DESIGN.md section 11, "Settings and More" and "Settings row", on phone and desktop. Cards by group: Account, Reading, Notes, Help, Support, and Delete account alone at the end. Group names are new words: show them to the owner. No `Separator`. On desktop the panel must not flip to the other side of its button or cover the header (it does now). Lucide icons instead of the cup and the arrow in `support-links.tsx`. Log out and Delete account: serif title, no footer band, `touch` buttons.
 **Must not change.** Typing "delete" to confirm, focus going back, the coffee link as plain muted text (`docs/LICENSING.md`), that a failed save says so.
 **Check.** 200% text on a phone; `PanelHeader` is shared with the Notes panel and the note: look at those too.
 
@@ -226,34 +226,55 @@ Until he does, use the default.
 
 ## Starting prompt for a new agent
 
-Paste this, with the number filled in:
+For package 1, paste this as it is:
 
 ```
-You are reworking part of biblestdy (a Bible study web app) to the design its owner loves.
-Do work package <N> from docs/design-rollout.md. Only that one.
+You are reworking biblestdy (a Bible study web app) to the design its owner loves: the look
+of its Notes pages, for the whole site. Do work package 1, "Foundation", from
+docs/design-rollout.md. Only that one. Don't ask before starting; where something is
+undecided, take the default in the documents and say so in your report.
 
-1. Read CLAUDE.md, then docs/DESIGN.md in full, then "True for every package" and your
-   package in docs/design-rollout.md. Open the pictures in docs/design/ and look at them.
-   Check that the packages yours needs are merged. If not, stop and say so.
-2. Work in your own git worktree on a new branch from main. Never edit /srv/apps/biblestdy
-   (production is served from it). Never deploy, never touch the production database.
-   Never use bare git stash.
-3. Dev servers: API with PORT=<free> and BETTER_AUTH_URL=http://localhost:<web port>;
-   web with API_PROXY=http://localhost:<api port> on its own port. PAPER_READER=fake.
-   Sign in with tools/review/seed.sh (BASE and ORIGIN = your web URL) and
-   EMAIL=delivered+<label>@resend.dev only.
-   Stop your servers when done, by their process id.
-4. Take "before" shots first: phone 390x844, then desktop 1440x900, in Paper and Clean,
-   light and dark, plus 200% text. Danish is the main language.
-5. Follow "How to rework a screen" in DESIGN.md. Looks only: no words, functions, order or
-   behaviour change unless the package says so. Shared components before one-off classes.
-   If the manifest has no rule for something, take the nearest one, and say so at the end.
-   If the code and the manifest disagree, tell; don't guess.
-6. Commit after each green step (author as in CLAUDE.md).
-7. Judge your "after" shots with the 12-point checklist, beside the Notes home. Fix every no.
-   Then: pnpm test, typecheck, lint, build, bundle:check, and the package's own checks.
-8. Report: what changed, before and after side by side, what you left alone and why,
-   questions for the owner. If you made or changed a rule, update docs/DESIGN.md in the
-   same branch, and mark the package done in docs/design-rollout.md.
-Don't push or open a pull request until the owner has seen the pictures and said yes.
+1. OWN WORKTREE. Never edit /srv/apps/biblestdy: production is served from it. The documents
+   may not be on main yet, so choose the base like this:
+     cd /srv/apps/biblestdy
+     BASE=main; git cat-file -e main:docs/DESIGN.md 2>/dev/null || BASE=feat/design-system
+     git worktree add .claude/worktrees/design-1 -b feat/design-1-foundation $BASE
+     cd .claude/worktrees/design-1
+     ln -s /srv/apps/biblestdy/apps/api/.env apps/api/.env     # dev settings, dev database
+     pnpm install && pnpm --filter @biblestdy/shared build
+2. READ CLAUDE.md, all of docs/DESIGN.md, then in docs/design-rollout.md "True for every
+   package" and package 1. Open every picture in docs/design/ and look at it.
+3. RUN IT on free ports (check with ss -ltn), for example 3191 and 5191:
+     API: PORT=3191 BETTER_AUTH_URL=http://localhost:5191 PAPER_READER=fake \
+          pnpm --filter @biblestdy/api dev
+     Web: API_PROXY=http://localhost:3191 \
+          pnpm --filter @biblestdy/web dev --port 5191 --strictPort
+   Sign in as your own test user:
+     EMAIL=delivered+design1@resend.dev BASE=http://localhost:5191 \
+     ORIGIN=http://localhost:5191 tools/review/seed.sh <scratch>/cookies.txt
+   The Notes pages need more than the one note it makes: add about ten with POST /api/notes,
+   in several books of both testaments, some with a topic. Invented text only.
+   Never use another e-mail address (the mail key is live). Stop your servers when done, by
+   their process id, and delete the notes you made.
+4. BEFORE SHOTS, with Playwright from a scratch folder (npm i playwright axe-core;
+   tools/review/ui-shots.mjs shows how to set the cookie, look, language and text size):
+   Notes home, a book, a topic, search, an open note; plus the reader and Settings, which
+   share the tokens you change. Phone 390x844, then desktop 1440x900, in Paper and Clean,
+   light and dark; phone also at 200% text. In Danish.
+5. BUILD the five points under "What changes", in that order, one commit each (author as in
+   CLAUDE.md). Points 1 to 4 must not change how the Notes pages look (the new red aside).
+   Take the "after" shots and compare them pixel by pixel. Explain every difference.
+6. CHECK: the package's own "Check", then pnpm test, typecheck, lint, build, bundle:check.
+7. REPORT to the owner in plain words, with pictures: what changed, what he will notice
+   (almost nothing: that is right), what you left alone, and questions. If you changed a
+   rule, change docs/DESIGN.md too. Take away the [NEW] marks for what now exists, and mark
+   package 1 as done in the Order table.
+Never deploy, never touch the production database, never use bare git stash. Don't push or
+open a pull request until the owner has said yes.
 ```
+
+For another package, use the same text with these changes:
+- The number and name of the package, also in the worktree, branch, e-mail label and ports.
+- Step 1: check in the Order table that the packages yours needs are marked done and are in your base. If not, stop and say so.
+- Step 4: every screen the package lists, with menus and dialogs open.
+- Step 5: "Follow DESIGN.md section 13. Looks only: no words, functions, order or behaviour change unless the package says so. If the manifest has no rule for something, take the nearest one and say so. Judge your shots with section 14, beside the Notes home, and fix every no."
