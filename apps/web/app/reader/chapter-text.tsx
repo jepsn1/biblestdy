@@ -1243,7 +1243,7 @@ export function ChapterText({
         <p
           lang={i18n.language}
           data-first-use-hint
-          className="mb-6 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-1.5 font-sans text-control text-muted-foreground [break-inside:avoid]"
+          className="mb-6 flex items-center justify-between gap-2 rounded-control border border-transparent bg-wash px-3 py-1.5 font-sans text-control text-muted-foreground [break-inside:avoid]"
         >
           {t(mobile ? "reader.firstUseHintPhone" : "reader.firstUseHint")}
           <button
@@ -1252,7 +1252,7 @@ export function ChapterText({
             title={t("reader.dismissHint")}
             onClick={onDismissHint}
             className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-foreground",
+              "flex size-6 shrink-0 items-center justify-center rounded-chip hover:bg-wash hover:text-foreground",
               focusRing,
             )}
           >
@@ -1469,7 +1469,7 @@ export function ChapterText({
                         onPointerEnter={() => onFocusAnnotation(a.id)}
                         onPointerLeave={() => onFocusAnnotation(null)}
                         className={cn(
-                          "my-1 block w-full rounded-sm border-l-2 py-0.5 pl-2 text-left indent-0 font-serif text-[0.8em] leading-snug italic hover:bg-accent/50",
+                          "my-1 block w-full rounded-sm border-l-2 py-0.5 pl-2 text-left indent-0 font-serif text-[0.8em] leading-snug italic hover:bg-wash",
                           focusRing,
                         )}
                         style={{

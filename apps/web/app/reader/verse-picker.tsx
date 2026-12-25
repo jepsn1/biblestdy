@@ -93,9 +93,9 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
   // Focus goes back to the note by the editor's own hand (verse-button)
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && close()}>
-      <DrawerContent className="px-[20px] pb-4" initialFocus={inputRef} finalFocus={false}>
+      <DrawerContent showCloseButton className="px-[20px] pb-4" initialFocus={inputRef} finalFocus={false}>
         <DrawerHeader className="mb-6 px-0">
-          <DrawerTitle>{t("note.insertVerseTitle")}</DrawerTitle>
+          <DrawerTitle className="pr-[40px]">{t("note.insertVerseTitle")}</DrawerTitle>
           <DrawerDescription>{t("note.insertVerseDescription")}</DrawerDescription>
         </DrawerHeader>
         <div className="flex min-h-0 flex-col gap-6">

@@ -60,9 +60,9 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
 
   return mobile ? (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-      <DrawerContent aria-describedby={undefined}>
+      <DrawerContent showCloseButton aria-describedby={undefined}>
         <div className="flex flex-col gap-1 px-[20px] pt-[12px] pb-[20px]">
-          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerTitle className="pr-[40px]">{title}</DrawerTitle>
           {doors}
         </div>
       </DrawerContent>

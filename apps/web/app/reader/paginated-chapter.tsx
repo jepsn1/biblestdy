@@ -1999,7 +1999,7 @@ export function PaginatedChapter({
                         data-note-peek=""
                         aria-label={`${t("note.backToNote")}: ${openNote.title || t("note.untitled")}`}
                         onClick={() => unfoldNote()}
-                        className={cn("flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1.5 py-2 text-left font-medium hover:bg-accent", focusRing)}
+                        className={cn("flex min-h-11 shrink-0 items-center gap-1 rounded-control px-1.5 py-2 text-left font-medium hover:bg-wash", focusRing)}
                       >
                         <ChevronUp aria-hidden className="size-4 shrink-0" />
                         {t("note.backToNoteShort")}
@@ -2020,7 +2020,7 @@ export function PaginatedChapter({
                       type="button"
                       data-note-peek=""
                       onClick={() => unfoldNote()}
-                      className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-accent", focusRing)}
+                      className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-3 py-2 text-left hover:bg-wash", focusRing)}
                     >
                       <ChevronUp aria-hidden className="size-4 shrink-0" />
                       <span className="shrink-0 font-medium @max-[12rem]:hidden">{t("note.backToNote")}</span>
@@ -2037,7 +2037,7 @@ export function PaginatedChapter({
                       type="button"
                       aria-label={t("note.close")}
                       onClick={closeNote}
-                      className={cn("inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 font-medium hover:bg-accent @max-[12rem]:ml-auto", focusRing)}
+                      className={cn("inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-control px-2 font-medium hover:bg-wash @max-[12rem]:ml-auto", focusRing)}
                     >
                       <X aria-hidden className="size-[1.125rem]" />
                       <span className="@max-[16rem]:hidden">{t("note.closeShort")}</span>

@@ -46,9 +46,9 @@ export function AboutPicker({ open, mobile, onClose, ...rest }: AboutPickerProps
   const help = t("noteEditor.aboutHelp");
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()} showSwipeHandle>
-      <DrawerContent ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
+      <DrawerContent showCloseButton ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
         <DrawerHeader className="edge-above pt-[12px] pb-3">
-          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerTitle className="pr-[40px]">{title}</DrawerTitle>
           <DrawerDescription>{help}</DrawerDescription>
         </DrawerHeader>
         {body}

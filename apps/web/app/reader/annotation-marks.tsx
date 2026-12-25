@@ -1132,7 +1132,7 @@ export function AnnotationMarks({
                       setEditingId(original ? original.key : p.key);
                     }}
                     className={cn(
-                      "-mx-1 block w-[calc(100%+0.5rem)] rounded-sm px-1 font-serif text-list leading-snug italic transition-colors hover:bg-accent/50",
+                      "-mx-1 block w-[calc(100%+0.5rem)] rounded-sm px-1 font-serif text-list leading-snug italic transition-colors hover:bg-wash",
                       p.copy ? "cursor-pointer" : dragging ? "cursor-grabbing" : "cursor-grab",
                       focusRing,
                     )}
