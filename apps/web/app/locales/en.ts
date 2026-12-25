@@ -755,7 +755,7 @@ export default {
     copy: "Copy with reference",
     compare: "Compare translations",
     clear: "Clear the selection",
-    connections: "Notes & topics",
+    connections: "Notes on this book",
     cycle: "Move between text and panel",
     inNote: "In a note",
     chipPreview: "Preview the selected verse",

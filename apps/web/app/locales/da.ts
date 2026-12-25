@@ -793,7 +793,7 @@ const da: typeof en = {
     copy: "Kopiér med henvisning",
     compare: "Sammenlign oversættelser",
     clear: "Fjern markeringen",
-    connections: "Noter og emner",
+    connections: "Noter til bogen",
     cycle: "Skift mellem tekst og panel",
     inNote: "I en note",
     chipPreview: "Åbn det valgte vers",

@@ -1895,7 +1895,8 @@ export function PaginatedChapter({
       {!sideInDrawer && openNote && (
         <>
           <ResizableHandle withHandle />
-          {/* min = what the editor toolbar needs in one row */}
+          {/* min = the editor toolbar in two rows; one from ~42rem. More would
+              crush the text on a 1024px screen */}
           <ResizablePanel id="note" defaultSize={`${noteSize}%`} minSize="35rem" maxSize="65%">
             <NotePanel
               // One panel per note: no text carries over to the next
