@@ -10,6 +10,13 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
 
 - **A6. No camera plugin (replaces section 10's plugin; approved by the owner 2026-12-25).** The app uses the web photo input. Build 1.1.0 (#285) adds only the iOS permission text, so the native fingerprint is unchanged and older builds keep their OTA updates. `canPhotograph()` is true in the app only from installed version 1.1 (`lib/shell-version.ts`, told by the updater at launch).
 - **A7. Measured on one real Danish page (2026-12-25, 8 reads per variant):** about 1.5 wrong words of 64, 3–4 s, $0.015. A prompt that asked for real words, and medium effort, were not better, so the prompt and low effort stay.
+- **A8. The text is the note (2026-12-25; replaces what sections 5.4 and 6 D/E say of the rows round the text).** On a phone at rest at least 55% of the screen's height is the note's text; with the photo open, photo and text have at least 80% together (`paper-flow.mjs`, flow `room`, measures both).
+  - One row for paper: one thumbnail with the number of pages, "Se siden", "Tjek 3 steder". What was left out is said there on the visit the page came in, until OK; later beside the questions.
+  - One row under the text: "5 bibelvers · Emner", which opens both, and "Fra papir" ("+ Bibelvers" once open). Desktop has that row while the photo is beside the text; "Fra papir" is then in "Mere" and the toolbar keeps to one row where the pane allows.
+  - The phone web's formatting bar is there only while writing, as the app's dock bar is.
+  - With the photo or a question open, a phone's title moves up into the header. The photo's bar is one row of words: pages, Mindre, Større, Skjul siden.
+  - "Din note er gemt. Læs den igennem." stands in the header for 20 seconds, then "Gemt": no row of its own.
+  - Large text (a screen under 40rem high): title at 24, two lines; About with the verses; the paper row scrolls sideways.
 
 # SPEC: Notes, rebuilt around books and paper
 
