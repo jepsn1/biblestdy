@@ -130,6 +130,11 @@ export function findBook(nameOrAlias: string, prefer: BookLocale = 'en'): Book |
   return undefined
 }
 
+/** Every lowercase name and alias one language uses, with its book. */
+export function bookAliases(locale: BookLocale): ReadonlyMap<string, Book> {
+  return locale === 'da' ? byAliasDa : byAlias
+}
+
 export function getBook(id: string): Book | undefined {
   return BOOKS.find((b) => b.id === id)
 }
