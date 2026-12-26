@@ -1,5 +1,5 @@
 import type { Annotation } from "@biblestdy/shared";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { lazyModule, useLazyModule } from "~/lib/lazy-module";
@@ -11,6 +11,9 @@ import { useAllNotes } from "./use-notes";
 
 const notePicker = lazyModule(() => import("./note-picker"));
 const move = lazyModule(() => import("./move-annotation"));
+// Here before they are asked for: the network can be gone by then
+notePicker.preload();
+move.preload();
 
 /**
  * "Move to note": an annotation that has grown (move-annotation.ts). With a note
@@ -30,9 +33,16 @@ export function MoveToNote({ annotation, text, mobile = false, onMoved, onOpen, 
   const navigate = useNavigate();
   const working = useOpenNote();
   const [picking, setPicking] = useState(false);
-  const { value: picker } = useLazyModule(notePicker, picking);
+  const { value: picker, error } = useLazyModule(notePicker, picking);
   const notes = useAllNotes(picking);
   const at = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => void move.load().then((m) => m.getReady(), () => undefined), []);
+  const failed = (e: unknown) => void notifyError(e, { message: t("addVerse.moveFailed") });
+  useEffect(() => {
+    if (picking && error) failed(error);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each failure
+  }, [picking, error]);
 
   function to(noteId: string | null) {
     setPicking(false);
@@ -40,7 +50,7 @@ export function MoveToNote({ annotation, text, mobile = false, onMoved, onOpen, 
     move
       .load()
       .then((m) => m.moveAnnotation({ id: annotation.id, text, to: noteId, onOpen: onOpen ?? ((id) => void (showNote(id) || navigate(`/notes/${id}`))) }))
-      .catch((e: unknown) => void notifyError(e));
+      .catch(failed);
   }
 
   return (

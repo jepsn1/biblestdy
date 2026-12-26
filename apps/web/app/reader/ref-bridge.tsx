@@ -174,6 +174,7 @@ export function RefBridge() {
       const undo = () => {
         if (textNow() !== after) return false;
         editor.dispatchCommand(UNDO_COMMAND, undefined);
+        editor.update(() => undefined, { discrete: true }); // done now, not a moment later
         return textNow() === before;
       };
       detail.result = { before, after, undo };

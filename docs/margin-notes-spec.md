@@ -11,7 +11,7 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 - **Annotations are not part of Notes** (same day): its lists, counts and search have notes only; annotations are found in the text and by the main search. On a passage's page they have their own group, after the notes. The writing box on that page and the unsaved row on Notes are taken out; a button there writes a note that begins with the place. Slice 7 and "Box" below are out of date.
 - **Photo card:** a normal button once there are notes; the camera opens at once (done, #311).
 - **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, settled after a third trial: no chip and no bracket; a small page icon after the number of **every** verse a note cites, the whole chapter at the chapter number only. One note opens, several are listed at the icon (built; `reader/note-markers.ts`). It replaces rows 9 and 11 and everything about a note's chip or bracket below. A switch for what shows on the text is a later task.
-- **Margin note into a note (row 15): moves, with Undo**, unless the owner says otherwise (they were told, no answer yet).
+- **An annotation into a note (row 15): moves, with Undo** (built 2026-12-26, `reader/move-annotation.ts`; how: `open-note-spec.md`, "An annotation that has grown").
 
 
 "Vote" counts the three judges (J). The *relation* design arrived empty, so section 3.6 is the judges' ruling plus my wording. No panel has reviewed it.
@@ -42,7 +42,7 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 | 12 | Tapped words carry margin text | Always the margin sheet, with rows for linked notes and the highlight | 3/3 | Menu design: one combined menu for all |
 | 13 | Editing on phones | One margin sheet everywhere; read first, visible Edit | 3/3 one sheet; Edit button 2/3 | One tap more to edit |
 | 14 | "Show in Bible" from a note | Small bar: Back to note · Close | 3/3 | Elias: the verse list let you step through verses |
-| 15 | Margin note → note | Copies. The margin note stays | 2/3; J1 says move | Two copies drift apart |
+| 15 | Annotation → note | **Moves, with Undo** (owner). The panel had said copy | 2/3 for copy; J1 says move | – |
 | 16 | "Add to note" | Writes a whole-verse chip last in the note. No exact words | 2/3; J3 keeps the link to an existing highlight | Marking three words then shows a whole verse |
 | 17 | Chapter | Never stored silently for a new note. It becomes a visible chip. Exception: a photographed page's own heading ("Leviticus 14") still stores its chapter; the reference stands in the text too | 3/3 | None among the judges |
 | 18 | Which books | Every book it cites, plus the one it was put under | 3/3 | Some notes appear under more books than today |
@@ -141,7 +141,7 @@ Danish below assumes a yes to question 1. All Danish needs a native check.
  [ Edit ]
  Open: On love
  ●  ●  ●  ●  ●  ●        Remove highlight
- Copy to a note…
+ Move to note…
  Underline  Circle  Bracket
  Delete
 ```
@@ -154,7 +154,7 @@ Danish below assumes a yes to question 1. All Danish needs a native check.
 | Buttons | Cancel · Save | Annullér · Gem | writing; the rows give way |
 | Linked note | Open: {{title}} | Åbn: {{title}} | one row per note |
 | Colours | – | – | the tapped word is highlighted |
-| Copy | Copy to a note… | Kopiér til en note… | from slice 6; until then today's "Add to note…" |
+| Move | Move to note… · Move to note | Flyt til note… · Flyt til note | no note open: the list · a note open: straight into it. In place of "Add to note…" |
 | Marks | – | – | made in the translation being read |
 | Delete | Delete | Slet | always |
 
@@ -170,8 +170,8 @@ Danish below assumes a yes to question 1. All Danish needs a native check.
 
 - The sentence, on the empty Notes page and in help: "A margin note stands beside the words. A note is a page of its own and can gather many verses." / "En margennote står ved siden af ordene. En note er sin egen side og kan samle mange vers."
 - PenLine always means margin; the page icon always means note.
-- **Copy to a note…** opens the picker. It adds a verse chip and then the text. The margin note stays. Message as in 3.8, with Undo.
-- I merged "Make it a note" and "Add to note…" into this one row: the picker starts with New note, and the label says that it copies.
+- **Move to note…** opens the picker. The verse goes in as a chip and then the text, and the annotation goes from the text: "Moved to On love · Open · Undo" / "Flyttet til On love · Åbn · Fortryd".
+- I merged "Make it a note" and "Add to note…" into this one row: the picker starts with New note, and the label says that it moves.
 - **Picker** (also for "Add to note…"): search field, **New note / Ny note**, then notes with the latest edited first. Rows 44px or more. From a new selection it has no New note row, since More already has it; from everywhere else it has. The keyboard stays down until the field is tapped.
 
 ### 3.7 Where the text and the chip stand
@@ -413,7 +413,7 @@ Show slices 1–3 to a few real readers before building on.
 - An old note with only attached verses starts with the list open, and none are lost.
 - "On love", begun at John 3:16 and citing Romans 5:8, stands under both.
 - A photographed page with a verse but no heading isn't asked about. One started beside Romans 8 still reads "v. 5" as Romans 8:5.
-- Copy to a note leaves the margin note where it was.
+- Move to note: the text is safe in the note before the annotation goes; when the second step fails there are two copies, never none. Undo puts both back, and leaves a note alone that was written in since.
 - A new note closed untouched leaves nothing in Notes or Recently deleted.
 
 **7. Margin notes in Notes; passage page** (built 2026-12-26, with the unsaved row of 5)
@@ -452,5 +452,5 @@ Show slices 1–3 to a few real readers before building on.
 
 1. **"Margennote / Skriv i margenen" in Danish?** Your word list says "annotering, not margennote". All three judges would switch. Without an answer the Danish words stay as they are.
 2. **Under the line or after the verse?** Read the test page in slice 4 on your iPhone, then choose.
-3. **Copy or move, when a margin note goes into a note?** The spec says copy (2 of 3). Moving keeps one text in one place.
+3. ~~Copy or move, when an annotation goes into a note?~~ It moves (owner).
 4. **May the yellow photo card shrink to a normal button once something is written?** Without an answer it keeps its size, under the search field.

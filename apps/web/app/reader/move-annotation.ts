@@ -9,6 +9,8 @@ import "../locales/add-verse";
 import { noteTitle } from "../notes/note-title";
 import { intoNote, newNoteWith, type Placed, type TakenBack } from "./add-verse";
 import { anchorReferenceLabel } from "./copy-attribution";
+import { versification } from "./localizer";
+import { noteEditor } from "./note-editor-loader";
 import { liveNote, peekOpenNote } from "./open-note";
 import { verseChip, withWords } from "./verse-chip";
 
@@ -36,6 +38,12 @@ const rows = () => queryClient.getQueriesData<Annotation[]>({ queryKey: ["annota
 const moving = new Set<string>();
 /** In a note already, but not gone from the text: not put in again. */
 const left = new Map<string, { to: string | null; text: string; put: Placed }>();
+
+/** What a move needs beside this. */
+export function getReady() {
+  noteEditor.preload();
+  versification.preload();
+}
 
 export async function moveAnnotation(move: Move): Promise<void> {
   if (moving.has(move.id)) return;

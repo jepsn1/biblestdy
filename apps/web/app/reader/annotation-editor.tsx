@@ -124,7 +124,7 @@ export function AnnotationEditor({
         {words && (
           <MoveToNote annotation={annotation} text={words} onMoved={() => leave.current()} onOpen={onOpenNote}>
             {(label, onSelect) => (
-              <button type="button" className="row-answers" onClick={onSelect}>
+              <button type="button" className="row-answers shrink-0 whitespace-nowrap" onClick={onSelect}>
                 {label}
               </button>
             )}

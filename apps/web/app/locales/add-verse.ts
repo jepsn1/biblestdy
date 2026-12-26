@@ -22,7 +22,7 @@ const en = {
   moved: "Moved to {{title}}",
   movedKept: "Moved to {{title}}. Not saved yet, kept on this device.",
   newNote: "a new note",
-  changedBack: "The annotation is back. The note was changed since, and is left as it is.",
+  changedBack: "The note has changed since. The annotation is back.",
   stays: "It is in {{title}}, but the annotation couldn’t be removed.",
   moveFailed: "Couldn’t move the annotation.",
 };
@@ -46,7 +46,7 @@ const da: typeof en = {
   moved: "Flyttet til {{title}}",
   movedKept: "Flyttet til {{title}}. Ikke gemt endnu, ligger på denne enhed.",
   newNote: "en ny note",
-  changedBack: "Annoteringen er tilbage. Noten er ændret siden og bliver, som den er.",
+  changedBack: "Noten er ændret siden. Annoteringen er tilbage.",
   stays: "Den står i {{title}}, men annoteringen kunne ikke fjernes.",
   moveFailed: "Annoteringen kunne ikke flyttes.",
 };
