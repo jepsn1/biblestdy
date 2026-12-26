@@ -1,5 +1,4 @@
 import type { Anchor, Chapter, HighlightColor, Note } from "@biblestdy/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFumsView } from "~/lib/fums";
@@ -13,7 +12,7 @@ import { useMarginsElsewhere } from "./margins-elsewhere";
 import { useAnnotations } from "./use-annotations";
 import { useHighlights } from "./use-highlights";
 import { useLocalizer } from "./localizer";
-import { aboutChapter, needsMap, noteMarksInChapter } from "./note-marks";
+import { needsMap, noteMarksInChapter } from "./note-marks";
 import { useNotes } from "./use-notes";
 
 /** Most verses ever tried on one page (the rest can't fit anyway). */
@@ -58,6 +57,7 @@ export function ChapterSpill({
   spotOn,
   onFocusAnnotation,
   onContinueAsNote,
+  onAddNote,
   onOpenNote,
   onRunOn,
   washHost,
@@ -92,6 +92,7 @@ export function ChapterSpill({
   spotOn: boolean;
   onFocusAnnotation: (id: string | null) => void;
   onContinueAsNote: (anchor: Anchor, text: string) => Promise<boolean>;
+  onAddNote: (anchor: Anchor) => void;
   onOpenNote: (id: string) => void;
   /** What fits, once measured (null: nothing runs on). */
   onRunOn: (runOn: RunOn | null) => void;
@@ -105,7 +106,6 @@ export function ChapterSpill({
   page: number;
   marginHidden: boolean;
 }) {
-  const qc = useQueryClient();
   const { translationId, book } = chapter;
   const highlightsApi = useHighlights(translationId, book, chapter.chapter, chapter);
   const annotationsApi = useAnnotations(translationId, book, chapter.chapter, chapter);
@@ -188,13 +188,6 @@ export function ChapterSpill({
     setHighlightFilter(revealColor(shown, color));
     return highlightsApi.recolor(id, color);
   }
-  async function addNote(anchor: Anchor) {
-    const created = await notesApi.add({ ...anchor, about: aboutChapter(anchor.book, anchor.chapter, translationAbbreviation) });
-    if (!created) return;
-    // The note panel finds it among all notes straight away
-    qc.setQueryData<Note[]>(["notes", "all"], (list = []) => [...list.filter((x) => x.id !== created.id), created]);
-    onOpenNote(created.id);
-  }
 
   return (
     <>
@@ -226,8 +219,7 @@ export function ChapterSpill({
         rovingVerse={rovingVerse}
         onRovingVerseChange={setRovingVerse}
         inlineAnnotations={inlineAnnotations}
-        onAddNote={(anchor) => void addNote(anchor)}
-        onAttachNote={(noteId, anchor) => void notesApi.attach(noteId, anchor)}
+        onAddNote={onAddNote}
         onOpenNote={onOpenNote}
         onFocusAnnotation={onFocusAnnotation}
         tool={tool}

@@ -125,7 +125,7 @@ export function useTabAgain(tab: Exclude<Tab, "read">, onAgain: () => void) {
  * stay true when its text grows. They are right without it from the first paint:
  * CSS sees the row by its attribute and starts from its ordinary height.
  */
-function useBarHeight(name: "top" | "bottom") {
+function useBarHeight(name: "top" | "bottom" | "note") {
   const ref = useCallback(
     (el: HTMLElement | null) => {
       if (!el) return;
@@ -148,6 +148,8 @@ function useBarHeight(name: "top" | "bottom") {
  * `--bar-top` on, and measures it. */
 export const useBarTop = () => useBarHeight("top");
 export const useBarBottom = () => useBarHeight("bottom");
+/** The open note's bar over the tabs (reader/note-bar.tsx): `--bar-bottom` has its room too. */
+export const useBarNote = () => useBarHeight("note").ref;
 
 /** `--bar-top` and `--bar-bottom` as numbers, for what CSS can't reach. */
 export function barSpace(): { top: number; bottom: number } {

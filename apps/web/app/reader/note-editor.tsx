@@ -74,7 +74,10 @@ function revealCaret(text: HTMLElement) {
  * Inline scripture references (#160) live here too: the chip node, the `@`
  * typeahead and the "Insert verse" button — all in this chunk.
  */
+export { verseInto } from "./headless-note";
+
 export function NoteEditor({
+  noteId,
   editorRef,
   markdown,
   onChange,
@@ -91,6 +94,7 @@ export function NoteEditor({
   onPaperText,
   onFromPaper,
 }: {
+  noteId: string;
   editorRef: Ref<MDXEditorMethods>;
   markdown: string;
   /** Only for what the user did: opening a text is never a change. */
@@ -185,13 +189,14 @@ export function NoteEditor({
       onRead: onReadRef,
       mobile,
       kit,
+      noteId,
       page: pageTid && pageBook && pageCh ? { translationId: pageTid, book: pageBook, chapter: pageCh } : undefined,
       noteRefs,
       onPaperText,
       bodyOf,
       onFromPaper,
     }),
-    [onReadRef, mobile, kit, pageTid, pageBook, pageCh, noteRefs, onPaperText, bodyOf, onFromPaper],
+    [onReadRef, mobile, kit, noteId, pageTid, pageBook, pageCh, noteRefs, onPaperText, bodyOf, onFromPaper],
   );
   useEffect(() => {
     onReady?.();

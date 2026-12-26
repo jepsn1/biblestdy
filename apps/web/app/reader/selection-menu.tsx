@@ -1,7 +1,7 @@
 import type { AnnotationMark, HighlightColor } from "@biblestdy/shared";
 import { HIGHLIGHT_COLORS } from "@biblestdy/shared";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from "~/components/ui/dropdown-menu";
+import { Button } from "~/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
 import { Popover, PopoverContent } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -73,6 +74,7 @@ export function ActionMenu({
   anchor,
   mobile,
   label,
+  heading,
   children,
 }: {
   open: boolean;
@@ -82,8 +84,11 @@ export function ActionMenu({
   mobile: boolean;
   /** Accessible name of the menu ("Selection", "Highlight"). */
   label: string;
+  /** Phone: the words' reference, on Close's line. */
+  heading?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const close = (keyboard = false) => onOpenChange(false, keyboard);
   if (mobile) {
     return (
@@ -99,12 +104,22 @@ export function ActionMenu({
         >
           <DrawerContent {...{ [SELECTION_UI_ATTR]: "" }} finalFocus={false}>
             <DrawerTitle className="sr-only">{label}</DrawerTitle>
-            {/* At most half the screen (#217), so the selection stays in
-                sight: the rest scrolls — every option one swipe away, no
-                nested "more" — and a fade at the bottom says there's more.
-                1rem = the swipe handle + border */}
+            {/* Everything shows at normal text on a small phone; at large text
+                it scrolls (no nested "more"), and a fade at the bottom says
+                there's more. The selection stays in sight above */}
+            {heading && (
+              <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-2 pr-[8px] pl-[24px]">
+                <span aria-hidden className="min-w-0 truncate text-list font-medium text-muted-foreground">
+                  {heading}
+                </span>
+                <Button variant="ghost" size="touch" className="shrink-0 gap-[6px] px-[12px] text-list" onClick={(e) => close(e.detail === 0)}>
+                  <X aria-hidden />
+                  {t("note.closeShort")}
+                </Button>
+              </div>
+            )}
             <ScrollArea className={OVERFLOW_FADE} viewportClassName={MENU_DRAWER_MAX_H}>
-              <div className="flex flex-col px-3 pt-1 pb-3">
+              <div className={cn("flex flex-col px-3 pb-3", !heading && "pt-1")}>
                 {children}
               </div>
             </ScrollArea>
@@ -139,15 +154,16 @@ export function ActionMenu({
   );
 }
 
-/** The phone menu drawer's scroller: the whole drawer stays ≤ 50dvh. */
-const MENU_DRAWER_MAX_H = "max-h-[calc(50dvh-1rem)]";
+/** The phone menu drawer's scroller, under the handle and Close: all of a
+ * new selection's choices on 375×667, and a third of the screen for the words. */
+const MENU_DRAWER_MAX_H = "max-h-[calc(66dvh-68px)]";
 
 /** A bottom fade while a scroll area has more below (Base UI sets
  * data-overflow-y-end until it's scrolled to the end). */
 const OVERFLOW_FADE =
   "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-8 after:bg-linear-to-t after:from-float after:to-transparent after:opacity-0 after:transition-opacity data-overflow-y-end:after:opacity-100 motion-reduce:after:transition-none";
 
-/** 44, not 48: the drawer may fill only half the screen. */
+/** 44, not 48: the words stay in sight above the drawer. */
 const mobileItem = "menu-row min-h-[44px] px-[12px] text-phone";
 
 /** How long "Copied ✓" holds the menu open (panel C5). */
@@ -234,7 +250,8 @@ export function ActionMenuItem({
   );
 }
 
-/** Between groups: 8px of nothing; before a removal (`line`) a hairline. */
+/** Between groups: 8px of nothing; before a removal, and before what is used
+ * less in a new selection's menu (`line`), a hairline. */
 export function ActionMenuSeparator({ line = false }: { line?: boolean }) {
   return line ? <DropdownMenuSeparator /> : <div role="separator" className="h-[8px]" />;
 }
@@ -415,8 +432,12 @@ export function MarkIcon({ mark, className }: { mark: AnnotationMark; className?
   );
 }
 
-/** Pen styles as list items (icon + word), like the menu's other actions:
- * a mark without text. `value` = an existing mark's style (checked). */
+/** The pen styles offered. A box (contour) is no longer one: a saved one
+ * stands as a choice until another is picked. */
+const MARKS: AnnotationMark[] = ["underline", "circle", "bracket"];
+
+/** Pen styles: a mark without text. On a phone equal cells, the shape over its
+ * word; on desktop list items. `value` = an existing mark's style (chosen). */
 export function ActionMenuMarks({
   value,
   onPick,
@@ -426,10 +447,10 @@ export function ActionMenuMarks({
 }) {
   const { mobile, close } = useContext(MenuCtx);
   const { t } = useTranslation();
-  const styles = ["contour", "underline", "circle", "bracket"] as const;
+  const styles = value === "contour" ? [...MARKS, value] : MARKS;
   if (mobile) {
     return (
-      <div role="group" aria-label={t("marks.style")} className="flex flex-col">
+      <div role="group" aria-label={t("marks.style")} className="mark-cells">
         {styles.map((m) => (
           <button
             key={m}
@@ -439,11 +460,10 @@ export function ActionMenuMarks({
               onPick(m);
               close();
             }}
-            className={mobileItem}
+            className={cn("menu-row", focusRing)}
           >
             <MarkIcon mark={m} className="size-5" />
-            <span className="flex-1">{t(`marks.${m}`)}</span>
-            {m === value && <Check className="size-4" aria-hidden />}
+            {t(`marks.${m}`)}
           </button>
         ))}
       </div>

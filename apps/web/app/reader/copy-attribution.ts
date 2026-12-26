@@ -1,7 +1,7 @@
 import type { Anchor, BookLocale, Chapter } from "@biblestdy/shared";
 import { anchorReference, bookName, words, wordRangeInVerse } from "@biblestdy/shared";
 import { MAX_COPY_VERSES } from "~/lib/licence-limits";
-import { referenceLabel } from "../notes/note-list";
+import { referenceLabel } from "~/lib/reference-label";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

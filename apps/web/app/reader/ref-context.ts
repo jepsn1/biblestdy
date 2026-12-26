@@ -56,6 +56,8 @@ export type RefContextValue = {
   kit: EditorKit;
   /** Absent off the reader (the Notes page): no page marks. */
   page?: PagePlace;
+  /** The note: where its writer stopped is kept (note-place.ts). */
+  noteId: string;
   /** The note's refs as last saved: where a tagged chip's mark lives (#216). */
   noteRefs?: readonly NoteRef[];
   /** The text's paper hands, once there is a text (null: it's gone). */

@@ -9,7 +9,7 @@ import { referenceLabel } from "~/lib/reference-label";
 import "../locales/notes-home";
 import { MarginPanel, useMarginText } from "../reader/margin-panel";
 import { useNoteList } from "./list-context";
-import { noteTitle } from "./note-list";
+import { noteTitle } from "./note-title";
 import { openMarginInBible } from "./open-in-bible";
 import { passageGroups } from "./passage-list";
 import { marginPlace, type Written } from "./written";

@@ -12,6 +12,7 @@ const en = {
   notes: "Notes",
   settings: "Settings",
   skip: "Skip to the menu",
+  openNote: "Open note",
 };
 
 const da: typeof en = {
@@ -21,6 +22,7 @@ const da: typeof en = {
   notes: "Noter",
   settings: "Indstillinger",
   skip: "Spring til menuen",
+  openNote: "Åben note",
 };
 
 i18n.addResourceBundle("en", "translation", { tabs: en }, true, false);

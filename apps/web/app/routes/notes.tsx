@@ -34,7 +34,8 @@ import { FoundRows } from "../notes/found-rows";
 import { DoorBar, Doors, NewNoteButton } from "../notes/list-parts";
 import { MarginNoteSheet } from "../notes/margin-note-sheet";
 import { listQuery, notesHref, parseListView, passageView, type ListView } from "../notes/list-view";
-import { noteTitle, referenceLabel } from "../notes/note-list";
+import { noteTitle } from "../notes/note-title";
+import { referenceLabel } from "../notes/note-list";
 import { GhostLine } from "../notes/note-rows";
 import { verseHref } from "../notes/note-verses";
 import { BookIndex, EmptyWords, FEW_NOTES, FlatNotes, Topics } from "../notes/notes-home";
@@ -53,7 +54,7 @@ import { useImageDrop } from "../notes/use-image-drop";
 import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
 import { useStartPaper } from "../notes/use-start-paper";
-import { readHref } from "../notes/verse-resolver";
+import { readHref } from "../notes/read-href";
 import { countWritten, keepOrder, marginPlace, searchWritten, written, writtenNote, type Written } from "../notes/written";
 import { WrittenCount } from "../notes/written-count";
 import { openPaper, usePaperOffered } from "../paper/open-paper";
@@ -548,11 +549,6 @@ function NotesPage({ params }: Route.ComponentProps) {
             mobile={mobile}
             onEdit={actions.edit}
             onRemove={removeNote}
-            onDiscard={(id) => {
-              // Left blank for another tab: Notes comes back to the list
-              if (memory.href("notes")?.startsWith(`/notes/${id}`)) memory.visit("notes", notesHref(view));
-              actions.discard(id);
-            }}
             onDetach={actions.detach}
             onAttach={actions.attach}
             onShowAnchor={(a) => readAnchor(open, a)}

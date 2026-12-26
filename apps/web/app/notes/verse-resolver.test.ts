@@ -1,7 +1,8 @@
 import type { Chapter } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
 import { chipLabel, shortBookName } from "~/lib/reference-label";
-import { atQuery, firstWords, readHref, verseOptions } from "./verse-resolver";
+import { atQuery, firstWords, verseOptions } from "./verse-resolver";
+import { readHref } from "./read-href";
 
 describe("verseOptions (typeahead query → results)", () => {
   it("the parsed match comes first, as an insertable reference", () => {

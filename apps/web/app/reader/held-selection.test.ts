@@ -63,6 +63,7 @@ describe("pill place (#206)", () => {
     expect(pillLeft(box(100, 0), box(170, 0), 200, view)).toBe(155 - 100);
     expect(pillLeft(box(10, 0), box(10, 0), 260, view)).toBe(PILL_EDGE);
     expect(pillLeft(box(350, 0), box(350, 0), 260, view)).toBe(390 - PILL_EDGE - 260);
+    expect(pillLeft(box(10, 0), box(10, 0), 374, view)).toBe(8);
   });
 });
 

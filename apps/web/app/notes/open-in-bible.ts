@@ -1,6 +1,6 @@
 import type { Anchor } from "@biblestdy/shared";
 import type { Localizer } from "../reader/localizer";
-import { readHref } from "./verse-resolver";
+import { readHref } from "./read-href";
 import { marginPlace } from "./written";
 
 /**

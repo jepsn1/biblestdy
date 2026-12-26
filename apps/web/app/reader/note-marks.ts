@@ -10,7 +10,7 @@ import {
   type NoteAnchor,
   type ScriptureRef,
 } from "@biblestdy/shared";
-import { noteTitle } from "../notes/note-list";
+import { noteTitle } from "../notes/note-title";
 import { schemeOf } from "./chapter-nav";
 import type { Localizer } from "./localizer";
 

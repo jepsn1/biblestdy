@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ScriptureRef } from "@biblestdy/shared";
-import { readHref } from "../notes/verse-resolver";
+import { readHref } from "../notes/read-href";
 import type { NoteMark } from "./note-marks";
 import {
   hoveredLinks,

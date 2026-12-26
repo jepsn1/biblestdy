@@ -109,7 +109,7 @@ function under(picture: Picture | undefined, withTabs: boolean): HTMLElement {
   layer.style.setProperty("--bar-bottom", picture.bars.bottom);
   layer.prepend(picture.page.cloneNode(true), ...(withTabs ? picture.row.map((el) => el.cloneNode(true)) : []));
   // These speak for the page on top (app.css: --bar-*), or are found by name
-  for (const name of ["data-bar-top", "data-bar-bottom", "data-swipe-back", "data-tab"])
+  for (const name of ["data-bar-top", "data-bar-bottom", "data-bar-note", "data-swipe-back", "data-tab"])
     layer.querySelectorAll(`[${name}]`).forEach((el) => el.removeAttribute(name));
   for (const mask of layer.querySelectorAll("mask[id]")) {
     const id = mask.id;

@@ -18,9 +18,14 @@ export const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Who the drafts belong to — set from the session (require-auth). No
  * user: nothing is read or written. */
 let user: string | null = null;
+const watchers = new Set<() => void>();
 export function setDraftUser(id: string | null) {
+  if (id === user) return;
   user = id;
+  watchers.forEach((w) => w());
 }
+/** Told when someone else is signed in, or what was kept is thrown out. */
+export const onDraftUser = (told: () => void) => void watchers.add(told);
 export const draftUser = () => user;
 
 const keyOf = (u: string, id: string) => `${PREFIX}${u}:${id}`;
@@ -123,15 +128,17 @@ function draftKeys(prefixes = [PREFIX]): string[] {
 }
 
 /** Sign-out: the next person on this device mustn't find any, nor margin
- * notes not saved yet (margin-drafts). */
+ * notes not saved yet (margin-drafts), nor which note was open and where the
+ * writer was in it (open-note, note-place). */
 export function clearAllDrafts() {
-  for (const key of draftKeys([PREFIX, "marginDraft:"])) {
+  for (const key of draftKeys([PREFIX, "marginDraft:", "openNote:", "notePlace:"])) {
     try {
       localStorage.removeItem(key);
     } catch {
       // storage blocked: nothing was kept
     }
   }
+  watchers.forEach((w) => w());
 }
 
 /** Drops orphans: any draft older than DRAFT_MAX_AGE_MS (or unreadable);

@@ -30,13 +30,12 @@ import { chapterQuery, loadChapter, prefetchNeighbours, readingPausedFor, retryW
 import { ChapterSkeleton } from "../reader/chapter-skeleton";
 import { ReadingLimited, readingLimitRouteError } from "../reader/reading-limit";
 import { loadWideNav, ReaderNav } from "../reader/reader-nav";
-import { referenceLabel } from "../notes/note-list";
+import { referenceLabel } from "~/lib/reference-label";
 import { OPEN_COLOR_NAMES, OPEN_COMPARE, OPEN_SHORTCUTS, type CompareAnchor, type CompareRequest } from "../reader/dialog-events";
 import { compareDialog, type CompareKit } from "../reader/compare-loader";
 import { passageLines } from "../reader/chapter-layout";
 import { groupTranslations } from "../reader/translation-chooser";
 import { formatWait } from "../reader/reading-limit";
-import { referenceLabel as uiReferenceLabel } from "~/lib/reference-label";
 import { useFumsView } from "~/lib/fums";
 import { showVerses } from "~/lib/print-limit";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
@@ -77,7 +76,7 @@ const compareKit: CompareKit = {
   groupTranslations,
   translationTitle,
   formatWait,
-  referenceLabel: uiReferenceLabel,
+  referenceLabel,
   useFumsView,
   showVerses,
   Drawer,

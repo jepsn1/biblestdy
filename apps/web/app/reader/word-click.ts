@@ -2,9 +2,9 @@ import type { Anchor, WordPos } from "@biblestdy/shared";
 
 /**
  * What a click (or tap) on a word does (#212, the panel's click map C3):
- * the reader's own ink owns the word: a mark opens its menu, with an
- * "Open note: X" row per note linked there on top. Words with only a note
- * link are plain text: the icon after the verse number opens the note.
+ * the reader's own ink owns the word: a mark and a highlight open one menu,
+ * with an "Open note: X" row per note linked there on top. Words with only a
+ * note link are plain text: the icon after the verse number opens the note.
  * The eraser takes the reader's ink, never a link. Pure; word-click.test.ts.
  */
 
@@ -42,10 +42,8 @@ export type WordLayers<H, A extends { text?: string | null }> = {
 };
 
 export type WordClick<H, A> =
-  /** A pen mark (no text): its menu, note rows on top. */
-  | { kind: "markMenu"; annotation: A; notes: NoteAtWord[] }
-  /** A highlight: its menu, note rows on top. */
-  | { kind: "highlightMenu"; highlight: H; notes: NoteAtWord[] }
+  /** A pen mark (no text), a highlight, or both: one menu, note rows on top. */
+  | { kind: "inkMenu"; annotation: A | null; highlight: H | null; notes: NoteAtWord[] }
   /** A margin note with text: always its own sheet (on desktop its editor),
    * whatever else is on the word: its notes and highlight are rows there. */
   | { kind: "margin"; annotation: A; highlight: H | null; notes: NoteAtWord[] }
@@ -54,9 +52,8 @@ export type WordClick<H, A> =
 
 /** No tool. */
 export function wordClick<H, A extends { text?: string | null }>({ annotation, highlight, notes }: WordLayers<H, A>): WordClick<H, A> {
-  if (annotation && !annotation.text) return { kind: "markMenu", annotation, notes };
-  if (annotation) return { kind: "margin", annotation, highlight, notes };
-  if (highlight) return { kind: "highlightMenu", highlight, notes };
+  if (annotation?.text) return { kind: "margin", annotation, highlight, notes };
+  if (annotation || highlight) return { kind: "inkMenu", annotation, highlight, notes };
   return { kind: "none" };
 }
 

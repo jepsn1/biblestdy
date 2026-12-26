@@ -8,7 +8,7 @@
 export const SCRIBBLE_PAD_X = 7;
 export const SCRIBBLE_PAD_Y = 2.5;
 
-function hashSeed(s: string): number {
+export function hashSeed(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -17,7 +17,7 @@ function hashSeed(s: string): number {
   return h >>> 0;
 }
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed;
   return () => {
     a |= 0;
@@ -121,7 +121,13 @@ export function leaderPath(
     const run = quad(B, [(B[0] + x2) / 2, my + bow], [x2, y2], 8, 1.6); // level run, soft arrival
     pts = [...exit, ...bend.slice(1), ...run.slice(1)];
   }
+  return arrowStroke(pts, rnd);
+}
+
+/** A smooth stroke through `pts`, with a small arrowhead at its end. */
+export function arrowStroke(pts: [number, number][], rnd: () => number): string {
   const steps = pts.length - 1;
+  const [x2, y2] = pts[steps];
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
   for (let i = 1; i < pts.length - 1; i++) {
     const nx = (pts[i][0] + pts[i + 1][0]) / 2;

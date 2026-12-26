@@ -63,10 +63,11 @@ export function pillTop(side: PillSide, start: Box, end: Box, height: number, vi
   return view.bottom - PILL_GAP - height;
 }
 
-/** Centred on the selection, never off the sides. */
+/** Centred on the selection, never off the sides; a wide one keeps even edges. */
 export function pillLeft(start: Box, end: Box, width: number, view: Box): number {
   const centre = (Math.min(start.left, end.left) + Math.max(start.right, end.right)) / 2 - width / 2;
-  return Math.max(view.left + PILL_EDGE, Math.min(centre, view.right - PILL_EDGE - width));
+  const edge = Math.min(PILL_EDGE, (view.right - view.left - width) / 2);
+  return Math.max(view.left + edge, Math.min(centre, view.right - edge - width));
 }
 
 /**

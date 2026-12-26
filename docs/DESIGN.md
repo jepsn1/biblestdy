@@ -388,7 +388,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 **Menu, select.** `surface-float rounded-field`, 6 padding, at least 208 wide, 4 from its button; the button stays `bg-wash-current` while it is open.
 - Rows: 36 with 14px text on desktop, 48 with 16px on touch (44 where the menu may fill only half the screen). Side padding 10 (12 on touch), icon 16 (20) muted, 10 to the text, `rounded-chip`.
 - Hover *and* keyboard highlight: `bg-wash`; text is full ink, a deletion stays red.
-- An icon on every row or on none. Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last.
+- An icon on every row or on none. Groups 8 apart. One hairline at most, with 4 above and below, before a deletion. The deletion is last. (The menu for new words has nothing to delete: there the hairline stands before what is used less, the pen marks and New note.)
 - A menu about words in the text never covers them: it opens below, or above when there is no room (`menuTop` in `reader/ink-geometry.ts`).
 - Shortcuts: plain muted text at the end.
 

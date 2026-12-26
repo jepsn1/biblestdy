@@ -30,7 +30,7 @@ import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 export type ToolKind = "select" | "highlight" | "annotate" | "note" | "erase";
 /** The pen writes margin text ("text"), or just marks the words in a style. */
 export type PenStyle = "text" | AnnotationMark;
-export const PEN_STYLES: PenStyle[] = ["text", "contour", "underline", "circle", "bracket"];
+export const PEN_STYLES: PenStyle[] = ["text", "underline", "circle", "bracket"];
 export type ReaderTool = { kind: ToolKind; color: HighlightColor; pen: PenStyle };
 
 /** The palette's other tools — the highlighter is its colours, below. */
@@ -117,7 +117,7 @@ export function ToolPalette({
                   <Icon className="size-4.5" aria-hidden />
                 </button>
               </Hint>
-              {/* The pen's styles, while it's the tool: worded, keys 1–5 */}
+              {/* The pen's styles, while it's the tool: worded, keys 1–4 */}
               {kind === "annotate" && on && (
                 <div
                   role="radiogroup"

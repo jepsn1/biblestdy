@@ -115,7 +115,7 @@ function Host({ userId }: { userId: string }) {
   const leaving = useRef(false);
   const close = useCallback(() => {
     const s = live.current;
-    if (s && spared.current && !s.session.getState().pages.length) freshNotes.add(spared.current);
+    if (s && spared.current && !s.session.getState().pages.length) freshNotes.set(spared.current, "");
     spared.current = null;
     live.current = null;
     closePaper();

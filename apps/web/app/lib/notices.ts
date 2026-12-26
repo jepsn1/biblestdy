@@ -26,6 +26,8 @@ export interface Notice {
   message: string;
   /** "Undo" / "Retry" — runs, then the notice goes. */
   action?: { label: string; run: () => unknown };
+  /** Where it leads ("Open"), before the action. */
+  lead?: { label: string; run: () => unknown };
   /** Undo/info time out (paused while hovered/focused); errors stay. */
   ms?: number;
   /** Same-kind removals merge: the group, how many, the plural message. */

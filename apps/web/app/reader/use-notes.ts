@@ -49,13 +49,21 @@ export async function sendEdit(id: string, patch: NoteEdit, opts: EditOptions | 
   }
 }
 
-/** Notes made in this visit and not yet written in (#261): one closed
- * while still blank (no title, no text) was abandoned — a "New note" tapped
- * instead of "Add to a note…" — and is discarded, never left behind as an
- * empty note. */
-export const freshNotes = new Set<string>();
+/** Notes begun here and not yet written in (#261), with the text they began
+ * with (none, or the verse): one closed while still untouched was abandoned — a
+ * "New note" tapped instead of "Add to note…" — and is discarded, never left
+ * behind as an empty note. */
+export const freshNotes = new Map<string, string>();
 
-const ALL_KEY = ["notes", "all"];
+export const isUntouched = (n: { id: string; title: string; body: string }) => !n.title.trim() && n.body.trim() === freshNotes.get(n.id);
+const VERSE_ONLY = /^(\[[^\]]*\]\(bible:[^)\s]*\))?$/;
+/** Just made: untouched while it says no more than this. */
+function begun({ id, title, body }: Note) {
+  if (!title && VERSE_ONLY.test(body)) freshNotes.set(id, body);
+}
+
+export const ALL_NOTES = ["notes", "all"];
+const ALL_KEY = ALL_NOTES;
 
 /** The server's copy over the cached one. Only some responses carry the
  * topics and the paper summary: left out, what is known stays. */
@@ -78,12 +86,20 @@ function putInAll(qc: QueryClient, note: Note) {
   updateList<Note>(qc, ALL_KEY, (n) => putNote(n, note, "first"));
 }
 
-/** Silently removes an abandoned blank note (no Undo: nothing to lose).
- * Soft delete, never listed under Recently deleted (blank). */
-async function discardNote(qc: QueryClient, id: string) {
-  freshNotes.delete(id);
+/** A note as the server has it, heard outside a screen of its own. */
+export function heardNote(qc: QueryClient, note: Note) {
+  qc.setQueriesData<Note[]>({ queryKey: ["notes"] }, (list) => list?.map((n) => (n.id === note.id ? mergeNote(n, note) : n)));
+  void qc.invalidateQueries({ queryKey: ["notes"] });
+}
+
+/** Silently removes an abandoned note (no Undo: nothing to lose). Soft delete,
+ * never listed under Recently deleted: what it holds (the verse it began with)
+ * is taken out first. */
+export async function discardNote(qc: QueryClient, id: string, body = "") {
+  if (!freshNotes.delete(id)) return;
   qc.setQueriesData<Note[]>({ queryKey: ["notes"] }, (list) => list?.filter((n) => n.id !== id));
   try {
+    if (body.trim()) await api(`/api/notes/${id}`, patchInit({ body: "" }));
     await api(`/api/notes/${id}`, { method: "DELETE" });
   } catch (e) {
     console.error("[discard]", e); // an empty note stays: harmless
@@ -157,7 +173,7 @@ export function useNotes(translationId: string, book: string, chapter: number) {
       body: JSON.stringify(content),
     }).catch(failed);
     if (created) {
-      if (!created.title && !created.body) freshNotes.add(created.id);
+      begun(created);
       if (inChapter(created)) updateList<Note>(qc, key, (n) => putNote(n, created, "last"));
       putInAll(qc, { ...created, tags: created.tags ?? [] });
       invalidateAll();
@@ -242,8 +258,7 @@ export function useNotes(translationId: string, book: string, chapter: number) {
     return updated;
   }
 
-  const discard = (id: string) => discardNote(qc, id);
-  return { notes, failed: isError, retry: refetch, add, edit, remove, restore, attach, detach, discard };
+  return { notes, failed: isError, retry: refetch, add, edit, remove, restore, attach, detach };
 }
 
 /**
@@ -267,7 +282,7 @@ export function useNoteActions() {
       body: JSON.stringify(content),
     }).catch(failed);
     if (created) {
-      if (!created.title && !created.body) freshNotes.add(created.id);
+      begun(created);
       put({ ...created, tags: [] });
       invalidateAll();
     }
@@ -330,6 +345,5 @@ export function useNoteActions() {
     return updated;
   }
 
-  const discard = (id: string) => discardNote(qc, id);
-  return { create, edit, remove, restore, attach, detach, discard };
+  return { create, edit, remove, restore, attach, detach };
 }

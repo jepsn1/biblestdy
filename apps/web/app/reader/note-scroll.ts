@@ -43,6 +43,8 @@ export function caretToEndOf(text: HTMLElement): void {
 }
 
 const HELD = "data-note-held";
+/** Something is to be seen elsewhere on it: held no more. */
+export const letGo = (vp: HTMLElement | null) => vp?.removeAttribute(HELD);
 export const isHeld = (vp: HTMLElement) => vp.hasAttribute(HELD);
 
 /** The page stays where it is though the caret goes to the end of the text (a
