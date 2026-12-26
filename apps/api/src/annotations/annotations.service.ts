@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type {
   Annotation,
@@ -50,12 +50,28 @@ export class AnnotationsService {
     return rows.map(toAnnotation);
   }
 
+  /** With an `id` the app made: sent again (the answer was lost), the row it
+   * made the first time, as it is now; nothing is written. An id that is
+   * another user's, or a row deleted since: 409, the app takes a new one. */
   async create(userId: string, data: NewAnnotation): Promise<Annotation> {
     const [row] = await db
       .insert(annotation)
       .values({ userId, ...data })
+      .onConflictDoNothing({ target: annotation.id })
       .returning();
-    return toAnnotation(row);
+    if (row) return toAnnotation(row);
+    const [known] = await db
+      .select()
+      .from(annotation)
+      .where(
+        and(
+          eq(annotation.id, data.id!),
+          eq(annotation.userId, userId),
+          isNull(annotation.deletedAt),
+        ),
+      );
+    if (!known) throw new ConflictException('id is taken');
+    return toAnnotation(known);
   }
 
   /** Updates text, quote and/or dragged position of a annotation the user owns; null if not found. */

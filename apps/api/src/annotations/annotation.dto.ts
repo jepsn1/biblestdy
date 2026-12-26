@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   Min,
   MaxLength,
@@ -19,6 +20,12 @@ const MARKS = ['contour', 'underline', 'circle', 'bracket'] as const;
 type AnnotationMarkValue = (typeof MARKS)[number];
 
 export class CreateAnnotationDto {
+  /** Made by the app, so a retry is the same row; absent (older apps): the
+   * server makes one. */
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @IsString()
   @MinLength(1)
   translationId!: string;
