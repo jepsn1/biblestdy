@@ -7,8 +7,12 @@ import type { Button } from "~/components/ui/button";
 import type { Popover, PopoverContent } from "~/components/ui/popover";
 import type { ScrollArea } from "~/components/ui/scroll-area";
 import type { spotlightsChip } from "~/lib/shortcuts";
+import type { chapterQuery, retryWhenLimited } from "./chapter-cache";
+import type { lineRuns } from "./ink-geometry";
 import type { PaperTextHandle } from "./paper-bridge";
 import type { VersePickerProps } from "./verse-picker";
+import type { showVerses } from "~/lib/print-limit";
+import type { wordRects } from "./word-rects";
 
 /**
  * The app's overlay components, handed to the editor chunk by the note
@@ -34,6 +38,9 @@ export type EditorKit = {
   /** Alt+Enter on a chip (#213) — lib/shortcuts.ts, handed over: the
    * editor chunk importing it re-splits the first-paint chunks. */
   spotlightsChip: typeof spotlightsChip;
+  /** What a clipping reads and measures the Bible with (clipping-view), handed
+   * over for the same reason. */
+  bible: { chapterQuery: typeof chapterQuery; retryWhenLimited: typeof retryWhenLimited; showVerses: typeof showVerses; wordRects: typeof wordRects; lineRuns: typeof lineRuns };
 };
 
 /** The chapter open in the reader beside the note (#191): its marks lead

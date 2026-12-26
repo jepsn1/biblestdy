@@ -430,10 +430,10 @@
   --surface-button: oklch(0.285 0.014 78);
   --surface-over: oklch(0.285 0.032 80);
   --surface-float: oklch(0.25 0.013 78);
-  /* Paper on a dark table: lighter than a card, its torn fibres lighter still */
-  --strip-paper: oklch(0.255 0.013 78);
+  /* Paper on a dark table: lighter than a card or a sheet, its torn fibres lighter still */
+  --strip-paper: oklch(0.285 0.013 78);
   --strip-edge: color-mix(in oklch, var(--foreground) 13%, transparent);
-  --strip-tear: color-mix(in oklch, var(--foreground) 38%, transparent);
+  --strip-tear: color-mix(in oklch, var(--foreground) 32%, transparent);
   --strip-shade: drop-shadow(0 1px 1px rgb(0 0 0 / 45%)) drop-shadow(0 6px 12px rgb(0 0 0 / 40%));
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
@@ -470,7 +470,7 @@
   --surface-button: oklch(0.275 0.006 286);
   --surface-over: oklch(0.255 0.006 286);
   --surface-float: oklch(0.245 0.006 286);
-  --strip-paper: oklch(0.25 0.006 286);
+  --strip-paper: oklch(0.28 0.006 286);
   --wash-ink: var(--foreground);
 }
 

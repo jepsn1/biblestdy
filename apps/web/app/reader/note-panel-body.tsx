@@ -35,6 +35,10 @@ import { freshNotes, isUntouched, type EditOptions, type NoteEdit } from "./use-
 import { useIsDark } from "~/lib/theme";
 import { useViewportFits } from "~/lib/text-size";
 import { PanelHeader } from "./panel-header";
+import { chapterQuery, retryWhenLimited } from "./chapter-cache";
+import { lineRuns } from "./ink-geometry";
+import { wordRects } from "./word-rects";
+import { showVerses } from "~/lib/print-limit";
 import { ADD_REF, INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
@@ -96,7 +100,7 @@ const WRITES = '[data-tour="note-editor"], .note-dock, [data-dock-panel], [data-
 const roomyFits = (heightRem: number) => heightRem >= 40;
 
 /** What the editor chunk borrows from here (ref-context.ts: EditorKit). */
-const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
+const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer, bible: { chapterQuery, retryWhenLimited, showVerses, wordRects, lineRuns } };
 /**
  * A newer text than the one in the editor: one row above it, until chosen —
  * "Use newer" puts it in the editor, "Keep current" drops it. An unsaved

@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { clippingMarkdown, type Clipping } from "./clipping";
 
 /** The editor as it was before clippings: an open tab, an app not updated. */
-vi.mock("./clipping-node", () => ({ clippingPlugin: realmPlugin({}), $isClippingNode: () => false }));
+vi.mock("./clipping-node", () => ({ clippingPlugin: realmPlugin({}), $isClippingNode: () => false, $putClippings: () => {} }));
 const { headlessNote } = await import("./headless-note");
 
 const clip: Clipping = {

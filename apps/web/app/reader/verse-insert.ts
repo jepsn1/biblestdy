@@ -7,7 +7,6 @@ import {
   $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
-  $isRootNode,
   $isTextNode,
   $setSelection,
   type BaseSelection,
@@ -15,7 +14,7 @@ import {
   type LexicalNode,
 } from "lexical";
 import type { NotePlace } from "./note-place";
-import { $createClippingNode, $lineAfter } from "./clipping-node";
+import { $createClippingNode, $putClippings } from "./clipping-node";
 import type { Chip } from "./verse-chip";
 import { $insertScriptureRef, $isScriptureRefNode } from "./scripture-ref-node";
 
@@ -157,12 +156,6 @@ export function $insertVerse(selection: BaseSelection | null, chip: Pick<Chip, "
   }
   if (!chip.clipping) return $insertScriptureRef(chip.href, chip.text);
   const strip = $createClippingNode(chip.clipping);
-  const { anchor } = $isRangeSelection(selection) ? selection : $getRoot().selectEnd();
-  const at = anchor.getNode();
-  const line = $isRootNode(at) ? at.getChildAtIndex(anchor.offset - 1) : at.getTopLevelElement();
-  if ($isBlank(line)) line!.replace(strip);
-  else if (line) line.insertAfter(strip);
-  else $getRoot().splice(0, 0, [strip]);
-  $lineAfter(strip);
+  $putClippings($isRangeSelection(selection) ? selection : $getRoot().selectEnd(), [strip]);
   return strip;
 }

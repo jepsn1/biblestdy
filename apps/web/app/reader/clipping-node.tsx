@@ -5,12 +5,17 @@ import {
   $getRoot,
   $isElementNode,
   $isParagraphNode,
+  $isRangeSelection,
+  $isRootNode,
   $isRootOrShadowRoot,
+  COMMAND_PRIORITY_HIGH,
   DecoratorNode,
+  SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
   type DOMExportOutput,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
+  type RangeSelection,
   type SerializedLexicalNode,
   type Spread,
 } from "lexical";
@@ -93,6 +98,17 @@ export function $lineAfter(node: LexicalNode): void {
   }
 }
 
+/** Under the line, list or quote the caret is in, never inside it; the caret on
+ * a line after them. */
+export function $putClippings({ anchor }: RangeSelection, strips: ClippingNode[]): void {
+  const at = anchor.getNode();
+  const line = $isRootNode(at) ? at.getChildAtIndex(anchor.offset - 1) : at.getTopLevelElement();
+  if (line) for (const strip of [...strips].reverse()) line.insertAfter(strip);
+  else $getRoot().splice(0, 0, strips);
+  if ($isParagraphNode(line) && line.isEmpty()) line.remove();
+  $lineAfter(strips.at(-1)!);
+}
+
 /** Out of the text, the caret where they stood (`caret`: false leaves it). */
 export function $removeClippings(all: ClippingNode[], caret = true): void {
   const [first] = all;
@@ -133,11 +149,25 @@ export const clippingPlugin = realmPlugin({
       [addImportVisitor$]: MdastClippingVisitor,
       [addExportVisitor$]: LexicalClippingVisitor,
       // Pasted into a list or a quote: on its own, after it
-      [createRootEditorSubscription$]: (editor: LexicalEditor) =>
-        editor.registerNodeTransform(ClippingNode, (node) => {
-          const parent = node.getParent();
-          if (parent && !$isRootOrShadowRoot(parent)) node.getTopLevelElementOrThrow().insertAfter(node);
-        }),
+      [createRootEditorSubscription$]: [
+        (editor: LexicalEditor) =>
+          editor.registerCommand(
+            SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
+            ({ nodes, selection }) => {
+              if (!$isRangeSelection(selection) || !nodes.length || !nodes.every($isClippingNode)) return false;
+              if (!selection.isCollapsed()) selection.removeText();
+              $putClippings(selection, nodes);
+              return true;
+            },
+            COMMAND_PRIORITY_HIGH,
+          ),
+        // …among other things pasted
+        (editor: LexicalEditor) =>
+          editor.registerNodeTransform(ClippingNode, (node) => {
+            const parent = node.getParent();
+            if (parent && !$isRootOrShadowRoot(parent)) node.getTopLevelElementOrThrow().insertAfter(node);
+          }),
+      ],
     });
   },
 });

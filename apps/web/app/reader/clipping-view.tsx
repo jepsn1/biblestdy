@@ -1,25 +1,22 @@
-import { parseScriptureHref, type Translation } from "@biblestdy/shared";
+import { anchorReference, parseScriptureHref, type Translation } from "@biblestdy/shared";
 import { localRef } from "@biblestdy/shared/versification";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { $getSelection, $isNodeSelection, type LexicalEditor, type NodeKey } from "lexical";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { bookLocale } from "~/lib/book-name";
+import { bookLocale, useBookName } from "~/lib/book-name";
 import { useFumsView } from "~/lib/fums";
 import { hideKeyboard } from "~/lib/native-touch";
-import { showVerses } from "~/lib/print-limit";
 import { api } from "~/lib/query";
+import { referenceLabel } from "~/lib/reference-label";
 import "../locales/clipping";
 import { useReadingTranslationId } from "../notes/add-reference";
-import { chapterQuery, retryWhenLimited } from "./chapter-cache";
 import { chipOpensOnClick, touchStayed, touchTapOpens } from "./chip-click";
 import { clipAddress, cutFrom, lettersOf, type Clipping } from "./clipping";
 import { penMark, tornPaper } from "./clipping-shape";
-import { anchorReferenceLabel } from "./copy-attribution";
-import { lineRuns, type Rect } from "./ink-geometry";
+import type { Rect } from "./ink-geometry";
 import { ScriptureRefContext } from "./ref-context";
 import { hoverRef, useRefHover } from "./spotlight";
-import { wordRects } from "./word-rects";
 
 /** Enter on a selected one: the verse in the Bible. */
 const opens = new EventTarget();
@@ -54,7 +51,8 @@ function useSeen(ref: React.RefObject<HTMLElement | null>, margin: string): bool
  */
 export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEditor; nodeKey: NodeKey; clipping: Clipping }) {
   const { t, i18n } = useTranslation();
-  const { onRead, mobile } = useContext(ScriptureRefContext);
+  const { onRead, mobile, kit } = useContext(ScriptureRefContext);
+  const { chapterQuery, retryWhenLimited, showVerses, wordRects, lineRuns } = kit.bible;
   const queryClient = useQueryClient();
   const readingId = useReadingTranslationId();
   const box = useRef<HTMLDivElement>(null);
@@ -69,12 +67,12 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
   const cut = useMemo(() => (chapter ? cutFrom(chapter, clipping) : null), [chapter, clipping]);
   useFumsView(onScreen && cut ? chapter : null);
   const count = cut?.count ?? 0;
-  useEffect(() => (count ? showVerses(count) : undefined), [count]);
+  useEffect(() => (count ? showVerses(count) : undefined), [count, showVerses]);
   const { data: translations } = useQuery(translationsQuery);
   const translation = translations?.find((x) => x.id === clipping.translationId);
 
   const locale = bookLocale(i18n.language);
-  const label = anchorReferenceLabel(clipping, locale);
+  const label = referenceLabel(anchorReference(clipping), useBookName(), locale);
   const abbr = translation?.abbreviation ?? clipping.abbr;
 
   // The paper, the pen and the room kept follow the strip's own size
@@ -106,7 +104,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
     sizes.observe(el);
     void document.fonts?.ready.then(measure);
     return () => sizes.disconnect();
-  }, [cut, clipping, seed]);
+  }, [cut, clipping, seed, wordRects, lineRuns]);
   const { paper, tears } = useMemo(() => tornPaper(drawn.w, drawn.h, seed), [drawn.w, drawn.h, seed]);
 
   const [selected, setSelected] = useState(false);
@@ -238,11 +236,11 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
               </svg>
             </>
           ) : (
-            why && <p className="text-control text-muted-foreground">{t(`clipping.${why}`, say)}</p>
+            why && <p className="font-sans text-control text-muted-foreground">{t(`clipping.${why}`, say)}</p>
           )}
         </div>
         {clipping.words && <p className="clipping-words">{clipping.words}</p>}
-        <p className="text-control font-medium text-muted-foreground">
+        <p className="font-sans text-meta font-medium text-muted-foreground">
           {label} · {abbr}
         </p>
       </div>
