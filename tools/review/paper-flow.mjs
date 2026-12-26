@@ -117,6 +117,8 @@ const PAGES = [await photo(["The lamp in the hall", "- keep it burning", "- who 
 const sheet = (p) => p.locator("[data-paper-sheet]");
 /** The way in on Notes: the button itself on a phone, one in the band on desktop. */
 const slab = (p) => p.locator('button[data-tour="notes-paper"], [data-tour="notes-paper"] button:not([data-tour])').first();
+/** …and in a note. */
+const fromPaper = (p) => button(p.locator('[data-tour="note-editor"]'), "From paper");
 const editor = (p) => p.locator('[data-tour="note-editor"] [contenteditable="true"]').first();
 const button = (where, name) => where.getByRole("button", { name }).first();
 
@@ -133,9 +135,15 @@ async function openNote(ctx, id) {
   return p;
 }
 /** Presses `press`; the browser asks for files. */
-async function choosePages(p, files, press = button(sheet(p), "Choose photos")) {
+async function choosePages(p, files, press) {
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), press.click()]);
   await chooser.setFiles(files);
+}
+/** Presses `press`, and closes the camera (or the file picker) again. */
+async function changeMind(p, press) {
+  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), press.click()]);
+  const camera = await chooser.element().evaluate((el) => (el.dispatchEvent(new Event("cancel")), el.getAttribute("capture")));
+  must((p.viewportSize().width < 640) === !!camera, `capture is ${camera}`);
 }
 /** Closes the sheet and lets its unread pages go. */
 async function closeAndDelete(p) {
@@ -208,8 +216,7 @@ const flows = {
     const p = await openNote(ctx, id);
     const add = async () => {
       await editor(p).getByText("The first lines.").click();
-      await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-      await choosePages(p, PAGES[0]);
+      await choosePages(p, PAGES[0], fromPaper(p));
       await button(sheet(p), "Read and add").click();
       await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
@@ -238,8 +245,7 @@ const flows = {
     const id = await openId(p);
     const title = p.locator("[data-note-title]");
     const add = async () => {
-      await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-      await choosePages(p, PAGES[0]);
+      await choosePages(p, PAGES[0], fromPaper(p));
       await button(sheet(p), "Read and add").click();
       await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
@@ -263,8 +269,7 @@ const flows = {
   async checks() {
     const ctx = await contextFor({ viewport: PHONE });
     const p = await home(ctx);
-    await slab(p).tap();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], slab(p));
     await button(sheet(p), "Read 1 page").tap();
     await openId(p);
     await editor(p).waitFor();
@@ -322,8 +327,7 @@ const flows = {
   async room() {
     const ctx = await contextFor({ viewport: PHONE });
     const p = await home(ctx);
-    await slab(p).tap();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], slab(p));
     await button(sheet(p), "Read 1 page").tap();
     await openId(p);
     await button(p, "See the page").waitFor({ timeout: 10_000 });
@@ -386,8 +390,7 @@ const flows = {
     const p = await openNote(ctx, id);
     const save = `**/api/notes/${id}`;
     await ctx.route(save, (r) => (r.request().method() === "PATCH" ? r.abort() : r.fallback()));
-    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], fromPaper(p));
     await button(sheet(p), "Read and add").click();
     await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     const text = (await editor(p).innerText()).trim();
@@ -406,8 +409,7 @@ const flows = {
     const { id } = await newNote("Paper flow: elsewhere", "Written here.");
     const ctx = await contextFor({ fixture: "no-verses" });
     const p = await openNote(ctx, id);
-    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], fromPaper(p));
     await button(sheet(p), "Read and add").click();
     await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
     await p.close();
@@ -462,8 +464,7 @@ const flows = {
     const { id, updatedAt } = await newNote("Paper flow: undecided", "Written here.");
     const ctx = await contextFor({ fixture: "no-verses" });
     const p = await openNote(ctx, id);
-    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], fromPaper(p));
     await button(sheet(p), "Read and add").click();
     await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
     await p.close();
@@ -494,8 +495,7 @@ const flows = {
     const ctx = await contextFor();
     const p = await openNote(ctx, id);
     await ctx.route("**/api/paper/readings**", (r) => (r.request().method() === "GET" ? r.fallback() : r.abort()));
-    await button(p.locator('[data-tour="note-editor"]'), "From paper").click();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], fromPaper(p));
     await sheet(p).getByText(/No connection/).waitFor();
     await p.close();
     await ctx.unroute("**/api/paper/readings**");
@@ -533,13 +533,11 @@ const flows = {
     const ctx = await contextFor({ viewport: PHONE, fixture: "no-verses" });
     const p = await home(ctx);
     const path = () => new URL(p.url()).pathname;
-    await slab(p).tap();
-    await button(sheet(p), "Choose photos").waitFor();
-    await back(p);
-    await sheet(p).waitFor({ state: "detached" });
-    must(path() === "/notes", `Back left for ${path()}`);
-    await slab(p).tap();
-    await choosePages(p, PAGES[0]);
+    // The camera closed again: nothing in its place
+    await changeMind(p, slab(p));
+    await p.waitForTimeout(600);
+    must(!(await sheet(p).count()) && path() === "/notes", "closing the camera left something open");
+    await choosePages(p, PAGES[0], slab(p));
     await button(sheet(p), "Read 1 page").waitFor();
     await back(p);
     await p.getByText("Save the pages for later?").waitFor();
@@ -564,15 +562,17 @@ const flows = {
   },
 
   /** On a phone: a page with too much on it is taken as two, the halves together, and one that can't be read is
-   * written by hand without losing the ones that were. Photos keep coming the way the last one did. */
+   * written by hand without losing the ones that were. The last page taken away closes the sheet. */
   async pages() {
     const ctx = await contextFor({ viewport: PHONE, fixture: "too-long" });
     const p = await home(ctx);
-    await slab(p).tap();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], slab(p));
     await sent(p);
-    // The files again, and the camera one tap away
-    await button(sheet(p), "Take photo").waitFor();
+    await button(sheet(p), "Remove").tap();
+    await button(p.getByRole("alertdialog"), "Remove").tap();
+    await sheet(p).waitFor({ state: "detached" });
+    await choosePages(p, PAGES[0], slab(p));
+    await sent(p);
     await answerWith(p, "no-verses");
     await choosePages(p, PAGES[1], button(sheet(p), "Next page"));
     await button(sheet(p), "Turn").tap();
@@ -607,8 +607,7 @@ const flows = {
     const first = await openId(p);
     await p.getByText(/hard to read/).waitFor();
     await answerWith(p, "no-verses");
-    await button(p, "Take it again").click();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], button(p, "Take it again"));
     await button(sheet(p), "Read 1 page").click();
     await p.waitForURL((url) => url.pathname.startsWith("/notes/") && !url.pathname.endsWith(first), { timeout: 20_000 });
     must(await noteOf(first), "the first note is gone by itself");
@@ -673,12 +672,7 @@ const flows = {
         must(!spills.length, `${viewport.width}: runs out of its button: ${spills}`);
       };
       await whole();
-      if (viewport === PHONE) {
-        await slab(p).tap();
-        await button(sheet(p), "Choose photos").waitFor();
-        await whole();
-        await choosePages(p, PAGES[0]);
-      } else await choosePages(p, PAGES[0], slab(p));
+      await choosePages(p, PAGES[0], slab(p));
       await button(sheet(p), "Read 1 page").waitFor();
       await whole();
       await closeAndDelete(p);
@@ -781,8 +775,7 @@ const flows = {
     const box = await slab(p).boundingBox();
     must(box && box.height >= 56 && box.x >= 0 && box.x + box.width <= PHONE.width, `the photo button is ${JSON.stringify(box)}`);
     must((await p.evaluate(() => document.documentElement.scrollWidth)) <= PHONE.width, "the page is wider than the phone");
-    await slab(p).tap();
-    await choosePages(p, PAGES[0]);
+    await choosePages(p, PAGES[0], slab(p));
     await button(sheet(p), "Read 1 page").tap();
     await openId(p);
     await button(p, "See the page").waitFor({ timeout: 10_000 });
@@ -809,8 +802,9 @@ try {
     const ctx = await contextFor();
     const p = await home(ctx);
     await slab(p).click();
-    await button(sheet(p), "Yes, read my pages").click();
-    await button(sheet(p), "Choose photos").waitFor();
+    // The yes opens the camera or the files itself; closed again, so is the sheet
+    await changeMind(p, button(sheet(p), "Yes, read my pages"));
+    await sheet(p).waitFor({ state: "detached" });
     must((await call("GET", "/paper/status")).consented, "the yes was not kept");
     console.log("PASS consent");
     await ctx.close();

@@ -5,8 +5,7 @@ import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import { choosePhotos } from "../paper/camera";
-import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
+import { usePaperOffered } from "../paper/open-paper";
 import "../locales/notes-home";
 import { PaperDrawing } from "./paper-drawing";
 import { useStartPaper } from "./use-start-paper";
@@ -14,15 +13,13 @@ import { useStartPaper } from "./use-start-paper";
 export interface PaperSlabProps {
   /** What the new note will be about. */
   place?: NoteAbout;
-  /** slab: the big one on Notes. empty: Notes with no notes yet, about 40% of
-   * the viewport. button: 56px, on a book's page and in the reader's empty
-   * panel. */
-  variant: "slab" | "empty" | "button";
+  /** empty: Notes with no notes yet, about 40% of the viewport. button: 56px,
+   * everywhere else. */
+  variant: "empty" | "button";
   className?: string;
 }
 
 const SIZE: Record<PaperSlabProps["variant"], string> = {
-  slab: "min-h-[136px] rounded-card",
   empty: "min-h-[max(220px,40dvh)] rounded-card",
   button: "min-h-[56px]",
 };
@@ -44,7 +41,6 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       </Button>
     );
 
-  const empty = variant === "empty";
   return (
     <Button
       variant="paper"
@@ -53,8 +49,8 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       className={cn(
         // px: large text needs the width more than the edges do
         "@container relative flex-col items-stretch gap-3 overflow-hidden p-[20px]",
-        SIZE[variant],
-        empty ? "justify-start" : "justify-between",
+        SIZE.empty,
+        "justify-start",
         className,
       )}
       onClick={() => start(place)}
@@ -68,10 +64,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
           Large text needs all of it */}
       <PaperDrawing
         onAccent
-        className={cn(
-          "absolute",
-          empty ? "top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden" : "right-[4px] bottom-[calc(var(--w)*-0.34)] [--w:min(6.25rem,calc(100cqw+20px-13.5rem))] @max-[17rem]:hidden @min-[30rem]:right-6 @min-[30rem]:[--w:8rem]",
-        )}
+        className="absolute top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden"
       />
     </Button>
   );
@@ -96,13 +89,6 @@ export function PaperBand({
 }) {
   const { t } = useTranslation();
   const start = useStartPaper();
-  const consented = usePaperStatus()?.consented === true;
-  /** The first time the sheet explains itself before any photo is chosen. */
-  async function choose() {
-    if (!consented) return start(place);
-    const files = await choosePhotos("library");
-    if (files.length) start(place, files);
-  }
   return (
     <div
       data-tour="notes-paper"
@@ -118,7 +104,7 @@ export function PaperBand({
     >
       {/* Its foot is behind the card's edge; its head may rise past the top */}
       <span aria-hidden className="paper-pocket pointer-events-none absolute inset-0 [clip-path:inset(-4rem_0_0_0_round_0_0_1rem_1rem)] @max-[36rem]:hidden">
-        <PaperDrawing onPick={() => void choose()} className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
+        <PaperDrawing onPick={() => start(place)} className={cn("absolute right-6 [--w:12rem] @min-[60rem]:right-14", large ? "bottom-[calc(var(--w)*-0.38)] @min-[60rem]:[--w:21.5rem]" : "bottom-[calc(var(--w)*-0.5)] @min-[60rem]:[--w:15rem]")} />
       </span>
       <div className="relative flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex flex-col gap-1">
@@ -126,7 +112,7 @@ export function PaperBand({
           <p className={cn("text-phone", over ? "text-foreground" : "text-muted-foreground")}>{t("notesHome.dropBody", { keys: `${modKey()}V` })}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="paper" size="xl" data-stir="" data-choose="" onClick={() => void choose()}>
+          <Button variant="paper" size="xl" data-stir="" data-choose="" onClick={() => start(place)}>
             <Camera aria-hidden />
             {t("notesHome.choosePhoto")}
           </Button>

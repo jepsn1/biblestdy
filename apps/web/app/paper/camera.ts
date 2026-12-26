@@ -12,12 +12,12 @@ export function stopChoosing(): void {
 }
 
 /**
- * Photos from the camera or the device, through the browser's own file input.
- * Must be called in the tap itself. Resolves to none when the person changed
+ * Photos through the browser's own file input: the camera at once on a phone
+ * or tablet, the files elsewhere. Must be called in the tap itself. Resolves to none when the person changed
  * their mind, and always in an app build that may not open the camera. App
  * updates are held until then.
  */
-export function choosePhotos(from: PhotoSource, { several = true } = {}): Promise<File[]> {
+export function choosePhotos({ several = true } = {}): Promise<File[]> {
   if (!canPhotograph()) return Promise.resolve([]);
   stopChoosing();
   const release = holdUpdates();
@@ -25,7 +25,7 @@ export function choosePhotos(from: PhotoSource, { several = true } = {}): Promis
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
-    if (from === "camera") input.setAttribute("capture", "environment");
+    if (hasHandCamera()) input.setAttribute("capture", "environment");
     else input.multiple = several;
     input.hidden = true;
     const settle = () => {
@@ -46,16 +46,6 @@ export function choosePhotos(from: PhotoSource, { several = true } = {}): Promis
 export function imageFiles(data: Pick<DataTransfer, "files"> | null): File[] {
   if (!data || !canPhotograph()) return [];
   return [...data.files].filter(isImage);
-}
-
-/** Where a photo comes from. */
-export type PhotoSource = "camera" | "library";
-
-/** The ways to one more photo on a device held over the page: first the way
- * the last one came, then the other, in words. Elsewhere the files only. */
-export function waysToMore(last: PhotoSource | null, hand = hasHandCamera()): [PhotoSource, PhotoSource?] {
-  if (!hand) return ["library"];
-  return last === "library" ? ["library", "camera"] : ["camera", "library"];
 }
 
 /** This device has a camera to hold over a page (a phone or tablet). */

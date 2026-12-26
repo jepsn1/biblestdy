@@ -6,7 +6,7 @@ import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { cn, focusRing } from "~/lib/utils";
-import { hasHandCamera, waysToMore, type PhotoSource } from "./camera";
+import { hasHandCamera } from "./camera";
 import { PaperDrawing } from "../notes/paper-drawing";
 import { Ask, FORM, PagePhoto, PageSheet, ProblemNote, SheetTitle } from "./sheet-parts";
 import { toRead, type SheetState } from "./sheet-state";
@@ -16,11 +16,9 @@ export interface PageTrayProps {
   pagesLeft: number;
   /** Photos can be taken or chosen here. */
   canTake: boolean;
-  /** How the last photo came; null = not known. */
-  source: PhotoSource | null;
   /** A page is being taken as two: the next photo is its other half. */
   halved: boolean;
-  onPick: (from: PhotoSource) => void;
+  onPick: () => void;
   onRetake: (pageId: string) => void;
   onTurn: (pageId: string) => void;
   onRemove: (pageId: string) => void;
@@ -65,32 +63,22 @@ function Ways({ hand, onPick }: { hand: boolean; onPick: PageTrayProps["onPick"]
   const { t } = useTranslation();
   return (
     <>
-        {/* As many beside each other as their words have room for, at any text size */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-[8px] gap-y-3 md:w-[13rem]">
-          {hand && (
-            <Button variant="paper" size="xl" className="gap-1.5 px-1.5" onClick={() => onPick("camera")}>
-              <Camera aria-hidden className="size-5" />
-              {t("paper.tray.take")}
-            </Button>
-          )}
-          <Button variant="paper" size="xl" className="gap-1.5 px-1.5 md:gap-2.5" onClick={() => onPick("library")}>
-            <ImagePlus aria-hidden className="size-5" />
-            {t("paper.tray.choose")}
-          </Button>
-        </div>
+        <Button variant="paper" size="xl" className="w-full md:w-[13rem]" onClick={onPick}>
+          {hand ? <Camera aria-hidden className="size-5" /> : <ImagePlus aria-hidden className="size-5" />}
+          {t(hand ? "paper.tray.take" : "paper.tray.choose")}
+        </Button>
         {!hand && <p className="text-phone text-pretty text-muted-foreground md:max-w-[17rem]">{t("paper.tray.drop", { keys: `${modKey()}V` })}</p>}
     </>
   );
 }
 
-function Pages({ state, pagesLeft, canTake, source, halved, onPick, onRetake, onTurn, onRemove, onShow, onRead, onRetry, onWrite, onOthers }: PageTrayProps) {
+function Pages({ state, pagesLeft, canTake, halved, onPick, onRetake, onTurn, onRemove, onShow, onRead, onRetry, onWrite, onOthers }: PageTrayProps) {
   const { t } = useTranslation();
   const { pages, busy } = state;
   const [removing, setRemoving] = useState<string | null>(null);
   const at = Math.max(0, pages.findIndex((p) => p.id === state.shown));
   const page = pages[at]!;
   const total = pages.length;
-  const [more, other] = waysToMore(source);
   const working = page.upload === "preparing";
   const sending = pages.some((p) => p.upload === "preparing" || p.upload === "sending");
 
@@ -140,16 +128,10 @@ function Pages({ state, pagesLeft, canTake, source, halved, onPick, onRetake, on
               ))}
               {canTake && total < PAPER_MAX_PAGES && (
                 <li className="flex min-w-[9rem] flex-1 flex-col gap-1">
-                  <Button variant="raised" size="touch" className="w-full px-3" onClick={() => onPick(more)}>
+                  <Button variant="raised" size="touch" className="w-full px-3" onClick={onPick}>
                     <Plus aria-hidden />
                     {t(halved ? "paper.tray.half" : "paper.tray.next")}
                   </Button>
-                  {other && (
-                    <Button variant="ghost" size="touch" className="w-full" onClick={() => onPick(other)}>
-                      {other === "camera" ? <Camera aria-hidden /> : <ImagePlus aria-hidden />}
-                      {t(other === "camera" ? "paper.tray.take" : "paper.tray.choose")}
-                    </Button>
-                  )}
                 </li>
               )}
             </ul>
