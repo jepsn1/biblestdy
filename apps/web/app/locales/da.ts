@@ -94,7 +94,6 @@ const da: typeof en = {
       revelation: "Åbenbaringen",
     },
     allBooks: "Alle bøger",
-    recent: "Senest læst på denne enhed",
     continueAt: "Fortsæt: {{place}}",
     continueAtPage: "Fortsæt: {{place}}, side {{page}}",
     start: "Gode steder at begynde",

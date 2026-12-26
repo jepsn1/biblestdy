@@ -229,7 +229,7 @@ export default function SignIn({ loaderData: { ways, last } }: Route.ComponentPr
       {step === "start" ? (
         <LogoRow />
       ) : (
-        <BackLink onBack={() => go(step === "code" ? asked : step === "password" ? "start" : "password")}>
+        <BackLink swipe={false} onBack={() => go(step === "code" ? asked : step === "password" ? "start" : "password")}>
           {t(step === "code" ? "signin.differentEmail" : step === "password" ? "signin.otherWays" : "signin.passwordTitle")}
         </BackLink>
       )}

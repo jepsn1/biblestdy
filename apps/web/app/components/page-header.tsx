@@ -1,16 +1,20 @@
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useSwipeBack } from "~/lib/swipe-back";
 import { cn, focusRing } from "~/lib/utils";
 
 /** "‹ 3 Mos 14", "‹ Notes": the way back, named by where it goes. A page
- * (`to`), or a step back within this one (`onBack`). */
+ * (`to`), or a step back within this one (`onBack`). The app's swipe from the
+ * left edge presses it. */
 export function BackLink({
   to,
   onBack,
   before,
+  swipe = true,
   children,
-}: ({ to: string; onBack?: undefined } | { to?: undefined; onBack: () => void }) & { /** Read out before the name. */ before?: string; children: ReactNode }) {
+}: ({ to: string; onBack?: undefined } | { to?: undefined; onBack: () => void }) & { /** Read out before the name. */ before?: string; /** False: a step in a form, no page to swipe away. */ swipe?: boolean; children: ReactNode }) {
+  useSwipeBack(swipe);
   const className = cn(
     "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-0 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground",
     focusRing,
@@ -23,11 +27,11 @@ export function BackLink({
     </>
   );
   return to === undefined ? (
-    <button type="button" onClick={onBack} className={className}>
+    <button type="button" data-swipe-back={swipe ? "" : undefined} onClick={onBack} className={className}>
       {inside}
     </button>
   ) : (
-    <Link to={to} className={className}>
+    <Link to={to} data-swipe-back="" className={className}>
       {inside}
     </Link>
   );

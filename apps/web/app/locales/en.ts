@@ -54,7 +54,6 @@ export default {
       revelation: "Revelation",
     },
     allBooks: "All books",
-    recent: "Recent on this device",
     continueAt: "Continue: {{place}}",
     continueAtPage: "Continue: {{place}}, page {{page}}",
     start: "Good places to start",

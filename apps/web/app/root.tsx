@@ -23,6 +23,7 @@ import { describeRouteError } from "~/lib/route-error";
 import { cn } from "~/lib/utils";
 import { ErrorScreen } from "~/components/error-page";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { useSwipeBackPages } from "~/lib/swipe-back";
 import { useViewportZoom, VIEWPORT_OPEN, VIEWPORT_PREPAINT } from "~/lib/viewport";
 import { usePrintLimit } from "~/lib/print-limit";
 import { ANNOUNCER_ID } from "~/lib/announce";
@@ -90,6 +91,7 @@ export default function App() {
   useEffect(() => watchSystemTheme(), []);
   useViewportZoom();
   usePrintLimit();
+  useSwipeBackPages();
   const { t } = useTranslation();
   return (
     <QueryClientProvider client={queryClient}>

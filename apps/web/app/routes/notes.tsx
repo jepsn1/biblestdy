@@ -414,6 +414,7 @@ function NotesPage({ params }: Route.ComponentProps) {
     <section
       aria-label={open ? noteTitle(open, t("note.untitled")) : t("notes.editorLabel")}
       data-notes-editor=""
+      data-swipe-to={notesHref(view)}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       {open ? (

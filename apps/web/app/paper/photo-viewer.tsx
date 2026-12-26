@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { announce } from "~/lib/announce";
 import { useBackCloses } from "~/lib/back-closes";
+import { useSwipeBack } from "~/lib/swipe-back";
 import { useHideTabBar } from "../tabs/bar-state";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
 import { cn } from "~/lib/utils";
@@ -42,6 +43,7 @@ export function PhotoViewer({
   const open = pageId !== null && photos.length > 0;
   useBackCloses(open && mobile, onClose);
   useHideTabBar(open && mobile);
+  useSwipeBack(open && mobile);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   // A word is typed under the photo: both stay above the keyboard
   useKeyboardFit(box, mobile);
@@ -118,7 +120,7 @@ function Viewer({
       <header className={cn("flex shrink-0 items-center gap-2 py-1 pr-[8px]", photos.length > 1 ? "pl-[8px]" : "pl-[20px]")}>
         <DialogTitle className="sr-only">{t("paper.photo.label")}</DialogTitle>
         <Pager photos={photos} at={at} onGo={onShow} />
-        <Button variant="ghost" size="touch" className="ml-auto" onClick={onClose}>
+        <Button variant="ghost" size="touch" className="ml-auto" data-swipe-back={mobile ? "" : undefined} onClick={onClose}>
           {t("paper.photo.close")}
         </Button>
       </header>
