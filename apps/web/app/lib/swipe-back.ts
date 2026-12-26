@@ -14,9 +14,10 @@ function inIosApp(): boolean {
   return (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === "ios";
 }
 
-/** Early, for it keeps a picture of each page that is left for a deeper one. */
-export function useSwipeBackPages() {
-  useEffect(() => (inIosApp() ? whenIdle(page.preload, 300) : undefined), []);
+/** Every phone: a page opened from another slides in over it, and out again by
+ * its back control. Early, for it keeps a picture of each page left behind. */
+export function useSlidingPages() {
+  useEffect(() => (inIosApp() || window.matchMedia("(max-width: 639.98px)").matches ? whenIdle(page.preload, 300) : undefined), []);
 }
 
 /** While the caller's back control is on screen. */

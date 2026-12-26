@@ -2,6 +2,9 @@
  * The swipe itself (lib/swipe-back.ts says where). The page follows the finger;
  * under it lies the one it goes back to, as it looked when it was left. Let go
  * past the middle, or with a flick, and the back control is pressed.
+ *
+ * The same two layers show what a tap does, on every phone: a page opened from
+ * another slides in over it, and its back control slides it out again.
  */
 import { goesBack, heading, restMs } from "./swipe-back-rules";
 
@@ -13,6 +16,8 @@ const HELD_MS = 400;
 const PARALLAX = 0.25;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const KEPT = 4;
+/** A page sliding in or out after a tap. */
+const SLIDE_MS = 320;
 
 // ---- Pages as they were left ----
 
@@ -39,7 +44,7 @@ function pageOf(el: Element | null): HTMLElement | null {
   return at instanceof HTMLElement ? at : null;
 }
 
-function take() {
+function take(): Picture | undefined {
   const page = pageOf(document.querySelector("main"));
   if (!page) return;
   const root = getComputedStyle(document.documentElement);
@@ -55,26 +60,35 @@ function take() {
   if (old >= 0) pictures.splice(old, 1);
   pictures.push(picture);
   if (pictures.length > KEPT) pictures.shift();
+  return picture;
 }
 
 let swiping = false;
 /** The router changes the address before it draws: the old page still stands. */
-function leaving(url: string | URL | null | undefined, deeper: boolean) {
+function leaving(url: string | URL | null | undefined, deeper: boolean): Picture | undefined {
   if (!url) return;
   const to = new URL(url, window.location.href);
   // Signed out: nothing of that reader's may show again
-  if (to.pathname === "/signin") return void (pictures.length = 0);
+  if (to.pathname === "/signin") {
+    pictures.length = 0;
+    return;
+  }
   if (!deeper || swiping || to.pathname + to.search === hrefNow()) return;
   try {
-    take();
+    return take();
   } catch (e) {
     console.error("[swipe back]", e); // plain ground under the page, then
   }
 }
 const { pushState, replaceState } = window.history;
 window.history.pushState = function (state, title, url) {
-  leaving(url, true);
-  return pushState.call(this, state, title, url);
+  const picture = leaving(url, true);
+  const before = controlIn(document.body);
+  pushState.call(this, state, title, url);
+  opening = null;
+  // Another tab's page doesn't lie on this one (tabs/tab-history.ts)
+  const tab = (state as { usr?: { tab?: true } | null } | null)?.usr?.tab;
+  if (picture && !tab) void slideIn(picture, before);
 };
 window.history.replaceState = function (state, title, url) {
   leaving(url, false);
@@ -132,16 +146,20 @@ function targetAt(at: EventTarget | null): Target | null {
   return { back, sheet: back.closest<HTMLElement>("[data-swipe-sheet]") ?? scope, page: !dialog };
 }
 
+const narrow = () => window.innerWidth < 640;
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 
-/** One swipe, from the moment it is clear that it is one. */
-function begin({ back, sheet, page }: Target) {
-  swiping = true;
-  if (document.activeElement instanceof HTMLElement && sheet.contains(document.activeElement)) document.activeElement.blur();
-  const width = sheet.offsetWidth;
+/** Where a back control leads, as it looked. */
+function pictureBehind(back: HTMLElement): Picture | undefined {
   const to = back.closest("[data-swipe-to]")?.getAttribute("data-swipe-to") ?? back.getAttribute("href");
-  const picture = pictures.find((p) => (to === null ? p.idx === idxNow() - 1 : p.href === to));
+  return pictures.find((p) => (to === null ? p.idx === idxNow() - 1 : p.href === to));
+}
+
+/** The page and what lies under it, to be moved together. */
+function lift(sheet: HTMLElement, page: boolean, picture: Picture | undefined) {
+  swiping = true;
+  const width = sheet.offsetWidth;
   const row = document.querySelector(".tab-row");
   const layer = page ? under(picture, !row || !shown(row)) : null;
   if (layer) {
@@ -174,41 +192,95 @@ function begin({ back, sheet, page }: Target) {
     if (ms) await new Promise((r) => setTimeout(r, ms + 20));
   };
 
+  return { width, put, glide, clear };
+}
+
+/** The page a tap opened: in from the right, as soon as it is drawn. */
+let opening: object | null = null;
+async function slideIn(picture: Picture, before: HTMLElement | undefined) {
+  if (still() || !narrow()) return;
+  const mine = (opening = {});
+  const late = performance.now() + 3000;
+  let back: HTMLElement | undefined;
+  // Looked for before each paint, so it is never seen in place first. Only a
+  // page with a way back lies on another
+  do {
+    await frame();
+    if (opening !== mine || swiping || performance.now() > late) return;
+    back = controlIn(document.body);
+  } while (!back || back === before);
+  opening = null;
+  const sheet = pageOf(back);
+  if (!sheet) return;
+  const { width, put, glide, clear } = lift(sheet, true, picture);
+  put(width);
+  await frame();
+  await glide(0, SLIDE_MS);
+  clear();
+}
+
+/** One way back, by finger or by tap. */
+function begin({ back, sheet, page }: Target) {
+  if (document.activeElement instanceof HTMLElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+  const { width, put, glide, clear } = lift(sheet, page, page ? pictureBehind(back) : undefined);
   let x = 0;
   put(0);
+  const go = async (ms: number) => {
+    await glide(width, ms);
+    // The page may have drawn itself anew meanwhile (a note that arrived)
+    const now = back.isConnected ? back : controlIn(sheet);
+    if (!now) {
+      await glide(0, 200);
+      return clear();
+    }
+    now.click();
+    // Until the page before stands there, its picture does; a slow network
+    // may keep it waiting
+    const late = performance.now() + (page ? 5000 : 900);
+    while (now.isConnected && shown(now) && performance.now() < late) await frame();
+    if (now.isConnected && shown(now)) await glide(0, 200); // it stayed
+    else {
+      await frame();
+      await frame();
+    }
+    clear();
+  };
   return {
     move(dx: number) {
       x = Math.min(width, Math.max(0, dx));
       put(x);
     },
     async end(speed: number) {
-      const yes = goesBack(x, width, speed);
-      await glide(yes ? width : 0, restMs(yes ? width - x : x, speed));
-      if (!yes) return clear();
-      // The page may have drawn itself anew meanwhile (a note that arrived)
-      const now = back.isConnected ? back : controlIn(sheet);
-      if (!now) {
-        await glide(0, 200);
-        return clear();
-      }
-      now.click();
-      // Until the page before stands there, its picture does; a slow network
-      // may keep it waiting
-      const late = performance.now() + (page ? 5000 : 900);
-      while (now.isConnected && shown(now) && performance.now() < late) await frame();
-      if (now.isConnected && shown(now)) await glide(0, 200); // it stayed
-      else {
-        await frame();
-        await frame();
-      }
+      if (goesBack(x, width, speed)) return go(restMs(width - x, speed));
+      await glide(0, restMs(x, speed));
       clear();
     },
+    tap: () => go(SLIDE_MS),
     async cancel() {
       await glide(0, 160);
       clear();
     },
   };
 }
+
+// Its back control pressed by hand: the page slides out, then it is really
+// pressed. Without a picture of what lies behind there is nothing to show
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!e.isTrusted || e.detail === 0 || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const back = e.target instanceof Element && e.target.closest<HTMLElement>("[data-swipe-back]");
+    if (!back || !narrow()) return;
+    if (swiping) return void (e.preventDefault(), e.stopPropagation()); // on its way already
+    if (still()) return;
+    const target = targetAt(back);
+    if (!target?.page || target.back !== back || !pictureBehind(back)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void begin(target).tap();
+  },
+  true,
+);
 
 /** An end of the selected text is near: its handle is being dragged. */
 function onSelection(y: number): boolean {
@@ -253,7 +325,7 @@ function hear(): () => void {
     }
     from = null;
     const touch = e.touches[0];
-    if (swiping || !touch || e.touches.length > 1 || touch.clientX > EDGE || window.innerWidth >= 640) return;
+    if (swiping || !touch || e.touches.length > 1 || touch.clientX > EDGE || !narrow()) return;
     const target = onSelection(touch.clientY) ? null : targetAt(e.target);
     if (!target) return;
     from = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: e.timeStamp, target };
