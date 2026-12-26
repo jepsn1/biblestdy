@@ -81,7 +81,7 @@ export function Doors({
         {write}
       </div>
     );
-  else if (page === "book")
+  else if (page === "book" || (!empty && !(wide && !coarse && offered)))
     doors = (
       <div className={cn("flex gap-3", wide ? "flex-wrap" : "flex-col")}>
         <PaperSlab variant="button" place={place} className={wide ? "w-auto min-w-[16rem]" : undefined} />
@@ -92,7 +92,7 @@ export function Doors({
   else
     doors = (
       <div className="flex flex-col gap-3">
-        <PaperSlab variant={empty ? "empty" : "slab"} place={place} className={wide && !empty ? "min-h-[180px]" : undefined} />
+        <PaperSlab variant="empty" place={place} />
         {write}
       </div>
     );

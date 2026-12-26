@@ -11,10 +11,9 @@ import { useSignedInUser } from "~/lib/signed-in";
  * chunk, at the app root: lazy-paper-host). Root reaches this module, which is
  * also evaluated at build (SPA prerender): `@biblestdy/shared` as types only.
  */
-/** `photos`: being taken now, in the tap that asked (the app's camera).
- * `replaces`: the note these pages were in, photographed again. */
+/** `replaces`: the note these pages were in, photographed again. */
 export type PaperRequest =
-  | { target: "new"; place?: NoteAbout; files?: File[]; photos?: Promise<File[]>; replaces?: string }
+  | { target: "new"; place?: NoteAbout; files?: File[]; replaces?: string }
   | { target: "insert"; noteId: string; files?: File[] };
 
 let request: PaperRequest | null = null;

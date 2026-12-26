@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { useNoteActions } from "../reader/use-notes";
 import { PAPER_CONSENT_WORDING } from "../locales/paper";
 import "../locales/notes-home";
-import { choosePhotos, imageFiles, waysToMore, type PhotoSource } from "./camera";
+import { choosePhotos, imageFiles } from "./camera";
 import { Consent } from "./consent";
 import { canPhotograph, PAPER_STATUS_KEY, usePaperStatus, type PaperRequest } from "./open-paper";
 import { PageTray } from "./page-tray";
@@ -80,9 +80,6 @@ export function PaperSheet({
   const [fixing, setFixing] = useState(false);
   /** …and the next photo is its other half: it goes right behind it. */
   const [halved, setHalved] = useState<string | null>(null);
-  /** How each page's photo came, and the last one's: the next comes the same way. */
-  const sources = useRef(new Map<string, PhotoSource>());
-  const [source, setSource] = useState<PhotoSource | null>(null);
   const consented = status?.consented === true && state.problem !== "consent_required";
   const screen = !consented ? "consent" : fixing && state.status === "attention" ? "pages" : screenOf(state);
   const pagesLeft = status?.pagesLeft ?? 0;
@@ -93,14 +90,10 @@ export function PaperSheet({
     if (state.problem === "consent_required" || state.problem === "user") void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
   }, [state.problem, qc]);
 
-  function send(files: File[], from: PhotoSource, after?: string | null): string[] {
-    const ids = session.add(files, after);
-    for (const id of ids) sources.current.set(id, from);
-    if (ids.length) setSource(from);
-    return ids;
-  }
   /** Photos given with the request wait for the yes: nothing is sent before. */
   const waiting = useRef<File[]>([]);
+  /** The yes is in; the sheet may not have drawn it yet. */
+  const agreed = useRef(false);
   const taken = useRef<PaperRequest | null>(null);
   /** An installed app from before the camera: its pages came from the web. */
   const canTake = useSyncExternalStore(onShellVersion, canPhotograph, () => true);
@@ -113,17 +106,19 @@ export function PaperSheet({
     taken.current = request;
     waiting.current = [...(request.files ?? [])];
     if (!consented) return;
-    if (waiting.current.length) send(waiting.current.splice(0), "library");
-    else if (request.target === "new" && request.photos) void request.photos.then((files) => latestAdd.current(files, "camera"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `send` as of this request
+    if (waiting.current.length) session.add(waiting.current.splice(0));
   }, [request, session, consented]);
 
   async function agree() {
+    // The camera opens in this very tap (iOS opens none later); what it takes
+    // waits for the yes. Closed again: back to where this was asked for
+    if (!waiting.current.length && !state.pages.length && canTake) void choosePhotos().then((files) => latestAfterYes.current(files));
     await giveConsent(PAPER_CONSENT_WORDING);
     qc.setQueriesData({ queryKey: PAPER_STATUS_KEY }, (s: typeof status) => s && { ...s, consented: true });
     void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
+    agreed.current = true;
     session.resend();
-    if (waiting.current.length) send(waiting.current.splice(0), "library");
+    if (waiting.current.length) session.add(waiting.current.splice(0));
   }
 
   // Photos that couldn't be sent go once the network is back
@@ -142,23 +137,26 @@ export function PaperSheet({
     box.current?.querySelector<HTMLElement>("[data-sheet-title]")?.focus({ preventScroll: true });
   }, [view]);
 
-  const add = (files: File[], from: PhotoSource) => {
+  const add = (files: File[]) => {
     if (!files.length) return;
-    if (!consented) {
+    if (!consented && !agreed.current) {
       waiting.current.push(...files);
       return;
     }
-    const [first] = send(files, from, halved);
+    const [first] = session.add(files, halved);
     setHalved(null);
     if (first) setSaid(t("paper.tray.added", { n: session.getState().pages.findIndex((p) => p.id === first) + 1 }));
     setNotPhoto(false);
   };
   const latestAdd = useRef(add);
+  const latestAfterYes = useRef((_files: File[]) => {});
   useEffect(() => {
     latestAdd.current = add;
+    latestAfterYes.current = (files) => (files.length ? add(files) : requestClose());
   });
   const remove = (pageId: string) => {
     session.remove(pageId);
+    if (!session.getState().pages.length) return requestClose();
     setSaid(t("paper.tray.removed"));
   };
   const read = () => {
@@ -171,10 +169,8 @@ export function PaperSheet({
     else session.clearProblem();
   };
   async function retake(pageId: string) {
-    const [from] = waysToMore(sources.current.get(pageId) ?? source);
-    const [file] = await choosePhotos(from, { several: false });
+    const [file] = await choosePhotos({ several: false });
     if (!file) return;
-    sources.current.set(pageId, from);
     const failed = state.status === "attention" ? state.pages.find((p) => p.id === pageId) : undefined;
     forgetPhoto(qc, pageId);
     session.show(pageId);
@@ -202,8 +198,9 @@ export function PaperSheet({
 
   function requestClose() {
     if (screen === "consent" || state.busy) return onClose();
-    if (hasUnread(state)) return setAsking(true);
-    if (!state.pages.length) void session.discard().then((gone) => gone && onGone());
+    const now = session.getState(); // a page may have gone just now
+    if (hasUnread(now)) return setAsking(true);
+    if (!now.pages.length) void session.discard().then((gone) => gone && onGone());
     onClose();
   }
   useBackCloses(open && mobile, requestClose);
@@ -232,7 +229,7 @@ export function PaperSheet({
     setOver(false);
     if (!takesFiles || !canTake || !files) return;
     const images = imageFiles(files);
-    add(images, "library");
+    add(images);
     setNotPhoto(!images.length && files.files.length > 0);
   };
   const latestDrop = useRef({ drop, takesFiles });
@@ -287,7 +284,7 @@ export function PaperSheet({
             const files = takesFiles ? imageFiles(e.clipboardData) : [];
             if (!files.length) return;
             e.preventDefault();
-            add(files, "library");
+            add(files);
           }}
         >
           <header className="flex min-h-14 shrink-0 items-center gap-[12px] py-1 pr-[8px] pl-[20px] md:pl-[24px]">
@@ -314,9 +311,8 @@ export function PaperSheet({
               state={state}
               pagesLeft={pagesLeft}
               canTake={canTake}
-              source={source}
               halved={halved !== null && state.pages.some((p) => p.id === halved)}
-              onPick={(from) => void choosePhotos(from).then((files) => latestAdd.current(files, from))}
+              onPick={() => void choosePhotos().then((files) => latestAdd.current(files))}
               onRetake={(id) => void retake(id)}
               onTurn={(id) => {
                 session.turn(id);
