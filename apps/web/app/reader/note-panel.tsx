@@ -49,10 +49,21 @@ export type NotePanelProps = {
   /** Drawer build (#13): stacked layout, touch targets, slim toolbar —
    * feature parity with the desktop split, not a squeezed clone of it. */
   mobile?: boolean;
-  /** Phone drawer at its peek (#215): the title and the references only —
-   * the text above it is the reader's. The editor stays mounted, hidden. */
-  peek?: boolean;
+  /** Picked from the list of a verse's notes: "‹ 2 notes" instead of Close. */
+  list?: { count: number; onBack: () => void } | null;
 };
+
+/** The way out, first in the header: a word that says where it leads. */
+export function useWayOut({ page, mobile, list, onClose }: Pick<NotePanelProps, "page" | "mobile" | "list" | "onClose">) {
+  const { t } = useTranslation();
+  if (list) {
+    const notes = t("reader.notesCount", { count: list.count });
+    return { onClose: list.onBack, back: true, closeLabel: t("note.backTo", { notes }), closeText: notes };
+  }
+  // The Notes page on a phone: the list is the screen before this one
+  const back = !!page && !!mobile;
+  return { onClose, back, closeLabel: t(back ? "note.closeToList" : "note.close"), closeText: t(back ? "notes.title" : "note.closeShort") };
+}
 
 /** The panel itself: its own chunk, out of the reader's first paint (budget),
  * fetched once the page has settled so a note opens without a wait. */
@@ -72,18 +83,14 @@ export function NotePanel(props: NotePanelProps) {
     tried.current = true;
     retry();
   }
-  const { onClose, page = false, mobile = false } = props;
+  const wayOut = useWayOut(props);
   if (value) return <value.NotePanelBody {...props} />;
-  const back = page && mobile;
   return (
     <aside data-note-sheet="" className="@container flex h-full w-full flex-col bg-background">
       <PanelHeader
-        onClose={onClose}
         closeFirst
-        back={back}
-        closeLabel={t(back ? "note.closeToList" : "note.close")}
-        closeText={back ? t("notes.title") : t("note.closeShort")}
-        className={cn("note-head gap-1 border-b-0", back && "note-caps")}
+        {...wayOut}
+        className={cn("note-head gap-1 border-b-0", props.page && props.mobile && "note-caps")}
       >
         <h2 className="sr-only">{props.note.title || t("note.untitled")}</h2>
       </PanelHeader>

@@ -40,15 +40,15 @@ export function SavedMark({ look, brief }: { look: boolean; brief: boolean }) {
  * The end of an open note, in its own scroll: its verses, then its topics
  * (panel, December 2026). Nothing yet: two chips, side by side.
  */
-export function NoteEnd({ note, body, peek, children }: { note: Pick<Note, "id" | "anchors">; body: string; peek: boolean; /** The verses (references-overview.tsx). */ children: ReactNode }) {
+export function NoteEnd({ note, body, children }: { note: Pick<Note, "id" | "anchors">; body: string; /** The verses (references-overview.tsx). */ children: ReactNode }) {
   const { t } = useTranslation();
   const { tags, failed, retry, add, remove } = useNoteTags(note.id);
   const bare = !tags.length && !failed && overviewRows(body, note.anchors).length === 0;
   return (
     // One shape whatever is there: the list and a topic being typed keep their state
-    <div data-tour="note-refs" className={cn("note-edge flex flex-wrap items-start gap-x-2", bare ? "gap-y-2" : "gap-y-[32px]", peek && "gap-y-0 px-[calc(var(--note-edge)-12px)]")}>
+    <div data-tour="note-refs" className={cn("note-edge flex flex-wrap items-start gap-x-2", bare ? "gap-y-2" : "gap-y-[32px]")}>
       {children}
-      <section aria-label={t("noteEditor.topics")} className={cn("min-w-0", !bare && "w-full", peek && "hidden")}>
+      <section aria-label={t("noteEditor.topics")} className={cn("min-w-0", !bare && "w-full")}>
         <h3 tabIndex={-1} data-note-end-heading="" className={cn("label font-sans outline-none", tags.length ? "pb-[10px]" : "sr-only")}>
           {t("noteEditor.topics")}
         </h3>

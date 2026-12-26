@@ -44,7 +44,7 @@ import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
 import { openPaper, usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import { usePaperCompare } from "../paper/use-paper-compare";
 import type { PaperTextHandle } from "./paper-bridge";
-import { NOTE_OPENER, TOUR_KIT, type NotePanelProps } from "./note-panel";
+import { NOTE_OPENER, TOUR_KIT, type NotePanelProps, useWayOut } from "./note-panel";
 import { TitleField } from "./title-field";
 import { useKeyboardCover } from "../tabs/bar-state";
 import { usePaperBridge } from "./use-paper-bridge";
@@ -260,7 +260,7 @@ export function NotePanelBody({
   place,
   locator,
   mobile = false,
-  peek = false,
+  list,
 }: NotePanelProps) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
@@ -723,7 +723,7 @@ export function NotePanelBody({
   const checkingText = mobile ? compare.open || asking : tight && asking;
   /** The Notes page on a phone: the text runs up under the floating buttons, as
    * under the tabs. Not while a row that must stay in sight stands below them. */
-  const capsFloat = !!page && mobile && !peek && !checkingText && !confirming && !offer && !theirs;
+  const capsFloat = !!page && mobile && !checkingText && !confirming && !offer && !theirs;
   const besidePhoto = !mobile && compare.open;
   // Straight from paper: the header asks to have it read, for a while
   const { fresh } = compare;
@@ -798,27 +798,6 @@ export function NotePanelBody({
       setStuck(false);
     };
   }, [vp, asking, dock, editorLiveNow, editorKey, tight, mobile]);
-  // The drawer's low height shows the verses alone; back up, the page is where
-  // it was
-  const before = useRef(0);
-  const wasPeek = useRef(peek);
-  useLayoutEffect(() => {
-    if (!vp || wasPeek.current === peek) return;
-    wasPeek.current = peek;
-    if (!peek) {
-      vp.scrollTop = before.current;
-      return;
-    }
-    vp.scrollTop = 0;
-    scrollWithin(vp.querySelector('[data-row][aria-pressed="true"]'), "nearest");
-  }, [vp, peek]);
-  useEffect(() => {
-    if (!vp || peek) return;
-    before.current = vp.scrollTop;
-    const keep = () => void (wasPeek.current || (before.current = vp.scrollTop));
-    vp.addEventListener("scroll", keep, { passive: true });
-    return () => vp.removeEventListener("scroll", keep);
-  }, [vp, peek]);
   /** The empty page under it all: on with the text. */
   function writeOn() {
     const text = vp?.querySelector<HTMLElement>('[data-tour="note-editor"] [contenteditable="true"]');
@@ -845,7 +824,9 @@ export function NotePanelBody({
 
   // A browser that shrinks the page for its keyboard, instead of laying it over
   // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
-  const shrunk = useKeyboardCover() === 0 && mobile && !peek;
+  const shrunk = useKeyboardCover() === 0 && mobile;
+
+  const wayOut = useWayOut({ page, mobile, list, onClose });
 
   const aboutRow = extras && (
     <extras.AboutRow
@@ -865,15 +846,10 @@ export function NotePanelBody({
       <h2 tabIndex={-1} data-note-heading="" className="sr-only">
         {title || t("note.untitled")}
       </h2>
-      {/* The peek (#215): its bar names the note and closes it */}
       <PanelHeader
-        onClose={onClose}
         closeFirst
-        // The Notes page on a phone: the list is the screen before this one
-        back={page && mobile}
-        closeLabel={t(page && mobile ? "note.closeToList" : "note.close")}
-        closeText={page && mobile ? t("notes.title") : t("note.closeShort")}
-        className={cn("note-head gap-1 border-b-0", page && mobile && "note-caps", peek && "hidden")}
+        {...wayOut}
+        className={cn("note-head gap-1 border-b-0", page && mobile && "note-caps")}
         actions={
           // Delete lives here, away from the thumb (#261 panel Q2), last and
           // the only red item; "Open in Notes" with it (a lone ⤢ next to
@@ -946,7 +922,7 @@ export function NotePanelBody({
       )}
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
-          removed · Undo" — above the text, seen in the phone peek too */}
+          removed · Undo" — above the text; folded, its bar has them */}
       <InlineNotice place="note" className="note-edge" lineClassName="note-strip mb-2 justify-start text-left" />
       {theirs && (
         <DraftOffer
@@ -1022,7 +998,7 @@ export function NotePanelBody({
         );
         const head = (
           <>
-            <div className={cn("note-edge", (peek || (mobile && compare.open)) && "hidden")}>
+            <div className={cn("note-edge", mobile && compare.open && "hidden")}>
               <TitleField
                 ref={titleRef}
                 value={title}
@@ -1040,7 +1016,7 @@ export function NotePanelBody({
                 "note-edge flex flex-col pb-2 @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5",
                 tight ? "pt-1.5" : "@min-[42rem]:pt-2",
                 asking && "sticky top-0 z-10 bg-background",
-                (peek || (mobile && compare.open)) && "hidden",
+                mobile && compare.open && "hidden",
               )}
             >
               <div className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (checkingText || asking) && "hidden")}>{aboutRow}</div>
@@ -1081,13 +1057,13 @@ export function NotePanelBody({
               <ScrollContent className="flex min-h-full flex-col">
                 <div aria-hidden className="note-line" />
                 {head}
-                <div data-tour="note-editor" data-note-rest={mobile && !writing ? "" : undefined} className={cn("shrink-0", peek && "hidden")}>
+                <div data-tour="note-editor" data-note-rest={mobile && !writing ? "" : undefined} className="shrink-0">
                   {editor}
                 </div>
                 {extras && (
                   // The text beside its photo gets the room
-                  <div className={cn("shrink-0", mobile && checkingText && !peek && "hidden")}>
-                    <extras.NoteEnd note={note} body={liveBody} peek={peek}>
+                  <div className={cn("shrink-0", mobile && checkingText && "hidden")}>
+                    <extras.NoteEnd note={note} body={liveBody}>
                       <ReferencesOverview
                         menuKit={MENU_KIT}
                         note={note}
@@ -1103,7 +1079,6 @@ export function NotePanelBody({
                         onRemoveRef={removeRef}
                         locator={locator}
                         page={place}
-                        peek={peek}
                         mobile={mobile}
                       />
                     </extras.NoteEnd>
@@ -1121,7 +1096,7 @@ export function NotePanelBody({
         // wide enough for both, else the photo above
         return (
           <div className={cn("note-body flex min-h-0 flex-1 flex-col", !mobile && "@min-[42rem]:flex-row")}>
-            {compare.open && !peek && (
+            {compare.open && (
               <div
                 className={cn(
                   "h-[45%] min-h-0 shrink-0",

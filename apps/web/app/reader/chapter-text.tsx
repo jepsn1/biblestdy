@@ -59,7 +59,9 @@ import {
   VERSE_FOCUS,
   verseSel,
 } from "./keyboard-selection";
+import type { NoteList } from "./paginated-chapter";
 import type { Place } from "./reading-place";
+import { notePreview, noteTitle } from "../notes/note-list";
 import { wordEnds, wordRects } from "./word-rects";
 
 function isColor(value: unknown): value is HighlightColor {
@@ -192,7 +194,7 @@ export function ChapterText({
   onAddNote: (anchor: Anchor) => void;
   onAttachNote: (noteId: string, anchor: Anchor) => void;
   /** `at`: the word the note was opened from — the reader keeps it in view (#203). */
-  onOpenNote: (id: string, at?: Place) => void;
+  onOpenNote: (id: string, at?: Place, list?: NoteList) => void;
   onFocusAnnotation: (id: string | null) => void;
   /** Desktop tool palette: a tool acts on each selection directly (no menu). */
   tool?: ReaderTool;
@@ -1061,6 +1063,33 @@ export function ChapterText({
     );
   }
 
+  const notesOn = ({ words }: { words: Anchor }) => t("reader.notesOn", { ref: anchorReferenceLabel(words, locale) });
+  /** Phones: a verse's notes, a title and a line of text each. The note opened
+   * from here has the way back to it. */
+  function noteList(from: MenuState & { kind: "notes" }) {
+    const list = from.notes.length > 1 ? { count: from.notes.length, reopen: () => setMenu(from) } : undefined;
+    return (
+      <>
+        <h2 aria-hidden className="px-[12px] pt-[8px] pb-[10px] font-serif text-title font-medium text-balance">
+          {notesOn(from)}
+        </h2>
+        {from.notes.map(({ noteId, title }) => {
+          // As it is now: it may have been written in since
+          const note = allNotes.find((n) => n.id === noteId);
+          const preview = note && notePreview(note);
+          return (
+            <ActionMenuItem key={noteId} onSelect={() => onOpenNote(noteId, { verse: from.at.verse, word: from.at.word }, list)}>
+              <span className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center font-serif">
+                <span className="truncate text-reading font-semibold">{(note ? noteTitle(note, "") : title) || t("note.untitled")}</span>
+                {preview && <span className="truncate text-muted-foreground">{preview}</span>}
+              </span>
+            </ActionMenuItem>
+          );
+        })}
+      </>
+    );
+  }
+
   /** "Add to note…": these words linked to one of the reader's notes — from
    * a selection, a highlight or a pen mark (#212). */
   function addToNote(words: Anchor) {
@@ -1506,13 +1535,11 @@ export function ChapterText({
         onOpenChange={(open, keyboard) => !open && closeMenu(keyboard)}
         anchor={virtualAnchor}
         mobile={mobile}
-        label={menu?.kind === "selection" ? `${t("menu.selectionLabel")}, ${anchorReferenceLabel(menu.anchor, locale)}` : t(
+        label={menu?.kind === "selection" ? `${t("menu.selectionLabel")}, ${anchorReferenceLabel(menu.anchor, locale)}` : menu?.kind === "notes" ? notesOn(menu) : t(
           menu?.kind === "highlight"
             ? "menu.highlightLabel"
             : menu?.kind === "mark"
               ? "marks.label"
-              : menu?.kind === "notes"
-              ? "menu.notesLabel"
               : menu?.kind === "attach"
               ? "menu.noteLink"
               : "menu.selectionLabel",
@@ -1573,7 +1600,7 @@ export function ChapterText({
         )}
         {menu?.kind === "notes" && (
           <>
-            {noteRows(menu.notes, menu.at, false)}
+            {mobile ? noteList(menu) : noteRows(menu.notes, menu.at, false)}
             {menu.annotation && (
               <>
                 <ActionMenuSeparator />

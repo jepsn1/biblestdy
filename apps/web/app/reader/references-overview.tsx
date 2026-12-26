@@ -108,7 +108,6 @@ export function ReferencesOverview({
   onInsertInText,
   onRemoveRef,
   locator,
-  peek = false,
   mobile = false,
   page,
   menuKit: { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger },
@@ -135,8 +134,6 @@ export function ReferencesOverview({
   onRemoveRef?: (ref: ScriptureRef) => void;
   /** The reader beside it: the rows' location tags. */
   locator?: RefLocator;
-  /** The phone drawer's low height: the verses alone. */
-  peek?: boolean;
   mobile?: boolean;
   /** The chapter open beside it: a tagged ref's mark is looked up there (#216). */
   page?: PagePlace;
@@ -657,7 +654,7 @@ export function ReferencesOverview({
 
   return (
     <section ref={sectionRef} data-note-verses="" aria-label={t("note.references")} className={empty ? "contents" : "flex w-full min-w-0 flex-col"}>
-      {empty || peek ? (
+      {empty ? (
         <h3 className="sr-only">{t("note.references")}</h3>
       ) : (
         // The words on the line the rows' start at, the button's on the one they end at
@@ -673,13 +670,11 @@ export function ReferencesOverview({
         </div>
       )}
       {empty ? (
-        !peek && (
-          <Chip data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
-            + {t("note.verseButton")}
-          </Chip>
-        )
+        <Chip data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
+          + {t("note.verseButton")}
+        </Chip>
       ) : (
-        <div ref={cardRef} className={peek ? undefined : "note-verses surface-card p-[8px]"}>
+        <div ref={cardRef} className="note-verses surface-card p-[8px]">
           <div className={stacked ? "flex flex-col" : "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3"}>
             {text.length > 0 && group(t("note.groupText"), text)}
             {(marked.length > 0 || gone.length > 0) && group(t("note.groupMarked"), marked, gone)}
@@ -694,7 +689,7 @@ export function ReferencesOverview({
       {/* The snippets quote Bible text: its copyright link (ToS §7.2), naming
           what's quoted */}
       {!empty && (
-        <div className={cn("pt-[8px]", peek ? "px-[12px]" : "px-[20px]")}>
+        <div className="px-[20px] pt-[8px]">
           <ScriptureCredit quoted={quoted} />
         </div>
       )}

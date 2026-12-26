@@ -121,6 +121,7 @@ const da: typeof en = {
     notesGroupLabel_one: "{{count}} note, {{passage}}",
     notesGroupLabel_other: "{{count}} noter, {{passage}}",
     verseLabelNotes: "Vers {{n}}, note: {{notes}}, markér: {{text}}",
+    notesOn: "Noter til {{ref}}",
     openNoteNamed: "Åbn note: {{title}}",
     editAnnotation: "Redigér annotering: {{text}}",
     skipToText: "Spring til teksten",
@@ -196,7 +197,6 @@ const da: typeof en = {
     noteLink: "Tilføj til en note…",
     noteLinkHint: "Knyt en eksisterende note til dette bibelvers",
     /** A word several notes link (#212) */
-    notesLabel: "Noter til ordene",
     showAnnotation: "Vis annoteringen",
     copy: "Kopiér",
     copyHint: "Kopierer teksten med henvisning (også ⌘C / Ctrl+C)",
@@ -258,8 +258,8 @@ const da: typeof en = {
     shownInText: "{{ref}} er valgt i noten",
     /** Phone (#195): the note drawer, folded down while its reference is shown in the text */
     backToNote: "Tilbage til noten",
-    /** Phone (#235): "Back to note" short, in one row with the spotlight's exit */
-    backToNoteShort: "Noten",
+    /** `notes`: "2 noter" */
+    backTo: "Tilbage til {{notes}}",
     showText: "Vis tekst",
     notInShort: "Findes ikke i {{abbr}}",
     removeReference: "Fjern dette bibelvers",
