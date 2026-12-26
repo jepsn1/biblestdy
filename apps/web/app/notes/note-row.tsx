@@ -142,7 +142,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
         <RowDetails list={list} current={current} details={details} />
       )}
       {verses.length > 0 && (
-        <div data-tour={list ? "notes-verses" : undefined} className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 self-start @min-[40rem]/note:col-span-2 pointer-coarse:gap-y-4">
+        <div data-tour={list ? "notes-verses" : undefined} className="mt-1.5 flex max-w-full min-w-0 flex-wrap items-center gap-2 self-start @min-[40rem]/note:col-span-2 pointer-coarse:gap-y-4">
           {verses.slice(0, MOST_VERSES).map((v) => (
             <Verse key={v.label} verse={v} onVerse={onVerse} />
           ))}
@@ -164,7 +164,8 @@ function Verse({ verse, onVerse }: { verse: RowVerse; onVerse?: (verse: NoteVers
   return (
     <Chip kind="verse" onClick={() => onVerse(verse.verse)} className="z-10">
       <span className="sr-only">{t("notesHome.readVerse")} </span>
-      {verse.label}
+      {/* Wider than the row (large text): the verse goes under the book */}
+      <span className="min-w-0">{verse.label.replace(/\u00a0(?=\d[^\u00a0]*$)/, " ")}</span>
     </Chip>
   );
 }
