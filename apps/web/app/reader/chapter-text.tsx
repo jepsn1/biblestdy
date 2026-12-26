@@ -87,11 +87,14 @@ type MenuState =
    * plain mark's too; none: a new one on `anchor`). */
   | { kind: "margin"; anchor: Anchor; id?: string; at: WordPos; highlightId?: string; notes: NoteAtWord[]; writing: boolean }
   /** Picking an existing note to anchor to the selection too. */
-  | { kind: "attach"; anchor: Anchor; fresh?: boolean }
+  | { kind: "attach"; anchor: Anchor; fresh?: boolean; ink?: Ink }
   /** Compare translations is open for it (#167): no menu, but the
    * selection stays — every close of the dialog comes back to it. */
   | { kind: "compare"; anchor: Anchor }
   | null;
+
+/** A highlight, a mark or both, as their menu shows them. */
+type Ink = Pick<MenuState & { kind: "ink" }, "highlight" | "annotation">;
 
 // Marked spans carry no inline decoration — AnnotationMarks draws a hand-drawn
 // ink loop around [data-annotation-anchor] spans plus the placed box + arrow.
@@ -124,6 +127,7 @@ const EMPTY_RECT = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, 
 const SelectionHandles = lazy(async () => ({ default: (await import("./selection-handles")).SelectionHandles }));
 /** A verse into a note, and the list to pick one from. */
 const addVerse = lazyModule(() => import("./add-verse"));
+const clippings = lazyModule(() => import("./add-clipping"));
 const notePicker = lazyModule(() => import("./note-picker"));
 const SelectionPill = lazy(async () => ({ default: (await import("./selection-handles")).SelectionPill }));
 
@@ -259,6 +263,10 @@ export function ChapterText({
   useEffect(() => (working ? preloadWhenIdle(addVerse) : undefined), [working]);
   const { value: picker } = useLazyModule(notePicker, menu?.kind === "attach");
   const { highlight = null, annotation: pen = null } = menu?.kind === "ink" ? menu : {};
+  // Here before "Add to note" is pressed: the network can be gone by then
+  useEffect(() => {
+    if (highlight) clippings.load().then((m) => m.getReady(), () => undefined);
+  }, [highlight]);
   const marginRow = margin?.id ? (annotations.find((a) => a.id === margin.id) ?? elsewhere.find((a) => a.id === margin.id)) : undefined;
   const [newMarginId] = useState(newId);
   useKeepTyped(margin?.writing ? (marginRow ?? newMarginRow(margin.anchor, "", chapter, undefined, newMarginId)) : null, draft.text, !marginRow);
@@ -611,13 +619,13 @@ export function ChapterText({
       );
       if (!exists) addHighlight(anchor, defaultColor);
     } else if (key === "n") onAddNote(anchor);
-    else if (key === "a" && working) addTo(anchor);
+    else if (key === "a" && working) addTo(anchor, working, ink);
     else if (key === "m") {
       startWriting(anchor, ink?.annotation?.id);
       // The wash stays on the words being annotated
       setTouchSel((sel) => sel ?? { a: { verse: anchor.startVerse, word: anchor.startWord }, b: { verse: anchor.endVerse, word: anchor.endWord } });
       return true;
-    } else if (key === "a") setMenu({ kind: "attach", anchor });
+    } else if (key === "a") setMenu({ kind: "attach", anchor, ink });
     else if (key === "c") void copyAnchorText(anchor, true);
     else if (key === "p") startCompare(anchor);
     else return false;
@@ -1176,34 +1184,40 @@ export function ChapterText({
   }
 
   /** The verse into a note where its writer stopped (add-verse.ts): the note
-   * you are working in, or one picked from the list. */
-  function addTo(anchor: Anchor, picked?: Note) {
-    const noteId = picked?.id ?? working?.id;
-    if (!noteId) return;
+   * you are working in, or one picked from the list. From a highlight, a strip
+   * torn out of the page (add-clipping.ts); null: into a new note. */
+  function addTo(anchor: Anchor, to: { id: string } | null, ink?: Ink, picked?: Note) {
+    const onOpen = (id: string) => onOpenNote(id, { verse: anchor.startVerse, word: anchor.startWord });
+    if (ink?.highlight)
+      return void clippings
+        .load()
+        .then((m) => m.addClipping({ highlight: ink.highlight, annotation: ink.annotation, to: to && to.id, onOpen }))
+        .catch((e: unknown) => void notifyError(e));
+    if (!to) return onAddNote(anchor);
     addVerse
       .load()
       .then((m) =>
         m.addVerse({
-          noteId,
+          noteId: to.id,
           anchor,
           label: anchorReferenceLabel(anchor, locale),
           translation: translationAbbreviation,
           title: picked && noteTitle(picked, t("note.untitled")),
-          onOpen: (id) => onOpenNote(id, { verse: anchor.startVerse, word: anchor.startWord }),
+          onOpen,
         }),
       )
       .catch((e: unknown) => void notifyError(e));
   }
   /** With a note open: straight into it. */
-  const addItem = (anchor: Anchor) =>
+  const addItem = (anchor: Anchor, ink?: Ink) =>
     working && (
-      <ActionMenuItem icon={<FileInput aria-hidden />} shortcut="a" onSelect={() => addTo(anchor)}>
+      <ActionMenuItem icon={<FileInput aria-hidden />} shortcut="a" onSelect={() => addTo(anchor, working, ink)}>
         {t("menu.addToOpen")}
       </ActionMenuItem>
     );
   /** "Add to note…": the list of them (note-picker.tsx). `fresh`: words just
    * selected, "New note" is a row of the same menu. */
-  function addToNote(words: Anchor, fresh?: boolean) {
+  function addToNote(words: Anchor, fresh?: boolean, ink?: Ink) {
     if (!allNotes.some((n) => n.id !== working?.id) && (fresh || working)) return null;
     return (
       <ActionMenuItem
@@ -1211,7 +1225,7 @@ export function ChapterText({
         icon={<Link2 aria-hidden />}
         shortcut={working ? undefined : "a"}
         onSelect={() => {
-          const attach = { kind: "attach" as const, anchor: anchorOf(words), fresh };
+          const attach = { kind: "attach" as const, anchor: anchorOf(words), fresh, ink };
           nextMenu.current = attach;
           setMenu(attach);
         }}
@@ -1305,9 +1319,9 @@ export function ChapterText({
     </ActionMenuItem>
   );
   /** What words are used for, whatever ink is on them. */
-  const textRows = (anchor: Anchor, fresh?: boolean) => (
+  const textRows = (anchor: Anchor, fresh?: boolean, ink?: Ink) => (
     <>
-      {addToNote(anchor, fresh)}
+      {addToNote(anchor, fresh, ink)}
       <ActionMenuItem hint={t("menu.compareHint")} icon={<BookCopy aria-hidden />} shortcut="p" onSelect={() => startCompare(anchor)}>
         {t("menu.compare")}
       </ActionMenuItem>
@@ -1584,7 +1598,7 @@ export function ChapterText({
             onAdd={
               working
                 ? () => {
-                    addTo(selAnchor);
+                    addTo(selAnchor, working);
                     setTouchSel(null);
                   }
                 : undefined
@@ -1652,7 +1666,7 @@ export function ChapterText({
         {menu?.kind === "ink" && (
           <>
             {noteRows(menu.notes, menu.at)}
-            {addItem(menu.anchor)}
+            {addItem(menu.anchor, menu)}
             {highlight && (
               <ActionMenuColors
                 value={highlight.color}
@@ -1664,7 +1678,7 @@ export function ChapterText({
             )}
             {pen && <ActionMenuMarks value={pen.mark ?? null} onPick={(mark) => onMarkAnnotation?.(pen.id, mark)} />}
             {writeItem(menu.anchor, pen?.id)}
-            {textRows(menu.anchor)}
+            {textRows(menu.anchor, false, menu)}
             <ActionMenuSeparator line />
             {highlight && (
               <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveHighlight(highlight.id)}>
@@ -1690,17 +1704,17 @@ export function ChapterText({
         {menu?.kind === "attach" && picker && (
           <picker.NotePicker
             notes={allNotes.filter((n) => n.id !== working?.id)}
-            heading={t("addVerse.pick", { ref: anchorReferenceLabel(menu.anchor, locale) })}
+            heading={t(menu.ink?.highlight ? "addVerse.pickHighlight" : "addVerse.pick", { ref: anchorReferenceLabel(menu.anchor, locale) })}
             onPick={(note) => {
               closeMenu();
-              addTo(menu.anchor, note);
+              addTo(menu.anchor, note, menu.ink, note);
             }}
             onNew={
               menu.fresh
                 ? undefined
                 : () => {
                     closeMenu();
-                    onAddNote(menu.anchor);
+                    addTo(menu.anchor, null, menu.ink);
                   }
             }
             onClose={() => closeMenu(true)}

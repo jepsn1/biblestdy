@@ -2,7 +2,7 @@ import { formatScriptureHref, getBook, parseScriptureHref, wordRangeInVerse, wor
 import { plainMarkdown } from "../paper/insert-text";
 
 /**
- * An annotation in a note, as a strip torn out of the Bible page
+ * An annotation or a highlight in a note, as a strip torn out of the Bible page
  * (docs/open-note-spec.md). In the note's markdown it is a quote:
  *
  *   > [John 3:12](bible:JHN.3.12) · [WEB](/read/JHN/3?v=12#clip=<translation>,12.19-12.20,circle)
@@ -13,48 +13,72 @@ import { plainMarkdown } from "../paper/insert-text";
  * preview, an older tab that saves the note) shows the verse and the words and
  * keeps every character. The first link is a reference like any other. The
  * second carries what the drawing needs, as an address that also leads there:
- * a title would be dropped by an older editor. Never a word of the Bible
+ * a title would be dropped by an older editor. A highlight's colour stands
+ * before the pen's mark, "hl-gold", with its own words where they aren't the
+ * pen's: "hl-gold:12.0-13.4,circle". Never a word of the Bible
  * (docs/LICENSING.md): the verse is fetched when it is shown.
  */
-export type Clipping = Anchor & {
+export type Clipping = Anchor & Ink & {
   /** The reference in the numbers notes are kept in; "": it has none there. */
   href: string;
   /** "John 3:12" and "WEB", as they were when it was cut. */
   label: string;
   abbr: string;
-  /** null: the pen's usual one for so many verses. */
-  mark: AnnotationMark | null;
-  /** The annotation. */
+  /** The annotation; "": none. */
   words: string;
 };
 
+type Span = Pick<Anchor, "startVerse" | "startWord" | "endVerse" | "endWord">;
+/** What was on the words. */
+export type Ink = {
+  /** null: the pen's usual one for so many verses; under a colour: no pen. */
+  mark: AnnotationMark | null;
+  /** The highlight's colour, by the name it is stored under. One this version
+   * doesn't know is kept, and drawn in gold. */
+  color?: string;
+  /** The highlighted words, where they aren't the clipping's. */
+  lit?: Span;
+};
+
+/** The pen's mark; null: only highlighted. */
+export const penOf = ({ mark, color, startVerse, endVerse }: Span & Ink): AnnotationMark | null =>
+  mark ?? (color ? null : startVerse === endVerse ? "circle" : "bracket");
+/** The highlighted words. */
+const litOf = (c: Span & Partial<Ink>): Span | null => (c.color ? (c.lit ?? c) : null);
+
 const MARKS: readonly string[] = ["contour", "underline", "circle", "bracket"] satisfies AnnotationMark[];
-const ADDRESS = /^\/read\/([1-3A-Z][A-Z0-9]{2})\/(\d{1,3})(?:\?[^#]*)?#clip=([\w-]{1,64}),(\d{1,3})\.(\d{1,4})-(\d{1,3})\.(\d{1,4})(?:,([a-z]+))?$/;
+const ADDRESS = /^\/read\/([1-3A-Z][A-Z0-9]{2})\/(\d{1,3})(?:\?[^#]*)?#clip=([\w-]{1,64}),(\d{1,3})\.(\d{1,4})-(\d{1,3})\.(\d{1,4})(?:,hl-([a-z]{1,16})(?::(\d{1,3})\.(\d{1,4})-(\d{1,3})\.(\d{1,4}))?)?(?:,([a-z]+))?$/;
 const DOT = " · ";
+const spanText = (s: Span) => `${s.startVerse}.${s.startWord}-${s.endVerse}.${s.endWord}`;
+const span = ([startVerse, startWord, endVerse, endWord]: string[]): Span => ({ startVerse: +startVerse, startWord: +startWord, endVerse: +endVerse, endWord: +endWord });
+const forward = (s: Span) => s.startVerse < s.endVerse || (s.startVerse === s.endVerse && s.startWord <= s.endWord);
 
 /** The second link's address. */
-export function clipAddress(c: Anchor & Pick<Clipping, "mark">): string {
+export function clipAddress(c: Anchor & Ink): string {
   const verses = c.endVerse > c.startVerse ? `${c.startVerse}-${c.endVerse}` : c.startVerse;
-  return `/read/${c.book}/${c.chapter}?v=${verses}#clip=${c.translationId},${c.startVerse}.${c.startWord}-${c.endVerse}.${c.endWord}${c.mark ? `,${c.mark}` : ""}`;
+  const color = c.color ? `,hl-${c.color}${c.lit ? `:${spanText(c.lit)}` : ""}` : "";
+  return `/read/${c.book}/${c.chapter}?v=${verses}#clip=${c.translationId},${spanText(c)}${color}${c.mark ? `,${c.mark}` : ""}`;
 }
 
-export function parseClipAddress(url: string): (Anchor & Pick<Clipping, "mark">) | null {
+export function parseClipAddress(url: string): (Anchor & Ink) | null {
   const m = ADDRESS.exec(url);
   if (!m) return null;
-  const [, book, chapter, translationId, startVerse, startWord, endVerse, endWord, mark] = m;
+  const [, book, chapter, translationId] = m;
+  const [color, litFrom] = [m[8], m[9]];
+  const mark = m[13];
   const at = {
     translationId,
     book,
     chapter: +chapter,
-    startVerse: +startVerse,
-    startWord: +startWord,
-    endVerse: +endVerse,
-    endWord: +endWord,
+    ...span(m.slice(4, 8)),
+    ...(color && { color }),
+    ...(litFrom && { lit: span(m.slice(9, 13)) }),
     mark: MARKS.includes(mark) ? (mark as AnnotationMark) : null,
   };
   const chapters = getBook(book)?.chapters ?? 0;
-  const forward = at.startVerse < at.endVerse || (at.startVerse === at.endVerse && at.startWord <= at.endWord);
-  return at.chapter >= 1 && at.chapter <= chapters && forward && (!mark || at.mark) ? at : null;
+  const { lit } = at;
+  const both = !lit || (forward(lit) && lit.startVerse <= at.endVerse && lit.endVerse >= at.startVerse);
+  return at.chapter >= 1 && at.chapter <= chapters && forward(at) && both && (!mark || at.mark) ? at : null;
 }
 
 /** Its lines, without the blank ones around them. */
@@ -113,7 +137,9 @@ export function clippingMarkdown(c: Clipping): string {
 /** What it says where it isn't drawn. */
 export const clippingText = (c: Clipping) => [`${c.label}${DOT}${c.abbr}`, c.words].filter(Boolean).join("\n");
 
-export type CutVerse = { verse: number; label: string; runs: { text: string; marked: boolean }[] };
+export type CutVerse = { verse: number; label: string; runs: Run[] };
+/** `marked`: the clipping's words; `lit`: highlighted. */
+type Run = { text: string; marked: boolean; lit?: boolean };
 export type Cut = { before: string; verses: CutVerse[]; /** Verses left out after the first. */ gap: boolean; after: { label: string; text: string } | null; /** Verses it shows words of. */ count: number };
 
 /** Verses shown whole; of more, the first and the last. */
@@ -125,7 +151,7 @@ const labelOf = (v: Verse) => v.label ?? String(v.verse);
 
 /** The words on the strip: the verses, which of them are marked, and a line of
  * what stands around them in the chapter. null: they aren't in this text. */
-export function cutFrom(chapter: Chapter, at: Anchor): Cut | null {
+export function cutFrom(chapter: Chapter, at: Anchor & Partial<Ink>): Cut | null {
   const { verses } = chapter;
   const inside = verses.filter((v) => v.verse >= at.startVerse && v.verse <= at.endVerse);
   if (!inside.length || inside[0].verse !== at.startVerse) return null;
@@ -142,9 +168,18 @@ export function cutFrom(chapter: Chapter, at: Anchor): Cut | null {
     before: prev ? lineOf(words(prev.text).reverse()).reverse().join(" ") : "",
     verses: shown.map((v) => {
       const all = words(v.text);
-      const range = wordRangeInVerse(at, v.verse, all.length);
-      const cut = range ? [all.slice(0, range.start), all.slice(range.start, range.end + 1), all.slice(range.end + 1)] : [all];
-      return { verse: v.verse, label: labelOf(v), runs: cut.map((w, i) => ({ text: w.join(" "), marked: i === 1 })).filter((r) => r.text) };
+      const within = (s: Span | null) => {
+        const range = s && wordRangeInVerse({ ...at, ...s }, v.verse, all.length);
+        return (i: number) => !!range && i >= range.start && i <= range.end;
+      };
+      const [marked, lit] = [within(at), within(litOf(at))];
+      const runs: Run[] = [];
+      for (const [i, word] of all.entries()) {
+        const run = runs.at(-1);
+        if (run && run.marked === marked(i) && !!run.lit === lit(i)) run.text += ` ${word}`;
+        else runs.push({ text: word, marked: marked(i), ...(lit(i) && { lit: true }) });
+      }
+      return { verse: v.verse, label: labelOf(v), runs };
     }),
     gap,
     after: next ? { label: labelOf(next), text: lineOf(words(next.text)).join(" ") } : null,

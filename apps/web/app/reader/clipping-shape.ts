@@ -38,3 +38,13 @@ export function penMark(mark: AnnotationMark, runs: Rect[], box: { left: number;
   if (runs.length > 1 && !apart) return roundedScribblePath(all.left, all.top, all.right - all.left, all.bottom - all.top, seed);
   return runs.map((r, i) => scribblePath(r.left, r.top + 2, r.right - r.left, r.bottom - r.top - 4, seed + i)).join(" ");
 }
+
+/** The highlighter behind the words (`runs`: a box for each line of them), as
+ * highlight-marks draws it in the Bible: the line's full height and a hair more,
+ * so two lines' washes meet and darken there. */
+export function washOf(runs: Rect[], lineHeight: number): Rect[] {
+  return runs.map((r) => {
+    const pad = Math.max(0, (lineHeight - (r.bottom - r.top)) / 2) + 1.5;
+    return { ...r, top: r.top - pad, bottom: r.bottom + pad };
+  });
+}

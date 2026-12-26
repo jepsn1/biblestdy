@@ -1,6 +1,6 @@
 import i18n from "~/lib/i18n";
 
-/** What is said when a verse or an annotation goes into a note, and the list to pick one from,
+/** What is said when a verse, an annotation or a highlight goes into a note, and the list to pick one from,
  * en + da. They come with reader/add-verse.ts and note-picker.tsx. */
 const en = {
   added: "{{ref}} added",
@@ -21,6 +21,11 @@ const en = {
   annotationKept: "Annotation added to {{title}}. Not saved yet, kept on this device.",
   annotationThere: "The annotation is already in {{title}}",
   annotationFailed: "Couldn’t add the annotation.",
+  pickHighlight: "Add the highlight to",
+  highlightAdded: "Highlight added to {{title}}",
+  highlightKept: "Highlight added to {{title}}. Not saved yet, kept on this device.",
+  highlightThere: "The highlight is already in {{title}}",
+  highlightFailed: "Couldn’t add the highlight.",
   newNote: "a new note",
 };
 const da: typeof en = {
@@ -42,6 +47,11 @@ const da: typeof en = {
   annotationKept: "Annoteringen er føjet til {{title}}. Ikke gemt endnu, ligger på denne enhed.",
   annotationThere: "Annoteringen er allerede i {{title}}",
   annotationFailed: "Annoteringen kunne ikke føjes til.",
+  pickHighlight: "Føj fremhævningen til",
+  highlightAdded: "Fremhævningen er føjet til {{title}}",
+  highlightKept: "Fremhævningen er føjet til {{title}}. Ikke gemt endnu, ligger på denne enhed.",
+  highlightThere: "Fremhævningen er allerede i {{title}}",
+  highlightFailed: "Fremhævningen kunne ikke føjes til.",
   newNote: "en ny note",
 };
 i18n.addResourceBundle("en", "translation", { addVerse: en }, true, false);

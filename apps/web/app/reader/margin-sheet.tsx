@@ -74,7 +74,7 @@ export function MarginRows({
           <ActionMenuSeparator />
         </>
       )}
-      <AddAnnotation mobile={mobile} annotation={annotation} text={annotation.text ?? ""} onAdded={onAdded} onOpen={onOpen}>
+      <AddAnnotation mobile={mobile} annotation={annotation} highlight={highlight} text={annotation.text ?? ""} onAdded={onAdded} onOpen={onOpen}>
         {(label, onSelect) => (
           <ActionMenuItem icon={<FileInput aria-hidden />} onSelect={onSelect}>
             {label}

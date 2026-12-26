@@ -289,11 +289,13 @@ At most one per screen, for the job the screen exists for.
 
 ### Clipping: `reader/clipping-view.tsx`
 
-An annotation in a note, torn out of the Bible page (owner's pick, 2026-12-26). The only thing in the app that looks like a scrap of paper; don't use the tear for anything else.
+An annotation or a highlight in a note, torn out of the Bible page (owner's pick, 2026-12-26). The only thing in the app that looks like a scrap of paper; don't use the tear for anything else.
 
 - Paper `--strip-paper`, a hairline `--strip-edge`, and the torn edges in `--strip-tear`. In the dark the paper is lighter than a card or a sheet and the tear lighter still, or it sinks into the page. `--strip-shade` falls from the paper's own shape, never from a box.
 - Torn above and below, cut at the sides, a few px askew. The same tear each time for the same clipping.
 - The verse in full strength at the note's size, line-height 1.7. The words around it in `--strip-around`: they are only there to show that it was torn out, so they may be faint. The pen is `scribble.ts` in `--note-ink`, the annotation italic in `--note-ink-text`, where it is from `text-meta` muted.
+- Highlighted words: `--hl-*`, the wash as in the Bible (`highlight-marks`): the line's full height plus 1.5 above and below, corners 3, behind the text and the pen. In print the light paper's values, or the dark looks' vanish on white (`contrast.test.ts` keeps them the same).
+- Nothing written: no gap for it, where it is from comes 8 under the verse (12 under words).
 - Padding 22/20, at most 34rem wide. It answers the pointer with a little tint, not by lifting: it lies on the page.
 - No room for the verse yet (no network): the paper keeps its size with one quiet line. In print: black on white, no shadow.
 
