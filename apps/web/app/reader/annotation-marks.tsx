@@ -1,37 +1,21 @@
 import { useTranslation } from "react-i18next";
 import type { Annotation, AnnotationMark } from "@biblestdy/shared";
-import { FileText, Files } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { bookLocale, useBookName } from "~/lib/book-name";
-import { referenceLabel } from "~/lib/reference-label";
 import { cn, focusRing } from "~/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
 import { marginSheet } from "./margin-sheet-loader";
 import { useLazyModule } from "~/lib/lazy-module";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE } from "./highlight-colors";
 import {
-  bracketLanes,
-  gutterBrackets,
   columnOf,
-  connectorPath,
-  LANE_STEP,
   lineRuns,
-  needsConnector,
   pageOfColumn,
   sideOfSpan,
-  placeRailChips,
-  type LaneGroup,
-  type LaneSpan,
   type PagedFlow,
   type Rect,
 } from "./ink-geometry";
-import { markReference, type NoteMark } from "./note-marks";
-import { GUTTER } from "./sheet-layout";
-import { linkedHint } from "./linked-hint";
 import { wordRects } from "./word-rects";
 import { SPOT_FADE, touchesSpot, type SpotRange } from "./spotlight";
-import { NOTE_OPENER } from "./note-panel";
 import { sameData, useMeasure, useSameData } from "./use-measure";
 import {
   bracketPath,
@@ -43,7 +27,6 @@ import {
   scribblePath,
   underlinePath,
 } from "./scribble";
-import type { Place } from "./reading-place";
 
 /**
  * Pen annotations: every annotation is a circled span plus a draggable, resizable
@@ -63,19 +46,6 @@ const EDGE = 64; // px kept clear at the pane edges (sheet-layout GUTTER, 60px: 
 const ARROW_MIN_DIST = 40; // box closer than this to the circle: no arrow
 
 const BRACKET_GAP = 10; // bracket spine sits this far left of the span's lines
-/** Phones (#215): no margin — a note link's gutter bracket hugs the text. */
-const GUTTER_GAP = 4;
-
-/** Note labels (#63, #211): the margin rail sits at least this far from the
- * text column (rem: the bracket lanes and the connector live in it); a
- * label is one 24px target tall at 100% and scales with the text size. */
-const RAIL_GAP_REM = 1.5;
-const CHIP_H_REM = 1.5;
-const CHIP_GAP_REM = 0.25;
-const CHIP_MAX_REM = 10;
-/** Narrower than this, a label shows its icon only (#211). */
-const CHIP_LABEL_MIN_REM = 7.5;
-
 type Box = { x: number; y: number; w: number; h: number };
 /** lines: distinct text lines the span covers — 1 = circle it, 2+ = bracket */
 type Placement = {
@@ -97,38 +67,13 @@ type Placement = {
    * (no drag/resize); the original (first column) keeps the stored place. */
   copy: boolean;
 };
-/** A note anchor's mark: same circle/bracket by geometry, plus a static chip
- * beside it that opens the document panel. One tab per anchor — a multi-anchor
- * note draws a mark at each of its spans in this chapter. */
-type NoteTab = {
-  /** The label's own id: the mark's, or a group's ("group:<col>:<ids>"). */
-  id: string;
-  /** The link it names — or, for a group (#211), every link folded in. */
-  marks: NoteMark[];
-  group: boolean;
-  colSide: "left" | "right";
-  /** Vertical center of the bracket's first line — the label sits level. */
-  firstLineY: number;
-  /** The first line's height: the connector rule's half a line. */
-  lineH: number;
-  /** The bracket's top hook (pane space): where a connector starts. */
-  hook: { x: number; y: number };
-};
-
 /** A circle/bracket on the words, in the content box's page-independent
  * space (drawn in the layer that slides with the text). One per page an
  * anchor's words fall on. */
 type Pen = {
   key: string;
-  /** Annotation id, or the note mark's "note:<noteId>:<anchorId>". */
+  /** Its annotation. */
   markId: string;
-  isNote: boolean;
-  /** A note link's lane (#211): this many LANE_STEPs out from the text. */
-  lane?: number;
-  /** A group bracket's links (#211): the marks folded into it. */
-  members?: NoteMark[];
-  /** The page its words are on (note links: the bracket's hit strip). */
-  page?: number;
   box: Box;
   lines: number;
   /** The marked words' line runs (content-box space): contour + underline. */
@@ -153,14 +98,12 @@ function penPath(
   side: "left" | "right",
   edge: number,
   seed: string,
-  lane = 0,
-  gap = BRACKET_GAP,
 ) {
   if (shape === "contour") return contourPath(runs, seed);
   if (shape === "underline") return underlinePath(runs, seed);
   if (shape === "bracket")
     return bracketPath(
-      spineX(box, side, edge, lane, gap),
+      spineX(box, side, edge),
       box.y + 2,
       box.y + box.h - 2,
       seed,
@@ -169,15 +112,9 @@ function penPath(
   return lines > 1 ? roundedScribblePath(box.x, box.y, box.w, box.h, seed) : scribblePath(box.x, box.y, box.w, box.h, seed);
 }
 
-/** A bracket's spine: BRACKET_GAP off the text column, a lane further out
- * per nested note link (#211). */
-const spineX = (box: Box, side: "left" | "right", edge: number, lane = 0, gap = BRACKET_GAP) =>
-  side === "left"
-    ? Math.min(box.x, edge) - gap - lane * LANE_STEP
-    : Math.max(box.x + box.w, edge) + gap + lane * LANE_STEP;
-
-/** Where the margin rail is (region-local px), measured with the anchors. */
-type RailEdges = { leftEnd: number; rightStart: number; width: number; rem: number };
+/** A bracket's spine: BRACKET_GAP off the text column. */
+const spineX = (box: Box, side: "left" | "right", edge: number) =>
+  side === "left" ? Math.min(box.x, edge) - BRACKET_GAP : Math.max(box.x + box.w, edge) + BRACKET_GAP;
 
 /** An anchor's words in one text column (content-box space, every page). */
 type Seg = {
@@ -190,26 +127,19 @@ type Seg = {
   edgeL: number;
   edgeR: number;
   side: "left" | "right";
-  /** The column's own side of the page: a spread's left column "left", its
-   * right one (or a single column) "right" — where a verse-level chip goes. */
-  colSide: "left" | "right";
-  firstLineY: number;
-  /** The first line's height. */
-  lineH: number;
 };
 
 /** Everything the ink layer reads from the DOM, page-independent: margin
  * items project it onto the current page without re-measuring. */
 type InkGeometry = {
   region: { w: number; h: number };
-  rail: RailEdges;
   leftLaneRight: number;
   rightLaneLeft: number;
   /** Content box left / top in the region (page 0's position). */
   contentLeft: number;
   boxTop: number;
   stride: number;
-  /** Segments per annotation id, and per note mark ("note:<noteId>:<id>"). */
+  /** Segments per annotation id. */
   anchors: Record<string, Seg[]>;
 };
 const NO_REGION = { w: 0, h: 0 };
@@ -301,7 +231,6 @@ function geom(
 
 export function AnnotationMarks({
   annotations: annotationsProp,
-  noteMarks: noteMarksProp,
   regionRef,
   contentRef,
   flowRef,
@@ -313,22 +242,15 @@ export function AnnotationMarks({
   layoutKey,
   activeAnnotationId,
   spot = null,
-  hover = null,
-  onHoverMark,
-  openNoteId = null,
-  eraser = false,
   compact = false,
   marginBoxes = true,
-  railChips = true,
   onFocus,
   onEdit,
   onRemove,
   onPlace,
   onContinueAsNote,
-  onOpenNote,
 }: {
   annotations: Annotation[];
-  noteMarks: NoteMark[];
   regionRef: RefObject<HTMLDivElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   /** The text flow (carries the page-turn transform). */
@@ -350,34 +272,15 @@ export function AnnotationMarks({
    * re-projects the margin items: the words themselves don't move. */
   layoutKey: string;
   activeAnnotationId: string | null;
-  /** The spotlit reference (#210): its bracket strongest and only its label
-   * shown, filled; other notes' brackets and the reader's own marks outside
-   * its verses step back — never hidden. */
+  /** The spotlit reference (#210): the reader's own marks outside its verses
+   * step back — never hidden. */
   spot?: SpotRange | null;
-  /** The link hovered (or focused) in the note — its chip or row (#213):
-   * drawn as spotlit, nothing else steps back. Ignored under a spotlight. */
-  hover?: SpotRange | null;
-  /** Pointer or focus on the open note's bracket or label (#213): its chips
-   * and row answer (null: gone). */
-  onHoverMark?: (markKey: string | null) => void;
-  /** The note open in the side panel (#211): its links' brackets and labels
-   * step up, every other note's step back by colour. The spotlight
-   * outranks it. */
-  openNoteId?: string | null;
-  /** The eraser is the tool (#211): a bracket's strip says where to remove
-   * the link instead — links are never erased on the page. */
-  eraser?: boolean;
-  /** Phone view (#13, #44): single scroll column — brackets sit on the left.
-   * A note link's gutter bracket (#215): 1.5px, close to the text, from the
-   * line of its verse's marker. */
+  /** Phone view (#13, #44): single scroll column — brackets sit on the left. */
   compact?: boolean;
   /** Handwriting boxes + arrows in the margin lanes. False when there are no
    * lanes (phones, narrow panes): ChapterText prints each annotation as a
    * line under its verse instead (#63) — circles/brackets stay here. */
   marginBoxes?: boolean;
-  /** Note chips in the margin rail (desktop). False on phones: a marker
-   * after the verse number instead (#63). */
-  railChips?: boolean;
   onFocus: (id: string | null) => void;
   onEdit: (id: string, text: string | null) => void;
   onRemove: (id: string) => void;
@@ -386,19 +289,11 @@ export function AnnotationMarks({
     patch: { offsetX?: number; offsetY?: number; width?: number; mark?: AnnotationMark | null },
   ) => void;
   onContinueAsNote?: (anchor: Annotation, text: string) => Promise<boolean>;
-  /** `at`: the mark's first word — the reader keeps it in view (#203). */
-  onOpenNote: (id: string, at?: Place) => void;
 }) {
   // Rebuilt by the caller on every render: only new data re-measures
   const annotations = useSameData(annotationsProp);
-  const noteMarks = useSameData(noteMarksProp);
   const spotlight = spot != null;
-  const spotMark = spot?.markId ?? null;
-  const { t, i18n } = useTranslation();
-  const nameOf = useBookName();
-  const locale = bookLocale(i18n.language);
-  /** The open note, unless a spotlight outranks it (#211). */
-  const openNote = spotlight ? null : openNoteId;
+  const { t } = useTranslation();
   // Current sheet scale (mobile, #13) — pointer deltas are visual px, box
   // coordinates local px
   const scaleRef = useRef(1);
@@ -455,13 +350,6 @@ export function AnnotationMarks({
       const leftLaneRight = (contentRect.left - regionRect.left) / s - GAP;
       const rightLaneLeft = (contentRect.right - regionRect.left) / s + GAP;
       const contentLeft = (contentRect.left - regionRect.left) / s;
-      const contentRight = (contentRect.right - regionRect.left) / s;
-      // The text column's own edges (inside the content box's padding): the
-      // note rail keeps RAIL_GAP clear of them
-      const pad = getComputedStyle(content);
-      const textLeft = contentLeft + (parseFloat(pad.paddingLeft) || 0);
-      const textRight = contentRight - (parseFloat(pad.paddingRight) || 0);
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
       // Words are measured relative to the flow (its page-turn transform
       // cancels out), in the content box's space: x of page n's words runs
@@ -528,31 +416,13 @@ export function AnnotationMarks({
             edgeL: ox + n * colStride,
             edgeR: ox + n * colStride + colWidth,
             side: compact ? "left" : sideOfSpan(left, right, midOf(page)),
-            colSide: compact || ox + n * colStride + colWidth / 2 < midOf(page) - colWidth / 4 ? "left" : "right",
-            firstLineY: (runs[0].top + runs[0].bottom) / 2,
-            lineH: runs[0].bottom - runs[0].top,
           };
         });
       };
       const anchors: InkGeometry["anchors"] = {};
       for (const annotation of annotations) anchors[annotation.id] = measureAnchor(annotation);
-      // Phones: from the verse's first word, level with its marker (#215) —
-      // at a large text size the marker can sit a line above it
-      const markerTop = (verse: number) => {
-        const el = compact ? (scopeRef?.current ?? flowEl).querySelector(`[data-marker-verse="${verse}"]`) : null;
-        return el ? (el.getBoundingClientRect().top - flowRect.top) / s + oy : null;
-      };
-      for (const mark of noteMarks) {
-        const segs = measureAnchor(compact ? { ...mark, startWord: 0 } : mark);
-        const top = markerTop(mark.startVerse);
-        const first = segs[0];
-        if (first && top !== null && top < first.box.y)
-          segs[0] = { ...first, box: { ...first.box, y: top, h: first.box.h + first.box.y - top } };
-        anchors[`note:${mark.noteId}:${mark.id}`] = segs;
-      }
       const next: InkGeometry = {
         region: { w: region.offsetWidth, h: region.offsetHeight },
-        rail: { leftEnd: textLeft - RAIL_GAP_REM * rem, rightStart: textRight + RAIL_GAP_REM * rem, width: region.offsetWidth, rem },
         leftLaneRight,
         rightLaneLeft,
         contentLeft,
@@ -562,17 +432,15 @@ export function AnnotationMarks({
       };
       setGeo((prev) => (sameData(prev, next) ? prev : next));
     },
-    [annotations, noteMarks, layoutKey, regionRef, contentRef, flowRef, scopeRef, compact, stride],
+    [annotations, layoutKey, regionRef, contentRef, flowRef, scopeRef, compact, stride],
   );
   const regionSize = geo?.region ?? NO_REGION;
-  const rail = geo?.rail ?? null;
 
   // The current page's margin items (pane space) and every page's pens
-  const { placements, noteTabs, pens } = useMemo(() => {
+  const { placements, pens } = useMemo(() => {
     const items: Placement[] = [];
-    const tabs: NoteTab[] = [];
     const penList: Pen[] = [];
-    if (!geo) return { placements: items, noteTabs: tabs, pens: penList };
+    if (!geo) return { placements: items, pens: penList };
     const { leftLaneRight, rightLaneLeft, boxTop } = geo;
     const regionW = geo.region.w;
     const toRegionX = geo.contentLeft - page * geo.stride;
@@ -588,14 +456,12 @@ export function AnnotationMarks({
           edge: edgeOf(seg) + toRegionX,
           lines: seg.lines,
           side: seg.side,
-          colSide: seg.colSide,
-          firstLineY: seg.firstLineY + boxTop,
         }));
 
     for (const annotation of annotations) {
       const segs = geo.anchors[annotation.id] ?? [];
       for (const g of segs)
-        penList.push({ key: `${annotation.id}:${g.col}`, markId: annotation.id, isNote: false, box: g.box, lines: g.lines, runs: g.runs, edge: edgeOf(g), colSide: g.side, shape: shapeOf(annotation.mark, g.lines) });
+        penList.push({ key: `${annotation.id}:${g.col}`, markId: annotation.id, box: g.box, lines: g.lines, runs: g.runs, edge: edgeOf(g), colSide: g.side, shape: shapeOf(annotation.mark, g.lines) });
       // A plain pen mark (no text) has no margin box
       if (!annotation.text) continue;
       for (const m of onPage(segs)) {
@@ -627,165 +493,16 @@ export function AnnotationMarks({
       }
     }
 
-    // Note links (#211): one bracket for every link, verse-level ones too.
-    // Desktop: on its column's own side (a single column: the right), in
-    // lanes; 3+ on overlapping lines fold into one group bracket. Phones:
-    // the left gutter, the same two lanes (#235: never on top of each other)
-    const segKey = (markId: string, col: number) => `${markId}:${col}`;
-    const noteSide = (g: Seg) => (compact ? "left" : g.colSide);
-    const noteEdge = (g: Seg) => (noteSide(g) === "left" ? g.edgeL : g.edgeR);
-    const marksById = new Map(noteMarks.map((m) => [`note:${m.noteId}:${m.id}`, m]));
-    const pinnedMark = (markId: string) =>
-      markId === spotMark || (!spotlight && !!openNote && marksById.get(markId)?.noteId === openNote);
-    /** Per segment key: its lane, or the group it folded into. */
-    const laneOf = new Map<string, number>();
-    const groupOf = new Map<string, { key: string; ids: string[]; top: number; bottom: number; lane: number; col: number; side: "left" | "right" }>();
-    const byCol = new Map<string, { span: LaneSpan; seg: Seg }[]>();
-    for (const [markId] of marksById)
-      for (const g of geo.anchors[markId] ?? []) {
-        const k = `${g.col}:${noteSide(g)}`;
-        byCol.set(k, [...(byCol.get(k) ?? []), { span: { id: segKey(markId, g.col), top: g.box.y, bottom: g.box.y + g.box.h }, seg: g }]);
-      }
-    const markOf = (id: string) => id.slice(0, id.lastIndexOf(":"));
-    for (const [k, list] of byCol) {
-      const [col, side] = k.split(":");
-      const addGroup = (gr: LaneGroup) => {
-        const group = { key: `group:${col}:${gr.ids.join(",")}`, ...gr, col: Number(col), side: side as "left" | "right" };
-        for (const id of gr.ids) groupOf.set(id, group);
-      };
-      if (compact) {
-        // Phones (#235): one bracket per verse, like its one marker
-        const laid = gutterBrackets(
-          list.map(({ span }) => ({ ...span, verse: marksById.get(markOf(span.id))!.startVerse, pinned: pinnedMark(markOf(span.id)) })),
-        );
-        for (const [id, lane] of Object.entries(laid.lanes)) laneOf.set(id, lane);
-        for (const gr of laid.groups) addGroup(gr);
-        continue;
-      }
-      const spans = list.map((x) => x.span);
-      let laid = bracketLanes(spans);
-      // The open note's (or spotlit) links never fold: lay out again with
-      // them pinned only when one would — otherwise nothing moves
-      const pinned = (id: string) => pinnedMark(markOf(id));
-      if (laid.groups.some((gr) => gr.ids.some(pinned)))
-        laid = bracketLanes(spans.map((x) => ({ ...x, pinned: pinned(x.id) })));
-      for (const [id, lane] of Object.entries(laid.lanes)) laneOf.set(id, lane);
-      for (const gr of laid.groups) addGroup(gr);
-    }
-    const drawnGroups = new Set<string>();
-    for (const [markId, mark] of marksById) {
-      const segs = geo.anchors[markId] ?? [];
-      for (const g of segs) {
-        const group = groupOf.get(segKey(markId, g.col));
-        if (!group) {
-          penList.push({ key: segKey(markId, g.col), markId, isNote: true, page: g.page, box: g.box, lines: g.lines, runs: g.runs, edge: noteEdge(g), colSide: noteSide(g), shape: "bracket", lane: laneOf.get(segKey(markId, g.col)) ?? 0 });
-          continue;
-        }
-        if (drawnGroups.has(group.key)) continue;
-        drawnGroups.add(group.key);
-        const members = group.ids.map((id) => marksById.get(id.slice(0, id.lastIndexOf(":")))!);
-        const boxes = group.ids.map((id) => (geo.anchors[id.slice(0, id.lastIndexOf(":"))] ?? []).find((x) => x.col === group.col)!.box);
-        const left = Math.min(...boxes.map((b) => b.x));
-        const right = Math.max(...boxes.map((b) => b.x + b.w));
-        penList.push({ key: group.key, markId: group.key, isNote: true, page: g.page, members, box: { x: left, y: group.top, w: right - left, h: group.bottom - group.top }, lines: 2, runs: [], edge: noteEdge(g), colSide: noteSide(g), shape: "bracket", lane: group.lane });
-      }
-      // The label: on the mark's first segment on this page — its own, or
-      // its group's (once per group)
-      const first = segs.find((g) => g.page === page);
-      if (!first) continue;
-      const side = noteSide(first);
-      const group = groupOf.get(segKey(markId, first.col));
-      if (group && tabs.some((x) => x.id === group.key)) continue;
-      const lead = group
-        ? (geo.anchors[group.ids[0].slice(0, group.ids[0].lastIndexOf(":"))] ?? []).find((x) => x.col === group.col)!
-        : first;
-      const box = group ? { ...first.box, y: group.top, h: group.bottom - group.top } : first.box;
-      const leadY = group ? Math.min(...group.ids.map((id) => (geo.anchors[id.slice(0, id.lastIndexOf(":"))] ?? []).find((x) => x.col === group.col)!.firstLineY)) : first.firstLineY;
-      tabs.push({
-        id: group ? group.key : mark.id,
-        marks: group ? group.ids.map((id) => marksById.get(id.slice(0, id.lastIndexOf(":")))!) : [mark],
-        group: !!group,
-        colSide: side,
-        firstLineY: leadY + boxTop,
-        lineH: lead.lineH,
-        hook: {
-          x: spineX(box, side, noteEdge(first), group ? group.lane : (laneOf.get(segKey(markId, first.col)) ?? 0)) + toRegionX,
-          y: box.y + 2 + boxTop,
-        },
-      });
-    }
-    return { placements: items, noteTabs: tabs, pens: penList };
-  }, [geo, annotations, noteMarks, page, compact, spotMark, spotlight, openNote]);
-  // Spotlight: the reader's own boxes stay (outside its verses they step
-  // back), of the note labels only the spotlit reference's
-  const shownPlacements = placements;
-  const markKey = (m: NoteMark) => `note:${m.noteId}:${m.id}`;
-  const shownTabs = spotlight ? noteTabs.filter((m) => !m.group && spotMark === markKey(m.marks[0])) : noteTabs;
+    return { placements: items, pens: penList };
+  }, [geo, annotations, page]);
   const annotationById = new Map(annotations.map((a) => [a.id, a]));
   /** A mark that steps back while the spotlight is on. */
-  const receded = (markId: string, isNote: boolean) => {
-    if (!spotlight || markId === spotMark) return false;
-    if (isNote) return true;
-    const a = annotationById.get(markId);
+  const receded = (id: string) => {
+    if (!spotlight) return false;
+    const a = annotationById.get(id);
     return !a || !touchesSpot(spot, a);
   };
-  /** A note link's step on the ladder (#211): rest → open → spotlit; or,
-   * while another note is open, stepped back by colour. */
-  const hoverMark = spotlight ? null : (hover?.markId ?? null);
-  const stateOf = (marks: NoteMark[]): "rest" | "open" | "lit" | "hover" | "back" => {
-    if (spotlight) return marks.some((m) => markKey(m) === spotMark) ? "lit" : "rest";
-    if (hoverMark && marks.some((m) => markKey(m) === hoverMark)) return "hover";
-    if (!openNote) return "rest";
-    return marks.some((m) => m.noteId === openNote) ? "open" : "back";
-  };
 
-  /** The open note's bracket or label, under the pointer or focused: its
-   * chips and row answer (#213) — only the open note's, so the margin
-   * never flickers the panel for others. */
-  const hoverOf = (m: NoteMark | null) =>
-    m && onHoverMark && m.noteId === openNoteId
-      ? {
-          onPointerEnter: () => onHoverMark(markKey(m)),
-          onPointerLeave: () => onHoverMark(null),
-          onFocus: () => onHoverMark(markKey(m)),
-          onBlur: () => onHoverMark(null),
-        }
-      : {};
-
-  // Note labels in the margin rail (#63): level with their bracket's first
-  // line, stacked clear of each other and of default-placed annotation boxes.
-  // Never under the tool rail: the left edge keeps its gutter clear (#211)
-  const chips =
-    railChips && rail
-      ? placeRailChips(
-          shownTabs.map((m) => ({
-            id: m.id,
-            side: m.colSide,
-            centerY: m.firstLineY,
-          })),
-          {
-            leftEnd: rail.leftEnd,
-            rightStart: rail.rightStart,
-            regionWidth: rail.width,
-            edge: EDGE,
-            leftEdge: Math.max(EDGE, GUTTER * rail.rem),
-            chipH: CHIP_H_REM * rail.rem,
-            gap: CHIP_GAP_REM * rail.rem,
-            maxWidth: CHIP_MAX_REM * rail.rem,
-            obstacles: marginBoxes
-              ? shownPlacements
-                  .filter((p) => p.annotation.offsetX == null)
-                  .map((p) => {
-                    const h = boxHeights.current.get(p.key) ?? 22;
-                    return { side: p.colSide, top: p.laneCenter.y - h / 2, bottom: p.laneCenter.y + h / 2 };
-                  })
-              : [],
-          },
-        )
-      : null;
-  const chipById = new Map(chips?.map((c) => [c.id, c]) ?? []);
-  const marksByKey = new Map(noteMarks.map((m) => [markKey(m), m]));
-  const chipH = CHIP_H_REM * (rail?.rem ?? 16);
   /** Hidden at once when a turn starts; fades back in on the new page. */
   const fade = marginHidden ? "opacity-0" : "opacity-100 transition-opacity duration-200";
 
@@ -800,20 +517,15 @@ export function AnnotationMarks({
           <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
             {pens.map((p) => {
               const active = p.markId === activeAnnotationId;
-              const mark = p.isNote ? marksByKey.get(p.markId) : undefined;
-              const state = p.isNote ? stateOf(p.members ?? (mark ? [mark] : [])) : "rest";
               return (
                 <path
                   key={p.key}
-                  d={penPath(p.shape, p.box, p.lines, p.runs, p.colSide, p.edge, p.markId.split(":").at(-1) ?? p.markId, p.lane, compact && p.isNote ? GUTTER_GAP : BRACKET_GAP)}
+                  d={penPath(p.shape, p.box, p.lines, p.runs, p.colSide, p.edge, p.markId.split(":").at(-1) ?? p.markId)}
                   fill="none"
-                  // Another note open: this one steps back by colour (#211)
-                  stroke={state === "back" ? "var(--muted-foreground)" : NOTE_INK}
-                  strokeWidth={state === "lit" || state === "hover" ? 2.4 : state === "open" || active ? 2.2 : compact && p.isNote ? 1.5 : 1.7}
-                  strokeOpacity={receded(p.markId, p.isNote) ? SPOT_FADE : undefined}
-                  data-spot-dim={receded(p.markId, p.isNote) || undefined}
-                  data-note-bracket={p.isNote ? (p.members ? "group" : state) : undefined}
-                  data-lane={p.isNote ? p.lane : undefined}
+                  stroke={NOTE_INK}
+                  strokeWidth={active ? 2.2 : 1.7}
+                  strokeOpacity={receded(p.markId) ? SPOT_FADE : undefined}
+                  data-spot-dim={receded(p.markId) || undefined}
                   strokeLinecap="round"
                 />
               );
@@ -826,32 +538,8 @@ export function AnnotationMarks({
         aria-hidden
         className={cn("pointer-events-none absolute inset-0 -z-10 h-full w-full overflow-visible", fade)}
       >
-        {/* Connectors (#211 C2): a typeset elbow from a bracket's top hook to
-            its label — at rest only where stacking pushed the label off its
-            line; always for the open note's links, the spotlit one's alone */}
-        {shownTabs.map((m) => {
-          const chip = chipById.get(m.id);
-          if (!chip) return null;
-          const state = stateOf(m.marks);
-          const y = chip.y + chipH / 2;
-          const strong = state === "open" || state === "lit" || state === "hover";
-          if (!strong && !needsConnector(m.hook.y, y, m.lineH)) return null;
-          const x = chip.side === "left" ? chip.x + chip.width : chip.x;
-          return (
-            <path
-              key={`connector:${m.id}`}
-              data-connector={state}
-              d={connectorPath(m.hook, { x, y })}
-              fill="none"
-              stroke={state === "back" ? "var(--muted-foreground)" : NOTE_INK}
-              strokeOpacity={strong ? 1 : 0.4}
-              strokeWidth={strong ? 1.25 : 1}
-              strokeLinejoin="round"
-            />
-          );
-        })}
         {marginBoxes &&
-          shownPlacements.map((p) => {
+          placements.map((p) => {
             const g = geom(p, drag, resize, boxHeights.current.get(p.key));
             if (!g.showArrow) return null;
             const active = p.annotation.id === activeAnnotationId;
@@ -861,8 +549,8 @@ export function AnnotationMarks({
                 d={leaderPath(g.departX, g.departY, g.anchorX, g.anchorY, p.annotation.id, g.approach)}
                 fill="none"
                 stroke={NOTE_INK}
-                strokeOpacity={receded(p.annotation.id, false) ? SPOT_FADE : undefined}
-                data-spot-dim={receded(p.annotation.id, false) || undefined}
+                strokeOpacity={receded(p.annotation.id) ? SPOT_FADE : undefined}
+                data-spot-dim={receded(p.annotation.id) || undefined}
                 strokeWidth={active ? 2 : 1.6}
                 strokeLinecap="round"
               />
@@ -871,134 +559,14 @@ export function AnnotationMarks({
       </svg>
 
       <div className={cn("pointer-events-none absolute inset-0 z-10", fade, marginHidden && "[&_*]:pointer-events-none!")}>
-        {/* Note links: a typeset chip (index-tab, NOT handwriting) in the
-            margin rail level with the mark's first line — never on the
-            running text (#63) */}
-        {/* Bracket hit strips (#211 click map): 12px, invisible, over the
-            spine — open the note at this link (a group: its list); the
-            eraser says where to remove it. Pointer only: the label is the
-            keyboard way to the same note */}
-        {railChips &&
-          geo &&
-          pens.map((p) => {
-            if (!p.isNote || p.page !== page) return null;
-            const marks = p.members ?? [marksByKey.get(p.markId)].filter((m): m is NoteMark => !!m);
-            if (marks.length === 0 || (spotlight && !marks.some((m) => markKey(m) === spotMark))) return null;
-            const x = spineX(p.box, p.colSide, p.edge, p.lane) + geo.contentLeft - page * geo.stride;
-            const lead = marks[0];
-            return (
-              <div
-                key={`strip:${p.key}`}
-                aria-hidden
-                data-bracket-strip=""
-                className="pointer-events-auto absolute w-3 cursor-pointer"
-                style={{ left: x - 6, top: p.box.y + geo.boxTop, height: p.box.h }}
-                {...hoverOf(p.members ? null : lead)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (eraser) {
-                    const notes = [...new Map(marks.map((m) => [m.noteId, { noteId: m.noteId, title: m.title }])).values()];
-                    linkedHint(t, notes);
-                  } else if (p.members)
-                    document.querySelector<HTMLElement>(`[${NOTE_OPENER}="${CSS.escape(p.markId)}"]`)?.click();
-                  else onOpenNote(lead.noteId, { verse: lead.startVerse, word: lead.startWord });
-                }}
-              />
-            );
-          })}
         {compact && sheet && geo && (
           <sheet.BracketStrips
-            edge={geo.contentLeft + (pens.find((p) => !p.isNote)?.edge ?? 0)}
-            pens={pens.filter((p) => !p.isNote && p.shape === "bracket").map((p) => ({ key: p.key, markId: p.markId, top: p.box.y + geo.boxTop, height: p.box.h }))}
+            edge={geo.contentLeft + (pens[0]?.edge ?? 0)}
+            pens={pens.filter((p) => p.shape === "bracket").map((p) => ({ key: p.key, markId: p.markId, top: p.box.y + geo.boxTop, height: p.box.h }))}
           />
         )}
-        {shownTabs.map((m) => {
-          const chip = chipById.get(m.id);
-          if (!chip) return null;
-          const state = stateOf(m.marks);
-          const labelled = chip.width >= CHIP_LABEL_MIN_REM * (rail?.rem ?? 16);
-          const verses = {
-            book: m.marks[0].book,
-            chapter: m.marks[0].chapter,
-            startVerse: Math.min(...m.marks.map((x) => x.startVerse)),
-            endVerse: Math.max(...m.marks.map((x) => x.endVerse)),
-          };
-          const passage = referenceLabel(markReference(verses), nameOf, locale);
-          const lead = m.marks[0];
-          const title = lead.title || t("note.untitled");
-          // One more distinct note than its links? A note can link twice
-          const notes = [...new Map(m.marks.map((x) => [x.noteId, x])).values()];
-          const text = m.group ? t("reader.notesCount", { count: notes.length }) : title;
-          const filled = state === "open" || state === "lit" || state === "hover";
-          const className = cn(
-            // 44px to touch on coarse pointers (an invisible ring round it)
-            "pointer-events-auto absolute flex h-6 items-center pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-['']",
-            chip.side === "left" ? "justify-end" : "justify-start",
-            focusRing,
-            "rounded-chip",
-          );
-          const style = { left: chip.x, top: chip.y, width: chip.width };
-          // A chip in the note's ink (#211, `note-chip`); solid while its note
-          // is open or it is spotlit; another note open: muted, still 4.5:1
-          const tab = (
-            <span
-              data-chip={filled ? "on" : state}
-              className={cn("note-chip flex h-6 max-w-full overflow-hidden text-list", !labelled && "w-6 justify-center p-0!")}
-            >
-              {m.group ? <Files className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
-              {labelled && <span className="overflow-hidden text-ellipsis">{text}</span>}
-            </span>
-          );
-          if (m.group)
-            return (
-              <DropdownMenu key={m.id}>
-                <DropdownMenuTrigger
-                  data-ink-box
-                  data-note-label="group"
-                  {...{ [NOTE_OPENER]: m.id }}
-                  aria-label={t("reader.notesGroupLabel", { count: notes.length, passage })}
-                  title={notes.map((x) => x.title || t("note.untitled")).join(" · ")}
-                  className={className}
-                  style={style}
-                >
-                  {tab}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align={chip.side === "left" ? "end" : "start"} className="max-w-72">
-                  {notes.map((x) => (
-                    <DropdownMenuItem
-                      key={x.noteId}
-                      {...{ [NOTE_OPENER]: m.id }}
-                      onClick={() => onOpenNote(x.noteId, { verse: x.startVerse, word: x.startWord })}
-                    >
-                      <FileText className="size-4 shrink-0" style={{ color: NOTE_INK_TEXT }} />
-                      <span className="truncate">{x.title || t("note.untitled")}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            );
-          return (
-            <button
-              key={m.id}
-              type="button"
-              data-ink-box
-              data-note-label={state}
-              {...{ [NOTE_OPENER]: lead.id }}
-              aria-label={t("reader.noteLinkLabel", { title, passage })}
-              aria-expanded={lead.noteId === openNoteId}
-              title={title}
-              {...hoverOf(lead)}
-              onClick={() => onOpenNote(lead.noteId, { verse: lead.startVerse, word: lead.startWord })}
-              className={className}
-              style={style}
-            >
-              {tab}
-            </button>
-          );
-        })}
-
         {marginBoxes &&
-          shownPlacements.map((p) => {
+          placements.map((p) => {
             const active = p.annotation.id === activeAnnotationId;
             const isEditing = editingId === p.key && !!sheet;
             const g = geom(p, drag, resize, boxHeights.current.get(p.key));
@@ -1136,7 +704,7 @@ export function AnnotationMarks({
                       }
                       // One note, one place to edit: a continuation hands over to the
                       // original when it's on this page
-                      const original = p.copy && shownPlacements.find((o) => !o.copy && o.annotation.id === p.annotation.id);
+                      const original = p.copy && placements.find((o) => !o.copy && o.annotation.id === p.annotation.id);
                       setEditingId(original ? original.key : p.key);
                     }}
                     className={cn(
@@ -1147,7 +715,7 @@ export function AnnotationMarks({
                     aria-label={p.copy ? t("reader.annotationContinued", { text: p.annotation.text }) : undefined}
                     style={{
                       // Spotlit elsewhere: steps back by colour, still 4.5:1 (#210)
-                      color: receded(p.annotation.id, false)
+                      color: receded(p.annotation.id)
                         ? "var(--muted-foreground)"
                         : active
                           ? NOTE_INK_TEXT_ACTIVE

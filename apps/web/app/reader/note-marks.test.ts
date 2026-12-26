@@ -2,7 +2,7 @@ import type { Chapter, Note, NoteAnchor, NoteRef, Translation } from "@biblestdy
 import * as vz from "@biblestdy/shared/versification";
 import { describe, expect, it } from "vitest";
 import { makeLocalizer } from "./localizer";
-import { aboutChapter, markReference, mergeRanges, noteMarksInChapter as marksWith, notesOnVerse, noteTouchesChapter, shortTitle, verseMarkers, writtenElsewhere, type NoteMark } from "./note-marks";
+import { aboutChapter, mergeRanges, noteMarksInChapter as marksWith, notesOnVerse, noteTouchesChapter, writtenElsewhere, type NoteMark } from "./note-marks";
 
 const translations: Translation[] = ["BPH", "WEB", "NIV"].map((a) => ({ id: a, abbreviation: a, name: a, language: a === "BPH" ? "da" : "en" }));
 /** With the map loaded (the reader's steady state). */
@@ -124,12 +124,13 @@ describe("noteMarksInChapter (#159)", () => {
 
   it("a cross-chapter or whole-chapter ref marks where it lands here", () => {
     const into = ref({ chapter: 2, verse: 20, endChapter: 3, endVerse: 13 });
-    expect(noteMarksInChapter([note({ refs: [into] })], bph)[0]).toMatchObject({ startVerse: 13, endVerse: 13 });
+    expect(noteMarksInChapter([note({ refs: [into] })], bph)[0]).toMatchObject({ startVerse: 13, endVerse: 13, ref: { chapter: 2, verse: 20, endChapter: 3, endVerse: 13 } });
     const whole = ref({ verse: undefined });
-    expect(noteMarksInChapter([note({ refs: [whole] })], bph)[0]).toMatchObject({ startVerse: 13, endVerse: 16 });
+    expect(noteMarksInChapter([note({ refs: [whole] })], bph)[0]).toMatchObject({ startVerse: 13, endVerse: 16, wholeChapter: true });
+    expect(noteMarksInChapter([note({ refs: [ref()] })], bph)[0].wholeChapter).toBeUndefined();
   });
 
-  it("one mark per verse unit per note; none beside its own word mark", () => {
+  it("every reference has its mark, also two that land on one verse", () => {
     const n = note({
       anchors: [anchor({ startVerse: 16, endVerse: 16 }), anchor({ id: "a2", translationId: "NIV", startVerse: 16, endVerse: 16 })],
       refs: [ref(), ref({ id: "r2", verse: 14 }), ref({ id: "r3", verse: 15 })],
@@ -137,14 +138,19 @@ describe("noteMarksInChapter (#159)", () => {
     const web16 = noteMarksInChapter([n], web).map((m) => [m.id, m.startVerse, !!m.verseLevel]);
     expect(web16).toEqual([
       ["a1", 16, false],
+      ["a2", 16, true],
+      ["r1", 16, true],
       ["r2", 14, true],
       ["r3", 15, true],
     ]);
-    // In BPH, 14 and 15 are one unit; WEB's and NIV's 16 one mark
+    // In BPH, 14 and 15 are one unit
     const bph16 = noteMarksInChapter([n], bph).map((m) => [m.id, m.startVerse]);
     expect(bph16).toEqual([
       ["a1", 16],
+      ["a2", 16],
+      ["r1", 16],
       ["r2", 14],
+      ["r3", 14],
     ]);
   });
 
@@ -233,13 +239,9 @@ describe("aboutChapter", () => {
   it("is the book where that is its one chapter", () => expect(aboutChapter("JUD", 1, "BPH")).toEqual({ book: "JUD" }));
 });
 
-describe("naming a link (#211)", () => {
+describe("what a verse number says (#211)", () => {
   const m = (id: string, title: string, startVerse: number, endVerse: number, startWord = 0): NoteMark => ({
     id, noteId: id, title, translationId: "WEB", book: "JHN", chapter: 3, startVerse, startWord, endVerse, endWord: 3,
-  });
-  it("names its verses", () => {
-    expect(markReference(m("a", "x", 14, 15))).toEqual({ book: "JHN", chapter: 3, verse: 14, endVerse: 15 });
-    expect(markReference(m("a", "x", 16, 16))).toEqual({ book: "JHN", chapter: 3, verse: 16 });
   });
   it("lists a verse's notes once each, in text order, untitled named", () => {
     const marks = [m("b", "Born again", 16, 16, 4), m("a", "Serpent", 14, 16), m("c", "", 16, 16), m("b2", "Born again", 16, 16)];
@@ -255,46 +257,5 @@ describe("mergeRanges", () => {
       { start: 14, end: 16 },
       { start: 19, end: 20 },
     ]);
-  });
-});
-
-describe("phone markers: one per verse (#215)", () => {
-  const mk = (noteId: string, title: string, over: Partial<NoteAnchor> = {}): NoteMark => ({ ...anchor({ id: `${noteId}-m`, ...over }), noteId, title });
-  const labels = { untitled: "Untitled", count: (n: number) => `${n} notes` };
-
-  it("cuts a title to about 12 characters, at a word break when near", () => {
-    expect(shortTitle("Born again")).toBe("Born again");
-    expect(shortTitle("The bronze serpent")).toBe("The bronze…");
-    expect(shortTitle("Kærlighedsbudskabet")).toBe("Kærlighedsbu…");
-    expect(shortTitle("  God   so loved  ")).toBe("God so loved");
-    expect(shortTitle("Faith, hope and love")).toBe("Faith, hope…");
-  });
-
-  it("one note on a verse: its short title; several: the count, once per note", () => {
-    const m = verseMarkers(
-      [
-        mk("born", "Born again", { startVerse: 16, startWord: 0, endVerse: 16 }),
-        mk("loved", "God so loved", { startVerse: 16, startWord: 3, endVerse: 16 }),
-        { ...mk("loved", "God so loved", { startVerse: 16, startWord: 8, endVerse: 16 }), id: "loved-2" },
-        mk("serpent", "The bronze serpent", { startVerse: 14, startWord: 0, endVerse: 15 }),
-        mk("blank", "", { startVerse: 3, startWord: 0, endVerse: 3 }),
-      ],
-      labels,
-    );
-    expect([...m.keys()]).toEqual([3, 14, 16]);
-    expect(m.get(14)!.text).toBe("The bronze…");
-    expect(m.get(3)!.text).toBe("Untitled");
-    const v16 = m.get(16)!;
-    expect(v16.text).toBe("2 notes");
-    expect(v16.notes.map((n) => n.noteId)).toEqual(["born", "loved"]);
-    // Nothing on 15: a mark's marker sits at the verse it starts at
-    expect(m.has(15)).toBe(false);
-  });
-
-  it("keys the in-flow ink by its words: a rename re-measures", () => {
-    const a = verseMarkers([mk("n", "Short")], labels).get(14)!;
-    const b = verseMarkers([mk("n", "A longer name")], labels).get(14)!;
-    expect(a.id).toBe(b.id);
-    expect(a.text).not.toBe(b.text);
   });
 });
