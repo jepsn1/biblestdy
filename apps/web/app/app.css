@@ -2612,6 +2612,17 @@ main[data-kb] [data-notes-editor] > div {
   position: absolute;
   inset: -4px 0;
 }
+/* The piece passes beneath the other tabs' icons (tabs/tab-slide.ts) */
+.tab-capsule {
+  isolation: isolate;
+}
+.tab-capsule .tab[aria-current] {
+  z-index: -1;
+}
+.tab-icon {
+  display: flex;
+  flex: none;
+}
 .tab svg {
   flex: none;
   width: 24px;
@@ -2684,7 +2695,11 @@ main[data-kb] [data-notes-editor] > div {
 }
 @media (prefers-reduced-motion: no-preference) {
   .tab-row[data-moved] .tab-word {
-    animation: tab-word 160ms ease-out;
+    animation: tab-word 180ms 90ms ease-out backwards;
+  }
+  /* It glides: nothing fades where it was */
+  .tab-row[data-slid] .tab-capsule .tab::before {
+    transition: none;
   }
 }
 @keyframes tab-word {
