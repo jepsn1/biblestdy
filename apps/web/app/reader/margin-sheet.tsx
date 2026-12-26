@@ -1,11 +1,11 @@
 import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor } from "@biblestdy/shared";
-import { BookOpen, Eraser, FileInput, FileText, Link2, Trash2 } from "lucide-react";
+import { BookOpen, Eraser, FileInput, FileText, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, focusRing } from "~/lib/utils";
-import { plainMarkdown } from "../paper/insert-text";
 import { NOTE_INK_TEXT } from "./highlight-colors";
-import { verseChip } from "./verse-chip";
+import { verseChip, withWords } from "./verse-chip";
 import { MARGIN_MAX } from "./margin-sheet-loader";
+import { MoveToNote } from "./move-to-note";
 import { ActionMenuColors, ActionMenuItem, ActionMenuMarks, ActionMenuSeparator, MenuCtx } from "./selection-menu";
 import type { NoteAtWord } from "./word-click";
 
@@ -18,6 +18,7 @@ const PLAIN = { mobile: true, close: () => {} };
 /** Everything but the text (margin-notes-spec 3.5): the notes linked at the
  * words, their highlight, the pen mark, and Delete. */
 export function MarginRows({
+  mobile,
   annotation,
   highlight,
   notes,
@@ -26,11 +27,12 @@ export function MarginRows({
   onOpenNote,
   onRecolor,
   onRemoveHighlight,
-  onAddToNote,
-  onAddToOpen,
+  onMoved,
+  onOpen,
   onMark,
   onDelete,
 }: {
+  mobile: boolean;
   annotation: Annotation;
   highlight?: Highlight;
   notes: NoteAtWord[];
@@ -40,10 +42,10 @@ export function MarginRows({
   onOpenNote: (noteId: string) => void;
   onRecolor?: (color: HighlightColor) => void;
   onRemoveHighlight?: () => void;
-  /** Absent: there are no notes yet. */
-  onAddToNote?: () => void;
-  /** With a note open: straight into it. */
-  onAddToOpen?: () => void;
+  /** It is on its way into a note: the sheet closes. */
+  onMoved: () => void;
+  /** Away from the text: how a note is opened there. */
+  onOpen?: (noteId: string) => void;
   /** Absent: written in another translation, whose words its mark is on. */
   onMark?: (mark: AnnotationMark) => void;
   onDelete: () => void;
@@ -71,16 +73,13 @@ export function MarginRows({
           <ActionMenuSeparator />
         </>
       )}
-      {onAddToOpen && (
-        <ActionMenuItem icon={<FileInput aria-hidden />} onSelect={onAddToOpen}>
-          {t("menu.addToOpen")}
-        </ActionMenuItem>
-      )}
-      {onAddToNote && (
-        <ActionMenuItem icon={<Link2 aria-hidden />} onSelect={onAddToNote}>
-          {t(onAddToOpen ? "menu.noteLinkOther" : "menu.noteLink")}
-        </ActionMenuItem>
-      )}
+      <MoveToNote mobile={mobile} annotation={annotation} text={annotation.text ?? ""} onMoved={onMoved} onOpen={onOpen}>
+        {(label, onSelect) => (
+          <ActionMenuItem icon={<FileInput aria-hidden />} onSelect={onSelect}>
+            {label}
+          </ActionMenuItem>
+        )}
+      </MoveToNote>
       {onMark && <ActionMenuMarks value={mark} onPick={onMark} />}
       <ActionMenuSeparator line />
       <ActionMenuItem destructive icon={<Trash2 aria-hidden />} onSelect={onDelete}>
@@ -110,10 +109,7 @@ export function MarginLimit({ text, rest = "", onAsNote }: { text: string; rest?
 
 /** "Continue as a note": the verse as a chip, then the words as they stand. */
 export async function marginNoteBody(anchor: Anchor, label: string, translation: string, text: string): Promise<string> {
-  const chip = await verseChip(anchor, label, translation);
-  // Shown as typed: "1. " or "- " at a line's start is no list either
-  const words = text.trim().split(/\n+/).map((line) => plainMarkdown(line).replace(/^(\d*)([.)+-])/, "$1\\$2"));
-  return [chip?.markdown ?? plainMarkdown(label), ...words].join("\n\n");
+  return withWords(await verseChip(anchor, label, translation), label, text, true).markdown;
 }
 
 /** Phones: a mark's bracket takes a tap in the strip between the screen's

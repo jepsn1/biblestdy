@@ -3,6 +3,7 @@ import { markdown$, Realm, rootEditor$ } from "@mdxeditor/editor";
 import { $getSelection, type LexicalEditor } from "lexical";
 import { notePlugins } from "./note-plugins";
 import type { NotePlace } from "./note-place";
+import type { Chip } from "./verse-chip";
 import { $caretTo, $insertVerse, $placeOf } from "./verse-insert";
 
 type Plugin = { init?: (r: Realm) => void; postInit?: (r: Realm) => void };
@@ -45,7 +46,7 @@ export type VerseIn = { body: string; place: NotePlace | null };
 /** `body` with the verse in it where the writer stopped, and the place after it;
  * null: it was the last thing put there. A text the editor can't read gets it
  * at its end, as it stands. */
-export async function verseInto(body: string, place: NotePlace | null, chip: { href: string; text: string; markdown: string }): Promise<VerseIn | null> {
+export async function verseInto(body: string, place: NotePlace | null, chip: Chip): Promise<VerseIn | null> {
   const { editor, errors, markdown } = await headlessNote(body);
   let added = false;
   let next: NotePlace | null = null;
@@ -53,7 +54,7 @@ export async function verseInto(body: string, place: NotePlace | null, chip: { h
     editor.update(
       () => {
         $caretTo(place);
-        added = $insertVerse($getSelection(), chip);
+        added = !!$insertVerse($getSelection(), chip);
         next = $placeOf($getSelection());
       },
       { discrete: true },

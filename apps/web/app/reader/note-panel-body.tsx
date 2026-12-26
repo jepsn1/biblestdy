@@ -537,7 +537,7 @@ export function NotePanelBody({
         id: note.id,
         text: () => ({ title: latest.current.title, body: latest.current.body }),
         add(chip) {
-          const detail: AddRefDetail = { href: chip.href, text: chip.text };
+          const detail: AddRefDetail = { ...chip };
           asideRef.current?.dispatchEvent(new CustomEvent(ADD_REF, { detail }));
           if (detail.result) return detail.result;
           // The plain-text stand-in: at its caret, else the end

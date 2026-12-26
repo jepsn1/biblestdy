@@ -151,27 +151,21 @@ export function RefBridge() {
       const root = editor.getRootElement();
       const caret = window.getSelection();
       if (root && !root.contains(document.activeElement) && root.contains(caret?.anchorNode ?? null)) caret?.removeAllRanges();
-      let added = false;
       let chip: NodeKey | null = null;
       editor.update(
         () => {
           if (last) $restoreSelection(last);
           else $caretTo(readPlace(noteId));
-          added = $insertVerse($getSelection(), detail);
-          const sel = $getSelection();
-          if (!added || !$isRangeSelection(sel)) return;
-          const at = sel.anchor.getNode();
-          const node = sel.anchor.type === "element" && $isElementNode(at) ? at.getChildAtIndex(sel.anchor.offset - 1) : at.getPreviousSibling();
-          chip = node?.getKey() ?? null;
+          chip = $insertVerse($getSelection(), detail)?.getKey() ?? null;
         },
         { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] },
       );
-      if (!added) {
+      if (!chip) {
         detail.result = "there";
         return;
       }
       letGo(noteScroller(aside));
-      if (chip) light(chip);
+      light(chip);
       // Again once its message stands over the text, which is shorter by then
       const el = lit;
       window.setTimeout(() => el?.isConnected && scrollWithin(el, "nearest"), 100);

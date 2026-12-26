@@ -1,6 +1,6 @@
 import i18n from "~/lib/i18n";
 
-/** What is said when a verse goes into a note, and the list to pick one from,
+/** What is said when a verse or an annotation goes into a note, and the list to pick one from,
  * en + da. They come with reader/add-verse.ts and note-picker.tsx. */
 const en = {
   added: "{{ref}} added",
@@ -16,6 +16,15 @@ const en = {
   search: "Search your notes",
   clear: "Clear the search",
   none: "No notes with “{{query}}”",
+  move: "Move to note",
+  moveTo: "Move to note…",
+  pickMove: "Move the annotation to",
+  moved: "Moved to {{title}}",
+  movedKept: "Moved to {{title}}. Not saved yet, kept on this device.",
+  newNote: "a new note",
+  changedBack: "The annotation is back. The note was changed since, and is left as it is.",
+  stays: "It is in {{title}}, but the annotation couldn’t be removed.",
+  moveFailed: "Couldn’t move the annotation.",
 };
 const da: typeof en = {
   added: "{{ref}} tilføjet",
@@ -31,6 +40,15 @@ const da: typeof en = {
   search: "Søg i dine noter",
   clear: "Ryd søgningen",
   none: "Ingen noter med »{{query}}«",
+  move: "Flyt til note",
+  moveTo: "Flyt til note…",
+  pickMove: "Flyt annoteringen til",
+  moved: "Flyttet til {{title}}",
+  movedKept: "Flyttet til {{title}}. Ikke gemt endnu, ligger på denne enhed.",
+  newNote: "en ny note",
+  changedBack: "Annoteringen er tilbage. Noten er ændret siden og bliver, som den er.",
+  stays: "Den står i {{title}}, men annoteringen kunne ikke fjernes.",
+  moveFailed: "Annoteringen kunne ikke flyttes.",
 };
 i18n.addResourceBundle("en", "translation", { addVerse: en }, true, false);
 i18n.addResourceBundle("da", "translation", { addVerse: da }, true, false);

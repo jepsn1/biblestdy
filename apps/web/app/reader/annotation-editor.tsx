@@ -6,6 +6,7 @@ import { useKeepTyped } from "~/lib/margin-drafts";
 import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
 import { useMarginText } from "./margin-panel";
+import { MoveToNote } from "./move-to-note";
 
 /** Pen styles in the editor's order. */
 const MARK_STYLES: AnnotationMark[] = ["underline", "circle", "bracket"];
@@ -21,6 +22,7 @@ export function AnnotationEditor({
   onMark,
   onRemoveText,
   onAsNote,
+  onOpenNote,
   className,
 }: {
   annotation: Annotation;
@@ -35,6 +37,8 @@ export function AnnotationEditor({
   onCancel: () => void;
   /** True once the note is there. */
   onAsNote: (text: string) => Promise<boolean>;
+  /** Away from the text: how a note is opened there. */
+  onOpenNote?: (noteId: string) => void;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -67,7 +71,8 @@ export function AnnotationEditor({
   });
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) leave.current();
+      // The list of notes it can go to isn't beside it
+      if (!root.current?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-note-list]")) leave.current();
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => {
@@ -115,6 +120,15 @@ export function AnnotationEditor({
           <button type="button" className="row-answers" onClick={decided(onRemoveText)}>
             {t("marks.removeText")}
           </button>
+        )}
+        {words && (
+          <MoveToNote annotation={annotation} text={words} onMoved={() => leave.current()} onOpen={onOpenNote}>
+            {(label, onSelect) => (
+              <button type="button" className="row-answers" onClick={onSelect}>
+                {label}
+              </button>
+            )}
+          </MoveToNote>
         )}
         {!mark && <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("note.escCancel")}</span>}
         <Button variant="paper" size="compact" className="grow" onClick={save}>

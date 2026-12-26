@@ -1729,6 +1729,7 @@ export function ChapterText({
           margin &&
           marginRow && (
             <MarginRows
+              mobile={mobile}
               annotation={marginRow}
               highlight={highlights.find((h) => h.id === margin.highlightId)}
               notes={margin.notes}
@@ -1739,15 +1740,7 @@ export function ChapterText({
               }}
               onRecolor={(color) => onRecolorHighlight(margin.highlightId!, color)}
               onRemoveHighlight={() => onRemoveHighlight(margin.highlightId!)}
-              onAddToNote={() => setMenu({ kind: "attach", anchor: { ...anchorOf(marginRow), translationId: chapter.translationId } })}
-              onAddToOpen={
-                working
-                  ? () => {
-                      closeMenu();
-                      addTo({ ...anchorOf(marginRow), translationId: chapter.translationId });
-                    }
-                  : undefined
-              }
+              onMoved={closeMenu}
               onMark={foreign ? undefined : (mark) => onMarkAnnotation?.(marginRow.id, mark)}
               onDelete={() => {
                 closeMenu();
