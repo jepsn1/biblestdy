@@ -58,7 +58,13 @@ export function candidateChapters(
   return [...out].sort((a, b) => a - b);
 }
 
-function anchorRef(a: AnchorRow): ScriptureRef {
+/** An anchor of anything: a note, a margin note. */
+type Placed = Pick<
+  AnchorRow,
+  'translationId' | 'book' | 'chapter' | 'startVerse' | 'endVerse'
+>;
+
+function anchorRef(a: Placed): ScriptureRef {
   const r: ScriptureRef = {
     book: a.book,
     chapter: a.chapter,
@@ -81,7 +87,7 @@ export interface ChapterScope {
 /** Where an anchor (its own numbering) lands in the scope's chapter: the
  * verse it starts at there, 0 when it starts in an earlier chapter, null
  * when it isn't here. */
-export function anchorHere(a: AnchorRow, s: ChapterScope): number | null {
+export function anchorHere(a: Placed, s: ChapterScope): number | null {
   if (a.book !== s.book) return null;
   if (a.translationId === s.translationId) {
     return a.chapter === s.chapter ? a.startVerse : null;

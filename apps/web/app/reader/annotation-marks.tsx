@@ -830,7 +830,7 @@ export function AnnotationMarks({
                   ))}
                 {isEditing ? (
                   <sheet.AnnotationEditor
-                    text={p.annotation.text ?? ""}
+                    annotation={p.annotation}
                     mark={p.shape}
                     onMark={(mark) => onPlace(p.annotation.id, { mark })}
                     onRemoveText={() => {

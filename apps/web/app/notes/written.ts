@@ -7,14 +7,19 @@ import { noteRefLabels } from "./note-list";
 import type { Shelves } from "./use-shelves";
 
 /**
- * What the reader has written, notes and margin notes in one list. Each is
+ * What stands on a passage's page: notes and annotations in one list. All other
+ * lists on Notes, and its search, have notes only (`isNote`): an annotation is
+ * no note, it is found in the text and by the main search. Each is
  * placed by the same rules (packages/shared/note-place): a margin note stands
  * at its words, in its translation's numbers. Pen marks without text aren't
  * something written.
  */
 export type Written = PlacedNote & { id: string; updatedAt: string } & ({ kind: "note"; note: Note } | { kind: "margin"; margin: Annotation });
 
-export const writtenNote = (note: Note): Written => ({
+export type WrittenNote = Extract<Written, { kind: "note" }>;
+export const isNote = (w: Written): w is WrittenNote => w.kind === "note";
+
+export const writtenNote = (note: Note): WrittenNote => ({
   kind: "note",
   note,
   id: note.id,
@@ -37,15 +42,6 @@ export const writtenMargin = (margin: Annotation): Written => ({
 /** Everything written, last edited first. */
 export function written(notes: readonly Note[], annotations: readonly Annotation[]): Written[] {
   return byRecent([...notes.map(writtenNote), ...annotations.filter((a) => a.text?.trim()).map(writtenMargin)]);
-}
-
-export interface Counts {
-  notes: number;
-  margins: number;
-}
-export function countWritten(items: readonly Written[]): Counts {
-  const notes = items.filter((w) => w.kind === "note").length;
-  return { notes, margins: items.length - notes };
 }
 
 /** A margin note's place in the reading translation's numbers; its own where
@@ -98,13 +94,12 @@ type SearchIn = { bookName: (id: string) => string; locale: BookLocale; localize
  * slow part of a search, and only the typed words change between letters: a
  * note object is read once per language and numbering. */
 const folded = new WeakMap<object, { locale: BookLocale; localizer: Localizer | null; text: string }>();
-function searchText(item: Written, within: SearchIn): string {
+function searchText({ note }: WrittenNote, within: SearchIn): string {
   const { locale, localizer } = within;
-  const key = item.kind === "note" ? item.note : item.margin;
-  const known = folded.get(key);
+  const known = folded.get(note);
   if (known?.locale === locale && known.localizer === localizer) return known.text;
-  const text = fold((item.kind === "note" ? noteWords(item.note, within) : marginWords(item.margin, within)).join(" \n "));
-  folded.set(key, { locale, localizer, text });
+  const text = fold(noteWords(note, within).join(" \n "));
+  folded.set(note, { locale, localizer, text });
   return text;
 }
 
@@ -121,24 +116,12 @@ function noteWords(n: Note, { bookName, locale, localizer }: SearchIn): string[]
   ];
 }
 
-/** A margin note is found by its text, the words it stands at, its verse. */
-function marginWords(a: Annotation, { bookName, locale, localizer }: SearchIn): string[] {
-  const own = marginPlace(a, null);
-  return [
-    a.text ?? "",
-    a.quote ?? "",
-    referenceLabel(own, bookName, locale),
-    referenceLabel(marginPlace(a, localizer), bookName, locale),
-    `${a.book} ${a.chapter}:${a.startVerse}`,
-  ];
-}
-
 /**
- * What is written, in its order, whose title, text, topics, book or references
+ * The notes, in their order, whose title, text, topics, book or references
  * contain every typed word. A reference is found by the stored numbers and by
  * the reading translation's ("Mal 4" and "Mal 3,19" are one place).
  */
-export function searchWritten(items: readonly Written[], query: string, within: SearchIn): Written[] {
+export function searchNotes(items: readonly WrittenNote[], query: string, within: SearchIn): WrittenNote[] {
   const terms = fold(query).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [...items];
   return items.filter((item) => {

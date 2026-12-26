@@ -13,7 +13,7 @@ export function StatusRow({
 }: {
   icon: LucideIcon;
   text: string;
-  detail?: string;
+  detail?: ReactNode;
   /** Going on now: the icon breathes. */
   working?: boolean;
   children?: ReactNode;

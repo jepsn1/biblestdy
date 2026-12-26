@@ -24,8 +24,8 @@ export function usePageMarks(): PageMark[] {
   const translations = useQuery<Translation[]>({ queryKey: ["translations"], queryFn: skipToken }).data;
   const abbr = translations?.find((tr) => tr.id === tid)?.abbreviation ?? "";
   return useMemo(
-    () => (page ? pageMarks(highlights ?? EMPTY_H, annotations ?? EMPTY_A, chapter, (r) => canonicalRef(r, abbr)) : []),
-    [page, highlights, annotations, chapter, abbr],
+    () => (page ? pageMarks(highlights ?? EMPTY_H, annotations?.filter((a) => a.translationId === tid) ?? EMPTY_A, chapter, (r) => canonicalRef(r, abbr)) : []),
+    [page, highlights, annotations, chapter, abbr, tid],
   );
 }
 const EMPTY_H: Highlight[] = [];

@@ -12,6 +12,7 @@ const req = {
 function make(overrides: Partial<AnnotationsService> = {}) {
   const service = {
     listForChapter: vi.fn(),
+    listElsewhere: vi.fn(),
     listAll: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -20,7 +21,12 @@ function make(overrides: Partial<AnnotationsService> = {}) {
     listDeleted: vi.fn(),
     ...overrides,
   };
-  return { service, controller: new AnnotationsController(service) };
+  return {
+    service,
+    controller: new AnnotationsController(
+      service as unknown as AnnotationsService,
+    ),
+  };
 }
 
 describe('AnnotationsController', () => {
@@ -32,6 +38,28 @@ describe('AnnotationsController', () => {
     expect(service.listForChapter).toHaveBeenCalledWith(
       'user-1',
       'WEB',
+      'JHN',
+      3,
+    );
+  });
+
+  it('adds other translations only when asked to', async () => {
+    const { service, controller } = make({
+      listForChapter: vi.fn().mockResolvedValue([{ id: 'own' }]),
+      listElsewhere: vi.fn().mockResolvedValue([{ id: 'web' }]),
+    });
+    // An installed app doesn't ask, and gets what it always got
+    expect(await controller.list(req, 'KJV', 'JHN', '3')).toEqual([
+      { id: 'own' },
+    ]);
+    expect(service.listElsewhere).not.toHaveBeenCalled();
+    expect(await controller.list(req, 'KJV', 'JHN', '3', '1')).toEqual([
+      { id: 'own' },
+      { id: 'web' },
+    ]);
+    expect(service.listElsewhere).toHaveBeenCalledWith(
+      'user-1',
+      'KJV',
       'JHN',
       3,
     );

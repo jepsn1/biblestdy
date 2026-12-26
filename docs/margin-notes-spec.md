@@ -7,6 +7,8 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 ## Owner's decisions, 2026-12-26 (they win over everything below)
 
 - **Danish: "annotering", never "margennote".** Read every "Margennote/margennoter" below as "Annotering/annoteringer". The action may be called "Skriv i margenen".
+- **English: "annotation", never "margin note"** (2026-12-26, later the same day). Read every "margin note" below so.
+- **Annotations are not part of Notes** (same day): its lists, counts and search have notes only; annotations are found in the text and by the main search. On a passage's page they have their own group, after the notes. The writing box on that page and the unsaved row on Notes are taken out; a button there writes a note that begins with the place. Slice 7 and "Box" below are out of date.
 - **Photo card:** a normal button once there are notes; the camera opens at once (done, #311).
 - **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, settled after a third trial: no chip and no bracket; a small page icon after the number of **every** verse a note cites, the whole chapter at the chapter number only. One note opens, several are listed at the icon (built; `reader/note-markers.ts`). It replaces rows 9 and 11 and everything about a note's chip or bracket below. A switch for what shows on the text is a later task.
 - **Margin note into a note (row 15): moves, with Undo**, unless the owner says otherwise (they were told, no answer yet).
@@ -400,7 +402,7 @@ Show slices 1–3 to a few real readers before building on.
 - Desktop: both start level with the bracket. Dragged boxes haven't moved.
 - One picture with highlight, underline, bracket, margin note and chips together still reads as Scripture first.
 
-**5. Every translation; nothing lost**
+**5. Every translation; nothing lost** (built 2026-12-26: `reader/margins-elsewhere.ts`)
 - Written in WEB, read in KJV: at the verse's end, "· WEB". Editing it there changes the same row. Its stored `quote` is untouched.
 - A verse numbered differently in Danish lands right (Malachi 4:5 = Danish 3,23).
 - The request without `everywhere` answers as before (API test).
@@ -414,13 +416,13 @@ Show slices 1–3 to a few real readers before building on.
 - Copy to a note leaves the margin note where it was.
 - A new note closed untouched leaves nothing in Notes or Recently deleted.
 
-**7. Margin notes in Notes; passage page** (built 2026-12-26, without the box and the unsaved row)
+**7. Margin notes in Notes; passage page** (built 2026-12-26, with the unsaved row of 5)
 - "rom 8 28", Go: everything on Romans 8:28 from every translation, then the rest of the chapter.
 - A book with only margin notes is in the list.
 - A note citing Romans 8 only in its text is found, and so is one with only that chapter stored.
 - A failed load says so; it never looks empty.
 
-**8. Writing box**
+**8. Writing box** (built 2026-12-26)
 - From Notes: four taps to a saved thought on Romans 8:28. It stands in the reader at that verse, in any translation.
 - Offline: the words stay in the box and at the top of Notes.
 
