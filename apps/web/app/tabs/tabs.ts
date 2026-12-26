@@ -9,13 +9,17 @@ export type Tab = "read" | "notes" | "settings" | "search";
 export const TAB_ROOT = { notes: "/notes", settings: "/settings", search: "/search" } as const;
 
 /** The place an address belongs to; null = a page without the row (landing,
- * sign-in, privacy, copyright, not found). */
+ * sign-in, not found). Privacy and copyright are Settings' only when opened
+ * from there (tab-history.ts `placeOf`). */
 export function tabOf(pathname: string): Tab | null {
-  const m = /^\/(?:(read)\/[^/]+(?:\/[^/]+)?|(notes)(?:\/[^/]+)?|(settings|search))\/?$/.exec(pathname);
-  return ((m && (m[1] ?? m[2] ?? m[3])) as Tab | undefined) ?? null;
+  const m = /^\/(?:(read)\/[^/]+(?:\/[^/]+)?|(notes)(?:\/[^/]+)?|(settings|search)|privacy|copyright)\/?$/.exec(pathname);
+  return m && ((m[1] ?? m[2] ?? m[3] ?? "settings") as Tab);
 }
 
-/** An open note is a page without the row; Recently deleted keeps it. */
+/** Text about the app: reached from Settings, but also from elsewhere. */
+export const isAbout = (pathname: string) => /^\/[pc]/.test(pathname);
+
+/** A note's own page; Recently deleted is a list. */
 export function isOpenNote(pathname: string): boolean {
   return /^\/notes\/(?!deleted\/?$)[^/]+/.test(pathname);
 }

@@ -4,6 +4,7 @@ import { Button } from "~/components/ui/button";
 import { useBackCloses } from "~/lib/back-closes";
 import { cn } from "~/lib/utils";
 import "../locales/paper";
+import { useHideTabBar } from "../tabs/bar-state";
 import type { ComparePaneProps } from "./contracts";
 import { indexOf, Pager } from "./pager";
 import { PhotoView, QUIET, useZoom, ZoomButtons } from "./photo-view";
@@ -23,6 +24,7 @@ function Pane({ photos, compare, mobile }: Pick<ComparePaneProps, "compare" | "m
   // Its pane shows round the photo (app.css: --note-edge on every side)
   const edges = mobile ? 40 : 48;
   useBackCloses(mobile, compare.hide);
+  useHideTabBar(mobile); // the photo and the text need the room
   // A phone: the button that opened it is away (or behind this), so the focus
   // goes to the one that closes it
   const hide = useRef<HTMLButtonElement>(null);

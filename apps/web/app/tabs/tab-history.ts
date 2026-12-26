@@ -1,5 +1,5 @@
 import { signedInUser } from "~/lib/signed-in";
-import { tabOf, type Tab } from "./tabs";
+import { isAbout, tabOf, type Tab } from "./tabs";
 
 /**
  * Back and the tabs: going from Read to another tab adds one entry, every
@@ -70,6 +70,13 @@ export function markTrail(href: string) {
   } catch {
     // Blocked: until the next reload
   }
+}
+
+/** The tab the page on screen lies in; privacy and copyright: only over Settings. */
+export function placeOf(pathname: string): Tab | null {
+  let i = index();
+  if (isAbout(pathname)) while (isAbout(known()[--i] ?? ""));
+  return i < index() && tabOf(pathOf(known()[i] ?? "")) !== "settings" ? null : tabOf(pathname);
 }
 
 type Go = { (to: string, options: { replace: boolean; state: unknown }): unknown; (delta: number): unknown };

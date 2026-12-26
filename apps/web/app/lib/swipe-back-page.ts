@@ -149,11 +149,23 @@ function targetAt(at: EventTarget | null): Target | null {
 const narrow = () => window.innerWidth < 640;
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const frame = () => new Promise((r) => requestAnimationFrame(r));
+/** Right after the page is changed, before it is painted; a frame at most. */
+const change = () =>
+  new Promise<void>((r) => {
+    const done = () => {
+      seen.disconnect();
+      r();
+    };
+    const seen = new MutationObserver(done);
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "style"] });
+    requestAnimationFrame(done);
+  });
 
 /** Where a back control leads, as it looked. */
 function pictureBehind(back: HTMLElement): Picture | undefined {
   const to = back.closest("[data-swipe-to]")?.getAttribute("data-swipe-to") ?? back.getAttribute("href");
-  return pictures.find((p) => (to === null ? p.idx === idxNow() - 1 : p.href === to));
+  // The newest: an older one may have stood at the same place in the history
+  return pictures.filter((p) => (to === null ? p.idx === idxNow() - 1 : p.href === to)).at(-1);
 }
 
 /** The page and what lies under it, to be moved together. */
@@ -202,10 +214,10 @@ async function slideIn(picture: Picture, before: HTMLElement | undefined) {
   const mine = (opening = {});
   const late = performance.now() + 3000;
   let back: HTMLElement | undefined;
-  // Looked for before each paint, so it is never seen in place first. Only a
+  // Looked for at every change, so it is never painted in place first. Only a
   // page with a way back lies on another
   do {
-    await frame();
+    await change();
     if (opening !== mine || swiping || performance.now() > late) return;
     back = controlIn(document.body);
   } while (!back || back === before);
@@ -225,7 +237,7 @@ function begin({ back, sheet, page }: Target) {
   const { width, put, glide, clear } = lift(sheet, page, page ? pictureBehind(back) : undefined);
   let x = 0;
   put(0);
-  const go = async (ms: number) => {
+  const go = async (ms: number, press?: HTMLElement) => {
     await glide(width, ms);
     // The page may have drawn itself anew meanwhile (a note that arrived)
     const now = back.isConnected ? back : controlIn(sheet);
@@ -233,7 +245,7 @@ function begin({ back, sheet, page }: Target) {
       await glide(0, 200);
       return clear();
     }
-    now.click();
+    (press ?? now).click();
     // Until the page before stands there, its picture does; a slow network
     // may keep it waiting
     const late = performance.now() + (page ? 5000 : 900);
@@ -255,7 +267,7 @@ function begin({ back, sheet, page }: Target) {
       await glide(0, restMs(x, speed));
       clear();
     },
-    tap: () => go(SLIDE_MS),
+    tap: (press?: HTMLElement) => go(SLIDE_MS, press),
     async cancel() {
       await glide(0, 160);
       clear();
@@ -263,21 +275,25 @@ function begin({ back, sheet, page }: Target) {
   };
 }
 
-// Its back control pressed by hand: the page slides out, then it is really
-// pressed. Without a picture of what lies behind there is nothing to show
+// Its back control pressed by hand, or the tab it lies in: the page slides out,
+// then that is really pressed. Without a picture of what lies behind there is nothing to show
 document.addEventListener(
   "click",
   (e) => {
     if (!e.isTrusted || e.detail === 0 || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const back = e.target instanceof Element && e.target.closest<HTMLElement>("[data-swipe-back]");
+    if (!(e.target instanceof Element)) return;
+    const tab = e.target.closest<HTMLElement>("[data-tab][aria-current]") ?? undefined;
+    const back = tab ? controlIn(document.body) : e.target.closest<HTMLElement>("[data-swipe-back]");
     if (!back || !narrow()) return;
     if (swiping) return void (e.preventDefault(), e.stopPropagation()); // on its way already
     if (still()) return;
     const target = targetAt(back);
-    if (!target?.page || target.back !== back || !pictureBehind(back)) return;
+    const behind = pictureBehind(back)?.href.split("?")[0];
+    if (!target?.page || target.back !== back || !behind) return;
+    if (tab && behind !== `/${tab.dataset.tab}`) return; // it leads further up
     e.preventDefault();
     e.stopPropagation();
-    void begin(target).tap();
+    void begin(target).tap(tab);
   },
   true,
 );
