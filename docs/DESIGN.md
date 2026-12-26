@@ -325,6 +325,7 @@ From 640 to 767 wide, when the main buttons have scrolled away (on a phone "New 
 | Button, lead card | `answers-depth`: colour 120ms, shadow and place 180ms `--ease-settle` |
 | Drawing | 220ms; the top sheet rises 6px on hover |
 | Bottom bar | 200ms |
+| Phone tabs | the tinted piece glides 280ms, icons move over, the word fades in; transforms only (`tabs/tab-slide.ts`) |
 | Menus, dialogs | fade, slight scale, 100ms (as now) |
 | Drawers | as now; tuned for phones, don't touch |
 

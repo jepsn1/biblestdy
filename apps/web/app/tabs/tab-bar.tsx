@@ -8,6 +8,7 @@ import { goUp, markTrail, switchTab } from "./tab-history";
 import { TabIcon } from "./tab-icons";
 import { keptHref } from "./tab-memory";
 import { TabMessage } from "./tab-message";
+import { placesIn, slideTabs, type Places } from "./tab-slide";
 import { isOpenNote, lastReadPage, TAB_ROOT, tabOf, type Tab } from "./tabs";
 import { memory, saveSoon, started } from "./use-tab-spot";
 import { wordFit } from "./word-fit";
@@ -56,9 +57,9 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   const next = useNavigation().location;
   const current = (next && tabOf(next.pathname)) ?? place;
   // Its word fades in when the tab changes, not when the row comes back
-  const [shown, setShown] = useState({ current, moved: false });
-  if (shown.current !== current) setShown({ current, moved: !hidden });
-  else if (hidden && shown.moved) setShown({ current, moved: false });
+  const [shown, setShown] = useState({ current, moved: false, from: current });
+  if (shown.current !== current) setShown({ current, moved: !hidden, from: shown.current });
+  else if (hidden && shown.moved) setShown({ current, moved: false, from: current });
 
   // The other tabs' code comes in once this page has settled: they open at once,
   // and without a network too
@@ -68,24 +69,31 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   const row = useBarBottom();
   const capsule = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
+  const places = useRef<Places>(null);
   const word = current === "search" ? "" : t(`tabs.${current}`);
   useLayoutEffect(() => {
     const box = capsule.current;
     const rule = ruler.current;
-    if (!box || !rule || !word || hidden) return;
+    if (!box || !rule || hidden) return;
     const fit = () => {
+      if (word) fitWord();
+      places.current = placesIn(box);
+    };
+    const fitWord = () => {
       const rem = parseFloat(getComputedStyle(rule).fontSize);
       const { size, under } = wordFit({ row: box.clientWidth - 8, narrow: window.innerWidth < 360, perPx: rule.offsetWidth / rem, rem });
       box.style.setProperty("--tab-word", `${size}px`);
       box.toggleAttribute("data-under", under);
     };
+    const before = places.current;
     fit();
+    if (shown.moved && before) slideTabs(box, before, shown.from, shown.current);
     // The screen turned, the text size changed, the typeface arrived
     const ro = new ResizeObserver(fit);
     ro.observe(box);
     ro.observe(rule);
     return () => ro.disconnect();
-  }, [word, hidden]);
+  }, [word, hidden, shown]);
 
   function press(e: MouseEvent, tab: Tab) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -110,11 +118,13 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   return (
     <>
       {!hidden && <div aria-hidden data-ground={place} className="tab-fade" />}
-      <nav {...row} aria-label={t("tabs.label")} hidden={hidden} data-moved={shown.moved || undefined} className="tab-row">
+      <nav {...row} aria-label={t("tabs.label")} hidden={hidden} data-moved={shown.moved || undefined} data-slid={(shown.moved && shown.from !== "search" && current !== "search") || undefined} className="tab-row">
         <div ref={capsule} className="tab-capsule">
           {CAPSULE.map((tab) => (
             <Link key={tab} {...link(tab)} className="tab">
-              <TabIcon tab={tab} current={tab === current} />
+              <span className="tab-icon">
+                <TabIcon tab={tab} current={tab === current} />
+              </span>
               {tab === current && <span className="tab-word">{word}</span>}
             </Link>
           ))}
