@@ -12,7 +12,7 @@ Wins over `margin-notes-spec.md` where they differ (pill order 3.1, "Add to note
 4. **It lands where you stopped writing**, as a verse reference with room to write after it: at the caret's last place, else at the end. The bar answers "John 3:16 added · Undo". You stay in the text and can add more.
 5. **Back to note:** the note as you left it, the new reference in view, the caret after it, ready to type.
 6. **Desktop:** the same with the note beside the text; no bar is needed, the pill's button is the same.
-7. **Seeing it from the text:** a verse that a note cites carries a small reference marker (under trial: in the line or in the margin). A tap lists the notes. The verse number itself still selects the verse.
+7. **Seeing it from the text (owner's pick, 2026-12-26):** a small raised page icon right after the verse number, on **every** verse a note covers, so verses 9 and 10 both carry it. No titles, no brackets for notes. A reference to the whole chapter (or to all its verses) stands at the big chapter number only. With several notes a small count beside it. A tap lists the notes; the verse number itself still selects the verse. Margin notes print as before. Later, its own task: "layers", a place to switch kinds of marks in the text on and off.
 
 ## Must hold
 
