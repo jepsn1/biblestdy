@@ -1873,6 +1873,18 @@
       0 0 0 3px var(--ring);
   }
 }
+@media print {
+  .clipping {
+    --strip-paper: white;
+    --strip-edge: rgb(0 0 0 / 25%);
+    --strip-tear: rgb(0 0 0 / 45%);
+    --strip-around: rgb(0 0 0 / 55%);
+    --muted-foreground: rgb(0 0 0 / 65%);
+    --note-ink: oklch(0.38 0.2 264);
+    --note-ink-text: oklch(0.38 0.18 264);
+    color: black;
+  }
+}
 .clipping-paper,
 .clipping-ink {
   position: absolute;

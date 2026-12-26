@@ -59,17 +59,18 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
   const verse = useRef<HTMLDivElement>(null);
   const near = useSeen(box, "600px");
   const onScreen = useSeen(box, "0px");
+  const { data: translations } = useQuery(translationsQuery);
+  const translation = translations?.find((x) => x.id === clipping.translationId);
+  const withdrawn = !!translations && !translation;
   const { data: chapter, error, fetchStatus } = useQuery({
     ...chapterQuery(clipping.translationId, clipping),
     ...retryWhenLimited,
-    enabled: near,
+    enabled: near && !withdrawn,
   });
   const cut = useMemo(() => (chapter ? cutFrom(chapter, clipping) : null), [chapter, clipping]);
   useFumsView(onScreen && cut ? chapter : null);
   const count = cut?.count ?? 0;
   useEffect(() => (count ? showVerses(count) : undefined), [count, showVerses]);
-  const { data: translations } = useQuery(translationsQuery);
-  const translation = translations?.find((x) => x.id === clipping.translationId);
 
   const locale = bookLocale(i18n.language);
   const label = referenceLabel(anchorReference(clipping), useBookName(), locale);
@@ -102,8 +103,16 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(el);
+    // The same size, other letters: a font that came late, the other reader style
+    const looks = new MutationObserver(() => requestAnimationFrame(measure));
+    looks.observe(document.documentElement, { attributeFilter: ["class"] });
     void document.fonts?.ready.then(measure);
-    return () => sizes.disconnect();
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      sizes.disconnect();
+      looks.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
   }, [cut, clipping, seed, wordRects, lineRuns]);
   const { paper, tears } = useMemo(() => tornPaper(drawn.w, drawn.h, seed), [drawn.w, drawn.h, seed]);
 
@@ -157,7 +166,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
   const mouse = useRef(true);
 
   const status = (error as { init?: ResponseInit } | null)?.init?.status;
-  const missing = chapter ? !cut : status === 404;
+  const missing = chapter ? !cut : status === 404 || withdrawn;
   const why = missing ? "gone" : fetchStatus === "paused" || (error && !navigator.onLine) ? "offline" : error ? "failed" : null;
   const say = { ref: label, abbr, words: clipping.words.replace(/\s+/g, " ") };
 
@@ -209,7 +218,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
         <path d={tears} />
       </svg>
       <div aria-hidden>
-        <div ref={verse} data-scripture="" lang={translation?.language} className="clipping-verse" style={cut ? undefined : { minHeight: `${drawn.lines * 1.7}em` }}>
+        <div ref={verse} data-scripture="" lang={translation?.language} className="clipping-verse" style={cut || why === "gone" ? undefined : { minHeight: `${drawn.lines * 1.7}em` }}>
           {cut ? (
             <>
               {cut.before && <span className="clipping-around">{cut.before} </span>}
