@@ -1,7 +1,7 @@
 import type { HighlightColor, Tag } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Check, CornerDownLeft, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { modKey } from "~/components/hint";
 import { announce } from "~/lib/announce";
@@ -9,9 +9,10 @@ import { bookLocale, useBookName } from "~/lib/book-name";
 import { setHighlightFilter } from "~/lib/highlight-filter";
 import { useColorName } from "~/lib/highlight-labels";
 import i18n from "~/lib/i18n";
+import "../locales/search";
 import { api } from "~/lib/query";
 import { clearRecent, readRecent, restoreRecent } from "~/lib/recent-passages";
-import { cn } from "~/lib/utils";
+import { cn, focusRing } from "~/lib/utils";
 import { openCompare } from "../reader/dialog-events";
 import { HIGHLIGHT_SWATCH } from "../reader/highlight-colors";
 import { useAllAnnotationsQuery } from "../reader/use-annotations";
@@ -19,7 +20,7 @@ import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { useAllNotesQuery } from "../reader/use-notes";
 import { both, type Command, type ReaderActions } from "./commands";
 import { paletteOpener, takeTypeahead } from "./open-palette";
-import { buildResults, matchRanges, type GroupId, type PaletteItem } from "./palette-results";
+import { matchRanges, search, type GroupId, type PaletteItem } from "./palette-results";
 
 const GROUP_LABEL: Record<GroupId, string> = {
   recent: "palette.groupRecent",
@@ -75,6 +76,11 @@ export interface SearchWays {
   done: () => void;
 }
 
+/** The groups shown in full for these words; `last`: the one just opened. */
+type Opened = { query: string; groups: ReadonlySet<GroupId>; last?: GroupId };
+/** The Search page's, while another page is on: Back finds the list as it was. */
+let keptOpen: Opened | null = null;
+
 /**
  * The search itself, whatever it stands in: the results for what is typed, the
  * row Enter takes, the keys, and what each row does. Its surface gives the field
@@ -122,9 +128,16 @@ export function useSearch({
   // "Ryd" (spec 4) re-reads the list
   const [recentRev, setRecentRev] = useState(0);
 
-  const items = useMemo(() => {
-    if (!on) return [];
-    return buildResults(query, {
+  // "Show all 12": until the words change
+  const [opened, setOpened] = useState<Opened | null>(() => (page && keptOpen?.query === query ? { ...keptOpen, last: undefined } : null));
+  if (opened && opened.query !== query) setOpened(null);
+  useEffect(() => {
+    if (page) keptOpen = opened;
+  }, [page, opened]);
+
+  const { items, words } = useMemo<ReturnType<typeof search>>(() => {
+    if (!on) return { items: [], words: false };
+    return search(query, {
       locale,
       bookName: nameOf,
       notes,
@@ -145,7 +158,7 @@ export function useSearch({
         morePassages: (n) => t("palette.morePassages", { count: n }),
         invalid: t("nav.jumpInvalid"),
         noMatches: (q) => t("palette.noMatches", { q }),
-        noTextSearch: t("palette.noTextSearch"),
+        showAll: (n) => t("searchPage.showAll", { n }),
         focusColor: (name) => t("palette.focusColor", { name }),
         colorDetail: (n) => t("palette.colorDetail", { count: n }),
         untitled: t("palette.untitled"),
@@ -155,10 +168,10 @@ export function useSearch({
         startLine: (line) => t(`place.lines.${line}`),
         compareRef: (ref) => t("palette.compareRef", { ref }),
       },
-    });
+    }, opened?.query === query ? opened.groups : undefined);
     // commands is rebuilt each render; its labels follow the state it reads
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, query, notes, annotations, highlights, tags, locale, reader, t, nameOf, colorLabel, touch, page, recentRev, commands.map((a) => a.label + a.checked).join()]);
+  }, [on, query, notes, annotations, highlights, tags, locale, reader, t, nameOf, colorLabel, touch, page, recentRev, opened, commands.map((a) => a.label + a.checked).join()]);
 
   const selectable = items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0);
   // The first selectable row is highlighted while typing (Enter = top row);
@@ -171,13 +184,27 @@ export function useSearch({
     if (!on) setSubmitAhead(false);
   }, [on]);
 
-  // Keep the highlighted row in view
+  const rowId = (i: number) => (items[i] ? `${listId}-${items[i].id}` : undefined);
+  const activeId = rowId(active);
+  // Keep the highlighted row in view; the focus is on it when the field's isn't
+  const focusRow = useRef(false);
   useEffect(() => {
-    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
-  }, [active, listId]);
+    const el = activeId ? document.getElementById(activeId) : null;
+    el?.scrollIntoView({ block: "nearest" });
+    if (el && (focusRow.current || document.getElementById(listId)?.contains(document.activeElement))) el.focus({ preventScroll: true });
+    focusRow.current = false;
+  }, [activeId, listId]);
 
   function run(item: PaletteItem, newTab = false) {
     if (item.disabled) return;
+    if (item.opens) {
+      // Its first new row takes this one's place. The field keeps the focus
+      // (and the keyboard) if it has it, else the row gets it
+      focusRow.current = document.activeElement !== inputRef.current;
+      setActive(items.indexOf(item));
+      setOpened({ query, groups: new Set([...(opened?.groups ?? []), item.opens]), last: item.opens });
+      return;
+    }
     if (item.compare) {
       // The dialog over the reader, which stays where it is
       const range = item.compare;
@@ -226,7 +253,7 @@ export function useSearch({
     setActive(selectable[(i + dir + selectable.length) % selectable.length]);
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
       e.preventDefault();
       move(1);
@@ -244,14 +271,16 @@ export function useSearch({
     }
   }
 
-  const count = selectable.length;
+  const count = selectable.filter((i) => !items[i].opens).length;
+  /** A group just opened: its name and how many it holds. */
+  const openedNow = opened?.last ? `${t(GROUP_LABEL[opened.last])}: ${items.filter((it) => it.group === opened.last).length}` : "";
   const quotesShown = items.some((it) => it.group === "highlights" || it.group === "annotations");
   // Result count for screen readers, settled (not every keystroke)
   const [status, setStatus] = useState("");
   useEffect(() => {
-    const id = window.setTimeout(() => setStatus(count > 0 ? t("palette.count", { count }) : t("palette.noResults")), 400);
+    const id = window.setTimeout(() => setStatus(openedNow || (count > 0 ? t("palette.count", { count }) : t("palette.noResults"))), 400);
     return () => window.clearTimeout(id);
-  }, [count, t]);
+  }, [count, openedNow, t]);
 
   // Rows by group, each a labelled role=group for screen readers
   const groups: { group: GroupId; rows: { item: PaletteItem; i: number }[] }[] = [];
@@ -263,11 +292,13 @@ export function useSearch({
 
   function row(item: PaletteItem, i: number) {
     return (
-      // Keyboard goes through the input (aria-activedescendant), as in any combobox
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+      // Keyboard goes through the input (aria-activedescendant), as in any
+      // combobox; a row has the focus only after "Show all" without the field
       <li
         key={item.id}
-        id={`${listId}-${i}`}
+        id={rowId(i)}
+        tabIndex={-1}
+        onKeyDown={(e) => e.key !== "Tab" && onKeyDown(e)}
         role="option"
         aria-selected={i === active}
         aria-disabled={item.disabled || undefined}
@@ -278,16 +309,17 @@ export function useSearch({
         onClick={(e) => run(item, e.metaKey || e.ctrlKey)}
         onAuxClick={(e) => e.button === 1 && run(item, true)}
         onMouseMove={() => !item.disabled && active !== i && setActive(i)}
-        className={cn("palette-row", !item.disabled && "cursor-pointer", item.group === "hint" && "font-serif text-reading")}
+        className={cn("palette-row", focusRing, "focus-visible:ring-inset", !item.disabled && "cursor-pointer", item.group === "hint" && "font-serif text-reading")}
       >
         {item.color && (
           <span className="size-3 shrink-0 rounded-full ring-1 ring-foreground/15" style={{ backgroundColor: HIGHLIGHT_SWATCH[item.color] }} aria-hidden />
         )}
         <span className="min-w-0 flex-1">
           <span
+            data-quiet={item.opens && ""}
             className={cn(
               "block break-words",
-              CONTENT.has(item.group) && !item.disabled && "font-serif",
+              item.opens ? "font-medium" : CONTENT.has(item.group) && !item.disabled && "font-serif",
               page && item.group === "recent" && "py-[2px] text-lead font-medium",
               page && item.group === "start" && "text-reading font-semibold",
             )}
@@ -351,7 +383,7 @@ export function useSearch({
     "aria-expanded": true,
     "aria-controls": listId,
     "aria-autocomplete": "list",
-    "aria-activedescendant": active >= 0 ? `${listId}-${active}` : undefined,
+    "aria-activedescendant": activeId,
     "aria-label": t("palette.title"),
     autoComplete: "off",
     autoCapitalize: "off",
@@ -378,27 +410,34 @@ export function useSearch({
   } as const;
 
   const list = (
-    <ul id={listId} role="listbox" aria-label={t("palette.title")} className={touch ? cn("palette-cards", page && "px-0!") : "palette-list"}>
-      {groups.map(({ group, rows }, g) => {
-        const heading = GROUP_LABEL[group];
-        if (!heading) return rows.map(({ item, i }) => row(item, i));
-        const hid = `${listId}-g-${group}`;
-        return (
-          // A section: space above it, its name staying put while its rows
-          // scroll; on a phone its rows lie on a card, as on Notes
-          <li key={`${group}-${g}`} role="presentation" >
-            {!(recentAbove && g === 0) && (
-              <div id={hid} className="label" aria-hidden>
-                {t(heading)}
-              </div>
-            )}
-            <ul role="group" aria-labelledby={hid}>
-              {rows.map(({ item, i }) => row(item, i))}
-            </ul>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul id={listId} role="listbox" aria-label={t("palette.title")} className={touch ? cn("palette-cards", page && "px-0!") : "palette-list"}>
+        {groups.map(({ group, rows }, g) => {
+          const heading = GROUP_LABEL[group];
+          if (!heading) return rows.map(({ item, i }) => row(item, i));
+          const hid = `${listId}-g-${group}`;
+          return (
+            // A section: space above it, its name staying put while its rows
+            // scroll; on a phone its rows lie on a card, as on Notes
+            <li key={`${group}-${g}`} role="presentation" >
+              {!(recentAbove && g === 0) && (
+                <div id={hid} className="label" aria-hidden>
+                  {t(heading)}
+                </div>
+              )}
+              <ul role="group" aria-labelledby={hid}>
+                {rows.map(({ item, i }) => row(item, i))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      {words && (
+        <p className={cn("max-w-[36rem] text-control text-pretty text-muted-foreground", page ? "pt-[20px]" : touch ? "px-[20px] pt-[20px]" : "px-[20px] pb-[12px]")}>
+          {t("searchPage.notTheText")}
+        </p>
+      )}
+    </>
   );
 
   return { fieldProps, list, listId, count, empty, status, quotesShown, recent };

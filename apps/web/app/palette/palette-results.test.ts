@@ -1,6 +1,6 @@
 import { bookName, type Annotation, type Highlight, type Note } from "@biblestdy/shared";
 import { describe, expect, it } from "vitest";
-import { buildResults, matchRanges, plainText, wordPrefixMatch, type PaletteContext } from "./palette-results";
+import { buildResults, matchRanges, plainText, search, wordPrefixMatch, type PaletteContext } from "./palette-results";
 
 const anchor = (book: string, chapter: number, startVerse: number, endVerse = startVerse) => ({
   id: `a-${book}${chapter}${startVerse}`,
@@ -80,7 +80,7 @@ function ctx(over: Partial<PaletteContext> = {}): PaletteContext {
       morePassages: (n) => `+${n} more`,
       invalid: "invalid",
       noMatches: (q) => `No matches for ${q}`,
-      noTextSearch: "no text search",
+      showAll: (n) => `Show all ${n}`,
       focusColor: (name) => `Focus on ${name}`,
       colorDetail: (n) => `${n} highlights`,
       untitled: "Untitled",
@@ -172,10 +172,11 @@ describe("palette results", () => {
     expect(buildResults("sermon draft", ctx({ notes: [draft] })).find((r) => r.id === "note:d")?.href).toBe("/notes/d");
   });
 
-  it("nothing found: says so, and that Bible text search isn't there yet", () => {
-    expect(buildResults("love is patient", ctx())).toEqual([
-      expect.objectContaining({ id: "none", disabled: true, label: "No matches for love is patient", detail: "no text search" }),
-    ]);
+  it("nothing found: says so, and that the Bible text wasn't searched", () => {
+    expect(search("love is patient", ctx())).toEqual({
+      items: [expect.objectContaining({ id: "none", disabled: true, label: "No matches for love is patient" })],
+      words: true,
+    });
   });
 
   it("empty: common commands first, then recent (deduped, not the current chapter)", () => {
@@ -425,10 +426,12 @@ describe("palette results: marked words", () => {
     expect(ids("john 3", named)).not.toContain("color:green");
   });
 
-  it("found by its colour's name: all of that colour, not just five", () => {
+  it("found by its colour's name: five, and all of that colour on asking", () => {
     const many = Array.from({ length: 8 }, (_, i) => hl(`g${i}`, `verse ${i}`, "PSA", 1, i + 1));
     const named = ctx({ highlights: many, colorLabel: (c) => (c === "green" ? "God speaking" : undefined) });
-    expect(ids("god speaking", named).filter((id) => id.startsWith("highlight"))).toHaveLength(8);
+    expect(ids("god speaking", named).filter((id) => id.startsWith("highlight"))).toHaveLength(5);
+    expect(buildResults("god speaking", named).find((r) => r.opens)?.label).toBe("Show all 8");
+    expect(buildResults("god speaking", named, new Set(["highlights"])).filter((r) => r.group === "highlights")).toHaveLength(8);
     expect(ids("verse", named).filter((id) => id.startsWith("highlight"))).toHaveLength(5);
   });
 
@@ -456,6 +459,66 @@ describe("palette results: marked words", () => {
     // Neither words nor quote: labelled by its place
     const bare = ctx({ annotations: [{ ...ann("b", "", "JHN", 3, 2), text: null as unknown as string }] });
     expect(buildResults("john 3:2", bare).find((r) => r.id === "annotation:b")?.label).toBe("John 3:2");
+  });
+});
+
+describe("Show all", () => {
+  const twelve = Array.from({ length: 12 }, (_, i): Note => ({ id: `l${i}`, title: `Love ${i}`, body: "", anchors: [], refs: [], about: null, updatedAt: T }));
+  const c = ctx({ notes: twelve, annotations: [ann("a", "love!", "JHN", 3, 16)] });
+  const notesOf = (rows: ReturnType<typeof buildResults>) => rows.filter((r) => r.group === "notes");
+
+  it("12 notes on love: 5, then a row that opens the group where it stands", () => {
+    const rows = buildResults("love", c);
+    expect(notesOf(rows)).toHaveLength(6);
+    expect(rows[5]).toMatchObject({ id: "more:notes", group: "notes", label: "Show all 12", opens: "notes" });
+    expect(rows[6].id).toBe("annotation:a");
+
+    const all = buildResults("love", c, new Set(["notes"]));
+    expect(notesOf(all).map((r) => r.id)).toEqual(twelve.map((n) => `note:${n.id}`));
+    // The first new row stands where "Show all" stood
+    expect(all[5].id).toBe("note:l5");
+    expect(all[12].id).toBe("annotation:a");
+  });
+
+  it("not for exactly five, and only for the group that was opened", () => {
+    expect(ids("love", { ...c, notes: twelve.slice(0, 5) })).not.toContain("more:notes");
+    const both = { ...c, annotations: twelve.map((n, i) => ann(n.id, "love", "PSA", 1, i + 1)) };
+    expect(buildResults("love", both, new Set(["notes"])).filter((r) => r.opens).map((r) => r.id)).toEqual(["more:annotations"]);
+  });
+
+  it("a passage's notes, books, topics and commands too; never the top row", () => {
+    const on = { ...c, notes: twelve.map((n) => ({ ...n, anchors: [anchor("ROM", 8, 28)] })) };
+    expect(ids("rom 8:28", on)).toContain("more:notes");
+    expect(ids("j", c)).toContain("more:books");
+    expect(ids("j3", c)).toContain("more:passage");
+    const many = ctx({
+      tags: twelve.map((n) => ({ id: n.id, name: n.title })),
+      actions: twelve.map((n) => ({ id: n.id, label: n.title, keywords: [] })),
+    });
+    expect(ids("love", many).filter((id) => id.startsWith("more:"))).toEqual(["more:topics", "more:actions"]);
+    for (const q of ["rom 8:28", "j", "j3", "love"]) expect(buildResults(q, on)[0].opens).toBeUndefined();
+  });
+
+  it("a prefix asks for one kind: fifty before it is cut, commands never", () => {
+    expect(notesOf(buildResults("@love", c))).toHaveLength(12);
+    const sixty = Array.from({ length: 60 }, (_, i) => ({ ...twelve[0], id: `s${i}` }));
+    expect(buildResults("@love", { ...c, notes: sixty })[50]).toMatchObject({ label: "Show all 60" });
+  });
+});
+
+describe("what was searched", () => {
+  const words = (q: string) => search(q, ctx()).words;
+
+  it("words: yours were, the Bible text wasn't", () => {
+    for (const q of ["grace", "love is patient", "@grace", "joh"]) expect([q, words(q)]).toEqual([q, true]);
+  });
+
+  it("not under a passage, an impossible one, topics, commands or nothing", () => {
+    for (const q of ["rom 8:28", "rom 8", "j3", "rom 99", "#grace", ">dark", "@", "", "  "]) expect([q, words(q)]).toEqual([q, false]);
+  });
+
+  it("a topic is written without its #", () => {
+    expect(buildResults("#gr", ctx())[0]).toMatchObject({ id: "topic:t2", label: "grace" });
   });
 });
 

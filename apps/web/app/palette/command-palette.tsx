@@ -332,7 +332,7 @@ export function CommandPalette({
                 {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
                 {quotesShown && (
                   <ScriptureCredit
-                    className="px-[40px] pt-[20px]"
+                    className="px-[20px] pt-[20px]"
                     replace={entryOnTop()}
                     onFollow={() => {
                       entry.current = null;

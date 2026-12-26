@@ -649,7 +649,6 @@ export default {
     themeChanged: "Theme: {{value}}",
     styleChanged: "Style: {{value}}",
     noMatches: "No matches for “{{q}}”",
-    noTextSearch: "Searching the Bible text itself isn't available yet — type a passage, e.g. 1 Cor 13:4.",
     untitled: "Untitled note",
     count_one: "{{count}} result",
     count_other: "{{count}} results",
