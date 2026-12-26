@@ -27,8 +27,10 @@ export interface MarginActions {
   remove: (id: string) => void;
   /** A new one on these words of `chapter`. */
   add: (anchor: Anchor, words: string, chapter: Chapter) => void;
-  /** A note that starts with a place as a chip (`label`). False: it couldn't. */
-  addNote: (place: ScriptureRef, label: string, words: string) => Promise<boolean>;
+  /** A note that starts with a place as a chip (`label`): from now the one you
+   * are working in. `left`: the page was left with its words, so only if none
+   * is. False: it couldn't. */
+  addNote: (place: ScriptureRef, label: string, words: string, left: boolean) => Promise<boolean>;
   /** Says that it couldn't be saved. */
   failed: (retry?: () => unknown) => void;
   /** "Continue as a note": the note's address once it is there. */

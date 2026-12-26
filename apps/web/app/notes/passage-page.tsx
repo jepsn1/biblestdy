@@ -22,7 +22,7 @@ import { PassageText } from "../reader/passage-text";
 import { ScriptureCredit } from "../reader/scripture-credit";
 import { useReadingTranslationId } from "./add-reference";
 import { useNoteList } from "./list-context";
-import type { PassageView } from "./list-view";
+import { notesHref, type PassageView } from "./list-view";
 import { PassageComposer } from "./passage-composer";
 import { NoteGroup, NoteRows } from "./note-rows";
 import { openInBible } from "./open-in-bible";
@@ -82,7 +82,7 @@ export function PassageNotes({
     <>
       {beyond ? quiet(t("notesHome.hasVerses", { chapter: chapterName, count: verses })) : verse !== undefined && <VerseWords key={`${book}${chapter}.${verse}`} place={ref} />}
       {!beyond && (
-        <PassageComposer key={`${book}${chapter}.${verse}-${ref.endVerse}`} place={ref} fresh={verse === undefined ? nothing : !groups.on.length} />
+        <PassageComposer key={`${book}${chapter}.${verse}-${ref.endVerse}`} page={notesHref(view)} place={ref} fresh={verse === undefined ? nothing : !groups.on.length} />
       )}
       {nothing && !beyond && !partial && quiet(t("notesHome.nothingHere"))}
       {!nothing && verse !== undefined && !beyond && !(partial && !groups.on.length) && (

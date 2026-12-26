@@ -6,6 +6,7 @@ import { useLocation, useNavigationType } from "react-router";
 import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
 import { bookLocale, useBookName } from "~/lib/book-name";
+import { boxText, dropBox, keepBox, leaveBox } from "~/lib/box-drafts";
 import { useLazyModule } from "~/lib/lazy-module";
 import { referenceLabel } from "~/lib/reference-label";
 import { cn } from "~/lib/utils";
@@ -24,17 +25,20 @@ export const FROM_FIELD = { fromField: true };
  * The writing box on the passage page. On verses it saves a margin note on the
  * whole of them, in the reading translation; on a chapter a note that starts
  * with the chapter's reference. The button is always there. What is in the box
- * when the reader leaves is saved.
+ * is on the device while it is written (lib/box-drafts), and saved when the
+ * reader leaves for another page.
  */
-export function PassageComposer({ place, fresh }: { place: Reference; /** Nothing is written here yet. */ fresh: boolean }) {
+export function PassageComposer({ page, place, fresh }: { /** Its address. */ page: string; place: Reference; /** Nothing is written here yet. */ fresh: boolean }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const { margins } = useNoteList();
   const hint = useId();
   const verses = place.verse !== undefined;
   const label = referenceLabel(place, nameOf, bookLocale(i18n.language));
-  const draft = useMarginText("", verses ? MARGIN_MAX : Infinity);
+  const draft = useMarginText(boxText(page), verses ? MARGIN_MAX : Infinity);
   const words = draft.text.trim();
+  const written = draft.text + draft.cut;
+  useEffect(() => keepBox({ page, label, text: written, margin: verses }), [page, label, written, verses]);
   const [busy, setBusy] = useState(false);
   const sheet = useLazyModule(marginSheet, verses && !!words).value;
 
@@ -54,8 +58,8 @@ export function PassageComposer({ place, fresh }: { place: Reference; /** Nothin
   }, []);
 
   /** False: it couldn't. */
-  async function store(words: string): Promise<boolean> {
-    if (!verses) return margins.addNote(at, label, words);
+  async function store(words: string, left = false): Promise<boolean> {
+    if (!verses) return margins.addNote(at, label, words, left);
     const chapter = text ?? (await refetch()).data;
     const anchor = chapter && anchorForReference(place, chapter);
     if (!anchor || typeof anchor === "string") return false;
@@ -67,38 +71,24 @@ export function PassageComposer({ place, fresh }: { place: Reference; /** Nothin
     setBusy(true);
     const stored = await store(words);
     setBusy(false);
-    if (stored) draft.begin("");
-    else {
+    if (stored) {
+      // Also when the page was left meanwhile
+      dropBox(page, written);
+      draft.begin("");
+    } else {
       margins.failed();
       field.current?.focus({ preventScroll: true });
     }
   }
-  const storeLeft = async (words: string): Promise<void> => {
-    if (!(await store(words))) margins.failed(() => storeLeft(words));
+  const storeLeft = async (words: string, written: string): Promise<void> => {
+    if (!(await leaveBox(page, written, () => store(words, true)))) margins.failed(() => storeLeft(words, written));
   };
 
   const left = useRef<(() => void) | null>(null);
   useEffect(() => {
-    left.current = words && !busy ? () => void storeLeft(words) : null;
+    left.current = words && !busy ? () => void storeLeft(words, written) : null;
   });
-  const { begin } = draft;
-  useEffect(() => {
-    const leave = () => {
-      left.current?.();
-      left.current = null;
-    };
-    const onHide = () => {
-      if (document.visibilityState !== "hidden" || !left.current) return;
-      leave();
-      begin("");
-    };
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      leave();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once; the refs are current
-  }, []);
+  useEffect(() => () => left.current?.(), []);
 
   // The keyboard comes up over it: the button stays in sight too
   const box = useRef<HTMLDivElement>(null);
@@ -160,6 +150,7 @@ export function PassageComposer({ place, fresh }: { place: Reference; /** Nothin
               void margins.asNote(anchor, all).then((to) => {
                 if (!to) return;
                 left.current = null;
+                dropBox(page);
                 draft.begin("");
                 margins.go(to);
               });

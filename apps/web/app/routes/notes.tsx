@@ -49,7 +49,7 @@ import { NotesTourHost } from "../notes/tour-host";
 import { TrashView } from "../notes/trash-view";
 import { SignedOutNotes } from "../notes/signed-out-notes";
 import { SkipToNotes } from "../notes/skip-to-notes";
-import { UnsavedMargins } from "../notes/unsaved-rows";
+import { UnsavedRows } from "../notes/unsaved-rows";
 import { useImageDrop } from "../notes/use-image-drop";
 import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
@@ -66,6 +66,7 @@ import { marginSheet } from "../reader/margin-sheet-loader";
 import { annotationWrites, marginRow, useAllAnnotationsQuery } from "../reader/use-annotations";
 import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
+import { openTheNote, peekOpenNote } from "../reader/open-note";
 import { isTabPhone, useTabAgain, useTabPhone } from "../tabs/bar-state";
 import { goUp } from "../tabs/tab-history";
 import { isOpenNote } from "../tabs/tabs";
@@ -294,12 +295,16 @@ function NotesPage({ params }: Route.ComponentProps) {
       mark: (id, mark) => void writes.place(id, { mark }),
       remove: (id) => void writes.remove(id),
       add: (anchor, words, chapter) => void writes.save(marginRow(anchor, words, chapter)),
-      addNote: async (place, label, words) => {
+      addNote: async (place, label, words, left) => {
         const body = await marginSheet
           .load()
           .then((m) => m.noteBodyAt(place, label, shelves.localizer.abbr, words))
           .catch(() => null);
-        if (!body || !(await actions.create({ body }))) return false;
+        const before = peekOpenNote()?.id;
+        const created = body && (await actions.create({ body }));
+        if (!created) return false;
+        // Unless another was opened since
+        if (peekOpenNote()?.id === before && !(left && before)) openTheNote({ id: created.id, title: noteTitle(created, "") });
         if (isTabPhone()) notifyInfo(t("margin.saved"));
         else announce(t("margin.saved"));
         return true;
@@ -479,7 +484,8 @@ function NotesPage({ params }: Route.ComponentProps) {
             </div>
           </div>
           {home && !query && shelves && (
-            <UnsavedMargins
+            <UnsavedRows
+              onGo={(page) => void navigate(page)}
               localizer={shelves.localizer}
               onOpen={(d) => (layout === "phone" && d.text ? setMarginId(d.id) : navigate(viewHref(passageView(marginPlace(d, shelves.localizer)))))}
             />

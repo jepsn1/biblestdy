@@ -13,8 +13,8 @@ import { AnchoredPanel, type VirtualAnchor } from "./selection-menu";
 /** A margin note's words while they are written. No letter past the limit; of
  * a paste (or dictation) the end is kept for "Continue as a note" (`cut`). */
 export function useMarginText(start = "", max = MARGIN_MAX) {
-  const [text, setText] = useState(start);
-  const [cut, setCut] = useState("");
+  const [text, setText] = useState(start.slice(0, max));
+  const [cut, setCut] = useState(start.slice(max));
   return {
     text,
     cut,
@@ -32,6 +32,10 @@ export function useMarginText(start = "", max = MARGIN_MAX) {
   };
 }
 export type MarginText = ReturnType<typeof useMarginText>;
+
+/** What stands round the field stops growing at large text: over a keyboard on
+ * a small phone the field needs the room. */
+const SMALL_GROWTH = "py-1 text-[min(var(--text-phone),21px)]";
 
 /**
  * The margin sheet (margin-notes-spec 3.5), in the reader and on Notes: a
@@ -87,7 +91,7 @@ export function MarginPanel({
       initialFocus={writing ? fieldRef : undefined}
     >
       <div className="flex min-h-[32px] shrink-0 items-center justify-between gap-2 px-[2px]">
-        <h2 aria-hidden className="min-w-0 text-list font-medium text-muted-foreground">{heading}</h2>
+        <h2 aria-hidden className="min-w-0 text-[min(var(--text-list),18px)] leading-snug font-medium text-muted-foreground">{heading}</h2>
         {!writing && (
           <Button variant="ghost" size="touch" className="-my-1 -mr-[12px] shrink-0 gap-[6px] px-[12px] text-list" onClick={(e) => onClose(e.detail === 0)}>
             <X aria-hidden />
@@ -119,10 +123,10 @@ export function MarginPanel({
             <span className="text-meta whitespace-nowrap text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint", { mod: modKey() })}</span>
             {/* On a phone the keyboard is up: two halves of one line, not stacked */}
             <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
-              <Button variant="ghost" size="touch" onClick={(e) => onCancel(e.detail === 0)}>
+              <Button variant="ghost" size="touch" className={SMALL_GROWTH} onClick={(e) => onCancel(e.detail === 0)}>
                 {t("menu.cancel")}
               </Button>
-              <Button variant="paper" size="touch" onClick={(e) => onSave(e.detail === 0)}>
+              <Button variant="paper" size="touch" className={SMALL_GROWTH} onClick={(e) => onSave(e.detail === 0)}>
                 {t("menu.save")}
               </Button>
             </span>

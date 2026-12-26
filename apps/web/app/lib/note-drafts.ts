@@ -128,10 +128,11 @@ function draftKeys(prefixes = [PREFIX]): string[] {
 }
 
 /** Sign-out: the next person on this device mustn't find any, nor margin
- * notes not saved yet (margin-drafts), nor which note was open and where the
+ * notes not saved yet (margin-drafts), words left in a writing box
+ * (box-drafts), nor which note was open and where the
  * writer was in it (open-note, note-place). */
 export function clearAllDrafts() {
-  for (const key of draftKeys([PREFIX, "marginDraft:", "openNote:", "notePlace:"])) {
+  for (const key of draftKeys([PREFIX, "marginDraft:", "boxDraft:", "openNote:", "notePlace:"])) {
     try {
       localStorage.removeItem(key);
     } catch {
