@@ -1949,7 +1949,7 @@ export function PaginatedChapter({
       )}
       {/* The spotlight says what it shows, and the way out (#210) */}
       <p role="status" className="sr-only">
-        {spotLabel ? t("reader.spotAnnounce", { ref: spotLabel }) : ""}
+        {spotLabel ? (folded ? spotLabel : t("reader.spotAnnounce", { ref: spotLabel })) : ""}
       </p>
       </Pane>
 
