@@ -86,10 +86,9 @@ export function resolveSpot(
   const here = local(ref);
   const r = here && resolveInChapter(here, chapter);
   if (!r || r === "notInTranslation") return null;
-  // Its verse-level mark (noteMarksInChapter places one per verse unit), or
-  // the note's own selection already marking that verse
+  // Its verse-level mark, or the note's own selection marking that verse
   const own = noteMarks.filter((m) => m.noteId === noteId && m.startVerse === r.startVerse);
-  const mark = own.find((m) => m.verseLevel) ?? own[0];
+  const mark = own.find((m) => m.verseLevel && m.endVerse === r.endVerse) ?? own[0];
   return { noteId, markId: mark ? noteMarkId(mark) : null, start: r.startVerse, end: r.endVerse, word: 0 };
 }
 
@@ -235,7 +234,7 @@ export const hoverSpot = (key: string, noteId: string) => (key.startsWith("note:
 /**
  * The reader's side (#213): where the hovered link lands in this chapter
  * (drawn like the spotlight's mark, no muting — never while one is on), and
- * what a hover on the open note's bracket or label says to its chips and
+ * what a hover on the open note's icons in the text says to its chips and
  * rows: the mark itself (a selection's row) and every text reference that
  * lands on it. Also hands the spotlight to the chips.
  */

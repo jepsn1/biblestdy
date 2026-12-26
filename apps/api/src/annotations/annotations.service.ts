@@ -65,7 +65,7 @@ export class AnnotationsService {
       .from(annotation)
       .where(
         and(
-          eq(annotation.id, data.id!),
+          eq(annotation.id, data.id),
           eq(annotation.userId, userId),
           isNull(annotation.deletedAt),
         ),

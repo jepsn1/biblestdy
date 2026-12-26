@@ -73,14 +73,13 @@ describe("opening a note keeps its passage (#203)", () => {
  * place along — a bare onOpenNote(id) brings the bug back. */
 describe("note openers on the page pass their place", () => {
   const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-  it.each(["./chapter-text.tsx", "./annotation-marks.tsx"])("%s", (file) => {
-    const calls = [...src(file).matchAll(/\bonOpenNote\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map((m) => m[1]);
+  it("chapter-text.tsx", () => {
+    const calls = [...src("./chapter-text.tsx").matchAll(/\bonOpenNote\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map((m) => m[1]);
     expect(calls.length).toBeGreaterThan(0);
     for (const args of calls) expect(args, `onOpenNote(${args})`).toMatch(/,\s*\{\s*verse:/);
   });
   it("the reader wires them to openNoteAt", () => {
     const text = src("./paginated-chapter.tsx");
     expect(text).toMatch(/<ChapterText[\s\S]*?onOpenNote=\{openNoteAt\}/);
-    expect(text).toMatch(/<AnnotationMarks[\s\S]*?onOpenNote=\{openNoteAt\}/);
   });
 });

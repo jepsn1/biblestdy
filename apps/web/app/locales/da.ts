@@ -115,13 +115,11 @@ const da: typeof en = {
     firstUseHint: "Markér ord for at fremhæve dem eller tilføje en note",
     firstUseHintPhone: "Tryk på et ord for at fremhæve det eller tilføje en note. Træk i prikkerne for at vælge flere ord.",
     dismissHint: "Luk tip",
-    noteLinkLabel: "Note »{{title}}«, {{passage}}",
     notesCount_one: "{{count}} note",
     notesCount_other: "{{count}} noter",
-    notesGroupLabel_one: "{{count}} note, {{passage}}",
-    notesGroupLabel_other: "{{count}} noter, {{passage}}",
     verseLabelNotes: "Vers {{n}}, note: {{notes}}, markér: {{text}}",
-    notesOn: "Noter til {{ref}}",
+    notesOn: "Noter til {{place}}: {{count}}",
+    placeIsIn: "{{place}} står i",
     openNoteNamed: "Åbn note: {{title}}",
     skipToText: "Spring til teksten",
     continued: "↩ forts.",
@@ -620,8 +618,6 @@ const da: typeof en = {
   announce: {
     copied: "{{ref}} ({{translation}}) kopieret",
     /** The eraser over a note link alone (#212): links are removed in the note */
-    eraseLinked: "Knyttet til noten »{{title}}« — fjern det i noten",
-    eraseLinkedMany: "Knyttet til {{count}} noter — fjern det i noterne",
   },
   /** Inline notices (#257): errors and Undo, next to the action — never toasts. */
   notice: {

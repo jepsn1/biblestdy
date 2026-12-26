@@ -75,13 +75,11 @@ export default {
     firstUseHint: "Select words to highlight or add a note",
     firstUseHintPhone: "Tap a word to highlight it or add a note. Drag the dots to select more words.",
     dismissHint: "Dismiss hint",
-    noteLinkLabel: "Note “{{title}}”, {{passage}}",
     notesCount_one: "{{count}} note",
     notesCount_other: "{{count}} notes",
-    notesGroupLabel_one: "{{count}} note, {{passage}}",
-    notesGroupLabel_other: "{{count}} notes, {{passage}}",
     verseLabelNotes: "Verse {{n}}, note: {{notes}}, select: {{text}}",
-    notesOn: "Notes on {{ref}}",
+    notesOn: "Notes on {{place}}: {{count}}",
+    placeIsIn: "{{place}} is in",
     openNoteNamed: "Open note: {{title}}",
     skipToText: "Skip to text",
     prevPage: "Previous page",
@@ -584,8 +582,6 @@ export default {
   announce: {
     copied: "Copied {{ref}} ({{translation}})",
     /** The eraser over a note link alone (#212): links are removed in the note */
-    eraseLinked: "Linked to the note “{{title}}” — remove the link there",
-    eraseLinkedMany: "Linked to {{count}} notes — remove the links there",
   },
   /** Inline notices (#257): errors and Undo, next to the action — never toasts. */
   notice: {

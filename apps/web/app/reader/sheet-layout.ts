@@ -5,8 +5,7 @@
  *
  * Pane = [gutter][lane][ pad | text | pad ][lane][gutter]
  * - Lanes (where untouched annotation boxes start) exist only when the
- *   chapter has annotations (LANE); note chips alone need a narrower rail
- *   (RAIL, #63); otherwise the text takes the space.
+ *   chapter has annotations (LANE); otherwise the text takes the space.
  * - Spread when both columns get at least SPREAD_MIN_COL (≈47 chars), else
  *   one column up to SINGLE_MAX (paged the same way).
  */
@@ -23,8 +22,6 @@ export const SINGLE_MAX = 34;
 /** Narrowest single column we squeeze lanes for; below, lanes shrink. */
 export const SINGLE_MIN = 22;
 export const LANE = 13.5; // 190px box + 20px gap ≈ 13.1rem, rounded up
-/** Note-chip rail when the chapter has notes but no annotation boxes (#63). */
-export const RAIL = 8;
 /** Narrowest text measure the sheet ever sets: ≈30ch of the reading face
  * (Literata's 0 ≈ 0.55em at text-reading), ~40 characters of prose. Below
  * it a line holds a handful of words (large text, #61). */
@@ -40,7 +37,7 @@ export type SheetLayout = {
   lane: number;
 };
 
-/** `laneRem`: margin wanted each side — LANE, RAIL or 0. */
+/** `laneRem`: margin wanted each side — LANE or 0. */
 export function sheetLayout(paneRem: number, laneRem: number): SheetLayout {
   const avail = Math.max(0, paneRem - 2 * GUTTER);
   const hasLanes = laneRem > 0;
