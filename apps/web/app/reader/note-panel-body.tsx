@@ -4,9 +4,10 @@ import { formatScriptureHref, sameAbout, scriptureLinkMarkdown, scriptureLinks }
 import { isNativeShell } from "~/lib/api-base";
 import { cn } from "~/lib/utils";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
-import { ArrowDown, Camera, Ellipsis, Maximize2, Trash2 } from "lucide-react";
+import { Camera, Ellipsis, Library, Maximize2, Tag, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { announce } from "~/lib/announce";
 import { Button } from "~/components/ui/button";
 import { Hint, modKey } from "~/components/hint";
@@ -18,7 +19,7 @@ import { Drawer, DrawerContent, DrawerTitle, preloadDrawer } from "~/components/
 import type { EditorKit, PagePlace, ReadRef } from "./ref-context";
 import type { VersePickerProps } from "./verse-picker";
 import type { DeleteConfirmProps } from "./delete-confirm";
-import { bookLocale } from "~/lib/book-name";
+import { bookLocale, useBookName } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
 import { notifyError, notifyUndo } from "~/lib/notify";
 import { scrollWithin } from "~/lib/scroll-within";
@@ -40,6 +41,7 @@ import { VERSE_FOCUS } from "./keyboard-selection";
 import { LoadError } from "./marks-load-error";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { NoteTourHost } from "../notes/tour-host";
+import { underBook } from "../notes/under-book";
 import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
 import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import { usePhotograph } from "../paper/photograph";
@@ -50,7 +52,7 @@ import { TitleField } from "./title-field";
 import { useKeyboardCover } from "../tabs/bar-state";
 import { usePaperBridge } from "./use-paper-bridge";
 
-/** "+ Verse"'s dialog/drawer: its own chunk, fetched when idle. */
+/** "Insert verse"'s dialog/drawer: its own chunk, fetched when idle. */
 const versePicker = lazyModule(() => import("./verse-picker"));
 function VersePicker(props: VersePickerProps) {
   useEffect(() => preloadWhenIdle(versePicker), []);
@@ -66,7 +68,7 @@ function ReferencesOverview(props: ReferencesOverviewProps) {
   return value ? <value.ReferencesOverview {...props} /> : null;
 }
 
-/** About, "Saved", the note's end: a chunk of its own, fetched with the note. */
+/** "Saved", the note's end, the book picker: a chunk of its own, fetched with the note. */
 const noteExtras = lazyModule(() => import("./note-extras"));
 
 /** The note's photos and checks, and the compare view (paper/): only where
@@ -232,7 +234,7 @@ function DeleteConfirm(props: DeleteConfirmProps) {
 
 /**
  * Side-by-side editor for a full note (issue #7): the title on its own row,
- * what the note is about, its photos if it came from paper, then a WYSIWYG
+ * its photos if it came from paper, then a WYSIWYG
  * markdown body (MDXEditor — markdown stays the DB format, users never have to see
  * syntax; toolbar + Obsidian-style markdown shortcuts + source-mode toggle).
  * Autosaves (debounced) — closing flushes a pending save, so it never loses
@@ -240,8 +242,8 @@ function DeleteConfirm(props: DeleteConfirmProps) {
  * the header, and "Saved" beside it after a visit's first save); a failed
  * save shows "Not saved · Retry" in the note's notice line, by the text.
  *
- * It is one page that scrolls (panel, December 2026): title, about, photos,
- * text, then the note's verses and topics, pushed down as it grows. What stands
+ * It is one page that scrolls (panel, December 2026): title, photos, text,
+ * then the line with the note's verses and its topics, pushed down as it grows. What stands
  * still is the way out over it, its messages, and the tools: stuck to its top
  * on a desktop, on the keyboard on a phone.
  */
@@ -265,6 +267,7 @@ export function NotePanelBody({
 }: NotePanelProps) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
+  const nameOf = useBookName();
   // Unsaved text kept on this device (a failed save, an expired session's
   // trip to sign-in): reopening the note puts it back and autosave sends it
   const opened = useMemo(() => {
@@ -656,7 +659,7 @@ export function NotePanelBody({
       void notifyUndo(t("note.refRemoved", { ref: chipLabel(ref, locale) }), async () => setBody(before), { place: "note" });
     });
   }
-  // "+ Verse" under the text: the toolbar button's dialog (verse-button),
+  // "Insert verse" under the text: the toolbar button's dialog (verse-button),
   // or — editor not here yet — the same picker, into the stand-in
   const [picking, setPicking] = useState(false);
   function addVerse() {
@@ -677,7 +680,7 @@ export function NotePanelBody({
   const [touchPhone] = useState(() => window.matchMedia("(width < 640px) and (pointer: coarse)").matches);
   const dock = mobile && (touchPhone || isNativeShell());
 
-  // What the note is about: shown as chosen at once, saved on its own
+  // The book it was put under: shown as chosen at once, saved on its own
   const [aboutSaving, setAboutSaving] = useState<{ about: NoteAbout | null } | null>(null);
   const about = aboutSaving ? aboutSaving.about : (note.about ?? null);
   async function saveAbout(next: NoteAbout | null): Promise<Note> {
@@ -704,14 +707,14 @@ export function NotePanelBody({
   }
   const [pickingAbout, setPickingAbout] = useState(false);
   const picked = useRef<((about: NoteAbout | null | undefined) => void) | null>(null);
-  function closeAbout(choice?: NoteAbout | null) {
+  function closeAbout(book?: string | null) {
     setPickingAbout(false);
     const tell = picked.current;
     picked.current = null;
-    if (choice === undefined) tell?.(undefined);
-    else void chooseAbout(choice).then((done) => tell?.(done ? choice : undefined));
+    if (book === undefined) return tell?.(undefined);
+    const choice = underBook(about, book);
+    void chooseAbout(choice).then((done) => tell?.(done ? choice : undefined));
   }
-  const linkedBook = useMemo(() => scriptureLinks(liveBody)[0]?.ref.book ?? null, [liveBody]);
 
   // Paper: pages into this note, its photos and checks (paper/)
   const paperOffered = usePaperOffered() === true;
@@ -808,36 +811,16 @@ export function NotePanelBody({
     caretToEndOf(text);
   }
 
-  // "Verses and topics" in the menu, while they are out of sight
-  const end = () => vp?.querySelector<HTMLElement>('[data-tour="note-refs"]') ?? null;
-  const [endAway, setEndAway] = useState(false);
-  const toEnd = useRef(false);
-  function goToEnd() {
-    const to = end();
-    if (!vp || !to) return;
-    const heading = [...to.querySelectorAll<HTMLElement>("[data-note-end-heading]")].find((el) => el.offsetParent);
-    heading?.focus({ preventScroll: true });
-    const over = parseFloat(getComputedStyle(vp).scrollPaddingTop) || 0;
-    vp.scrollTo({
-      top: vp.scrollTop + to.getBoundingClientRect().top - vp.getBoundingClientRect().top - over - 16,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  }
+  /** A topic being typed, at the note's end. */
+  const [addingTopic, setAddingTopic] = useState(false);
+  /** What the note's menu leads to: the focus goes there, not back to "…". */
+  const leads = useRef<"topic" | "book" | null>(null);
 
   // A browser that shrinks the page for its keyboard, instead of laying it over
   // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
   const shrunk = useKeyboardCover() === 0 && mobile;
 
   const wayOut = useWayOut({ page, mobile, list, onClose });
-
-  const aboutRow = extras && (
-    <extras.AboutRow
-      about={about}
-      offer={hasPhotos ? linkedBook : null}
-      onOpen={() => setPickingAbout(true)}
-      onAccept={(next) => void chooseAbout(next)}
-    />
-  );
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
@@ -857,14 +840,9 @@ export function NotePanelBody({
           // the only red item; "Open in Notes" with it (a lone ⤢ next to
           // Close read as "maybe this closes it")
           <DropdownMenu
-            onOpenChange={(open) => {
-              if (!open || !vp) return;
-              toEnd.current = false;
-              const top = end()?.getBoundingClientRect().top;
-              const box = vp.getBoundingClientRect();
-              setEndAway(top !== undefined && !(mobile && checkingText) && (top > box.bottom - 48 - (parseFloat(getComputedStyle(vp).scrollPaddingBottom) || 0) || top < box.top - 48));
-            }}
-            onOpenChangeComplete={(open) => !open && toEnd.current && goToEnd()}
+            onOpenChange={(open) => open && (leads.current = null)}
+            // A dialog opens once the menu has let go of the focus
+            onOpenChangeComplete={(open) => !open && leads.current === "book" && setPickingAbout(true)}
           >
             <DropdownMenuTrigger
               render={<Button variant="ghost" aria-label={t("note.moreLabel")} className="tab-label h-12 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-10" />}
@@ -872,18 +850,33 @@ export function NotePanelBody({
               <Ellipsis aria-hidden className="size-[1.125rem]" />
               <span>{t("note.more")}</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" finalFocus={() => !toEnd.current}>
+            <DropdownMenuContent align="end" finalFocus={() => leads.current !== "topic"}>
               {(mobile || besidePhoto || tight) && paperOffered && extras && (
                 <DropdownMenuItem onClick={fromPaper}>
                   <Camera aria-hidden />
                   {t("notesHome.fromPaper")}
                 </DropdownMenuItem>
               )}
-              {endAway && extras && (
-                <DropdownMenuItem onClick={() => (toEnd.current = true)}>
-                  <ArrowDown aria-hidden />
-                  {t("noteEditor.versesAndTopics")}
-                </DropdownMenuItem>
+              {extras && (
+                <>
+                  {/* Its place is away beside a phone's photo */}
+                  {!(mobile && checkingText) && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        leads.current = "topic";
+                        // In the tap itself, or an iPhone's keyboard stays down
+                        flushSync(() => setAddingTopic(true));
+                      }}
+                    >
+                      <Tag aria-hidden />
+                      {t("noteEditor.addTopic")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={() => (leads.current = "book")}>
+                    <Library aria-hidden />
+                    {about ? `${t("notesHome.under", { book: nameOf(about.book) })} · ${t("noteEditor.changeBook")}` : t("noteEditor.putUnder")}
+                  </DropdownMenuItem>
+                </>
               )}
               {onOpenInNotes && (
                 <>
@@ -1010,24 +1003,22 @@ export function NotePanelBody({
                 className={cn(page && !tight ? "text-display" : "text-title", tight && "hyphens-auto", checkingText && "hidden")}
               />
             </div>
-            {/* What it is about and its photo: one row where there is room. A
-                question about the text stays over it */}
-            <div
-              data-note-asks={asking ? "" : undefined}
-              className={cn(
-                "note-edge flex flex-col pb-2 @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5",
-                tight ? "pt-1.5" : "@min-[42rem]:pt-2",
-                asking && "sticky top-0 z-10 bg-background",
-                mobile && compare.open && "hidden",
-              )}
-            >
-              <div className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (checkingText || asking) && "hidden")}>{aboutRow}</div>
-              {paperHere && (
+            {/* Its photo; a question about the text stays over it */}
+            {paperHere && (
+              <div
+                data-note-asks={asking ? "" : undefined}
+                className={cn(
+                  "note-edge flex flex-col pb-2 @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5",
+                  tight ? "pt-1.5" : "@min-[42rem]:pt-2",
+                  asking && "sticky top-0 z-10 bg-background",
+                  mobile && compare.open && "hidden",
+                )}
+              >
                 <div className="min-w-0 @min-[42rem]:contents">
                   <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} onAsking={setAsking} />
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </>
         );
         const text = (
@@ -1065,7 +1056,7 @@ export function NotePanelBody({
                 {extras && (
                   // The text beside its photo gets the room
                   <div className={cn("shrink-0", mobile && checkingText && "hidden")}>
-                    <extras.NoteEnd note={note} body={liveBody}>
+                    <extras.NoteEnd note={note} addingTopic={addingTopic} onAddingTopic={setAddingTopic}>
                       <ReferencesOverview
                         menuKit={MENU_KIT}
                         note={note}
@@ -1081,7 +1072,6 @@ export function NotePanelBody({
                         onRemoveRef={removeRef}
                         locator={locator}
                         page={place}
-                        mobile={mobile}
                       />
                     </extras.NoteEnd>
                   </div>
@@ -1114,7 +1104,7 @@ export function NotePanelBody({
       })()}
 
       {extras && (
-        <extras.AboutPicker open={pickingAbout} mobile={mobile} about={about} place={place ?? null} linked={linkedBook} onClose={closeAbout} />
+        <extras.BookPicker open={pickingAbout} mobile={mobile} book={about?.book ?? null} onClose={closeAbout} />
       )}
 
       {/* The note tour (#162): its code arrives only when it will show */}

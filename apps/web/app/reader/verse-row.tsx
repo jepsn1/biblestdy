@@ -11,7 +11,7 @@ import { MarkRow } from "./mark-row";
 import { bookFill, insertable, verseSuggestions, type VerseSuggestion } from "./verse-suggest";
 
 /**
- * "+ Verse" in the app with the keyboard up (#277 panel V-A, 6/6): the bar
+ * "Insert verse" in the app with the keyboard up (#277 panel V-A, 6/6): the bar
  * turns into a verse search riding the keyboard — field, Insert, Cancel —
  * with what you've typed resolved in a short list above it, and the note
  * still in sight over it all. No sheet: the note never leaves the screen

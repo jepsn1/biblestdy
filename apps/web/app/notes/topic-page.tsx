@@ -54,7 +54,6 @@ function TopicChapters({ name }: { name: string }) {
       return;
     }
     void qc.invalidateQueries({ queryKey: ["topic"] });
-    void qc.invalidateQueries({ queryKey: ["connections"] });
     notifyUndo(t("notice.tagRemoved", { name }), async () => {
       await api("/api/tags/passage", { method: "POST", body: JSON.stringify({ ...p, name }) });
       void qc.invalidateQueries({ queryKey: ["topic"] });

@@ -1,12 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { formatScriptureHref, type Anchor, type Chapter, type Note, type NoteAnchor, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Ellipsis, LocateFixed, Plus, TextQuote, Trash2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Ellipsis, LocateFixed, Trash2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { UndoInPlace } from "~/components/undo-in-place";
 import { Button } from "~/components/ui/button";
 import type { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { Chip } from "~/components/chip";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { noteView } from "~/lib/fums";
 import { ApiError, api } from "~/lib/query";
@@ -26,6 +25,7 @@ import {
   type OverviewRow,
   headedBy,
 } from "../notes/note-list";
+import { attachedOnly, snippetMax } from "../notes/verse-rows";
 import { canonicalRef, localRef } from "@biblestdy/shared/versification";
 import { makeLocalizer } from "./localizer";
 import type { PagePlace, ReadRef } from "./ref-context";
@@ -52,37 +52,28 @@ const anchorRef = (a: Anchor): ScriptureRef => ({
  * note's ink, like its chip — never by colour alone (the ring is a shape). */
 const LIT_ROW = "shadow-[inset_0_0_0_1.5px_var(--note-ink)]";
 
-/** Snippets are cut here; the cell truncates too (narrow panels). */
-const SNIPPET_MAX = 90;
-/** Below this pane width (rem: 150–200% text on a phone, a slim pane at
- * 200%), a row's words take two lines and its actions one "…" (#235). */
-const TIGHT_REM = 18;
+/** A word to press at the note's end: small and muted, a finger's height. */
+const QUIET =
+  "row-answers inline-flex min-h-[48px] items-center gap-1.5 rounded-control px-[12px] text-left font-sans text-control font-medium text-muted-foreground hover:text-foreground pointer-fine:min-h-[36px]";
+
 /** A longer list shows its first few until asked (panel Q8). */
 const LONG = 10;
 const FIRST = 8;
-/** What the words leave for a row's actions, while those show. */
-const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
-
 /**
- * A note's references overview (#161; owner: "a clear view of all
- * references without having to read the note itself"). The references in the
- * text in text order (derived from the live body), then the reader's
- * selections in Bible order — two subheads only when both kinds exist. Each
- * row: the label, a snippet cut on a word, and the translation it quotes
- * (whole-verse refs: the one being read; selections: their own). Rows have
- * fixed heights, so snippets arriving never move anything. Click shows it
- * in the Bible ("Vis i Bibelen", + the translation when the row quotes
- * another); "Find i noten" selects the chip, "Tilføj i noten" puts a
- * selection into the text; × removes either kind with Undo (a text
- * reference: its chips leave the text). A row's actions stand in its source's
- * place while it is pointed at or holds the focus; a finger has one "…".
- * Text refs are canonical numbers, shown where the reading translation has
- * them (#163), a bridge or renumbering said: "Joh 3,16 … = BPH 3,15–16".
- * Beside the reader each row says where it is: "denne side", "s. 3",
- * "Rom 8" (ref-location.ts).
+ * The verses in a note, at its end: one quiet line, "Verses in this note · 4",
+ * closed, with "Insert verse" beside it (margin-notes-spec 3.9: the note comes
+ * first, its verses second). No Bible text is fetched until it is opened. It
+ * starts open when a verse was attached to the note but isn't in its text,
+ * which nothing else on the page would show; that row offers to put it there.
  *
- * It ends the note, in the note's own scroll (NoteEnd, note-extras.tsx): one card under its
- * heading; nothing in it, only the way to add a verse.
+ * Opened: the references in the text in text order (derived from the live
+ * body), then those attached to the note in Bible order — two subheads only
+ * when both kinds exist. Each row: the label, the translation it quotes
+ * (whole-verse refs: the one being read; attached words: their own), the verse,
+ * and "…" for the rest. A tap shows it in the Bible. Text refs are canonical
+ * numbers, shown where the reading translation has them (#163), a bridge or
+ * renumbering said: "Joh 3,16 · = BPH 3,15–16". Beside the reader each row says
+ * where it is: "denne side", "s. 3", "Rom 8" (ref-location.ts).
  */
 /** The app's menu, handed over by the note's panel: this lazy chunk importing
  * it re-splits the reader's first paint (+2 KB gz measured). */
@@ -108,7 +99,6 @@ export function ReferencesOverview({
   onInsertInText,
   onRemoveRef,
   locator,
-  mobile = false,
   page,
   menuKit: { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger },
 }: {
@@ -123,7 +113,7 @@ export function ReferencesOverview({
   onDetach: (id: string, anchorId: string) => Promise<unknown> | void;
   /** Undo of a removal: the same selection back. */
   onAttach?: (id: string, anchor: Anchor) => Promise<unknown>;
-  /** "+ Verse": the same dialog as the editor's toolbar button. */
+  /** "Insert verse": the same dialog as the editor's toolbar button. */
   onAddVerse: () => void;
   /** Selects the reference's chip in the text; its spoken confirmation. */
   onShowInText: (ref: ScriptureRef) => boolean;
@@ -134,7 +124,6 @@ export function ReferencesOverview({
   onRemoveRef?: (ref: ScriptureRef) => void;
   /** The reader beside it: the rows' location tags. */
   locator?: RefLocator;
-  mobile?: boolean;
   /** The chapter open beside it: a tagged ref's mark is looked up there (#216). */
   page?: PagePlace;
   menuKit: MenuKit;
@@ -165,17 +154,27 @@ export function ReferencesOverview({
   const markWords = useMarkStateWords();
 
   const rows = useMemo(() => overviewRows(body, note.anchors), [body, note.anchors]);
+  /** Attached, and nowhere in the text. */
+  const loose = useMemo(() => (loc ? attachedOnly(rows, loc) : null), [rows, loc]);
+  // Those open the line by themselves, once; from then on it is the reader's
+  const [open, setOpen] = useState(false);
+  const [settled, setSettled] = useState(false);
+  if (loose?.size && !settled) {
+    setSettled(true);
+    setOpen(true);
+  }
   const [asked, setAsked] = useState<ReadonlySet<string>>(() => new Set());
   // A long list: its first rows, all of them once asked for. A verse lit from
   // the page or by `]` is never one that doesn't show
   const [all, setAll] = useState(false);
   const spotOf = (r: OverviewRow) => (r.kind === "text" ? refSpot(note.id, r.ref) : noteMarkId({ noteId: note.id, id: r.anchor.id }));
   const long = rows.length > LONG && !all;
-  if (long && spot !== null && rows.slice(FIRST).some((r) => spotOf(r) === spot)) setAll(true);
+  if (open && long && spot !== null && rows.slice(FIRST).some((r) => spotOf(r) === spot)) setAll(true);
   const listed = long ? rows.slice(0, FIRST) : rows;
   // The Bible's words are fetched when the list is near, and count as read when
   // it is seen: a note may be long, and never scrolled to its end
   const sectionRef = useRef<HTMLElement>(null);
+  const listId = useId();
   const [near, setNear] = useState(false);
   const [viewed, setViewed] = useState(false);
   useEffect(() => {
@@ -190,7 +189,7 @@ export function ReferencesOverview({
     const both = [watch("400px 0px", setNear), watch("0px", setViewed)];
     return () => both.forEach((io) => io.disconnect());
   }, []);
-  const chapters = near ? snippetChapters(listed, readingId, { asked, localize }) : [];
+  const chapters = open && near ? snippetChapters(listed, readingId, { asked, localize }) : [];
   const results = useQueries({
     queries: chapters.map((c) => ({
       queryKey: ["chapter", c.translationId, c.book, c.chapter],
@@ -203,8 +202,8 @@ export function ReferencesOverview({
   // The snippets show their words: each chapter shown counts as a view (FUMS)
   const tokens = results.map((r) => r.data?.fumsToken ?? "").join(" ");
   useEffect(() => {
-    if (viewed) for (const token of tokens.split(" ")) if (token) noteView(token);
-  }, [tokens, viewed]);
+    if (open && viewed) for (const token of tokens.split(" ")) if (token) noteView(token);
+  }, [tokens, open, viewed]);
 
   const text = rows.filter((r) => r.kind === "text");
   const marked = rows.filter((r) => r.kind === "marked");
@@ -215,7 +214,7 @@ export function ReferencesOverview({
     ...new Set([...(text.length ? [readingAbbr] : []), ...marked.map((r) => abbrOf(r.anchor.translationId))]),
   ].filter(Boolean);
 
-  // Focus after a removal: the next row, else the previous, else "+ Verse"
+  // Focus after a removal: the next row, else the previous, else "Insert verse"
   // (after the list has re-rendered without the row)
   const [focusNext, setFocusNext] = useState<{ key: string | null } | null>(null);
   useEffect(() => {
@@ -242,10 +241,9 @@ export function ReferencesOverview({
   /** Removed selections, in their rows' places: "John 3:16 removed · Undo"
    * (#257 panel D4) until the time is up. */
   const [gone, setGone] = useState<{ key: string; label: string; anchor: Anchor; at: number; next: string | null; focus: boolean }[]>([]);
-  async function remove(a: NoteAnchor, fromMenu: boolean) {
+  async function remove(a: NoteAnchor) {
     const at = marked.findIndex((r) => r.anchor.id === a.id);
     const next = marked[at + 1] ?? marked[at - 1] ?? text.at(-1);
-    const hadFocus = fromMenu || !!sectionRef.current?.contains(document.activeElement);
     const updated = await onDetach(note.id, a.id);
     if (updated === null) return; // failed: its notice said so
     if (!onAttach) {
@@ -254,7 +252,7 @@ export function ReferencesOverview({
     }
     const { id: _id, ...anchor } = a;
     const key = `gone:${a.id}`;
-    setGone((g) => [...g, { key, label: anchorChip(a, locale), anchor, at, next: next?.key ?? null, focus: hadFocus }]);
+    setGone((g) => [...g, { key, label: anchorChip(a, locale), anchor, at, next: next?.key ?? null, focus: true }]);
   }
   function dropGone(key: string, hadFocus: boolean) {
     const g = gone.find((x) => x.key === key);
@@ -262,7 +260,7 @@ export function ReferencesOverview({
     if (hadFocus) focusAfter(g?.next ?? null);
   }
   const ghostRow = (g: (typeof gone)[number]) => (
-    <li key={g.key} className={cn("flex min-h-10 items-center px-[12px] font-sans text-control pointer-coarse:min-h-[48px]", !stacked && "col-span-full")}>
+    <li key={g.key} className="flex min-h-[48px] items-center px-[12px] font-sans text-control">
       <UndoInPlace
         label={t("note.refRemoved", { ref: g.label })}
         focus={g.focus}
@@ -277,29 +275,6 @@ export function ReferencesOverview({
 
   const empty = rows.length === 0 && gone.length === 0;
 
-  // A pane too narrow for one line per row (large text, a slim panel):
-  // the phone's two lines. Narrower still (150–200% text, #235): the
-  // actions step under the words. Width in rem, so 200% text gets there too
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
-  const [tight, setTight] = useState(false);
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
-    const ro = new ResizeObserver(() => {
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const style = getComputedStyle(card);
-      const w = (card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
-      setNarrow(w < 36);
-      setTight(w < TIGHT_REM);
-    });
-    ro.observe(card);
-    return () => ro.disconnect();
-  }, [empty]);
-  const stacked = mobile || narrow;
-  // A finger has no hover: one "…" in the row
-  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
-  const menu = mobile || touch || tight;
   /** What was chosen in a row's menu: done once it has closed, so the focus
    * goes where that puts it (the chip, the next row). */
   const chosen = useRef<(() => void) | null>(null);
@@ -351,7 +326,7 @@ export function ReferencesOverview({
     const c = snippetChapterOf(row, readingId, localize);
     const key = c && chapterKey(c);
     const result = key ? fetched.get(key) : undefined;
-    const capped = near && !!key && !result;
+    const capped = open && near && !!key && !result;
     const missing = result?.error instanceof ApiError && result.error.status === 404;
     const chapter = missing ? null : result?.data;
     let label: string;
@@ -363,9 +338,11 @@ export function ReferencesOverview({
     /** The source says why a tagged ref can't follow its mark (#216). */
     let markLine = false;
     let read: () => void;
-    let readName = t("note.readPassage");
-    /** What else the row does: finds its chip, or puts it in the text. */
+    let readName = t("noteEditor.readPassage");
+    /** Finds its chip in the text. */
     let act: { label: string; run: () => void; icon: ReactNode } | null = null;
+    /** Attached only: a way into the text, in sight. */
+    let putIn: (() => void) | null = null;
     let pressed: boolean | undefined;
     const on =
       spot !== null &&
@@ -389,12 +366,6 @@ export function ReferencesOverview({
     let spotKey: string | null;
     let at: { book: string; chapter: number } | null = null;
 
-    const actionClass = cn(
-      "row-answers inline-flex min-h-8 items-center rounded-chip px-2 font-sans text-control font-medium whitespace-nowrap",
-      muted,
-      menu ? "min-h-[48px] text-foreground" : "hover:text-foreground",
-    );
-
     if (row.kind === "text") {
       const r = row.ref;
       // undefined: not known yet; null: no counterpart here (Neh 7:68 in BPH)
@@ -406,10 +377,10 @@ export function ReferencesOverview({
       spotKey = refSpot(note.id, r);
       if (local) at = local.ref;
       pressed = on;
-      if (pressed) readName = t("note.deselect");
-      const got = local === null ? "notInTranslation" : local && chapter !== undefined ? refSnippet(local.ref, chapter, SNIPPET_MAX) : null;
+      if (pressed) readName = t("noteEditor.deselect");
+      const got = local === null ? "notInTranslation" : local && chapter !== undefined ? refSnippet(local.ref, chapter, snippetMax(local.ref)) : null;
       if (got === "notInTranslation") {
-        snippet = t("note.notInShort", { abbr: readingAbbr });
+        snippet = t("noteEditor.notInShort", { abbr: readingAbbr });
         plain = true;
         if (web) {
           source = t("note.readIn", { abbr: web.abbreviation });
@@ -425,7 +396,7 @@ export function ReferencesOverview({
         // "Joh 3,16 … = BPH 3,15–16": the reader's translation prints it so
         source =
           printed && local && (printed.bridged || (local.renumbered && head === r))
-            ? t("note.bridgeNote", { abbr: readingAbbr, ref: `${local.ref.chapter}${sep}${verses}` })
+            ? t("noteEditor.bridgeNote", { abbr: readingAbbr, ref: `${local.ref.chapter}${sep}${verses}` })
             : readingAbbr;
       }
       // Tagged with a mark: its kind as it is now, or — never silently
@@ -438,10 +409,10 @@ export function ReferencesOverview({
         source = markLine || !source ? said : `${source} · ${said}`;
       }
       act = {
-        label: t("note.showInText"),
+        label: t("noteEditor.showInText"),
         icon: <LocateFixed aria-hidden />,
         run: () => {
-          if (onShowInText(r)) setSaid(t("note.shownInText", { ref: full }));
+          if (onShowInText(r)) setSaid(t("noteEditor.shownInText", { ref: full }));
         },
       };
     } else {
@@ -449,7 +420,7 @@ export function ReferencesOverview({
       label = anchorChip(a, locale);
       full = anchorLabel(a, nameOf, locale);
       pressed = on;
-      if (pressed) readName = t("note.deselect");
+      if (pressed) readName = t("noteEditor.deselect");
       read = () => onShowAnchor(a);
       spotKey = noteMarkId({ noteId: note.id, id: a.id });
       at =
@@ -457,83 +428,51 @@ export function ReferencesOverview({
           ? { book: a.book, chapter: a.chapter }
           : (loc?.fromTranslation({ book: a.book, chapter: a.chapter, verse: a.startVerse }, a.translationId)?.ref ?? null);
       // Quoted in another translation, shown in the reader's: say which
-      if (!pressed && readingAbbr && a.translationId !== readingId) readName = t("note.readPassageIn", { abbr: readingAbbr });
-      if (chapter) snippet = anchorSnippet(chapter, a, SNIPPET_MAX);
+      if (!pressed && readingAbbr && a.translationId !== readingId) readName = t("noteEditor.readPassageIn", { abbr: readingAbbr });
+      if (chapter) snippet = anchorSnippet(chapter, a, snippetMax(anchorRef(a)));
       const home = abbrOf(a.translationId);
       // Written in another translation: say so (#159's "Skrevet i WEB")
       source = home && a.translationId !== readingId ? t("connections.writtenIn", { abbr: home }) : home;
       // The href stores canonical numbers: BPH Mal 3,23 → bible:MAL.4.5; a
       // psalm title alone (no English verse) → the whole psalm
-      if (loc)
-        act = {
-          label: t("note.insertInText"),
-          icon: <TextQuote aria-hidden />,
-          run: () => onInsertInText(loc.canonical(anchorRef(a), a.translationId) ?? { book: a.book, chapter: a.chapter }),
-        };
+      if (loc && loose?.has(row.key)) putIn = () => onInsertInText(loc.canonical(anchorRef(a), a.translationId) ?? { book: a.book, chapter: a.chapter });
     }
 
-    const showText = capped && key && (
-      <button
-        type="button"
-        aria-label={`${t("note.showText")}, ${full}`}
-        onClick={() => setAsked((s) => new Set(s).add(key))}
-        className={actionClass}
-      >
-        {t("note.showText")}
-      </button>
-    );
-    // Its words aren't there to find or quote from until they are asked for
-    const does = menu || !capped ? act : null;
     const removes = row.kind === "marked" || !!onRemoveRef;
-    const take = (fromMenu: boolean) => (row.kind === "marked" ? void remove(row.anchor, fromMenu) : removeText(row));
-    const actions = menu ? (
-      (does || removes) && (
-        <DropdownMenu
-          onOpenChange={(open) => open && (chosen.current = null)}
-          onOpenChangeComplete={(open) => !open && requestAnimationFrame(() => chosen.current?.())}
+    const take = () => (row.kind === "marked" ? void remove(row.anchor) : removeText(row));
+    const actions = (act || removes) && (
+      <DropdownMenu
+        onOpenChange={(open) => open && (chosen.current = null)}
+        onOpenChangeComplete={(open) => !open && requestAnimationFrame(() => chosen.current?.())}
+      >
+        <DropdownMenuTrigger
+          aria-label={t("noteEditor.refMore", { ref: full })}
+          className="row-answers inline-flex size-[48px] shrink-0 items-center justify-center rounded-control text-muted-foreground aria-expanded:bg-wash-current aria-expanded:text-foreground pointer-fine:size-[36px]"
         >
-          <DropdownMenuTrigger
-            aria-label={t("noteEditor.refMore", { ref: full })}
-            className="row-answers inline-flex size-[48px] shrink-0 items-center justify-center rounded-control text-muted-foreground aria-expanded:bg-wash-current aria-expanded:text-foreground"
-          >
-            <Ellipsis aria-hidden className="size-[1.125rem]" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" finalFocus={() => !chosen.current}>
-            {does && (
-              <DropdownMenuItem onClick={() => (chosen.current = does.run)}>
-                {does.icon}
-                {does.label}
-              </DropdownMenuItem>
-            )}
-            {removes && (
-              <DropdownMenuItem variant="destructive" onClick={() => (chosen.current = () => take(true))}>
-                <Trash2 aria-hidden />
-                {t("note.remove")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )
-    ) : (
-      <span className={cn("absolute inset-y-0 flex items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100", capped ? "right-20" : "right-1")}>
-        {does && (
-          <button type="button" aria-label={`${does.label}, ${full}`} onClick={does.run} className={actionClass}>
-            {does.label}
-          </button>
-        )}
-        {removes && (
-          <button type="button" aria-label={t("note.removeReferenceNamed", { ref: full })} title={t("note.removeReference")} onClick={() => take(false)} className={actionClass}>
-            {t("note.remove")}
-          </button>
-        )}
-      </span>
+          <Ellipsis aria-hidden className="size-[1.125rem]" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" finalFocus={() => !chosen.current}>
+          {act && (
+            <DropdownMenuItem onClick={() => (chosen.current = act.run)}>
+              {act.icon}
+              {act.label}
+            </DropdownMenuItem>
+          )}
+          {removes && (
+            <DropdownMenuItem variant="destructive" onClick={() => (chosen.current = take)}>
+              <Trash2 aria-hidden />
+              {t("noteEditor.remove")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
 
     // "denne side" / "s. 3" / "Rom 8" (spoken whole: "på side 3")
     const tag = refTag(locator, spotKey, at);
     const tagText =
       tag?.kind === "thisPage"
-        ? t("note.tagThisPage")
+        ? t("noteEditor.tagThisPage")
         : tag?.kind === "page"
           ? t("note.tagPage", { page: tag.page })
           : tag?.kind === "chapter"
@@ -541,11 +480,11 @@ export function ReferencesOverview({
             : "";
     const tagName =
       tag?.kind === "thisPage"
-        ? t("note.tagThisPageName")
+        ? t("noteEditor.tagThisPageName")
         : tag?.kind === "page"
-          ? t("note.tagPageName", { page: tag.page })
+          ? t("noteEditor.tagPageName", { page: tag.page })
           : tag?.kind === "chapter"
-            ? t("note.tagChapterName", { ref: referenceLabel({ book: tag.book, chapter: tag.chapter }, nameOf, locale) })
+            ? t("noteEditor.tagChapterName", { ref: referenceLabel({ book: tag.book, chapter: tag.chapter }, nameOf, locale) })
             : "";
     const tagEl = tagText && (
       <span data-ref-tag="" className="whitespace-nowrap">
@@ -557,73 +496,45 @@ export function ReferencesOverview({
       </span>
     );
 
-    const labelEl = <span className={cn("font-sans text-phone font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>;
     // Quoted scripture: roman, never italic (Mads)
     const face = plain ? "font-sans" : "font-serif";
-    const sourceEl = (
-      <span data-mark-fallback={markLine || undefined} className={cn("font-sans text-control whitespace-nowrap", muted)}>
-        {source}
-        {tagEl}
-      </span>
-    );
-
-    const sourceName = (source || tagEl) && (
-      <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 max-w-full truncate font-sans text-control", muted)}>
-        · {source}
-        {tagEl}
-      </span>
-    );
-    const rowClass = cn("group relative rounded-control", pressed ? "bg-wash-current" : "row-answers", lit && LIT_ROW);
-    const readProps = {
-      type: "button" as const,
-      "data-row": row.key,
-      "data-spot-own": "",
-      "aria-pressed": pressed,
-      onClick: read,
-      ...hoverProps,
-    };
-    // Its words make room for the actions that come over their end
-    const room = !menu && (removes || does) && ROOM;
-
-    return stacked ? (
-      // Phone, or a narrow pane (large text): two lines (label · translation
-      // / snippet), fixed height. Tight (#235): the source on its own line
-      // when it won't fit, two lines of the words
-      <li key={row.key} data-ref-lit={lit || undefined} data-row-tight={tight ? "" : undefined} className={cn("flex items-center", rowClass)}>
-        <button {...readProps} className={cn("flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-control pl-[12px] text-left", tight && "py-1.5", menu ? "pr-1" : "pr-[12px]", !capped && room, focusRing)}>
-          <span className={cn("flex min-w-0 items-baseline gap-x-1.5", tight && "flex-wrap")}>
-            {labelEl}
-            {sourceName}
-          </span>
-          {(snippet || !tight) && <span className={cn("block min-w-0 text-phone", tight ? "line-clamp-2" : "h-6 truncate", muted, face)}>{snippet}</span>}
-          <span className="sr-only">. {readName}</span>
-        </button>
-        {showText && <span className={cn("flex shrink-0", !menu && "mr-1")}>{showText}</span>}
-        {actions}
-      </li>
-    ) : (
-      // Desktop: one line in the list's columns (label | snippet and
-      // translation), so snippets line up
-      <li key={row.key} data-ref-lit={lit || undefined} className={cn("col-span-full grid grid-cols-subgrid items-center", rowClass)}>
-        <button
-          {...readProps}
-          title={`${full}: ${readName}`}
-          className={cn("col-span-2 grid h-10 grid-cols-subgrid content-center items-baseline rounded-control px-[12px] text-left pointer-coarse:h-[48px]", focusRing)}
-        >
-          {/* Named by what it shows (label, words, translation), then what
-              it does */}
-          {labelEl}
-          <span className={cn("flex min-w-0 items-baseline gap-3", !capped && room, menu && "pr-10")}>
-            <span className={cn("min-w-0 flex-1 truncate text-phone", muted, face)}>{snippet}</span>
-            <span className={cn(room && "group-focus-within:hidden group-hover:hidden", capped && (menu ? "mr-20" : "mr-18"))}>
-              {sourceEl}
-              <span className="sr-only">. {readName}</span>
+    // What a row offers in sight, under its words
+    const offer = putIn
+      ? { label: t("noteEditor.putInText"), run: putIn }
+      : capped && key
+        ? { label: t("noteEditor.showText"), run: () => setAsked((s) => new Set(s).add(key)) }
+        : null;
+    return (
+      <li key={row.key} data-ref-lit={lit || undefined} className={cn("relative flex items-start rounded-control", pressed ? "bg-wash-current" : "row-answers", lit && LIT_ROW)}>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            data-row={row.key}
+            data-spot-own=""
+            aria-pressed={pressed}
+            onClick={read}
+            {...hoverProps}
+            className={cn("flex min-h-[48px] w-full flex-col justify-center rounded-control py-[10px] pl-[12px] text-left", !actions && "pr-[12px]", focusRing)}
+          >
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span className={cn("font-sans text-phone font-medium whitespace-nowrap tabular-nums", blue)}>{label}</span>
+              {(source || tagEl) && (
+                <span data-mark-fallback={markLine || undefined} className={cn("min-w-0 font-sans text-control", muted)}>
+                  · {source}
+                  {tagEl}
+                </span>
+              )}
             </span>
-          </span>
-        </button>
-        {showText && <span className={cn("absolute inset-y-0 flex items-center", menu ? "right-12" : "right-1")}>{showText}</span>}
-        {menu && <span className="absolute inset-y-0 right-0 flex items-center">{actions}</span>}
-        {!menu && actions}
+            {snippet && <span className={cn("block min-w-0 text-phone text-pretty break-words", muted, face)}>{snippet}</span>}
+            <span className="sr-only">. {readName}</span>
+          </button>
+          {offer && (
+            <Button variant="soft" size="compact" aria-label={`${offer.label}, ${full}`} onClick={offer.run} className="mb-[10px] ml-[12px]">
+              {offer.label}
+            </Button>
+          )}
+        </div>
+        {actions}
       </li>
     );
   };
@@ -632,67 +543,64 @@ export function ReferencesOverview({
     const out: React.ReactNode[] = items.filter((r) => listed.includes(r)).map(renderRow);
     if (!out.length && !ghosts.length) return null;
     for (const g of [...ghosts].sort((a, b) => a.at - b.at)) out.splice(Math.min(g.at, out.length), 0, ghostRow(g));
-    const list = (
-      <ul aria-label={both ? undefined : t("note.references")} className={cn(!stacked && "col-span-full grid grid-cols-subgrid", stacked && "flex flex-col")}>
-        {out}
-      </ul>
-    );
     // One shape either way (the subhead comes and goes): React keeps the
     // rows, and focus in them, when a group appears or empties
     return (
-      <div
-        key={title}
-        role={both ? "group" : undefined}
-        aria-label={both ? title : undefined}
-        className={cn(!stacked && "col-span-full grid grid-cols-subgrid")}
-      >
-        {both && <h4 className="label col-span-full px-[12px] pt-2 pb-1 font-sans">{title}</h4>}
-        {list}
+      <div key={title} role={both ? "group" : undefined} aria-label={both ? title : undefined}>
+        {both && <h4 className="px-[12px] pt-2 pb-1 font-sans text-control text-muted-foreground">{title}</h4>}
+        <ul aria-label={both ? undefined : t("noteEditor.verses")} className="flex flex-col gap-0.5">
+          {out}
+        </ul>
       </div>
     );
   };
 
   return (
-    <section ref={sectionRef} data-note-verses="" aria-label={t("note.references")} className={empty ? "contents" : "flex w-full min-w-0 flex-col"}>
-      {empty ? (
-        <h3 className="sr-only">{t("note.references")}</h3>
-      ) : (
-        // The words on the line the rows' start at, the button's on the one they end at
-        <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-x-2 pr-[10px] pb-[4px] pl-[20px] pointer-coarse:pr-[4px] pointer-coarse:pb-0">
-          <h3 tabIndex={-1} data-note-end-heading="" className="label min-w-0 rounded-chip font-sans outline-none">
-            {t("note.references")}
-            {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
-          </h3>
-          <Button variant="ghost" size={touch || mobile ? "touch" : "compact"} data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="shrink-0 pointer-coarse:px-[16px]">
-            <Plus aria-hidden />
-            {t("note.verseButton")}
-          </Button>
-        </div>
-      )}
-      {empty ? (
-        <Chip data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
-          + {t("note.verseButton")}
-        </Chip>
-      ) : (
-        <div ref={cardRef} className="note-verses surface-card p-[8px]">
-          <div className={stacked ? "flex flex-col" : "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3"}>
-            {text.length > 0 && group(t("note.groupText"), text)}
-            {(marked.length > 0 || gone.length > 0) && group(t("note.groupMarked"), marked, gone)}
-          </div>
-          {long && (
-            <button type="button" onClick={showAll} className="row-answers flex min-h-[48px] w-full items-center rounded-control px-[12px] text-left text-control font-medium text-muted-foreground">
-              {t("noteEditor.showAll", { n: rows.length })}
+    <section ref={sectionRef} data-note-verses="" aria-label={t("noteEditor.verses")} className="min-w-0">
+      {/* Words on the text's own two edges: the tint reaches past them */}
+      <div className="-mx-[12px] flex flex-wrap items-center justify-between gap-x-2 text-muted-foreground">
+        {!empty && (
+          <h3 className="min-w-0">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={listId}
+              onClick={() => {
+                setSettled(true);
+                setOpen(!open);
+              }}
+              className={QUIET}
+            >
+              <span className="min-w-0">
+                {t("noteEditor.verses")}
+                {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
+              </span>
+              <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
             </button>
-          )}
-        </div>
-      )}
-      {/* The snippets quote Bible text: its copyright link (ToS §7.2), naming
-          what's quoted */}
-      {!empty && (
-        <div className="px-[20px] pt-[8px]">
-          <ScriptureCredit quoted={quoted} />
-        </div>
-      )}
+          </h3>
+        )}
+        <button type="button" data-add-verse="" aria-haspopup="dialog" onClick={onAddVerse} className={QUIET}>
+          {t("note.insertVerseTitle")}
+        </button>
+      </div>
+      <div id={listId} hidden={!open || empty} className="-mx-[12px] pt-1">
+        {open && !empty && (
+          <>
+            {text.length > 0 && group(t("noteEditor.groupText"), text)}
+            {(marked.length > 0 || gone.length > 0) && group(t("noteEditor.groupMarked"), marked, gone)}
+            {long && (
+              <button type="button" onClick={showAll} className={QUIET}>
+                {t("noteEditor.showAll", { n: rows.length })}
+              </button>
+            )}
+            {/* The rows quote Bible text: its copyright link (ToS §7.2), naming
+                what's quoted */}
+            <div className="px-[12px] pt-[8px]">
+              <ScriptureCredit quoted={quoted} />
+            </div>
+          </>
+        )}
+      </div>
       <span role="status" className="sr-only">
         {said}
       </span>

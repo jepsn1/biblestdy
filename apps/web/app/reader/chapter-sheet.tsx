@@ -1,5 +1,5 @@
 import { TEXT_SIZES, type Scheme, type TextSize } from "@biblestdy/shared";
-import { bookCounts } from "@biblestdy/shared/note-place";
+import { countUnder } from "@biblestdy/shared/note-place";
 import { BookCopy, ChevronLeft, ChevronRight, Highlighter, Layers, NotebookText } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +59,7 @@ export function ChapterSheet({
   const id = useId();
   const nameOf = useBookName();
   const { notes } = useAllNotesQuery(true);
-  const { onShelf } = useMemo(() => bookCounts(notes, book), [notes, book]);
+  const onShelf = useMemo(() => countUnder(notes, book), [notes, book]);
   const filter = useHighlightFilter();
 
   // The chapter asked for: the drawer stays, saying so, until it is here
