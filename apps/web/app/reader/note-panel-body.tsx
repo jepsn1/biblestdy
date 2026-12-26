@@ -640,6 +640,8 @@ export function NotePanelBody({
   }
 
   const [writing, setWriting] = useState(false);
+  const stops = useRef(0);
+  useEffect(() => () => window.clearTimeout(stops.current), []);
   // Short in rem (large text, #196; a desktop too): "From paper" is in the
   // menu only, the photo's row is short words, the desktop's tools one row
   const roomy = useViewportFits(roomyFits, true, "height");
@@ -1034,11 +1036,17 @@ export function NotePanelBody({
               // A verse opened from its chip is still reading; so is its
               // drawer, which is in here for React only
               const at = e.target;
-              if (e.currentTarget.contains(at) && at.closest(WRITES) && !at.closest("[data-scripture-ref]")) setWriting(true);
+              if (!e.currentTarget.contains(at) || !at.closest(WRITES) || at.closest("[data-scripture-ref]")) return;
+              window.clearTimeout(stops.current);
+              setWriting(true);
             }}
             onBlur={(e) => {
               const to = e.relatedTarget as Element | null;
-              if (!(e.currentTarget.contains(to) && to?.closest(WRITES))) setWriting(false);
+              if (e.currentTarget.contains(to) && to?.closest(WRITES)) return;
+              // The tools go after the tap that took the focus has landed: gone
+              // under it, the page moves and the tap misses
+              window.clearTimeout(stops.current);
+              stops.current = window.setTimeout(() => setWriting(false), 120);
             }}
           >
             <ScrollArea viewportRef={setVp} className="note-page min-h-0 flex-1">

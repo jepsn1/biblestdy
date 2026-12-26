@@ -56,7 +56,7 @@ const LIT_ROW = "shadow-[inset_0_0_0_1.5px_var(--note-ink)]";
 const SNIPPET_MAX = 90;
 /** Below this pane width (rem: 150–200% text on a phone, a slim pane at
  * 200%), a row's words take two lines and its actions one "…" (#235). */
-const TIGHT_REM = 22;
+const TIGHT_REM = 18;
 /** A longer list shows its first few until asked (panel Q8). */
 const LONG = 10;
 const FIRST = 8;
