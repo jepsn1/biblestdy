@@ -1,6 +1,5 @@
 import { authClient } from "./auth-client";
-import { forgetKnownUser, keepKnownUser, knownUser } from "./known-user";
-import { busyFor, SessionBusy } from "./session-busy";
+import { forgetKnownUser, keepKnownUser } from "./known-user";
 
 export type SessionData = NonNullable<Awaited<ReturnType<typeof authClient.getSession>>["data"]>;
 
@@ -61,18 +60,7 @@ export async function currentSession(): Promise<SessionData | null> {
   const { data, error } = await ask();
   if (error && error.status !== 401) {
     if (error.status !== 429) throw error.status ? new Error(`session check: ${error.status}`) : new TypeError("Failed to fetch");
-    const known = knownUser();
-    if (!known) {
-      const wait = new SessionBusy(busyFor(10_000));
-      // Its page's words: too rarely needed for everyone's first load
-      await import("../locales/busy").catch(() => {});
-      throw wait;
-    }
-    askLater();
-    const { user, until } = known;
-    const session = { user, session: { userId: user.id, expiresAt: new Date(until) } } as SessionData;
-    store().set({ ...store().get(), data: session, error: null });
-    return session;
+    return (await import("./session-when-busy")).stillSignedIn();
   }
   if (!data?.session) {
     forgetKnownUser();
@@ -82,17 +70,11 @@ export async function currentSession(): Promise<SessionData | null> {
   return data;
 }
 
-let later: ReturnType<typeof setTimeout> | undefined;
-/** They are reading meanwhile: no hurry. A session that has ended is found out
- * by the next call to the API, as ever. */
-function askLater() {
-  clearTimeout(later);
-  later = setTimeout(() => void currentSession().catch(() => {}), busyFor(30_000));
-}
+/** What useSession reads, until the server answers. */
+export const holdSession = (data: SessionData | null) => store().set({ ...store().get(), data, error: null });
 
 /** Signed out: also where the server is too busy to confirm it. */
 export function forgetSession() {
-  clearTimeout(later);
   forgetKnownUser();
-  if (held) store().set({ ...store().get(), data: null, error: null });
+  if (held) holdSession(null);
 }
