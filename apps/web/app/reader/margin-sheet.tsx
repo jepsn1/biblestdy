@@ -90,9 +90,9 @@ export function MarginLimit({ text, rest = "", onAsNote }: { text: string; rest?
   const { t } = useTranslation();
   const left = MARGIN_MAX - text.length;
   if (left > 50) return null;
-  if (left > 0 && !rest) return <p className="px-[2px] text-list text-muted-foreground tabular-nums">{t("margin.left", { count: left })}</p>;
+  if (left > 0 && !rest) return <p className="px-[2px] pt-[8px] text-list text-muted-foreground tabular-nums">{t("margin.left", { count: left })}</p>;
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-[8px] px-[2px] text-list text-muted-foreground">
+    <div role="status" className="flex flex-wrap items-center gap-x-[8px] px-[2px] pt-[8px] text-list text-muted-foreground">
       <span>{t("margin.full")}</span>
       {rest && <span>{t("margin.cut", { count: rest.length })}</span>}
       <button type="button" onClick={() => onAsNote(text + rest)} className={cn("min-h-[44px] rounded-chip font-medium text-foreground underline underline-offset-4", focusRing)}>

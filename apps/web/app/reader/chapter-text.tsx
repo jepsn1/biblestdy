@@ -977,7 +977,13 @@ export function ChapterText({
       // Desktop: its box in the margin, where there is one
       const box = !mobile && document.querySelector<HTMLElement>(`[data-margin-box="${click.annotation.id}"]`);
       if (box) box.click();
-      else openMargin(click.annotation, { ...click, at: pos });
+      else {
+        const show = () => openMargin(click.annotation, { ...click, at: pos });
+        // The mouse acts on pointerup: this press's own click would be an
+        // outside press to the panel, and close it again
+        if (event.type === "pointerup") window.addEventListener("click", show, { once: true });
+        else show();
+      }
       return;
     }
     if (click.kind === "highlightMenu") {
@@ -1736,10 +1742,10 @@ export function ChapterText({
         label={marginRef}
         initialFocus={margin?.writing ? draftRef : undefined}
       >
-        <div className="flex min-h-[32px] items-center justify-between gap-2 px-[2px]">
-          <h2 aria-hidden className="text-list font-medium text-muted-foreground">{marginRef}</h2>
+        <div className="flex min-h-[32px] shrink-0 items-center justify-between gap-2 px-[2px]">
+          <h2 aria-hidden className="min-w-0 text-list font-medium text-muted-foreground">{marginRef}</h2>
           {!margin?.writing && (
-            <Button variant="ghost" size="touch" className="-my-1 -mr-3 text-list" onClick={(e) => closeMenu(e.detail === 0)}>
+            <Button variant="ghost" size="touch" className="-my-1 -mr-[12px] shrink-0 gap-[6px] px-[12px] text-list" onClick={(e) => closeMenu(e.detail === 0)}>
               <X aria-hidden />
               {t("note.closeShort")}
             </Button>
@@ -1747,22 +1753,25 @@ export function ChapterText({
         </div>
         {margin?.writing ? (
           <>
-            <textarea
-              ref={draftRef}
-              value={draft}
-              onChange={(e) => writeDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft(true);
-              }}
-              placeholder={t("menu.annotationPlaceholder")}
-              aria-label={t("menu.annotationPlaceholder")}
-              className={cn(
-                "h-24 resize-none rounded-field border border-transparent bg-wash px-[14px] py-[10px] font-serif text-phone focus-visible:bg-transparent",
-                focusField,
-              )}
-            />
-            {sheet && <sheet.MarginLimit text={draft} rest={cut} onAsNote={asNote} />}
-            <div className="flex items-center justify-between gap-2">
+            {/* Large text on a small phone: this scrolls, Cancel and Save stay */}
+            <ScrollArea className="flex min-h-0 flex-col" viewportClassName="min-h-0">
+              <textarea
+                ref={draftRef}
+                value={draft}
+                onChange={(e) => writeDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft(true);
+                }}
+                placeholder={t("menu.annotationPlaceholder")}
+                aria-label={t("menu.annotationPlaceholder")}
+                className={cn(
+                  "block h-24 w-full resize-none rounded-field border border-transparent bg-wash px-[14px] py-[10px] font-serif text-phone focus-visible:bg-transparent",
+                  focusField,
+                )}
+              />
+              {sheet && <sheet.MarginLimit text={draft} rest={cut} onAsNote={asNote} />}
+            </ScrollArea>
+            <div className="flex shrink-0 items-center justify-between gap-2">
               <span className="text-meta whitespace-nowrap text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint", { mod: modKey() })}</span>
               {/* On a phone the keyboard is up: two halves of one line, not stacked */}
               <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
@@ -1777,7 +1786,7 @@ export function ChapterText({
           </>
         ) : (
           marginRow && (
-            <ScrollArea viewportClassName="max-h-[60dvh]">
+            <ScrollArea className="flex min-h-0 flex-col" viewportClassName={mobile ? "min-h-0" : "max-h-[60dvh]"}>
               <button
                 type="button"
                 data-margin-text=""
