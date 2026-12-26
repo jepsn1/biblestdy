@@ -56,6 +56,7 @@ export function ChapterSpill({
   activeAnnotationId,
   spotOn,
   onFocusAnnotation,
+  onContinueAsNote,
   onOpenNote,
   onRunOn,
   washHost,
@@ -89,6 +90,7 @@ export function ChapterSpill({
   /** A reference is spotlit (in the chapter above): all of this steps back. */
   spotOn: boolean;
   onFocusAnnotation: (id: string | null) => void;
+  onContinueAsNote: (anchor: Anchor, text: string) => Promise<boolean>;
   onOpenNote: (id: string) => void;
   /** What fits, once measured (null: nothing runs on). */
   onRunOn: (runOn: RunOn | null) => void;
@@ -129,8 +131,9 @@ export function ChapterSpill({
       alive = false;
     };
   }, []);
+  const iconsKey = noteMarks.map((m) => `${m.startVerse}-${m.endVerse}`).join();
   const inkSig = annotationsApi.annotations.map((a) => `${a.id}:${a.text?.length ?? 0}`).join();
-  const sig = `${translationId}/${book}.${chapter.chapter}|${lastPage}|${stride}|${layoutKey}|${inkSig}|${fontTick}`;
+  const sig = `${translationId}/${book}.${chapter.chapter}|${lastPage}|${stride}|${layoutKey}|${inkSig}|${iconsKey}|${fontTick}`;
   const [fit, setFit] = useState<{ sig: string; n: number } | null>(null);
   const n = fit?.sig === sig ? fit.n : null;
   // Shown once the reader is on the page it runs on into (FUMS)
@@ -215,6 +218,7 @@ export function ChapterSpill({
         onEditAnnotation={annotationsApi.edit}
         onMarkAnnotation={(id, mark) => void annotationsApi.place(id, { mark })}
         onRemoveAnnotation={annotationsApi.remove}
+        onContinueAsNote={onContinueAsNote}
         onSelectionChange={onSelectionChange}
         rovingVerse={rovingVerse}
         onRovingVerseChange={setRovingVerse}
@@ -234,7 +238,7 @@ export function ChapterSpill({
             boxRef={contentBoxRef}
             flowRef={flowRef}
             scopeRef={boxRef}
-            layoutKey={`${layoutKey}:${span.to}`}
+            layoutKey={`${layoutKey}:${iconsKey}:${span.to}`}
             spot={spotOn ? SPOT_ELSEWHERE : null}
           />,
           washHost,
@@ -243,7 +247,6 @@ export function ChapterSpill({
         createPortal(
           <AnnotationMarks
             annotations={annotationsApi.annotations}
-            noteMarks={noteMarks}
             flowRef={flowRef}
             scopeRef={boxRef}
             page={page}
@@ -253,14 +256,14 @@ export function ChapterSpill({
             marginBoxes={marginBoxes}
             regionRef={regionRef}
             contentRef={contentBoxRef}
-            layoutKey={`${layoutKey}:${span.to}`}
+            layoutKey={`${layoutKey}:${iconsKey}:${span.to}`}
             activeAnnotationId={activeAnnotationId}
             spot={spotOn ? SPOT_ELSEWHERE : null}
             onFocus={onFocusAnnotation}
             onEdit={annotationsApi.edit}
             onRemove={annotationsApi.remove}
             onPlace={annotationsApi.place}
-            onOpenNote={onOpenNote}
+            onContinueAsNote={onContinueAsNote}
           />,
           marginHost,
         )}

@@ -35,11 +35,11 @@ describe("notesAtWord", () => {
 });
 
 describe("wordClick (C3)", () => {
-  const one = [{ noteId: "n1", title: "Bronze serpent", verseLevel: false }];
-  const verse = [{ noteId: "n3", title: "God so loved", verseLevel: true }];
+  const one = [{ noteId: "n1", title: "Bronze serpent" }];
+  const verse = [{ noteId: "n3", title: "God so loved" }];
 
-  it("a word with only a note link opens that note", () => {
-    expect(wordClick({ annotation: null, highlight: null, notes: one })).toEqual({ kind: "openNote", noteId: "n1" });
+  it("a word with only note links is plain text: its verse's icon opens them", () => {
+    expect(wordClick({ annotation: null, highlight: null, notes: one })).toEqual({ kind: "none" });
   });
   it("a highlight under a note link opens the highlight's menu, with the note as a row", () => {
     expect(wordClick({ annotation: null, highlight: gold, notes: one })).toEqual({
@@ -55,32 +55,18 @@ describe("wordClick (C3)", () => {
       notes: [{ noteId: "n1" }],
     });
   });
-  it("a margin note with text focuses its box; linked too, it offers the choice", () => {
+  it("margin text always opens its own sheet, with the note and the highlight there", () => {
     expect(wordClick({ annotation: written, highlight: null, notes: [] })).toEqual({
-      kind: "focusAnnotation",
+      kind: "margin",
       annotation: written,
+      highlight: null,
+      notes: [],
     });
-    expect(wordClick({ annotation: written, highlight: null, notes: one })).toMatchObject({
-      kind: "notes",
+    expect(wordClick({ annotation: written, highlight: gold, notes: one })).toEqual({
+      kind: "margin",
       annotation: written,
-    });
-  });
-  it("two notes on bare words: a list to pick from", () => {
-    expect(wordClick({ annotation: null, highlight: null, notes: [...one, ...verse] })).toMatchObject({
-      kind: "notes",
-      notes: [{ noteId: "n1" }, { noteId: "n3" }],
-    });
-  });
-  it("phones: a whole-verse link alone leaves the tap to tap-select, but still rows in a menu", () => {
-    const opts = { verseLinksOpen: false };
-    expect(wordClick({ annotation: null, highlight: null, notes: verse }, opts)).toEqual({ kind: "none" });
-    expect(wordClick({ annotation: null, highlight: null, notes: [...verse, ...one] }, opts)).toEqual({
-      kind: "openNote",
-      noteId: "n1",
-    });
-    expect(wordClick({ annotation: null, highlight: gold, notes: verse }, opts)).toMatchObject({
-      kind: "highlightMenu",
-      notes: [{ noteId: "n3" }],
+      highlight: gold,
+      notes: [{ noteId: "n1", title: "Bronze serpent" }],
     });
   });
   it("plain words: nothing", () => {
@@ -89,16 +75,13 @@ describe("wordClick (C3)", () => {
 });
 
 describe("eraseClick", () => {
-  const one = [{ noteId: "n1", title: "Bronze serpent", verseLevel: false }];
+  const one = [{ noteId: "n1", title: "Bronze serpent" }];
   it("erases the reader's ink even under a note link", () => {
     expect(eraseClick({ annotation: pen, highlight: gold, notes: one })).toEqual({ kind: "annotation", annotation: pen });
     expect(eraseClick({ annotation: null, highlight: gold, notes: one })).toEqual({ kind: "highlight", highlight: gold });
   });
-  it("never erases a link: a hint names the note", () => {
-    expect(eraseClick({ annotation: null, highlight: null, notes: one })).toEqual({
-      kind: "hint",
-      notes: [{ noteId: "n1", title: "Bronze serpent" }],
-    });
+  it("never erases a link", () => {
+    expect(eraseClick({ annotation: null, highlight: null, notes: one })).toEqual({ kind: "none" });
   });
   it("plain words: nothing", () => {
     expect(eraseClick({ annotation: null, highlight: null, notes: [] })).toEqual({ kind: "none" });

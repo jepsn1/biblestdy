@@ -899,25 +899,21 @@
     }
   }
 }
-/* A note's chip in the margin and in the phone's text: the note's ink on a
-   breath of it, no outline. 24 high and 7 to the word: it sets where the
-   phone's lines break. `data-chip`: "on" its note is open, "back" another is */
-@utility note-chip {
-  @apply items-center gap-1 rounded-chip px-[calc(0.375rem+1px)] font-sans leading-none whitespace-nowrap answers hover:bg-(--link-wash-strong) forced-colors:outline;
-  color: var(--note-ink-text);
-  background-color: var(--link-wash);
-  outline-offset: -1px;
-  &:is(button):active {
-    background-color: var(--link-wash-strong);
+/* The page icon after the number of a verse a note cites (note-marker.tsx).
+   A press has the room up to the first word, as high as the line; the number
+   the room before it and most of the gap between them (measured with a finger
+   5px off: icon 93%, number 90%). */
+@utility note-marker {
+  padding-inline: 1.4em 0.4em;
+  & > svg {
+    @apply absolute top-1/2 left-[0.1em] size-[1.25em] -translate-y-1/2;
   }
-  &[data-chip="back"] {
-    color: var(--muted-foreground);
-    background-color: var(--wash);
+  &::after {
+    @apply absolute top-1/2 right-0 left-[-0.05em] h-[2.7em] -translate-y-1/2 content-[''];
   }
-  &[data-chip="on"] {
-    color: var(--background);
-    background-color: var(--note-ink);
-  }
+}
+@utility note-marked {
+  @apply relative after:absolute after:top-1/2 after:right-[calc(0.05em-var(--note-gap,0.25rem))] after:left-[-0.6em] after:h-[2.7em] after:-translate-y-1/2 after:content-[''];
 }
 /* A row of the colour key */
 @utility key-row {
@@ -1122,18 +1118,12 @@
   }
   [data-wash^="spot"],
   [data-wash^="open"],
-  [data-connector],
   [data-spot-line] {
     display: none !important;
   }
   [data-spot-dim] {
     fill-opacity: 1 !important;
     stroke-opacity: 1 !important;
-  }
-  /* Note brackets (#211): one quiet hairline, whatever the state */
-  [data-note-bracket] {
-    stroke: rgb(0 0 0 / 60%) !important;
-    stroke-width: 0.75pt !important;
   }
 }
 
@@ -2360,6 +2350,26 @@ main[data-kb] {
 /* Close and More: their words and signs on the column's two edges */
 .note-head {
   padding-inline: calc(var(--note-edge) - 8px);
+}
+/* The pen marks in the margin sheet: equal cells, the shape over its word;
+   where a word doesn't fit they run on to the next line */
+.mark-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(88px, 6.2em), 1fr));
+  gap: 4px;
+  & > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 6px 4px;
+    font-size: var(--text-list);
+    text-align: center;
+  }
+  & > [aria-pressed="true"] {
+    background-color: var(--wash-current);
+    font-weight: 500;
+  }
 }
 /* An open note folded away while one of its verses is shown: the verse, "Back to
    note", "Close". One row, the buttons under the verse where that is too narrow;

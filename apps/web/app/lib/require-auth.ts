@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { authClient } from "./auth-client";
+import { openMarginDrafts } from "./margin-drafts";
 import { signinHref } from "./next-path";
 import { pruneDrafts, setDraftUser } from "./note-drafts";
 import { setSignedInUser } from "./signed-in";
@@ -55,6 +56,7 @@ function signedIn(data: SessionData): SessionData {
   setDraftUser(data.user.id);
   setSignedInUser(data.user.id);
   pruneDrafts();
+  openMarginDrafts();
   return data;
 }
 

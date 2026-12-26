@@ -8,7 +8,7 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 
 - **Danish: "annotering", never "margennote".** Read every "Margennote/margennoter" below as "Annotering/annoteringer". The action may be called "Skriv i margenen".
 - **Photo card:** a normal button once there are notes; the camera opens at once (done, #311).
-- **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, a trial is under way of the owner's own idea: no chip in the text, the verse number is coloured, a tap on it lists the notes. Don't build slice 4 or touch chips before that is settled.
+- **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, settled after a third trial: no chip and no bracket; a small page icon after the number of **every** verse a note cites, the whole chapter at the chapter number only. One note opens, several are listed at the icon (built; `reader/note-markers.ts`). It replaces rows 9 and 11 and everything about a note's chip or bracket below. A switch for what shows on the text is a later task.
 - **Margin note into a note (row 15): moves, with Undo**, unless the owner says otherwise (they were told, no answer yet).
 
 

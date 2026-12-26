@@ -1,8 +1,12 @@
 import type { Anchor, Annotation, AnnotationMark, Chapter } from "@biblestdy/shared";
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import i18n from "~/lib/i18n";
-import { marksRemoved, notifyError, removeWithUndo } from "~/lib/notify";
+import { announce } from "~/lib/announce";
+import { dropMarginDraft, keepMarginDraft, marginDraft, newId, sendMarginDraft, useMarginDrafts, withMarginDrafts } from "~/lib/margin-drafts";
+import { marksRemoved, notifyError, notifyInfo, notifyUndo, removeWithUndo } from "~/lib/notify";
 import { api, updateList } from "~/lib/query";
+import { isTabPhone } from "~/tabs/bar-state";
 import { anchorQuote } from "./copy-attribution";
 import { useQuoteBackfill } from "./quote-backfill";
 
@@ -30,6 +34,8 @@ export function annotationsQuery(translationId: string, book: string, chapter: n
   };
 }
 
+const NONE: Annotation[] = [];
+
 /** Loads + mutates the current chapter's inline annotations for the signed-in
  * user. Failed writes say so inline, with Retry; removal offers Undo (#64).
  * With the loaded `text`, new annotations carry their marked words (`quote`)
@@ -40,37 +46,55 @@ export function useAnnotations(translationId: string, book: string, chapter: num
   const query = annotationsQuery(translationId, book, chapter);
   const key = query.queryKey;
 
-  const { data: annotations = [], isFetched, isError, refetch } = useQuery(query);
-  useQuoteBackfill("annotations", annotations, text, key);
+  const { data: saved = NONE, isFetched, isError, refetch } = useQuery(query);
+  useQuoteBackfill("annotations", saved, text, key);
+  // What isn't saved yet stands where it was written
+  const unsaved = useMarginDrafts();
+  const annotations = useMemo(() => withMarginDrafts(saved, unsaved, { translationId, book, chapter }), [saved, unsaved, translationId, book, chapter]);
 
-  const replace = (updated: Annotation) =>
-    updateList<Annotation>(qc, key, (n) => n.map((x) => (x.id === updated.id ? updated : x)));
   /** Put a (re)created annotation into the cache, replacing any same-id copy. */
   const put = (a: Annotation) => updateList<Annotation>(qc, key, (n) => [...n.filter((x) => x.id !== a.id), a]);
 
+  /** Margin text: on the device first, then to the server (lib/margin-drafts). */
+  async function save(row: Annotation, known?: boolean) {
+    const kept = keepMarginDraft(row, known);
+    const send = async () => {
+      try {
+        await sendMarginDraft(row.id);
+        if (isTabPhone()) notifyInfo(i18n.t("margin.saved"));
+        else announce(i18n.t("margin.saved"));
+      } catch (e) {
+        notifyError(e, {
+          message: kept ? i18n.t(isTabPhone() ? "margin.unsavedPhone" : "margin.unsaved") : undefined,
+          retry: send,
+        });
+      }
+    };
+    await send();
+  }
+
   /** body null = a plain pen mark in `mark` style. */
-  async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark) {
+  async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark, id = newId()): Promise<void> {
+    const row = { ...anchor, id, text: body, mark: mark ?? null, quote: (text && anchorQuote(text, anchor)) || "" };
+    if (body) return save({ ...row, offsetX: null, offsetY: null, width: null });
     try {
-      put(
-        await api<Annotation>("/api/annotations", {
-          method: "POST",
-          body: JSON.stringify({ ...anchor, text: body, mark, quote: (text && anchorQuote(text, anchor)) || undefined }),
-        }),
-      );
+      put(await api<Annotation>("/api/annotations", { method: "POST", body: JSON.stringify(row) }));
     } catch (e) {
-      notifyError(e, { retry: () => add(anchor, body, mark) });
+      notifyError(e, { retry: () => add(anchor, body, mark, id) });
     }
   }
 
-  /** text null removes the margin text: the mark stays, plain. */
+  /** text null removes the margin text: the mark stays, plain, with Undo. */
   async function edit(id: string, text: string | null) {
+    const row = annotations.find((x) => x.id === id);
+    if (!row) return;
+    const unsaved = marginDraft(id);
+    if (text) return save({ ...row, text }, unsaved ? unsaved.known : true);
+    dropMarginDraft(id);
+    if (unsaved && !unsaved.known) return save({ ...row, text }); // still on its way: as a plain mark
     try {
-      replace(
-        await api<Annotation>(`/api/annotations/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ text }),
-        }),
-      );
+      put(await api<Annotation>(`/api/annotations/${id}`, { method: "PATCH", body: JSON.stringify({ text }) }));
+      notifyUndo(i18n.t("margin.textRemoved"), () => save(row, true));
     } catch (e) {
       notifyError(e, { retry: () => edit(id, text) });
     }
@@ -81,15 +105,28 @@ export function useAnnotations(translationId: string, book: string, chapter: num
     put(await api<Annotation>(`/api/annotations/${id}/restore`, { method: "POST" }));
   }
 
-  /** Removes at once (optimistic), then "Margin note removed · Undo". */
+  /** Removes at once (optimistic), then "Margin note deleted … · Undo". */
   async function remove(id: string) {
-    const removed = qc.getQueryData<Annotation[]>(key)?.find((x) => x.id === id);
+    const removed = annotations.find((x) => x.id === id);
+    const unsaved = marginDraft(id);
+    if (unsaved) dropMarginDraft(id);
     await removeWithUndo({
       hide: () => updateList<Annotation>(qc, key, (n) => n.filter((x) => x.id !== id)),
-      unhide: () => removed && put(removed),
-      remove: () => api(`/api/annotations/${id}`, { method: "DELETE" }),
-      restore: () => restore(id),
-      message: i18n.t("notice.annotationRemoved"),
+      unhide: () => {
+        if (removed) put(removed);
+        if (unsaved) keepMarginDraft(unsaved, unsaved.known);
+      },
+      // Never saved: there may be nothing there to delete
+      remove: () =>
+        unsaved && !unsaved.known
+          ? api(`/api/annotations/${id}`, { method: "DELETE" }).catch(() => {})
+          : api(`/api/annotations/${id}`, { method: "DELETE" }),
+      restore: async () => {
+        if (!unsaved?.known && unsaved) return save(unsaved);
+        await restore(id);
+        if (unsaved) await save(unsaved, true);
+      },
+      message: i18n.t(removed?.text ? "margin.deleted" : "notice.annotationRemoved"),
       retry: () => remove(id),
       // An eraser sweep: one "3 highlights removed · Undo" for all (#257)
       group: "mark",
@@ -105,6 +142,9 @@ export function useAnnotations(translationId: string, book: string, chapter: num
     id: string,
     patch: { offsetX?: number; offsetY?: number; width?: number; mark?: AnnotationMark | null },
   ) {
+    const unsaved = marginDraft(id);
+    if (unsaved && !unsaved.known) return save({ ...unsaved, ...patch });
+    if (unsaved && "mark" in patch) keepMarginDraft({ ...unsaved, mark: patch.mark ?? null }, true);
     updateList<Annotation>(qc, key, (n) =>
       n.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     );

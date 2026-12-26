@@ -21,6 +21,7 @@ let user: string | null = null;
 export function setDraftUser(id: string | null) {
   user = id;
 }
+export const draftUser = () => user;
 
 const keyOf = (u: string, id: string) => `${PREFIX}${u}:${id}`;
 
@@ -113,17 +114,18 @@ export function clearDraft(id: string) {
 }
 
 /** Every draft key in storage (any user). */
-function draftKeys(): string[] {
+function draftKeys(prefixes = [PREFIX]): string[] {
   try {
-    return Object.keys(localStorage).filter((k) => k.startsWith(PREFIX));
+    return Object.keys(localStorage).filter((k) => prefixes.some((p) => k.startsWith(p)));
   } catch {
     return [];
   }
 }
 
-/** Sign-out: the next person on this device mustn't find any. */
+/** Sign-out: the next person on this device mustn't find any, nor margin
+ * notes not saved yet (margin-drafts). */
 export function clearAllDrafts() {
-  for (const key of draftKeys()) {
+  for (const key of draftKeys([PREFIX, "marginDraft:"])) {
     try {
       localStorage.removeItem(key);
     } catch {

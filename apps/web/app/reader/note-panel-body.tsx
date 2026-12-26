@@ -47,7 +47,8 @@ import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import { usePhotograph } from "../paper/photograph";
 import { usePaperCompare } from "../paper/use-paper-compare";
 import type { PaperTextHandle } from "./paper-bridge";
-import { NOTE_OPENER, TOUR_KIT, type NotePanelProps, useWayOut } from "./note-panel";
+import { MARKER } from "./note-markers";
+import { TOUR_KIT, type NotePanelProps, useWayOut } from "./note-panel";
 import { TitleField } from "./title-field";
 import { useKeyboardCover } from "../tabs/bar-state";
 import { usePaperBridge } from "./use-paper-bridge";
@@ -366,7 +367,7 @@ export function NotePanelBody({
   }
 
   // Desktop side panel: focus moves to the note body on open (#65), ready to
-  // write; closing returns it to what opened it — a note chip, or the verse
+  // write; closing returns it to what opened it — a note icon, or the verse
   // the note was made from (n / Create note). Drawers manage their own focus.
   // The opener is kept as a selector in a ref: a re-run (StrictMode, note
   // switch) finds focus already in the note, and the reader may re-create
@@ -375,9 +376,9 @@ export function NotePanelBody({
   useEffect(() => {
     if (mobile) return;
     const active = document.activeElement;
-    const chip = active?.closest<HTMLElement>(`[${NOTE_OPENER}]`);
+    const icon = active?.closest<HTMLElement>(`[${MARKER}]`);
     const verse = active?.closest<HTMLElement>(`[${VERSE_FOCUS}]`);
-    if (chip) openerSel.current = `[${NOTE_OPENER}="${CSS.escape(chip.getAttribute(NOTE_OPENER) ?? "")}"]`;
+    if (icon) openerSel.current = `[${MARKER}="${icon.getAttribute(MARKER)}"]`;
     else if (verse) openerSel.current = `[${VERSE_FOCUS}="${verse.getAttribute(VERSE_FOCUS)}"]`;
     const aside = titleRef.current?.closest("aside");
     // A blank note starts at its title; one with words, at the end of them
@@ -397,7 +398,7 @@ export function NotePanelBody({
       const active = document.activeElement;
       if (active !== document.body && !aside?.contains(active)) return;
       // By id, not element: the reader re-lays out without the panel and the
-      // ink re-measures (~340ms) — the chip may be re-created meanwhile
+      // ink re-measures (~340ms) — the icon may be re-created meanwhile
       const refocus = () => {
         if (!document.activeElement || document.activeElement === document.body)
           document.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });

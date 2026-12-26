@@ -432,7 +432,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **Tooltip.** Stays dark (`bg-foreground`), `rounded-chip`, 12px, keys as plain text.
 
-**Reader chrome.** Scripture is the page: never a card, shadow or tint behind it. Controls rise around it; on a phone they float over it. From 640 wide: header on `bg-page` with one hairline, `compact` buttons, no gradient. Side panels: `bg-pane`, flat lists, header line only when scrolled. The search in the header is a field without a border (`nav-search`). A note's chip beside the text is `note-chip`: the note's ink on its wash, no outline, the same on phone and desktop; solid only while its note is open. Sizes that set the page breaks (header, tool strip, chapter strip, foot, note chips) stay to the pixel.
+**Reader chrome.** Scripture is the page: never a card, shadow or tint behind it. Controls rise around it; on a phone they float over it. From 640 wide: header on `bg-page` with one hairline, `compact` buttons, no gradient. Side panels: `bg-pane`, flat lists, header line only when scrolled. The search in the header is a field without a border (`nav-search`). A verse a note cites has a small page icon after its number (`note-marker`, the note's ink, with a count from two): every verse of a range, the whole chapter at the chapter number only; no title, no bracket, the same on phone and desktop. One note opens, several are listed at the icon. Number, icon and first word never part at a line's end. Sizes that set the page breaks (header, tool strip, chapter strip, foot, note icon) stay to the pixel.
 
 **What you wrote on a passage** (`/notes?book=ROM&chapter=8&verse=28`; without `verse` the chapter; `notes/passage-page.tsx`). For someone who reads a printed Bible: type "rom 8 28", Go, there it is. The verses in the reading face with their rights line (over three are folded), "On this verse", "The rest of Romans 8", then "Highlights · 3" closed, and "Read Romans 8". On Notes the search stands first, "Choose book and chapter" quietly under it, then the two ways in, then the list. A place the typed words name is one row on its own card over the other hits; Go opens it. Counts are kept apart: "2 notes · 5 margin notes".
 
@@ -442,7 +442,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **A photo** lies on `bg-pane` with 16 around it (24 beside a note on desktop), `rounded-chip shadow-rest`. One to be judged before it is read lies on `bg-track`, in the dialog.
 
-**Public pages.** Same surfaces. Sections 96 apart (64 on phone), `max-w-[64rem]`, hero 44, section titles 32. No full-width bands, no rules. What is said (hero, the verse, the closing) is centred; what is shown (a section of cards or points) has its title on the edge line, like every page. Pictures of the app are built from its own tokens and parts (`tool-strip`, `note-chip`, `surface-card`), so they change with it; the text in them is WEB. Points with an icon stand on the page; promises and FAQ are one card each.
+**Public pages.** Same surfaces. Sections 96 apart (64 on phone), `max-w-[64rem]`, hero 44, section titles 32. No full-width bands, no rules. What is said (hero, the verse, the closing) is centred; what is shown (a section of cards or points) has its title on the edge line, like every page. Pictures of the app are built from its own tokens and parts (`tool-strip`, `surface-card`), so they change with it; the text in them is WEB. Points with an icon stand on the page; promises and FAQ are one card each.
 
 ## 12. Do and don't
 
