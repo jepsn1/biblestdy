@@ -119,8 +119,10 @@ export interface UserPaper {
   /** Photos of this user, and bytes of everyone's: nobody else can add any
    * before this unit of work ends. */
   storage(): Promise<{ photos: number; bytes: number }>;
-  /** This user's attempts since then that count toward the day's pages. */
-  attemptsSince(since: Date): Promise<number>;
+  /** What counts toward the day's pages: this user's pages waiting or being
+   * read, and the attempts since then that count. Seen at one moment, so a
+   * page that settles meanwhile is in exactly one of them. */
+  pagesTaken(since: Date): Promise<number>;
 
   /** null = not this user's, or gone. */
   noteState(noteId: string): Promise<'live' | 'deleted' | null>;
@@ -148,6 +150,16 @@ export type PageOutcome =
   | { state: 'read'; page: PageResult }
   | { state: 'failed'; errorCode: PaperErrorCode };
 
+/** What an attempt ended as, and used. Without a cost, the reservation
+ * stands. */
+export interface Spent {
+  usageId: string;
+  outcome: string;
+  tokensIn?: number;
+  tokensOut?: number;
+  costMicros?: number;
+}
+
 export interface Budget {
   /** Beginning of the day and month being counted. */
   dayStart: Date;
@@ -174,11 +186,13 @@ export interface PaperStore {
    * worker's. One it let go of by accident goes silent, and is failed. */
   heartbeat(workerId: string, pageIds: string[], at: Date): Promise<string[]>;
   /** Stores a page's outcome; a photo the reader turned away is wiped with
-   * it (`isTurnedAway`). False when it is no longer the worker's. */
+   * it (`isTurnedAway`). False when it is no longer the worker's. What its
+   * last attempt `spent` is stored in the same moment, whoever's it is. */
   settle(
     workerId: string,
     pageId: string,
     outcome: PageOutcome,
+    spent?: Spent,
   ): Promise<boolean>;
   /** Fails pages whose worker went silent, and names the readings in which
    * nothing is left to read and nobody has drawn the conclusion. */
@@ -194,16 +208,8 @@ export interface PaperStore {
     budget: Budget,
     at: Date,
   ): Promise<string | null>;
-  /** Without a cost, the reservation stands. */
-  settleUsage(
-    id: string,
-    result: {
-      outcome: string;
-      tokensIn?: number;
-      tokensOut?: number;
-      costMicros?: number;
-    },
-  ): Promise<void>;
+  /** For an attempt that doesn't settle its page. */
+  settleUsage(spent: Spent): Promise<void>;
 
   /** By note id: notes with photos or checks. */
   forNotes(noteIds: string[]): Promise<Map<string, NotePaperSummary>>;

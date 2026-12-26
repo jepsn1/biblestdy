@@ -44,10 +44,10 @@ const ALLOW_HEADERS =
   'authorization, content-type, accept-language, x-auth-challenge';
 const ALLOW_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 /** Response headers the SPA reads: the new session token (sign-in), a
- * passkey's challenge, the
- * reading quota's pacing (reader/reading-limit.ts, chapter-cache.ts). */
+ * passkey's challenge, the reading quota's pacing (reader/reading-limit.ts,
+ * chapter-cache.ts), and how long the auth limits last (lib/session-busy.ts). */
 const EXPOSE_HEADERS =
-  'set-auth-token, set-auth-challenge, retry-after, ratelimit-remaining';
+  'set-auth-token, set-auth-challenge, retry-after, x-retry-after, ratelimit-remaining';
 
 /** Express middleware: CORS headers for shell origins; answers their
  * preflights. Everything else passes through unchanged. */

@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  count,
   eq,
   exists,
   gte,
@@ -33,6 +32,7 @@ import {
   type PaperStore,
   type ReaderKind,
   type ReadingRow,
+  type Spent,
   type UserPaper,
 } from './paper.store';
 import type { PageResult } from './prompt';
@@ -150,37 +150,18 @@ export class DrizzlePaperStore implements PaperStore {
     return rows.map((r) => r.id);
   }
 
-  async settle(
+  settle(
     workerId: string,
     pageId: string,
     outcome: PageOutcome,
+    spent?: Spent,
   ): Promise<boolean> {
-    const rows = await this.db
-      .update(paperPage)
-      .set({
-        state: outcome.state,
-        workerId: null,
-        heartbeatAt: null,
-        ...(outcome.state === 'read'
-          ? { raw: outcome.page, errorCode: null }
-          : {
-              errorCode: outcome.errorCode,
-              ...(isTurnedAway(outcome.errorCode) && {
-                data: Buffer.alloc(0),
-                thumb: null,
-                byteSize: 0,
-              }),
-            }),
-      })
-      .where(
-        and(
-          eq(paperPage.id, pageId),
-          eq(paperPage.workerId, workerId),
-          eq(paperPage.state, 'reading'),
-        ),
-      )
-      .returning({ id: paperPage.id });
-    return rows.length > 0;
+    return this.db.transaction(async (tx) => {
+      // The page first, as where an account is deleted: no deadlock
+      const settled = await settlePage(tx, workerId, pageId, outcome);
+      if (spent) await spend(tx, spent);
+      return settled;
+    });
   }
 
   async sweep(silentSince: Date) {
@@ -240,11 +221,8 @@ export class DrizzlePaperStore implements PaperStore {
     });
   }
 
-  async settleUsage(
-    id: string,
-    result: Parameters<PaperStore['settleUsage']>[1],
-  ): Promise<void> {
-    await this.db.update(paperUsage).set(result).where(eq(paperUsage.id, id));
+  settleUsage(spent: Spent): Promise<void> {
+    return spend(this.db, spent);
   }
 
   async forNotes(noteIds: string[]): Promise<Map<string, NotePaperSummary>> {
@@ -314,6 +292,44 @@ export class DrizzlePaperStore implements PaperStore {
         .where(eq(paperUsage.userId, userId));
     });
   }
+}
+
+async function spend(q: Db | Tx, { usageId, ...result }: Spent): Promise<void> {
+  await q.update(paperUsage).set(result).where(eq(paperUsage.id, usageId));
+}
+
+async function settlePage(
+  tx: Tx,
+  workerId: string,
+  pageId: string,
+  outcome: PageOutcome,
+): Promise<boolean> {
+  const rows = await tx
+    .update(paperPage)
+    .set({
+      state: outcome.state,
+      workerId: null,
+      heartbeatAt: null,
+      ...(outcome.state === 'read'
+        ? { raw: outcome.page, errorCode: null }
+        : {
+            errorCode: outcome.errorCode,
+            ...(isTurnedAway(outcome.errorCode) && {
+              data: Buffer.alloc(0),
+              thumb: null,
+              byteSize: 0,
+            }),
+          }),
+    })
+    .where(
+      and(
+        eq(paperPage.id, pageId),
+        eq(paperPage.workerId, workerId),
+        eq(paperPage.state, 'reading'),
+      ),
+    )
+    .returning({ id: paperPage.id });
+  return rows.length > 0;
 }
 
 /** Spent and held back so far, with `micros` more, against both limits. */
@@ -555,9 +571,19 @@ class DrizzleUserPaper implements UserPaper {
     return { photos: row.photos, bytes: Number(row.bytes) };
   }
 
-  async attemptsSince(since: Date): Promise<number> {
+  async pagesTaken(since: Date): Promise<number> {
+    const inWork = this.tx
+      .select({ n: sql`count(*)` })
+      .from(paperPage)
+      .where(
+        and(
+          eq(paperPage.userId, this.userId),
+          inArray(paperPage.state, ['queued', 'reading']),
+        ),
+      );
+    // One statement: two would each see their own moment
     const [row] = await this.tx
-      .select({ n: count() })
+      .select({ n: sql<number>`(count(*) + (${inWork}))::int` })
       .from(paperUsage)
       .where(
         and(

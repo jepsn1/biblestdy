@@ -19,6 +19,7 @@ import { usePwaInstall } from "~/hooks/use-pwa-install";
 import { API_BIBLE_URL, appChannel, appVersion } from "~/lib/app-info";
 import { authClient } from "~/lib/auth-client";
 import { clearAllDrafts } from "~/lib/note-drafts";
+import { forgetSession } from "~/lib/session";
 import { setUiLanguage } from "~/lib/i18n";
 import { signinHref } from "~/lib/next-path";
 import { useLiveShortcut } from "~/lib/shortcuts";
@@ -521,6 +522,7 @@ export function DeleteAccountDialog({
     }
     // The server already revoked every session; clear the cookie client-side
     await authClient.signOut().catch(() => undefined);
+    forgetSession();
     clearAllDrafts();
     forgetTabs();
     void clearHeldPages();
@@ -591,6 +593,7 @@ export function SignOutDialog({
               void authClient
                 .signOut()
                 .then(() => {
+                  forgetSession();
                   clearAllDrafts();
                   forgetTabs();
                   void clearHeldPages();

@@ -1,5 +1,6 @@
 import { isRouteErrorResponse } from "react-router";
 import { ApiError } from "./query";
+import { SessionBusy } from "./session-busy";
 
 /**
  * What a route error means to the reader. The error pages show a
@@ -11,11 +12,12 @@ import { ApiError } from "./query";
  *   exactly like this: the app shell before #18 said "offline" forever)
  * - notFound: a 404 (unknown page, chapter the API doesn't have)
  * - limit: the reading quota (#29) — the loader already wrote the message
+ * - busy: too many asked who they are from this network (lib/session-busy)
  * - unexpected: anything else
  * `detail` is a message one of our loaders threw (already localized), when
  * there is one.
  */
-export type RouteErrorKind = "offline" | "unreachable" | "notFound" | "limit" | "unexpected";
+export type RouteErrorKind = "offline" | "unreachable" | "notFound" | "limit" | "busy" | "unexpected";
 
 export type RouteErrorInfo = { kind: RouteErrorKind; detail?: string };
 
@@ -40,6 +42,7 @@ export function describeRouteError(error: unknown, online: boolean): RouteErrorI
     return { kind: "unexpected" };
   }
   if (!online) return { kind: "offline" };
+  if (error instanceof SessionBusy) return { kind: "busy" };
   if (error instanceof TypeError && NETWORK_FAILURE.test(error.message)) return { kind: "unreachable" };
   return { kind: "unexpected" };
 }

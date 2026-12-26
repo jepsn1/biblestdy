@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useBookName } from "~/lib/book-name";
 import { describeRouteError } from "~/lib/route-error";
+import { useRetryWhenFree } from "~/lib/session-busy";
 import { cn } from "~/lib/utils";
 import { useTabPhone } from "../tabs/bar-state";
 import { PhoneTop } from "./phone-top";
@@ -27,6 +28,7 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
   const book = getBook(params.book.toUpperCase());
   const chapter = Number(params.chapter);
   const phone = useTabPhone();
+  useRetryWhenFree(error);
   const online = typeof navigator === "undefined" || navigator.onLine;
   const { kind, detail } = describeRouteError(error, online);
   const label = (ref: ChapterRef) => `${nameOf(ref.book)} ${ref.chapter}`;
@@ -96,9 +98,9 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
   } else {
     // Offline, the reading limit (#29 wrote the wait), or a failed load:
     // the chapter itself is fine — Try again re-runs the loader in place
-    title = { offline: t("error.offlineTitle"), unreachable: t("error.unreachableTitle"), limit: t("readingLimit.title"), unexpected: t("error.title") }[kind];
+    title = { offline: t("error.offlineTitle"), unreachable: t("error.unreachableTitle"), limit: t("readingLimit.title"), busy: t("busy.title"), unexpected: t("error.title") }[kind];
     message =
-      kind === "offline" ? t("error.offlineBody") : kind === "unreachable" ? t("error.unreachableBody") : (detail ?? t("error.unexpected"));
+      kind === "offline" ? t("error.offlineBody") : kind === "unreachable" ? t("error.unreachableBody") : kind === "busy" ? t("busy.body") : (detail ?? t("error.unexpected"));
     actions = (
       <>
         <Button
@@ -110,7 +112,8 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
           <RotateCw aria-hidden className={cn(revalidator.state === "loading" && "animate-spin")} />
           {t("error.tryAgain")}
         </Button>
-        {backToReading}
+        {/* Too busy to say who this is: so is any other chapter */}
+        {kind !== "busy" && backToReading}
       </>
     );
   }

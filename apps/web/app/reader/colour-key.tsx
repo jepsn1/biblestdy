@@ -1,16 +1,18 @@
-import { HIGHLIGHT_COLORS, HIGHLIGHT_LABEL_MAX, type HighlightColor } from "@biblestdy/shared";
+import { HIGHLIGHT_COLORS, type HighlightColor } from "@biblestdy/shared";
 import { ChevronDown, Tag } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "~/components/hint";
 import { useTranslation } from "react-i18next";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { isShown, setHighlightFilter, toggleColor, useHighlightFilter, type HighlightFilter } from "~/lib/highlight-filter";
-import { cleanLabels, saveHighlightLabels, upFirst, useColorName, useHighlightLabels } from "~/lib/highlight-labels";
+import { useColorName, useHighlightLabels } from "~/lib/highlight-labels";
+import { lazyModule } from "~/lib/lazy-module";
 import { notifyError } from "~/lib/notify";
 import { cn } from "~/lib/utils";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
+
+/** Its fields: most never name a colour. */
+const names = lazyModule(() => import("./colour-key-names"));
 
 const OPEN_KEY = "colourKeyOpen";
 
@@ -54,7 +56,9 @@ export function ColourKey({ room }: { room?: number }) {
       // storage blocked: follows the names
     }
   }, []);
-  const [editing, setEditing] = useState(false);
+  const [naming, setEditing] = useState(false);
+  const form = names.peek();
+  const editing = naming && !!form;
   const open = editing || (fold ?? Object.keys(labels).length > 0);
   /** Said once by the live region (names saved), until the next action. */
   const [said, setSaid] = useState<string | null>(null);
@@ -175,7 +179,7 @@ export function ColourKey({ room }: { room?: number }) {
       {!tight && live}
       {editing ? (
         <ScrollArea className={ROWS_SCROLL}>
-          <NamesForm titleId={`${ids}-title`} onDone={stopEditing} />
+          <form.NamesForm titleId={`${ids}-title`} onDone={stopEditing} />
         </ScrollArea>
       ) : (
         <>
@@ -240,9 +244,11 @@ export function ColourKey({ room }: { room?: number }) {
                 <button
                   ref={nameRef}
                   type="button"
+                  onPointerEnter={names.preload}
+                  onFocus={names.preload}
                   onClick={() => {
                     setSaid(null);
-                    setEditing(true);
+                    names.load().then(() => setEditing(true), notifyError);
                   }}
                   className="key-row w-full whitespace-nowrap text-muted-foreground"
                 >
@@ -308,91 +314,4 @@ const ROWS_SCROLL = "flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:
 function filterHint(t: (key: string) => string, filter: HighlightFilter, on: boolean): string {
   if (!filter) return t("colourKey.focusOne");
   return t(on ? "colourKey.fade" : "colourKey.bringBack");
-}
-
-/** The key's rows as fields: each colour's swatch and its name to type.
- * Enter saves, Esc cancels; an empty field = the colour's own name again. */
-function NamesForm({ titleId, onDone }: { titleId: string; onDone: (saved: boolean) => void }) {
-  const { t } = useTranslation();
-  const ids = useId();
-  const saved = useHighlightLabels();
-  const [draft, setDraft] = useState<Partial<Record<HighlightColor, string>>>(() => ({ ...saved }));
-  const busy = useRef(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    const form = formRef.current;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault(); // not the reader's Esc (puts a tool down)
-      e.stopPropagation(); // nor the gutter key's (puts the key away)
-      done.current(false);
-    };
-    form?.addEventListener("keydown", onKey);
-    return () => form?.removeEventListener("keydown", onKey);
-  }, []);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy.current) return;
-    busy.current = true;
-    const next = cleanLabels(draft);
-    const save = () =>
-      saveHighlightLabels(next).catch((err: unknown) => notifyError(err, { retry: save }));
-    void save().finally(() => (busy.current = false));
-    onDone(true); // the names show at once; a failed save says so and reverts
-  }
-
-  return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      className="flex flex-col gap-1.5"
-    >
-      <div className="px-2 pt-1">
-        <p id={titleId} className="font-medium">
-          {t("colorNames.title")}
-        </p>
-        <p id={`${ids}-hint`} className="text-muted-foreground">
-          {t("colourKey.nameHint")}
-        </p>
-      </div>
-      <ul className="flex flex-col gap-1 px-1">
-        {HIGHLIGHT_COLORS.map((c, i) => {
-          const own = upFirst(t(`menu.colors.${c}`));
-          return (
-            <li key={c} className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="size-3.5 shrink-0 rounded-full ring-1 ring-foreground/15"
-                style={{ background: HIGHLIGHT_SWATCH[c] }}
-              />
-              <Input
-                // Asked for to type in: the first field takes focus
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus={i === 0}
-                aria-label={t("colourKey.nameFor", { color: own })}
-                aria-describedby={`${ids}-hint`}
-                value={draft[c] ?? ""}
-                placeholder={own}
-                maxLength={HIGHLIGHT_LABEL_MAX}
-                autoComplete="off"
-                onChange={(e) => setDraft((d) => ({ ...d, [c]: e.target.value }))}
-                className="h-8 rounded-control px-2 md:text-control"
-              />
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex justify-end gap-1">
-        <Button type="button" variant="ghost" size="compact" onClick={() => onDone(false)}>
-          {t("colorNames.cancel")}
-        </Button>
-        <Button type="submit" variant="paper" size="compact">
-          {t("colorNames.save")}
-        </Button>
-      </div>
-    </form>
-  );
 }

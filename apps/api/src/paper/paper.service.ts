@@ -473,12 +473,9 @@ export class PaperService {
     return reader;
   }
 
-  /** Pages waiting or being read have no outcome yet, and count. */
   private async pagesLeft(paper: UserPaper): Promise<number> {
-    const open = await paper.openReadings();
-    const waiting = (await paper.pages(open.map(idOf))).filter(inWork).length;
-    const used = await paper.attemptsSince(new Date(dayStart(this.now())));
-    return Math.max(0, this.deps.limits.pagesPerDay - used - waiting);
+    const taken = await paper.pagesTaken(new Date(dayStart(this.now())));
+    return Math.max(0, this.deps.limits.pagesPerDay - taken);
   }
 
   private async found(paper: UserPaper, id: string): Promise<ReadingRow> {

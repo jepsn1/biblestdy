@@ -23,35 +23,14 @@ export function MarginItem({ margin }: { margin: Annotation }) {
   const abbr = shelves.abbrOf(margin.translationId);
   const own = abbr === shelves.localizer.abbr;
 
-  /** What is in the field, until it is saved or thrown away: left any other
-   * way, it is saved. */
-  const pending = useRef<string | null>(null);
-  const finish = useRef(margins.finish);
-  const row = useRef(margin);
-  useEffect(() => {
-    finish.current = margins.finish;
-    row.current = margin;
-  });
-  function keep() {
-    if (pending.current !== null) finish.current(row.current, pending.current);
-    pending.current = null;
-  }
-  useEffect(() => keep, []);
-  useEffect(() => {
-    if (!editing) return;
-    const onDown = (e: PointerEvent) => {
-      if (root.current?.contains(e.target as Node)) return;
-      keep();
-      setEditing(false);
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [editing]);
-  /** Done in the editor: the row has the focus again. */
+  /** Done in the editor: the row has the focus again, unless a click elsewhere
+   * took it. */
   function done() {
-    pending.current = null;
     setEditing(false);
-    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-margin-row] > button")?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body) root.current?.querySelector<HTMLElement>("[data-margin-row] > button")?.focus({ preventScroll: true });
+    });
   }
 
   return (
@@ -64,7 +43,6 @@ export function MarginItem({ margin }: { margin: Annotation }) {
           <sheet.AnnotationEditor
             className="w-full max-w-[36rem]"
             annotation={margin}
-            onText={(text) => (pending.current = text)}
             mark={own ? (margin.mark ?? (margin.startVerse === margin.endVerse ? "circle" : "bracket")) : undefined}
             onMark={(mark) => margins.mark(margin.id, mark)}
             onRemoveText={() => {
@@ -81,11 +59,9 @@ export function MarginItem({ margin }: { margin: Annotation }) {
             }}
             onCancel={done}
             onAsNote={(text) =>
-              void margins.asNote(margin, text).then((to) => {
-                if (!to) return;
-                pending.current = null;
-                setEditing(false);
-                margins.go(to);
+              margins.asNote(margin, text).then((to) => {
+                if (to) margins.go(to);
+                return !!to;
               })
             }
           />
