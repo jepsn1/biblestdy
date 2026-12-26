@@ -14,6 +14,7 @@ import { APP_NAME } from "~/lib/app-info";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18next from "~/lib/i18n";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
+import { useMarginDrafts } from "~/lib/margin-drafts";
 import { postNotice, undoMs } from "~/lib/notices";
 import { notifyError } from "~/lib/notify";
 import { api } from "~/lib/query";
@@ -45,6 +46,7 @@ import { NotesTourHost } from "../notes/tour-host";
 import { TrashView } from "../notes/trash-view";
 import { SignedOutNotes } from "../notes/signed-out-notes";
 import { SkipToNotes } from "../notes/skip-to-notes";
+import { UnsavedMargins } from "../notes/unsaved-rows";
 import { useImageDrop } from "../notes/use-image-drop";
 import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
@@ -324,6 +326,10 @@ function NotesPage({ params }: Route.ComponentProps) {
               ? { title: referenceLabel(passageRef(view, shelves), nameOf, locale) }
               : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} items={ordered} /> };
 
+  // On the home page what isn't saved stands on top already
+  const unsaved = useMarginDrafts();
+  const flat = home ? withRemoved.filter((n) => !unsaved.some((d) => d.failed && d.id === n.id)) : withRemoved;
+
   let body: ReactNode;
   if (failed)
     body = (
@@ -373,7 +379,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   else if (view.kind === "all" || withRemoved.length < FEW_NOTES)
     body = (
       <>
-        {withRemoved.length > 0 && <FlatNotes items={withRemoved} title={t("notesHome.listLabel")} />}
+        {flat.length > 0 && <FlatNotes items={flat} title={t("notesHome.listLabel")} />}
         {home && <Topics tags={tags} />}
       </>
     );
@@ -457,6 +463,12 @@ function NotesPage({ params }: Route.ComponentProps) {
               )}
             </div>
           </div>
+          {home && !query && shelves && (
+            <UnsavedMargins
+              localizer={shelves.localizer}
+              onOpen={(d) => (layout === "phone" && d.text ? setMarginId(d.id) : navigate(viewHref(passageView(marginPlace(d, shelves.localizer)))))}
+            />
+          )}
           {home && !wide && (
             <div className="flex flex-col gap-1">
               {search}

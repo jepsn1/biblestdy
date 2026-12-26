@@ -54,8 +54,10 @@ describe("margin notes not saved yet", () => {
     keepMarginDraft(row("a"));
     expect(store.size).toBe(1);
     await expect(sendMarginDraft("a")).rejects.toThrow();
-    expect(marginDraft("a")?.text).toBe("Hello");
+    expect(marginDraft("a")).toMatchObject({ text: "Hello", failed: true });
     expect(store.size).toBe(1);
+    keepMarginDraft(row("a")); // being tried again: not failed until it does
+    expect(marginDraft("a")?.failed).toBeUndefined();
     answers = [saves];
     await sendMarginDraft("a");
     expect(marginDraft("a")).toBeUndefined();
@@ -155,6 +157,10 @@ describe("margin notes not saved yet", () => {
     const shown = withMarginDrafts(rows, [{ ...row("a", "Edited"), at, known: true }, { ...row("b", "New"), at }, { ...row("x"), chapter: 4, at }], place);
     expect(shown.map((r) => [r.id, r.text])).toEqual([["a", "Edited"], ["c", "Hello"], ["b", "New"]]);
     expect(withMarginDrafts(rows, [], place)).toBe(rows);
+    // In the list of all: from every chapter, with when it was written
+    const all = withMarginDrafts(rows, [{ ...row("x"), chapter: 4, at }]);
+    expect(all.map((r) => r.id)).toEqual(["a", "c", "x"]);
+    expect(all[2].updatedAt).toBe(new Date(at).toISOString());
   });
 });
 

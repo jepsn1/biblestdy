@@ -4,6 +4,7 @@ import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { bookLocale, useBookName } from "~/lib/book-name";
+import { useMarginDrafts } from "~/lib/margin-drafts";
 import { referenceLabel } from "~/lib/reference-label";
 import { cn, focusRing } from "~/lib/utils";
 import "../locales/notes-home";
@@ -40,6 +41,7 @@ export function MarginRow({
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const list = variant === "list";
+  const unsaved = useMarginDrafts().some((d) => d.id === margin.id && d.failed);
   const { to, onClick } = openInBible(margin);
   const look = cn(rowOpens, "line-clamp-3 italic text-(--note-ink-text)", list && "max-w-[40rem]");
   const place = referenceLabel(marginPlace(margin, localizer), nameOf, bookLocale(i18n.language));
@@ -65,6 +67,7 @@ export function MarginRow({
       <RowDetails
         list={list}
         details={[
+          unsaved && <span className="font-medium text-foreground">{t("notesHome.unsaved")}</span>,
           list && margin.updatedAt && <RowDate iso={margin.updatedAt} />,
           linked ? (
             <Link to={to} onClick={onClick} className={cn("relative z-10 rounded-sm tabular-nums underline-offset-4 hover:text-foreground hover:underline", focusRing)}>
