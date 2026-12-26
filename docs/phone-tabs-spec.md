@@ -70,7 +70,7 @@ END OF A CHAPTER, in this order:
 - 24 of free space above the tab bar, so everything can be scrolled clear of it.
 No sideways swipe in this version.
 
-AN OPEN NOTE. No tab bar, whether the note is its own page or a drawer over Read, half or full, reading or writing. The page has a floating "< Notes" capsule at the left (44 high) and a round "…" at the right. The drawer keeps its Close button.
+AN OPEN NOTE. Its own page keeps the tab bar (changed 2026-12-26), away only while writing or with the photo beside the text; Notes pressed again slides back to the list it was opened from, and Notes comes back to the note from another tab. As a drawer over Read, half or full, it covers the tabs. The page has a floating "< Notes" capsule at the left (44 high) and a round "…" at the right. The drawer keeps its Close button.
 
 WRITING TOOLS. A floating capsule 8 above the keyboard, only while the keyboard is up. 12 from the sides, 56 high, 4 padding, bg-float with shadow-control, buttons 48 (44 below 360 wide). Groups with 8 between: Aa, insert verse, camera / undo, redo / hide keyboard. It keeps its own row on the page colour, so text never runs behind it.
 
@@ -114,7 +114,7 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Replay the tour**: Settings page, Help card. Tours are updated for the new places and count what lies behind the tab bar as not visible.
 - **Single-key shortcuts switch**: Settings page, Help card.
 - **Support ('Buy me a coffee')**: End of the chapter and the Support card in Settings, as today.
-- **Version, privacy and copyright links**: Bottom of the Settings page; privacy and copyright keep their own pages.
+- **Version, privacy and copyright links**: Bottom of the Settings page; privacy and copyright keep their own pages, with the tab bar when opened from Settings.
 - **Previous chapter**: Quiet button beside Next at the end of the chapter, and at the top of the This chapter drawer.
 - **Next chapter**: Large 'Next: John 4' button at the end of the chapter, and at the top of the This chapter drawer.
 - **Undo, errors and 'Your page is ready' messages in the reader**: One floating message line just above the tab bar, on every tab. Goes to the note while a note is open.
@@ -124,7 +124,7 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Tapped highlight, pen mark or note list**: Unchanged drawer; covers the tab bar while open.
 - **Writing a margin note**: Unchanged small drawer; the tab bar is gone while the keyboard is up.
 - **Open note from the reader**: Unchanged drawer, half or full; no tab bar while it is open.
-- **Open note from Notes**: Its own page without a tab bar; a floating '< Notes' capsule leads back.
+- **Open note from Notes**: Its own page over the list, the tab bar stays; a floating '< Notes' capsule, or Notes again, leads back.
 - **Note's More menu (From paper, Open in Notes, Delete)**: Round '…' button floating at the top right of the note.
 - **Note's about, verses and topics**: Unchanged, in the note.
 - **Writing tools (Aa, insert verse, camera, undo, redo, hide keyboard)**: Floating capsule just above the keyboard, only while writing.

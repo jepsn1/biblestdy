@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useNavigation } from "react-router";
 import { whenIdle } from "~/lib/lazy-module";
 import "../locales/tabs";
 import { tabAgain, useBarBottom, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
-import { goUp, markTrail, switchTab } from "./tab-history";
+import { goUp, markTrail, placeOf, switchTab } from "./tab-history";
 import { TabIcon } from "./tab-icons";
 import { keptHref } from "./tab-memory";
 import { TabMessage } from "./tab-message";
 import { placesIn, slideTabs, type Places } from "./tab-slide";
-import { isOpenNote, lastReadPage, TAB_ROOT, tabOf, type Tab } from "./tabs";
+import { isAbout, isOpenNote, lastReadPage, TAB_ROOT, tabOf, type Tab } from "./tabs";
 import { memory, saveSoon, started } from "./use-tab-spot";
 import { wordFit } from "./word-fit";
 
@@ -30,7 +30,8 @@ function hrefOf(tab: Tab): string {
 export function TabBar() {
   const phone = useTabPhone();
   const { pathname, search } = useLocation();
-  const place = tabOf(pathname);
+  // Once per page: on the way back the history is ahead of what is on screen
+  const place = useMemo(() => placeOf(pathname), [pathname]);
 
   // Kept on a wide screen too: a phone turned upright is where it was
   useLayoutEffect(() => {
@@ -39,7 +40,7 @@ export function TabBar() {
     started();
     // Read says itself which chapter it shows (routes/read.tsx): a wrong
     // address must not take the tab over
-    if (place === "read" || isOpenNote(pathname)) return;
+    if (place === "read" || isAbout(pathname)) return;
     memory.visit(place, keptHref(place, { pathname, search }));
     saveSoon();
   }, [place, pathname, search]);
@@ -50,7 +51,7 @@ export function TabBar() {
 function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const covered = useTabBarHidden() || openNote;
+  const covered = useTabBarHidden();
   const keyboard = useKeyboardCover();
   const hidden = covered || keyboard !== null;
   // The tab lights up at once, before its page has loaded
@@ -101,7 +102,8 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
     if (tab !== current) return switchTab(tab, hrefOf(tab), hrefOf("read"), navigate);
     if (tab === "read" || tab !== place) return; // the place is never lost; or it is still loading
     if (at === TAB_ROOT[tab]) tabAgain(tab);
-    else goUp(TAB_ROOT[tab], navigate);
+    // An open note: to the list it was opened from
+    else goUp(openNote ? at.replace(/\/[^/?]+(?=\?|$)/, "") : TAB_ROOT[tab], navigate);
   }
   const link = (tab: Tab) => ({
     to: hrefOf(tab),
@@ -136,7 +138,7 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
           <TabIcon tab="search" current={current === "search"} />
         </Link>
       </nav>
-      {!covered && <TabMessage keyboard={keyboard} />}
+      {!covered && !openNote && <TabMessage keyboard={keyboard} />}
     </>
   );
 }

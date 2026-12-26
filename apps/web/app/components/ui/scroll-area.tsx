@@ -54,14 +54,15 @@ function ScrollBar({
       // z-20: above sticky content inside the viewport (the palette's z-10
       // section headings painted over the bar)
       className={cn(
-        "z-20 flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
+        "z-20 flex touch-none p-[3px] select-none data-horizontal:h-[9px] data-horizontal:flex-col data-vertical:h-full data-vertical:w-[9px]",
         className
       )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
+        // 3px, 3 from the edge, as on an iPhone; a mouse can grab the whole lane
+        className="relative flex-1 rounded-full bg-foreground/35 before:absolute before:-inset-[3px]"
       />
     </ScrollAreaPrimitive.Scrollbar>
   )

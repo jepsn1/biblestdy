@@ -421,7 +421,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         // The sheet is as wide as the screen leaves it; its text keeps a
         // readable measure (app.css, "The open note"). What shows under it is
         // its foot
-        <div className="flex min-h-0 w-full flex-1 flex-col bg-pane pb-(--corner-bottom) max-md:has-[[data-paper-compare]]:bg-background">
+        <div className="flex min-h-0 w-full flex-1 flex-col bg-pane pb-(--corner-bottom) max-sm:pb-[max(var(--corner-bottom),calc(var(--bar-bottom)+8px))] max-md:has-[[data-paper-compare]]:bg-background">
           <NotePanel
             key={open.id}
             note={open}
@@ -429,7 +429,11 @@ function NotesPage({ params }: Route.ComponentProps) {
             mobile={mobile}
             onEdit={actions.edit}
             onRemove={removeNote}
-            onDiscard={actions.discard}
+            onDiscard={(id) => {
+              // Left blank for another tab: Notes comes back to the list
+              if (memory.href("notes")?.startsWith(`/notes/${id}`)) memory.visit("notes", notesHref(view));
+              actions.discard(id);
+            }}
             onDetach={actions.detach}
             onAttach={actions.attach}
             onShowAnchor={(a) => readAnchor(open, a)}

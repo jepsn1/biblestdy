@@ -688,7 +688,7 @@
 }
 /* Long text about the app (privacy, copyright): one column to read */
 @utility prose-column {
-  @apply mx-auto box-content flex max-w-[40rem] flex-col px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+var(--corner-bottom))] md:px-[40px] md:pt-4 md:pb-16;
+  @apply mx-auto box-content flex max-w-[40rem] flex-col px-[min(1.25rem,24px)] pt-2 pb-[calc(1.5rem+max(var(--corner-bottom),var(--bar-bottom)))] md:px-[40px] md:pt-4 md:pb-16;
 }
 @utility prose-part {
   @apply flex flex-col gap-3 text-phone break-words;

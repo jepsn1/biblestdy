@@ -16,14 +16,14 @@ describe("which page belongs to which tab", () => {
     ["/search/", "search"],
     ["/", null],
     ["/signin", null],
-    ["/privacy", null],
-    ["/copyright", null],
+    ["/privacy", "settings"],
+    ["/copyright", "settings"],
     ["/read", null],
     ["/notes/a/b", null],
     ["/nope", null],
   ])("%s → %s", (path, tab) => expect(tabOf(path)).toBe(tab));
 
-  it("an open note has no tabs, Recently deleted does", () => {
+  it("an open note is a note's own page, Recently deleted a list", () => {
     expect(isOpenNote("/notes/abc")).toBe(true);
     expect(isOpenNote("/notes/deleted-things")).toBe(true);
     expect(isOpenNote("/notes/deleted")).toBe(false);
@@ -143,6 +143,10 @@ describe("Back and the tabs", () => {
   it("up to the tab's first page", () => {
     expect(planUp([JHN, "/notes", "/notes?book=JHN"], 2, "/notes")).toEqual({ back: 1, then: "stay" });
     expect(planUp([JHN, "/notes?book=JHN"], 1, "/notes")).toEqual({ back: 0, then: "replace" });
+    expect(planUp([JHN, "/settings", "/privacy", "/copyright"], 3, "/settings")).toEqual({ back: 2, then: "stay" });
+  });
+  it("from an open note up to its list", () => {
+    expect(planUp([JHN, "/notes", "/notes?book=JHN", "/notes/a?book=JHN"], 3, "/notes?book=JHN")).toEqual({ back: 1, then: "stay" });
   });
 });
 
