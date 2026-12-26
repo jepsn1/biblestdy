@@ -12,8 +12,8 @@ import { referenceLabel } from "~/lib/reference-label";
 import "../locales/clipping";
 import { useReadingTranslationId } from "../notes/add-reference";
 import { chipOpensOnClick, touchStayed, touchTapOpens } from "./chip-click";
-import { clipAddress, cutFrom, lettersOf, type Clipping } from "./clipping";
-import { penMark, tornPaper } from "./clipping-shape";
+import { clipAddress, cutFrom, lettersOf, penOf, type Clipping } from "./clipping";
+import { penMark, tornPaper, washOf } from "./clipping-shape";
 import type { Rect } from "./ink-geometry";
 import { ScriptureRefContext } from "./ref-context";
 import { hoverRef, useRefHover } from "./spotlight";
@@ -40,9 +40,10 @@ function useSeen(ref: React.RefObject<HTMLElement | null>, margin: string): bool
 }
 
 /**
- * An annotation in a note, as a strip torn out of the Bible page: the verses in
- * full strength with the pen's mark on the words, a line of what stands around
- * them faded, the annotation in the note's ink, and where it is from. A press
+ * An annotation or a highlight in a note, as a strip torn out of the Bible page:
+ * the verses in full strength with the pen's mark and the highlighter's colour on
+ * the words, a line of what stands around them faded, the annotation in the
+ * note's ink, and where it is from. A press
  * shows the verse in the Bible.
  *
  * The verse comes from the reader's own chapter query, in the translation it was
@@ -77,7 +78,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
   const abbr = translation?.abbreviation ?? clipping.abbr;
 
   // The paper, the pen and the room kept follow the strip's own size
-  const [drawn, setDrawn] = useState({ w: 0, h: 0, mark: "", lines: 0 });
+  const [drawn, setDrawn] = useState({ w: 0, h: 0, mark: "", wash: [] as Rect[], lines: 0 });
   const seed = clipAddress(clipping);
   useLayoutEffect(() => {
     const el = box.current;
@@ -85,20 +86,25 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
     if (!el || !text) return;
     const measure = () => {
       const at = text.getBoundingClientRect();
-      const rects: Rect[] = [...text.querySelectorAll("[data-marked]")].flatMap(wordRects).map((r) => ({
-        left: r.left - at.left,
-        right: r.right - at.left,
-        top: r.top - at.top,
-        bottom: r.bottom - at.top,
-      }));
-      const kind = clipping.mark ?? (clipping.startVerse !== clipping.endVerse ? "bracket" : "circle");
+      const runsOf = (words: string) =>
+        lineRuns(
+          [...text.querySelectorAll(words)].flatMap(wordRects).map((r): Rect => ({
+            left: r.left - at.left,
+            right: r.right - at.left,
+            top: r.top - at.top,
+            bottom: r.bottom - at.top,
+          })),
+        );
+      const kind = penOf(clipping);
+      const { fontSize, lineHeight } = getComputedStyle(text);
       const next = {
         w: el.offsetWidth,
         h: el.offsetHeight,
-        mark: penMark(kind, lineRuns(rects), { left: 0, right: at.width }, seed),
-        lines: Math.ceil(lettersOf(clipping) / Math.max(12, at.width / (parseFloat(getComputedStyle(text).fontSize) * 0.47))),
+        mark: kind ? penMark(kind, runsOf("[data-marked]"), { left: 0, right: at.width }, seed) : "",
+        wash: washOf(runsOf("[data-lit]"), parseFloat(lineHeight)),
+        lines: Math.ceil(lettersOf(clipping) / Math.max(12, at.width / (parseFloat(fontSize) * 0.47))),
       };
-      setDrawn((d) => (d.w === next.w && d.h === next.h && d.mark === next.mark && d.lines === next.lines ? d : next));
+      setDrawn((d) => (JSON.stringify(d) === JSON.stringify(next) ? d : next));
     };
     measure();
     const sizes = new ResizeObserver(measure);
@@ -178,7 +184,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
       ref={box}
       role="link"
       tabIndex={-1}
-      aria-label={t(clipping.words ? "clipping.name" : "clipping.nameOnly", say)}
+      aria-label={t(`clipping.${clipping.color ? (clipping.words ? "litName" : "lit") : clipping.words ? "name" : "nameOnly"}`, say)}
       data-clipping=""
       data-selected={selected || undefined}
       data-hover={outlined || undefined}
@@ -221,6 +227,13 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
         <div ref={verse} data-scripture="" lang={translation?.language} className="clipping-verse" style={cut || why === "gone" ? undefined : { minHeight: `${drawn.lines * 1.7}em` }}>
           {cut ? (
             <>
+              {clipping.color && (
+                <svg className="clipping-wash" style={{ fill: `var(--hl-${clipping.color}, var(--hl-gold))` }}>
+                  {drawn.wash.map((r, i) => (
+                    <rect key={i} x={r.left} y={r.top} width={r.right - r.left} height={r.bottom - r.top} rx="3" />
+                  ))}
+                </svg>
+              )}
               {cut.before && <span className="clipping-around">{cut.before} </span>}
               {cut.verses.map((v, i) => (
                 <span key={v.verse} data-verse={v.verse}>
@@ -228,7 +241,7 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
                   {v.runs.map((r, j) => (
                     <span key={j}>
                       {j > 0 && " "}
-                      {r.marked ? <span data-marked="">{r.text}</span> : r.text}
+                      <span data-marked={r.marked ? "" : undefined} data-lit={r.lit ? "" : undefined}>{r.text}</span>
                     </span>
                   ))}
                   {i === 0 && cut.gap ? " … " : " "}

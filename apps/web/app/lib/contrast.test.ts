@@ -1,3 +1,4 @@
+import { HIGHLIGHT_COLORS } from "@biblestdy/shared";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -151,6 +152,11 @@ const SURFACES = ["--background", "--surface-page", "--surface-pane", "--surface
 /** Where a deletion or a form's error may stand. */
 const RED_SURFACES = SURFACES.filter((s) => s !== "--surface-door");
 
+it("a clipping is printed with the light paper's markers", () => {
+  const print = /@media print \{\s*\.clipping \{([^}]*)\}/.exec(css)![1];
+  for (const c of HIGHLIGHT_COLORS) expect(print).toContain(`--hl-${c}: ${tokensOf([[]]).get(`--hl-${c}`)};`);
+});
+
 describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
   it("quiet text reads on every surface, also hovered and on a chip's fill", () => {
     expect(tooWeak(path, "--muted-foreground", SURFACES, [null, "--wash", "--wash-fill"])).toEqual([]);
@@ -172,6 +178,10 @@ describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
   it("a clipping's strip: the verse, the annotation, where it is from, the pen", () => {
     for (const text of ["--foreground", "--note-ink-text", "--muted-foreground"]) expect(tooWeak(path, text, ["--strip-paper"], [null])).toEqual([]);
     expect(tooWeak(path, "--note-ink", ["--strip-paper"], [null], 3)).toEqual([]);
+    // Under the highlighter too
+    const washes = HIGHLIGHT_COLORS.map((c) => `--hl-${c}`);
+    expect(tooWeak(path, "--foreground", ["--strip-paper"], washes)).toEqual([]);
+    expect(tooWeak(path, "--note-ink", ["--strip-paper"], washes, 3)).toEqual([]);
   });
   it("one main colour: the button's is the switch's and the tick's", () => {
     expect(tokensOf(path).get("--paper-accent")).toBe(tokensOf(path).get("--primary"));

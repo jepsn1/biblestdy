@@ -25,7 +25,7 @@ import { ClippingView } from "./clipping-view";
 
 export type SerializedClippingNode = Spread<{ clipping: Clipping }, SerializedLexicalNode>;
 
-/** An annotation torn out of the Bible page (clipping.ts): one block in a note. */
+/** An annotation or a highlight torn out of the Bible page (clipping.ts): one block in a note. */
 export class ClippingNode extends DecoratorNode<ReactNode> {
   __clipping: Clipping;
 

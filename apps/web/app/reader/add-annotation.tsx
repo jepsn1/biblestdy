@@ -1,4 +1,4 @@
-import type { Annotation } from "@biblestdy/shared";
+import type { Annotation, Highlight } from "@biblestdy/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -21,8 +21,10 @@ adding.preload();
  * straight there; else the list of them comes up, "New note" first. In the
  * annotation's sheet and in its editor; `children` draws the control.
  */
-export function AddAnnotation({ annotation, text, mobile = false, onAdded, onOpen, children }: {
+export function AddAnnotation({ annotation, highlight, text, mobile = false, onAdded, onOpen, children }: {
   annotation: Annotation;
+  /** On the same words, where its rows are too: one strip shows both. */
+  highlight?: Highlight;
   /** What it says now: typed and not saved counts. */
   text: string;
   mobile?: boolean;
@@ -51,7 +53,7 @@ export function AddAnnotation({ annotation, text, mobile = false, onAdded, onOpe
     onAdded?.();
     adding
       .load()
-      .then((m) => m.addAnnotation({ annotation, text, to: noteId, onOpen: onOpen ?? ((id) => void (showNote(id) || navigate(`/notes/${id}`))) }))
+      .then((m) => m.addClipping({ annotation, highlight, text, to: noteId, onOpen: onOpen ?? ((id) => void (showNote(id) || navigate(`/notes/${id}`))) }))
       .catch(failed);
   }
 

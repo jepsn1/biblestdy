@@ -9,9 +9,9 @@ import {
 import { describe, expect, it } from "vitest";
 import { plainText } from "~/lib/plain-text";
 import { notePreview, noteTitle } from "../notes/note-title";
-import { clipAddress, clippingMarkdown, clippingOfMd, clippingToMd, cutFrom, parseClipAddress, type Clipping } from "./clipping";
+import { clipAddress, clippingMarkdown, clippingOfMd, clippingToMd, cutFrom, parseClipAddress, penOf, type Clipping } from "./clipping";
 import { $isClippingNode, ClippingNode } from "./clipping-node";
-import { penMark, tornPaper } from "./clipping-shape";
+import { penMark, tornPaper, washOf } from "./clipping-shape";
 import { headlessNote, verseInto } from "./headless-note";
 import { $placeOf } from "./verse-insert";
 import { clippingChip } from "./verse-chip";
@@ -51,6 +51,11 @@ describe("a clipping in a note's markdown", () => {
     ["several verses, no mark chosen", { ...clip, mark: null, href: "bible:JHN.3.12-14", label: "John 3:12–14", startWord: 0, endVerse: 14, endWord: 3 }],
     ["lines, blank ones, and what looks like markdown", { ...clip, words: "1. *two* [x](y) <b> & `c`\n- three #four\n\n> five_six_\n# seven" }],
     ["no words", { ...clip, words: "" }],
+    ["a highlight", { ...clip, mark: null, words: "", color: "gold" }],
+    ["a highlight over several verses", { ...clip, mark: null, words: "", color: "rose", href: "bible:JHN.3.12-14", label: "John 3:12–14", startWord: 0, endVerse: 14, endWord: 3 }],
+    ["a highlight and a mark", { ...clip, words: "", color: "blue" }],
+    ["an annotation in a longer highlight", { ...clip, color: "green", lit: { startVerse: 11, startWord: 4, endVerse: 13, endWord: 0 } }],
+    ["a colour this version doesn't know", { ...clip, mark: null, words: "", color: "teal" }],
     ["no counterpart in the numbers notes use", { ...clip, href: "", label: "Psalm 3 · title", book: "PSA", startVerse: 1, endVerse: 1 }],
     ["an odd abbreviation", { ...clip, abbr: "B[P]H" }],
   ])("comes back the same through the editor: %s", async (_name, c) => {
@@ -71,6 +76,9 @@ describe("a clipping in a note's markdown", () => {
     ["a chapter that isn't", MD.replace("JHN/3", "JHN/99")],
     ["backwards", MD.replace("12.19-12.20", "12.20-12.19")],
     ["an unknown mark", MD.replace("circle", "star")],
+    ["a colour's words that aren't on it", MD.replace("circle", "hl-gold:14.0-15.1,circle")],
+    ["a colour's words backwards", MD.replace("circle", "hl-gold:12.9-12.1,circle")],
+    ["a colour that is no name", MD.replace("circle", "hl-1")],
     ["written in, with more than a clipping can say", MD.replace("Which ones", "Which **ones**")],
     ["words before it", MD.replace("> [John", "> See [John")],
     ["a list in it", `${MD}\n>\n> * a`],
@@ -78,6 +86,10 @@ describe("a clipping in a note's markdown", () => {
     const { body, strips } = await saved(md);
     expect(strips).toEqual([]);
     expect(plainText(body)).toBe(`${plainText(md)} typed`);
+  });
+  it("a highlight is an address with its colour, and the words stay out of it", () => {
+    const { words: _, ...lit } = { ...clip, mark: null, color: "gold" };
+    expect(clippingMarkdown({ ...lit, words: "" })).toBe("> [John 3:12](bible:JHN.3.12) · [WEB](/read/JHN/3?v=12#clip=9879dbb7cfe39e4d-01,12.19-12.20,hl-gold)");
   });
   it("addresses: only its own", () => {
     expect(parseClipAddress(clipAddress(clip))).toMatchObject({ book: "JHN", chapter: 3, startWord: 19, mark: "circle" });
@@ -160,6 +172,20 @@ describe("what is on the strip", () => {
     expect(cut.before).not.toContain("v2");
     expect(cut.after!.text).toMatch(/^v4 alpha/);
     expect(cut.count).toBe(3);
+  });
+  it("the highlighted words, the pen's, and where they meet", () => {
+    const runs = (c: Partial<Clipping>) => cutFrom(chapter, { ...at(3), ...c })!.verses[0].runs.map((r) => [r.text.split(" ").length, r.marked, !!r.lit]);
+    expect(runs({ color: "gold" })).toEqual([[1, false, false], [2, true, true], [18, false, false]]);
+    expect(runs({ color: "gold", lit: { startVerse: 2, startWord: 3, endVerse: 3, endWord: 4 } })).toEqual([[1, false, true], [2, true, true], [2, false, true], [16, false, false]]);
+    expect(cutFrom(chapter, { ...at(2, 5), color: "gold" })!.verses.map((v) => v.runs.filter((r) => r.lit).map((r) => r.text.split(" ").length))).toEqual([[20], [3]]);
+  });
+  it("the pen: as chosen, else by the verses; none on what is only highlighted", () => {
+    expect([penOf(clip), penOf({ ...clip, mark: null }), penOf({ ...clip, mark: null, endVerse: 13 })]).toEqual(["circle", "circle", "bracket"]);
+    expect(penOf({ ...clip, mark: null, color: "gold" })).toBeNull();
+  });
+  it("the highlighter's lines meet, as in the Bible", () => {
+    const [a, b] = washOf([{ left: 0, right: 90, top: 5, bottom: 25 }, { left: 0, right: 40, top: 35, bottom: 55 }], 30);
+    expect(a.bottom - b.top).toBe(3);
   });
   it("nothing from beyond the chapter; three verses whole, of more the first and last", () => {
     expect(cutFrom(chapter, at(1, 3))).toMatchObject({ before: "", gap: false, verses: [{ verse: 1 }, { verse: 2 }, { verse: 3 }] });

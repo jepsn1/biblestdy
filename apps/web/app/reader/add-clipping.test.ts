@@ -1,4 +1,4 @@
-import type { Annotation, Note } from "@biblestdy/shared";
+import type { Annotation, Highlight, Note } from "@biblestdy/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Object.keys() lists what is kept, like the real one. */
@@ -15,7 +15,7 @@ const query = await import("~/lib/query");
 const { clearAllDrafts, readDraft, setDraftUser } = await import("~/lib/note-drafts");
 const { dropMarginDraft, keepMarginDraft, marginDraft, openMarginDrafts } = await import("~/lib/margin-drafts");
 const { mountPlace, peekNotice, resetNotices } = await import("~/lib/notices");
-const { addAnnotation } = await import("./add-clipping");
+const { addClipping } = await import("./add-clipping");
 const { closeTheNote } = await import("./open-note");
 
 const strip = (words: string, mark = "") => `> [John 3:5](bible:JHN.3.5) · [WEB](/read/JHN/3?v=5#clip=web,5.0-5.3${mark})\n>\n> ${words}`;
@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 const add = (over: { text?: string; to?: string | null; onOpen?: () => void } = {}) =>
-  addAnnotation({ annotation: annotations[0] ?? row(), text: "born of water", to: "n1", onOpen: () => {}, ...over });
+  addClipping({ annotation: annotations[0] ?? row(), text: "born of water", to: "n1", onOpen: () => {}, ...over });
 const said = () => peekNotice("page");
 const inNote = () => notes[0]!.body.trim();
 const others = () => asked.filter((c) => c.includes("/api/annotations"));
@@ -151,5 +151,51 @@ describe("an annotation goes into a note as a clipping", () => {
     await add({ to: null });
     expect(said()).toMatchObject({ kind: "error", message: "Couldn\u2019t add the annotation." });
     expect(notes).toHaveLength(1);
+  });
+});
+
+describe("a highlight goes into a note as a clipping", () => {
+  const hl = (over: Partial<Highlight> = {}): Highlight => ({
+    id: "h1", translationId: "web", book: "JHN", chapter: 3, startVerse: 5, startWord: 0, endVerse: 5, endWord: 3, color: "rose", quote: "Jesus answered", ...over,
+  });
+  const lit = (mark = "") => `> [John 3:5](bible:JHN.3.5) · [WEB](/read/JHN/3?v=5#clip=web,5.0-5.3,hl-rose${mark})`;
+  const put = (over: Partial<Parameters<typeof addClipping>[0]> = {}) => addClipping({ highlight: hl(), to: "n1", onOpen: () => {}, ...over });
+
+  it("its colour and where it stands, no words; Undo takes it out", async () => {
+    await put();
+    expect(inNote()).toBe(`One\n\n${lit()}`);
+    expect(said()).toMatchObject({ kind: "undo", message: "Highlight added to On love" });
+    await said()!.action!.run();
+    expect(inNote()).toBe("One");
+  });
+  it("twice: once, and it says so; in another colour it is another", async () => {
+    await put();
+    await put();
+    expect(inNote()).toBe(`One\n\n${lit()}`);
+    expect(said()!.message).toBe("The highlight is already in On love");
+    await put({ highlight: hl({ color: "blue" }) });
+    expect(inNote()).toBe(`One\n\n${lit()}\n\n${lit().replace("rose", "blue")}`);
+  });
+  it("a mark on the same words: one strip with both, the mark named even when none was chosen", async () => {
+    await put({ annotation: row({ text: null }) });
+    expect(inNote()).toBe(`One\n\n${lit(",circle")}`);
+    expect(said()!.message).toBe("Highlight added to On love");
+  });
+  it("an annotation inside a longer highlight: its words, its verse, and how far the colour goes", async () => {
+    await put({ annotation: row(), highlight: hl({ endVerse: 7, endWord: 2 }) });
+    expect(inNote()).toBe(`One\n\n${lit(",circle").replace("hl-rose", "hl-rose:5.0-7.2")}\n>\n> born of water`);
+    expect(said()!.message).toBe("Annotation added to On love");
+  });
+  it("an annotation written in another translation goes alone: its words are counted there", async () => {
+    queryClient.setQueryData(["translations"], [{ id: "web", abbreviation: "WEB" }, { id: "kjv", abbreviation: "KJV" }]);
+    await put({ annotation: row(), highlight: hl({ translationId: "kjv" }) });
+    expect(inNote()).toBe(`One\n\n${strip("born of water")}`);
+  });
+  it("into a new note", async () => {
+    const onOpen = vi.fn();
+    await put({ to: null, onOpen });
+    expect(notes[1]).toMatchObject({ body: lit() });
+    expect(onOpen).toHaveBeenCalledWith("new");
+    expect(said()!.message).toBe("Highlight added to a new note");
   });
 });

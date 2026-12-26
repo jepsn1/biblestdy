@@ -1841,7 +1841,7 @@
   }
 }
 
-/* An annotation in a note, torn out of the Bible page (reader/clipping-view):
+/* An annotation or a highlight in a note, torn out of the Bible page (reader/clipping-view):
    the paper is drawn, so its edge and shadow follow the tear */
 .clipping {
   position: relative;
@@ -1882,10 +1882,18 @@
     --muted-foreground: rgb(0 0 0 / 65%);
     --note-ink: oklch(0.38 0.2 264);
     --note-ink-text: oklch(0.38 0.18 264);
+    /* The markers as on light paper: the dark looks' are too faint on white */
+    --hl-gold: oklch(0.89 0.17 95 / 55%);
+    --hl-amber: oklch(0.82 0.16 65 / 50%);
+    --hl-green: oklch(0.86 0.15 150 / 48%);
+    --hl-blue: oklch(0.82 0.11 240 / 45%);
+    --hl-rose: oklch(0.8 0.13 15 / 45%);
+    --hl-purple: oklch(0.78 0.13 300 / 45%);
     color: black;
   }
 }
 .clipping-paper,
+.clipping-wash,
 .clipping-ink {
   position: absolute;
   inset: 0;
@@ -1934,8 +1942,13 @@
 .clipping-paper + div {
   position: relative;
 }
+/* Behind the words, in front of the paper */
+.clipping-wash {
+  z-index: -1;
+}
 .clipping-verse {
   position: relative;
+  isolation: isolate;
   line-height: 1.7;
   overflow-wrap: break-word;
 }
