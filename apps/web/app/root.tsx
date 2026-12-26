@@ -163,10 +163,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         <RotateCw aria-hidden className={cn(revalidator.state === "loading" && "animate-spin")} />
         {t("error.tryAgain")}
       </Button>
-      <Link to="/" className={cn(buttonVariants({ variant: "raised", size: "xl" }))}>
-        <BookOpen aria-hidden />
-        {t("error.backToReading")}
-      </Link>
+      {/* Busy: "/" can't tell who it is either, and would show the front page */}
+      {kind !== "busy" && (
+        <Link to="/" className={cn(buttonVariants({ variant: "raised", size: "xl" }))}>
+          <BookOpen aria-hidden />
+          {t("error.backToReading")}
+        </Link>
+      )}
       {stack && (
         <pre className="mt-3 min-w-0 basis-full text-meta break-words whitespace-pre-wrap text-muted-foreground">
           <code>{stack}</code>
