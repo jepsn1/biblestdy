@@ -45,9 +45,10 @@ export function caretToEndOf(text: HTMLElement): void {
 const HELD = "data-note-held";
 export const isHeld = (vp: HTMLElement) => vp.hasAttribute(HELD);
 
-/** A note opens at its title, though the caret stands ready at the end of its
- * text: nothing scrolls it there until the reader does something. */
-export function openAtTop(vp: HTMLElement): void {
+/** The page stays where it is though the caret goes to the end of the text (a
+ * note opens at its title; the editor takes over from the plain text): nothing
+ * scrolls it there until the reader does something. */
+export function holdPlace(vp: HTMLElement, place: number): void {
   vp.setAttribute(HELD, "");
   const until = performance.now() + 400;
   const events = ["pointerdown", "wheel", "keydown", "touchstart"] as const;
@@ -58,7 +59,7 @@ export function openAtTop(vp: HTMLElement): void {
   for (const e of events) window.addEventListener(e, release, { capture: true, passive: true });
   const hold = () => {
     if (!isHeld(vp)) return;
-    vp.scrollTop = 0;
+    vp.scrollTop = place;
     if (performance.now() < until && vp.isConnected) requestAnimationFrame(hold);
     else release();
   };

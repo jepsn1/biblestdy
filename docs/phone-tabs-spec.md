@@ -126,7 +126,7 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Open note from the reader**: Unchanged drawer, half or full; no tab bar while it is open.
 - **Open note from Notes**: Its own page over the list, the tab bar stays; a floating '< Notes' capsule, or Notes again, leads back.
 - **Note's More menu (From paper, Open in Notes, Delete)**: Round '…' button floating at the top right of the note.
-- **Note's about, verses and topics**: Unchanged, in the note.
+- **Note's about, verses and topics**: In the note's own scroll; verses and topics end it (2026-12-26, DESIGN.md "The open note"). "…" has "Verses and topics" to jump there and, first, "From paper".
 - **Writing tools (Aa, insert verse, camera, undo, redo, hide keyboard)**: Floating capsule just above the keyboard, only while writing.
 - **New note (From paper, Write)**: Large buttons at the top of Notes; one floating 'New note' button above the tab bar once they scroll away. Also still in Notes on this book.
 - **Search your notes, and the book and topic filters**: On the Notes page, searching notes only. Now remembered when you switch tabs.

@@ -81,7 +81,7 @@ const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
  * Beside the reader each row says where it is: "denne side", "s. 3",
  * "Rom 8" (ref-location.ts).
  *
- * It ends the note, in the note's own scroll (note-end.tsx): one card under its
+ * It ends the note, in the note's own scroll (NoteEnd, note-extras.tsx): one card under its
  * heading; nothing in it, only the way to add a verse.
  */
 /** The app's menu, handed over by the note's panel: this lazy chunk importing

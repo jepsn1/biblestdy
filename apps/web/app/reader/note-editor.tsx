@@ -19,6 +19,7 @@ import { lightTap, preloadTap } from "~/lib/native-touch";
 import { editorIcon } from "./editor-icons";
 import { editorTranslation } from "./editor-strings";
 import { caretLine, caretToEndOf, clearArea, isHeld, noteScroller } from "./note-scroll";
+import { scrollWithin } from "~/lib/scroll-within";
 import { ScriptureRefContext, type EditorKit, type PagePlace, type ReadRef } from "./ref-context";
 import { FromPaperTool } from "./from-paper-tool";
 import { notePlugins } from "./note-plugins";
@@ -127,29 +128,50 @@ export function NoteEditor({
     const vp = noteScroller(text);
     if (!text || !vp) return;
     let frame = 0;
-    const soon = () => {
+    const soon = (show: () => void) => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => revealCaret(text));
+      frame = requestAnimationFrame(show);
     };
+    const caret = () => revealCaret(text);
+    // A pressed mouse holds the page still: moved under it, the press selects
+    let pressed = false;
+    let waits = false;
     const moved = () => {
-      if (window.getSelection()?.isCollapsed) soon();
+      if (pressed) waits = true;
+      else if (window.getSelection()?.isCollapsed) soon(caret);
     };
+    const press = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      pressed = e.type === "pointerdown";
+      if (pressed) waits = false;
+      else if (waits) moved();
+    };
+    const presses = ["pointerdown", "pointerup", "pointercancel"] as const;
     document.addEventListener("selectionchange", moved);
-    // The keyboard, the format panel or the verse list taking room (Jonas F6)
-    const ro = new ResizeObserver(soon);
-    ro.observe(vp);
+    for (const e of presses) window.addEventListener(e, press, true);
+    // The keyboard, the format panel or the verse list taking room (Jonas F6):
+    // what is written in stays in sight, a topic's field too. On a desktop the
+    // page may be read far from its caret, so there it stays
+    const room = () => {
+      const at = document.activeElement;
+      if (at instanceof HTMLInputElement && vp.contains(at)) scrollWithin(at, "nearest");
+      else caret();
+    };
+    const ro = new ResizeObserver(() => soon(room));
+    if (dock) ro.observe(vp);
     let timer = 0;
     const vv = dock ? window.visualViewport : null;
     // After the sheet has fitted itself to the keyboard (its slide)
     const settle = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => revealCaret(text), KEYBOARD_MS + 30);
+      timer = window.setTimeout(room, KEYBOARD_MS + 30);
     };
     vv?.addEventListener("resize", settle);
     // The first tick shouldn't wait for its chunk (Jonas F6)
     if (dock) preloadTap();
     return () => {
       document.removeEventListener("selectionchange", moved);
+      for (const e of presses) window.removeEventListener(e, press, true);
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
       ro.disconnect();

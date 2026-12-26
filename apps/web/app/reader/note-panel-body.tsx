@@ -34,7 +34,7 @@ import { PanelHeader } from "./panel-header";
 import { INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
-import { caretToEndOf, noteScroller, openAtTop } from "./note-scroll";
+import { caretToEndOf, holdPlace, noteScroller } from "./note-scroll";
 import { noteEditor, referencesOverview } from "./note-editor-loader";
 import { VERSE_FOCUS } from "./keyboard-selection";
 import { LoadError } from "./marks-load-error";
@@ -157,8 +157,22 @@ function FallbackEditor({
   useLayoutEffect(() => {
     const el = box.current?.querySelector("textarea");
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const page = noteScroller(el);
+    const fit = () => {
+      const place = page?.scrollTop ?? 0;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+      if (page) page.scrollTop = place;
+    };
+    fit();
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [value]);
   return (
     <div ref={box} className="flex flex-col">
@@ -297,6 +311,11 @@ export function NotePanelBody({
   const lastInput = useRef(0);
   const composing = useRef(false);
   const focusOnReady = useRef(false);
+  /** Where the page stood when the editor (re)started. */
+  const placeOnReady = useRef(0);
+  const markPlace = () => {
+    placeOnReady.current = noteScroller(titleRef.current)?.scrollTop ?? 0;
+  };
   useEffect(() => {
     if (!Editor || handedOver) return;
     let timer = 0;
@@ -308,6 +327,7 @@ export function NotePanelBody({
       }
       // Writing in the textarea: the editor gets the focus (caret at the end)
       focusOnReady.current = document.activeElement === fallbackRef.current;
+      markPlace();
       setHandedOver(true);
     };
     timer = window.setTimeout(check, 0);
@@ -320,7 +340,10 @@ export function NotePanelBody({
     // the reader chose meanwhile keeps it.
     requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!active || active === document.body) focusBody();
+      if (active && active !== document.body) return;
+      const vp = noteScroller(titleRef.current);
+      if (vp) holdPlace(vp, placeOnReady.current);
+      focusBody();
     });
   }
   // A failed editor download: Retry, then (a deploy renamed the chunk) a
@@ -358,7 +381,7 @@ export function NotePanelBody({
     if (!aside?.contains(document.activeElement))
       requestAnimationFrame(() => {
         const vp = noteScroller(titleRef.current);
-        if (vp) openAtTop(vp);
+        if (vp) holdPlace(vp, 0);
         if (blank) titleRef.current?.focus({ preventScroll: true });
         else if (editorRef.current) focusBody();
         // Editor chunk still loading: its plain-text stand-in, caret at the end
@@ -452,6 +475,7 @@ export function NotePanelBody({
     if (!offer) clearDraft(note.id); // else it waits for its answer
     // The editor starts again: whoever was in it still is
     focusOnReady.current = !!document.activeElement?.closest('[data-tour="note-editor"]');
+    markPlace();
     setEditorKey((k) => k + 1);
   }
 

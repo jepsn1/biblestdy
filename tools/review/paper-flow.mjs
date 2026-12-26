@@ -330,11 +330,11 @@ const flows = {
     /** Shares of the screen's height, in %. */
     const shares = () =>
       p.evaluate(() => {
-        const text = document.querySelector(".mdxeditor");
-        const bar = text.querySelector('[role="toolbar"]').getBoundingClientRect();
+        const page = document.querySelector(".note-page").getBoundingClientRect();
+        const bar = document.querySelector(".note-dock")?.getBoundingClientRect();
         const photo = document.querySelector('[data-paper-compare] [data-slot="scroll-area"]');
         const of = (px) => Math.round((px / innerHeight) * 100);
-        return { text: of(text.getBoundingClientRect().height - bar.height), photo: of(photo?.getBoundingClientRect().height ?? 0), tools: bar.height > 0 };
+        return { text: of(page.height), photo: of(photo?.getBoundingClientRect().height ?? 0), tools: (bar?.height ?? 0) > 0 };
       });
     const rest = await shares();
     must(rest.text >= 55 && !rest.tools, `at rest: ${JSON.stringify(rest)}`);
@@ -344,17 +344,17 @@ const flows = {
     must(both.text + both.photo >= 80 && both.photo >= 30, `with the photo: ${JSON.stringify(both)}`);
     await button(p, "Hide the page").tap();
     await button(p, "See the page").waitFor();
-    // The verses, from their row and back
-    const foot = p.locator("[data-note-foot] button[aria-expanded]");
-    const list = p.locator('[data-tour="note-refs"] [data-row]').first();
-    await foot.tap();
-    await list.waitFor();
-    await foot.tap();
-    await list.waitFor({ state: "hidden" });
-    // Writing: the tools are there, and a tap on one keeps the caret
+    // The verses end the note, in its own scroll
+    await p.locator("[data-note-end-heading]").first().scrollIntoViewIfNeeded();
+    await p.locator('[data-tour="note-refs"] [data-row]').first().waitFor();
+    // Writing: the tools stand on the keyboard (a made-up one), and a tap on one keeps the caret
     await editor(p).locator("p, li").last().tap();
-    must((await shares()).tools, "no tools while writing");
-    await p.locator('.mdxeditor [role="toolbar"]').getByRole("radio", { name: /^Bold/ }).tap();
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, get: () => innerHeight - 330 });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await until(async () => (await shares()).tools, "the tools, while writing");
+    await p.locator("[data-dock-format]").tap();
     must(await editor(p).evaluate((el) => el === document.activeElement), "the tool took the caret");
     must((await shares()).tools, "the tools went while in use");
     console.log(`     text ${rest.text}% at rest; with the photo: text ${both.text}%, photo ${both.photo}%`);
@@ -657,7 +657,7 @@ const flows = {
       const p = await openNote(ctx, id);
       await p.waitForTimeout(600);
       const at = await p.evaluate(() => {
-        const box = document.querySelector(".mdxeditor").getBoundingClientRect();
+        const box = document.querySelector(".note-page").getBoundingClientRect();
         const bar = document.querySelector('.mdxeditor [role="toolbar"]').getBoundingClientRect();
         const title = document.querySelector("[data-note-title]");
         return { rem: getComputedStyle(document.documentElement).fontSize, text: Math.round(((box.height - bar.height) / innerHeight) * 100), bar: bar.height, cut: title.hasAttribute("data-cut"), wide: document.documentElement.scrollWidth - innerWidth };
