@@ -317,7 +317,6 @@ export function AnnotationMarks({
   openNoteId = null,
   eraser = false,
   compact = false,
-  noteInkHidden = false,
   marginBoxes = true,
   railChips = true,
   onFocus,
@@ -370,9 +369,6 @@ export function AnnotationMarks({
    * A note link's gutter bracket (#215): 1.5px, close to the text, from the
    * line of its verse's marker. */
   compact?: boolean;
-  /** Phone, the note drawer full (#215): the gutter brackets step out — the
-   * open note's passage shows its wash above the drawer. */
-  noteInkHidden?: boolean;
   /** Handwriting boxes + arrows in the margin lanes. False when there are no
    * lanes (phones, narrow panes): ChapterText prints each annotation as a
    * line under its verse instead (#63) — circles/brackets stay here. */
@@ -783,7 +779,6 @@ export function AnnotationMarks({
         )
       : null;
   const chipById = new Map(chips?.map((c) => [c.id, c]) ?? []);
-  const shownPens = noteInkHidden ? pens.filter((p) => !p.isNote) : pens;
   const marksByKey = new Map(noteMarks.map((m) => [markKey(m), m]));
   const chipH = CHIP_H_REM * (rail?.rem ?? 16);
   /** Hidden at once when a turn starts; fades back in on the new page. */
@@ -798,7 +793,7 @@ export function AnnotationMarks({
       {penHost &&
         createPortal(
           <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
-            {shownPens.map((p) => {
+            {pens.map((p) => {
               const active = p.markId === activeAnnotationId;
               const mark = p.isNote ? marksByKey.get(p.markId) : undefined;
               const state = p.isNote ? stateOf(p.members ?? (mark ? [mark] : [])) : "rest";
@@ -880,7 +875,7 @@ export function AnnotationMarks({
             keyboard way to the same note */}
         {railChips &&
           geo &&
-          shownPens.map((p) => {
+          pens.map((p) => {
             if (!p.isNote || p.page !== page) return null;
             const marks = p.members ?? [marksByKey.get(p.markId)].filter((m): m is NoteMark => !!m);
             if (marks.length === 0 || (spotlight && !marks.some((m) => markKey(m) === spotMark))) return null;

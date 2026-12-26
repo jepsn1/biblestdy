@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigation } from "react-router";
-import { beforeSwitch } from "../tabs/tab-history";
+import { beforeSwitch, hearPops } from "../tabs/tab-history";
 
 /**
  * A phone's Back (Android's button, the edge swipe) closes what is on top
@@ -154,20 +154,16 @@ function theOne() {
     note();
   };
   // Before the router: it reads the address of the entry it lands on
-  window.addEventListener(
-    "popstate",
-    (e) => {
-      const name = nameOf(state());
-      const became = marked() ? undefined : now.get(name);
-      if (became) {
-        now.delete(name);
-        if (name === below) below = nameOf(became.state);
-        replace(became.state, "", became.url);
-      }
-      if (ours!.popped()) e.stopImmediatePropagation();
-    },
-    true,
-  );
+  hearPops((e) => {
+    const name = nameOf(state());
+    const became = marked() ? undefined : now.get(name);
+    if (became) {
+      now.delete(name);
+      if (name === below) below = nameOf(became.state);
+      replace(became.state, "", became.url);
+    }
+    if (ours!.popped()) e.stopImmediatePropagation();
+  });
   beforeSwitch(ours.leave);
   return ours;
 }

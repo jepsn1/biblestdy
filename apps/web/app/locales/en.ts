@@ -81,6 +81,7 @@ export default {
     notesGroupLabel_one: "{{count}} note, {{passage}}",
     notesGroupLabel_other: "{{count}} notes, {{passage}}",
     verseLabelNotes: "Verse {{n}}, note: {{notes}}, select: {{text}}",
+    notesOn: "Notes on {{ref}}",
     openNoteNamed: "Open note: {{title}}",
     editAnnotation: "Edit margin note: {{text}}",
     skipToText: "Skip to text",
@@ -156,7 +157,6 @@ export default {
     noteLink: "Add to note…",
     noteLinkHint: "Link an existing note to this passage",
     /** A word several notes link (#212) */
-    notesLabel: "Notes on these words",
     showAnnotation: "Show the margin note",
     copy: "Copy",
     copyHint: "Copies the text with its reference (also ⌘C / Ctrl+C)",
@@ -219,8 +219,8 @@ export default {
     shownInText: "{{ref}} selected in the note",
     /** Phone (#195): the note drawer, folded down while its reference is shown in the text */
     backToNote: "Back to note",
-    /** Phone (#235): "Back to note" short, in one row with the spotlight's exit */
-    backToNoteShort: "Note",
+    /** `notes`: "2 notes" */
+    backTo: "Back to {{notes}}",
     showText: "Show text",
     notInShort: "Not in {{abbr}}",
     removeReference: "Remove this passage",

@@ -79,6 +79,14 @@ export function placeOf(pathname: string): Tab | null {
   return i < index() && tabOf(pathOf(known()[i] ?? "")) !== "settings" ? null : tabOf(pathname);
 }
 
+/* Who hears of a step in the history before the router does, and may keep it
+   from it (stopImmediatePropagation). One listener, put up before the router's:
+   on the window Chrome asks them in that order, captured or not. */
+const hearers: ((e: PopStateEvent) => void)[] = [];
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", (e) => hearers.slice().forEach((hear) => e.cancelBubble || hear(e)), true);
+export const hearPops = (hear: (typeof hearers)[number]) => void hearers.push(hear);
+
 type Go = { (to: string, options: { replace: boolean; state: unknown }): unknown; (delta: number): unknown };
 
 /** Carries out a move with the router's `navigate`. A step back that only makes
@@ -96,11 +104,11 @@ function run(move: Move, to: string, readHref: string, navigate: Go) {
     if (done) return;
     done = true;
     e?.stopImmediatePropagation();
-    window.removeEventListener("popstate", arrived, true);
+    hearers.splice(hearers.indexOf(arrived), 1);
     window.clearTimeout(late);
     go();
   };
-  window.addEventListener("popstate", arrived, true);
+  hearPops(arrived);
   const late = window.setTimeout(arrived, 500); // never answered: go on from here
   window.history.go(-move.back);
 }

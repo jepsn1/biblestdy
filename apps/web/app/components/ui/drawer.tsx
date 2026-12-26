@@ -138,7 +138,7 @@ function DrawerContent({
     <DrawerPortal data-slot="drawer-portal">
       {/* Every modal drawer dims what's under it, nested ones too
           (base-ui renders a nested drawer's backdrop only when forced);
-          a non-modal one (the note's peek, the selection menu) none */}
+          a non-modal one (a note folded to its bar, the selection menu) none */}
       {modal === true && (
         <DrawerOverlay data-snap-points={hasSnapPoints ? "" : undefined} forceRender />
       )}

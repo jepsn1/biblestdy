@@ -4,6 +4,14 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 
 **Start from `main`, not from the worktree's commit.** #309 is on main and already did three things: margin notes are shown by default on phones, note text runs up behind the floating buttons (point 10), and the "Insert verse" gap over the keyboard is closed (point 11).
 
+## Owner's decisions, 2026-12-26 (they win over everything below)
+
+- **Danish: "annotering", never "margennote".** Read every "Margennote/margennoter" below as "Annotering/annoteringer". The action may be called "Skriv i margenen".
+- **Photo card:** a normal button once there are notes; the camera opens at once (done, #311).
+- **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, a trial is under way of the owner's own idea: no chip in the text, the verse number is coloured, a tap on it lists the notes. Don't build slice 4 or touch chips before that is settled.
+- **Margin note into a note (row 15): moves, with Undo**, unless the owner says otherwise (they were told, no answer yet).
+
+
 "Vote" counts the three judges (J). The *relation* design arrived empty, so section 3.6 is the judges' ruling plus my wording. No panel has reviewed it.
 
 ## 1. The idea

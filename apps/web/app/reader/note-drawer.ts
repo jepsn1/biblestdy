@@ -1,39 +1,28 @@
 /**
- * The phone note drawer's two heights (#215, unified-note-refs panel, build
- * issue 9): a peek and full. The peek leaves the text above it the reader's
- * own (no overlay, focus not trapped, it scrolls and takes taps); a
- * spotlight never runs under the full drawer.
- *
- * - Phones (one scrolling column): the peek is 45% of the screen — the
- *   note's title and its references stay in view, the passage scrolls to the
- *   top above it.
- * - A paged sheet in a drawer (large text, narrow panes): the sheet can't
- *   scroll, so the peek is the bar alone ("Back to note", and the
- *   spotlight's exit line while there is one).
+ * An open note's drawer over the text. It is full height, one step, so one
+ * swipe closes it. While "Show in Bible" shows one of its verses there is a
+ * second step under that: a bar with the verse, "Back to note" and "Close"
+ * over the text, which is the reader's to scroll and tap.
  */
-export const NOTE_PEEK = 0.45;
 export const NOTE_FULL = 1;
-export type NoteSnap = number | string;
 
-/** The peek's snap point (base-ui `snapPoints`: a fraction, rem or px).
- * The bar-only peek grows by the home indicator's inset (#251, px), so the
- * bar keeps its height above it. */
-export function peekPoint(scrollMode: boolean, exitLine: boolean, safeBottom = 0, rem = 16): NoteSnap {
-  if (scrollMode) return NOTE_PEEK;
-  const bar = exitLine ? 7.5 : 4.5;
-  return safeBottom > 0 ? `${bar * rem + safeBottom}px` : `${bar}rem`;
+/** Where the reader was before a verse was shown (`from`; null: in another
+ * chapter, there is no going back), and where that scrolled the text (`to`). */
+export type NoteReturn = { from: number | null; to: number };
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 2;
+
+/** A verse was just shown: the text went `from` → `to`. The first place counts
+ * through several verses, unless the reader scrolled between them. `arrived`:
+ * in another chapter, where the reader then stays. */
+export function returnAfterJump(back: NoteReturn | null, from: number, to: number, arrived: boolean): NoteReturn {
+  if (arrived) return { from: null, to };
+  return back && near(from, back.to) ? { ...back, to } : { from, to };
 }
 
-/** Where a passage's first line lands in the phone's scroll pane, px from
- * its top: the upper third — or, with the note peeking over the lower part,
- * near the top (three lines' air at most), so the passage shows above it. */
-export function passageInset(paneHeight: number, peek: boolean, rem: number): number {
-  return peek ? Math.min(paneHeight / 3, 3 * rem) : paneHeight / 3;
-}
-
-/** Closing a note goes back to where the reader was (#203's rule, phones)
- * only if the text is still where the note put it: the reader didn't scroll
- * meanwhile (a pixel or two of rounding aside). */
-export function returnsTo(scrollTop: number, back: { from: number; to: number }): boolean {
-  return Math.abs(scrollTop - back.to) <= 2 && Math.abs(back.from - back.to) > 2;
+/** Closing a note goes back to where the reader was only if the text is still
+ * where the note put it: the reader didn't scroll meanwhile (a pixel or two of
+ * rounding aside). */
+export function returnsTo(scrollTop: number, back: NoteReturn): boolean {
+  return back.from !== null && near(scrollTop, back.to) && !near(back.from, back.to);
 }
