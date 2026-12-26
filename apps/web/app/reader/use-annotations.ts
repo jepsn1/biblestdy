@@ -10,18 +10,19 @@ import { isTabPhone } from "~/tabs/bar-state";
 import { anchorQuote } from "./copy-attribution";
 import { useQuoteBackfill } from "./quote-backfill";
 
-/** All the user's annotations (palette search). Writes only touch chapter
- * caches, so it refetches each time it's enabled (palette opened). A failed
- * load finds nothing this time and is tried again on the next open. */
+/** All the user's annotations (Notes, search). Writes only touch chapter caches,
+ * so it refetches each time it's enabled. `failed`: there is nothing to show
+ * for it, and the page says so. */
 export function useAllAnnotationsQuery(enabled: boolean) {
-  const { data: annotations = [] } = useQuery({
+  const { data: annotations = NONE_AT_ALL, isFetched, isLoadingError, refetch } = useQuery({
     queryKey: ["annotations", "all"],
     queryFn: () => api<Annotation[]>("/api/annotations"),
     enabled,
     staleTime: 0,
   });
-  return annotations;
+  return { annotations, loaded: isFetched, failed: isLoadingError, retry: refetch };
 }
+const NONE_AT_ALL: Annotation[] = [];
 
 /** One chapter's annotations — shared with the neighbour prefetch. A failed
  * load stays an error (never "no annotations"): the reader says so. */

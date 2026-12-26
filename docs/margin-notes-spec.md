@@ -205,6 +205,13 @@ Danish below assumes a yes to question 1. All Danish needs a native check.
 
 **Desktop with margins:** text and chip start level with the bracket's first line, on the same side (outer side; right when there is one column). Margin note first, chip below, no overlap. Boxes the reader has dragged or resized stay where they are.
 
+How boxes share a margin (built, `reader/margin-layout.ts`; worked out on every page, never stored):
+
+- Boxes nobody placed stand in text order, 6px apart, as near their own words as there is room, around the placed ones. Two on one line move half each. Two chapters on one page share the rule.
+- More than the page is high: all are held to the same number of lines, the most that fits, ending in "…". Pointed at or focused, a box shows whole, lifted over the others; a click opens it as always. Only when one line each is too much may they touch.
+- While one box is dragged the others wait; they make room when it is dropped.
+- Arrows go up and down in the margin only, and across the text only in the gap between two lines. In text order they don't cross. Several on one line part over and under it. A box dragged onto the text keeps its free arrow.
+
 **Switch:** "Margin notes / Margennoter" in ⋯ hides margin text, not chips. Someone who switched it off keeps it off. Saving a margin note turns it on. While off, brackets and marked words still open the sheet.
 
 ### 3.8 Add to note
@@ -407,7 +414,7 @@ Show slices 1–3 to a few real readers before building on.
 - Copy to a note leaves the margin note where it was.
 - A new note closed untouched leaves nothing in Notes or Recently deleted.
 
-**7. Margin notes in Notes; passage page**
+**7. Margin notes in Notes; passage page** (built 2026-12-26, without the box and the unsaved row)
 - "rom 8 28", Go: everything on Romans 8:28 from every translation, then the rest of the chapter.
 - A book with only margin notes is in the list.
 - A note citing Romans 8 only in its text is found, and so is one with only that chapter stored.

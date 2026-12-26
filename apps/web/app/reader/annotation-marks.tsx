@@ -14,6 +14,9 @@ import {
   type PagedFlow,
   type Rect,
 } from "./ink-geometry";
+import type { Arrow, FreeBox, Range } from "./margin-layout";
+import { marginLayout } from "./margin-layout-loader";
+import { useMarginShare } from "./margin-share";
 import { wordRects } from "./word-rects";
 import { SPOT_FADE, touchesSpot, type SpotRange } from "./spotlight";
 import { sameData, useMeasure, useSameData } from "./use-measure";
@@ -33,7 +36,9 @@ import {
  * handwriting box (Excalidraw-style) connected by a hand-drawn arrow that
  * re-binds live. Never-dragged annotations start in the outer margin lane.
  * Placement/width persist as an offset from the anchored words' center, so a
- * annotation travels with its verse across reflow/pagination. Park the box right
+ * annotation travels with its verse across reflow/pagination. The others are
+ * placed afresh on every page (margin-layout.ts): near their words, never on
+ * each other. Park the box right
  * next to its circle and the arrow disappears — the interlinear-gloss look,
  * placed by hand.
  */
@@ -43,6 +48,9 @@ const GAP = 20; // px between content box and the default lane
 const MIN_W = 90;
 const MAX_W = 600;
 const EDGE = 64; // px kept clear at the pane edges (sheet-layout GUTTER, 60px: the tool palette, left)
+const PAGE_AIR = 8; // px a box keeps from the pane's top and bottom
+const LEAVE = 3; // px between a box's words and its arrow
+const GUTTER_MIN = 20; // px between a box and the text for an arrow to turn in
 const ARROW_MIN_DIST = 40; // box closer than this to the circle: no arrow
 
 const BRACKET_GAP = 10; // bracket spine sits this far left of the span's lines
@@ -51,6 +59,10 @@ type Box = { x: number; y: number; w: number; h: number };
 type Placement = {
   annotation: Annotation;
   box: Box;
+  /** The marked words' line runs (pane space). */
+  runs: Rect[];
+  /** The text column's own edges (pane space). */
+  column: { left: number; right: number };
   /** Column edge on the bracket side (pane space), see Pen.edge. */
   edge: number;
   lines: number;
@@ -67,6 +79,72 @@ type Placement = {
    * (no drag/resize); the original (first column) keeps the stored place. */
   copy: boolean;
 };
+/** What the placing rule knows of one box: plain data, shared between the
+ * page's chapters (margin-share.ts). */
+type MarginItem = {
+  p: Placement;
+  /** Placed by the reader: never moved. */
+  own: boolean;
+  /** Being dragged or resized right now: where its arrow starts. */
+  drag: { id: string; x: number; y: number } | null;
+  resize: { id: string; cx: number; w: number } | null;
+  size: { h: number; line: number };
+  whole: boolean;
+};
+type Size = MarginItem["size"];
+const NO_SIZE: Size = { h: 22, line: 22 }; // before it is measured: one line
+
+const isOwn = (p: Placement) => !p.copy && (p.annotation.width != null || (p.annotation.offsetX != null && p.annotation.offsetY != null));
+
+/** Shown places of every box nobody placed, and every arrow's way. */
+function layOut(rule: typeof import("./margin-layout"), items: MarginItem[], geo: InkGeometry) {
+  const shown = new Map<string, { y: number; lines: number | null }>();
+  const room = { top: PAGE_AIR, bottom: geo.region.h - PAGE_AIR };
+  for (const side of ["left", "right"] as const) {
+    const free = items.filter((i) => !i.own && i.p.colSide === side);
+    if (free.length === 0) continue;
+    // Text order: by the first marked words
+    free.sort((a, b) => a.p.box.y - b.p.box.y || (a.p.runs[0]?.left ?? 0) - (b.p.runs[0]?.left ?? 0));
+    const { x, laneWidth } = { x: free[0].p.laneCenter.x, laneWidth: free[0].p.laneWidth };
+    // In the lane or further out (its arrow passes the lane)
+    const fixed: Range[] = items.flatMap((i) => {
+      if (!i.own) return [];
+      const g = geom(i.p, null, null, i.size.h, i.p.laneCenter.y);
+      const beside = side === "left" ? g.boxLeft < x + laneWidth / 2 : g.boxLeft + g.w > x - laneWidth / 2;
+      return beside ? [{ top: g.cy - i.size.h / 2, bottom: g.cy + i.size.h / 2 }] : [];
+    });
+    const boxes: FreeBox[] = free.map((i) => ({ key: i.p.key, want: i.p.laneCenter.y, height: i.size.h, line: i.size.line, whole: i.whole }));
+    for (const [key, at] of rule.stackBoxes(boxes, fixed, room)) shown.set(key, at);
+  }
+
+  const arrows: Arrow[] = [];
+  for (const i of items) {
+    const y = shown.get(i.p.key)?.y ?? i.p.laneCenter.y;
+    const g = geom(i.p, i.drag, i.resize, i.size.h, y);
+    const side = g.boxLeft + g.w <= geo.textLeft - GUTTER_MIN ? "left" : g.boxLeft >= geo.textRight + GUTTER_MIN ? "right" : null;
+    if (!side || !g.showArrow) continue;
+    arrows.push({ key: i.p.key, side, x: g.departX, y: g.cy, ...landing(i.p, side, g.cy) });
+  }
+  const wall = BRACKET_GAP + 6;
+  return { shown, routes: rule.routeArrows(arrows, { left: geo.textLeft - wall, right: geo.textRight + wall }, geo.lineHeight) };
+}
+
+/** The marked line an arrow from this side goes to, and how it gets in. */
+function landing(p: Placement, side: "left" | "right", y: number): Pick<Arrow, "land" | "line" | "reach"> & { run: Rect | null } {
+  const reach = (r: Range) => ({ top: Math.min(r.top + 8, (r.top + r.bottom) / 2), bottom: Math.max(r.bottom - 8, (r.top + r.bottom) / 2) });
+  const middle = (r: Range) => (r.top + r.bottom) / 2;
+  if (p.shape === "bracket") {
+    const block = { top: p.box.y, bottom: p.box.y + p.box.h };
+    // A bracket stands on its own column's outer side only
+    if (side === p.colSide) return { land: "edge", line: middle(block), reach: reach(block), run: null };
+  }
+  const gapTo = (r: Rect) => (side === "left" ? r.left - p.column.left : p.column.right - r.right);
+  const near = [...p.runs].sort((a, b) => Math.abs(middle(a) - y) - Math.abs(middle(b) - y));
+  const atEdge = p.shape === "circle" && p.lines === 1 ? undefined : near.find((r) => gapTo(r) < 12);
+  if (atEdge) return { land: "edge", line: middle(atEdge), reach: reach(atEdge), run: atEdge };
+  const run = near.sort((a, b) => gapTo(a) - gapTo(b))[0] ?? null;
+  return { land: "gap", line: run ? middle(run) : p.box.y + p.box.h / 2, reach: { top: p.box.y, bottom: p.box.y + p.box.h }, run };
+}
 /** A circle/bracket on the words, in the content box's page-independent
  * space (drawn in the layer that slides with the text). One per page an
  * anchor's words fall on. */
@@ -134,6 +212,11 @@ type Seg = {
 type InkGeometry = {
   region: { w: number; h: number };
   leftLaneRight: number;
+  /** The page's text, first column's left edge to last column's right. */
+  textLeft: number;
+  textRight: number;
+  /** From one line of text to the next. */
+  lineHeight: number;
   rightLaneLeft: number;
   /** Content box left / top in the region (page 0's position). */
   contentLeft: number;
@@ -150,7 +233,9 @@ function geom(
   p: Placement,
   drag: { id: string; x: number; y: number } | null,
   resize: { id: string; cx: number; w: number } | null,
-  boxH = 22, // measured handwriting-box height (default: one line)
+  boxH: number, // measured handwriting-box height
+  laneY: number, // shown height of a box nobody placed (margin-layout.ts)
+  forced?: "up" | "down", // the way its arrow comes in, when routed
 ) {
   const aCX = p.box.x + p.box.w / 2;
   const aCY = p.box.y + p.box.h / 2;
@@ -162,9 +247,11 @@ function geom(
     cx = aCX + p.annotation.offsetX;
     cy = aCY + p.annotation.offsetY;
   } else {
-    ({ x: cx, y: cy } = p.laneCenter);
+    cx = p.laneCenter.x;
+    cy = laneY;
   }
-  let w = p.annotation.width ?? p.laneWidth;
+  // A copy stays inside the lane, however wide the original was made
+  let w = p.copy ? Math.min(p.annotation.width ?? p.laneWidth, p.laneWidth) : (p.annotation.width ?? p.laneWidth);
   if (!p.copy && resize && resize.id === p.annotation.id) {
     cx = resize.cx;
     w = resize.w;
@@ -173,7 +260,7 @@ function geom(
   // Flip to the top approach as soon as the annotation rises past the circle's
   // centerline (small bias keeps untouched lane annotations on the classic
   // under-run) — flipping later forces a hard bend near the arrowhead.
-  const above = cy < aCY - 4;
+  const above = forced ? forced === "down" : cy < aCY - 4;
   const noteEdgeX = side === "left" ? cx + w / 2 : cx - w / 2;
   let anchorX: number;
   let anchorY: number;
@@ -227,6 +314,31 @@ function geom(
     // A box parked beside its circle needs no arrow — that's the gloss look
     showArrow: Math.hypot(departX - anchorX, departY - anchorY) > ARROW_MIN_DIST,
   };
+}
+
+/** Where a routed arrow's point stands. */
+function arrowTip(p: Placement, approach: "up" | "down", level: number, g: ReturnType<typeof geom>): { x: number; y: number } {
+  const side = g.side;
+  const { land, run } = landing(p, side, g.cy);
+  if (land === "edge" && !run) return { x: g.anchorX, y: level };
+  // A loop round words in one line: along the gap to its shoulder, never
+  // back over the gap (another arrow may run there)
+  if (p.shape === "circle" && p.lines === 1) {
+    const middle = p.box.y + p.box.h / 2;
+    const [rx, ry] = [p.box.w / 2 + SCRIBBLE_PAD_X, p.box.h / 2 + SCRIBBLE_PAD_Y];
+    const off = Math.min(Math.abs(level - middle), ry - 3);
+    const reach = rx * Math.sqrt(1 - (off / ry) ** 2) + 4;
+    const x = p.box.x + p.box.w / 2 + (side === "left" ? -reach : reach);
+    return { x, y: middle + (approach === "up" ? off : -off) };
+  }
+  if (!run) return { x: g.anchorX, y: g.anchorY };
+  // Else beside the line's first (or last) marked word
+  const off = p.shape === "circle" ? SCRIBBLE_PAD_X + 3 : 6;
+  const x = side === "left" ? run.left - off : run.right + off;
+  if (land === "edge") return { x, y: level };
+  // Underlined: along the gap to the line itself
+  if (p.shape === "underline" && approach === "up") return { x, y: run.bottom + 2 };
+  return { x, y: approach === "up" ? run.bottom - 3 : run.top + 3 };
 }
 
 export function AnnotationMarks({
@@ -302,14 +414,17 @@ export function AnnotationMarks({
   const sheet = useLazyModule(marginSheet, annotations.length > 0).value;
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<{ id: string; cx: number; w: number } | null>(null);
-  const boxHeights = useRef(new Map<string, number>());
+  const boxSizes = useRef(new Map<string, Size>());
   const [, remeasured] = useState(0);
   const measureBox = (id: string) => (el: HTMLDivElement | null) => {
     if (!el) return;
-    const h = el.offsetHeight;
-    if (boxHeights.current.get(id) !== h) {
-      boxHeights.current.set(id, h);
-      remeasured((n) => n + 1); // arrows re-derive from the fresh height
+    // The whole text's height, also while only some of its lines show
+    const text = el.querySelector<HTMLElement>("[data-ink-text]");
+    const line = text ? parseFloat(getComputedStyle(text).lineHeight) || NO_SIZE.line : NO_SIZE.line;
+    const h = text ? text.scrollHeight : el.offsetHeight;
+    if (!sameData(boxSizes.current.get(id), { h, line })) {
+      boxSizes.current.set(id, { h, line });
+      remeasured((n) => n + 1); // places and arrows re-derive from the fresh height
     }
   };
   const dragFrom = useRef<{ cx: number; cy: number; px: number; py: number } | null>(null);
@@ -334,6 +449,7 @@ export function AnnotationMarks({
   // Measured: page-independent (every page's words, content-box space) —
   // a page turn only re-projects (below), it never re-reads the layout
   const [geo, setGeo] = useState<InkGeometry | null>(null);
+  const [region, setRegion] = useState<HTMLElement | null>(null);
   useMeasure(
     () => [regionRef.current, contentRef.current, flowRef.current],
     () => {
@@ -341,6 +457,7 @@ export function AnnotationMarks({
       const content = contentRef.current;
       const flowEl = flowRef.current;
       if (!region || !content || !flowEl) return;
+      setRegion(region);
       const regionRect = region.getBoundingClientRect();
       const contentRect = content.getBoundingClientRect();
       // Mobile sheet-scale (#13): rects are visual (scaled) px, overlays paint
@@ -425,6 +542,9 @@ export function AnnotationMarks({
         region: { w: region.offsetWidth, h: region.offsetHeight },
         leftLaneRight,
         rightLaneLeft,
+        textLeft: contentLeft + ox,
+        textRight: contentLeft + ox + colCount * colStride - colGap,
+        lineHeight: parseFloat(flowStyle.lineHeight) || 28,
         contentLeft,
         boxTop: (contentRect.top - regionRect.top) / s,
         stride,
@@ -453,6 +573,8 @@ export function AnnotationMarks({
           col: seg.col,
           copy: seg !== segs[0],
           box: { ...seg.box, x: seg.box.x + toRegionX, y: seg.box.y + boxTop },
+          runs: seg.runs.map((r) => ({ left: r.left + toRegionX, right: r.right + toRegionX, top: r.top + boxTop, bottom: r.bottom + boxTop })),
+          column: { left: seg.edgeL + toRegionX, right: seg.edgeR + toRegionX },
           edge: edgeOf(seg) + toRegionX,
           lines: seg.lines,
           side: seg.side,
@@ -478,6 +600,8 @@ export function AnnotationMarks({
           copy: m.copy,
           shape: shapeOf(annotation.mark, m.lines),
           edge: m.edge,
+          runs: m.runs,
+          column: m.column,
           box: m.box,
           lines: m.lines,
           colSide: side,
@@ -495,6 +619,29 @@ export function AnnotationMarks({
 
     return { placements: items, pens: penList };
   }, [geo, annotations, page]);
+  // Every box in these margins, the page's other chapter's too
+  const mine: MarginItem[] = marginBoxes
+    ? placements.map((p) => ({
+        p,
+        own: isOwn(p),
+        drag: !p.copy && drag?.id === p.annotation.id ? drag : null,
+        resize: !p.copy && resize?.id === p.annotation.id ? resize : null,
+        size: boxSizes.current.get(p.key) ?? NO_SIZE,
+        whole: editingId === p.key,
+      }))
+    : [];
+  const others = useMarginShare(marginBoxes ? region : null, mine);
+  const { value: rule, error: ruleError } = useLazyModule(marginLayout, mine.length > 0);
+  const margin = rule && geo && mine.length > 0 ? layOut(rule, [...mine, ...others], geo) : null;
+  // Wait for the rule, so no box jumps; it can't be had: each at its own line
+  const showBoxes = marginBoxes && (!!rule || ruleError != null);
+  /** A box and its arrow as shown. */
+  const shownBox = (p: Placement) => {
+    const at = margin?.shown.get(p.key);
+    const route = margin?.routes.get(p.key);
+    const size = boxSizes.current.get(p.key) ?? NO_SIZE;
+    return { g: geom(p, drag, resize, size.h, at?.y ?? p.laneCenter.y, route?.approach), route, size, lines: at?.lines ?? null };
+  };
   const annotationById = new Map(annotations.map((a) => [a.id, a]));
   /** A mark that steps back while the spotlight is on. */
   const receded = (id: string) => {
@@ -538,15 +685,21 @@ export function AnnotationMarks({
         aria-hidden
         className={cn("pointer-events-none absolute inset-0 -z-10 h-full w-full overflow-visible", fade)}
       >
-        {marginBoxes &&
+        {showBoxes &&
           placements.map((p) => {
-            const g = geom(p, drag, resize, boxHeights.current.get(p.key));
-            if (!g.showArrow) return null;
+            const { g, route } = shownBox(p);
+            if (!route && !g.showArrow) return null;
+            const tip = route ? arrowTip(p, route.approach, route.level, g) : null;
             const active = p.annotation.id === activeAnnotationId;
             return (
               <path
                 key={p.key}
-                d={leaderPath(g.departX, g.departY, g.anchorX, g.anchorY, p.annotation.id, g.approach)}
+                data-margin-arrow={p.key}
+                d={
+                  rule && route && tip
+                    ? rule.routedPath(g.departX + (g.side === "left" ? LEAVE : -LEAVE), g.cy, route.turnX, route.level, tip.x, tip.y, p.annotation.id)
+                    : leaderPath(g.departX, g.departY, g.anchorX, g.anchorY, p.annotation.id, g.approach)
+                }
                 fill="none"
                 stroke={NOTE_INK}
                 strokeOpacity={receded(p.annotation.id) ? SPOT_FADE : undefined}
@@ -565,21 +718,25 @@ export function AnnotationMarks({
             pens={pens.filter((p) => p.shape === "bracket").map((p) => ({ key: p.key, markId: p.markId, top: p.box.y + geo.boxTop, height: p.box.h }))}
           />
         )}
-        {marginBoxes &&
+        {showBoxes &&
           placements.map((p) => {
             const active = p.annotation.id === activeAnnotationId;
             const isEditing = editingId === p.key && !!sheet;
-            const g = geom(p, drag, resize, boxHeights.current.get(p.key));
+            const { g, size, lines } = shownBox(p);
+            // Shortened for want of room: whole while pointed at or focused
+            const cut = lines !== null && !active;
+            const lifted = lines !== null && active;
+            const top = lifted ? Math.max(PAGE_AIR + size.h / 2, Math.min(regionSize.h - PAGE_AIR - size.h / 2, g.cy)) : g.cy;
             const dragging = !p.copy && drag?.id === p.annotation.id;
             return (
               <div
                 key={p.key}
                 ref={measureBox(p.key)}
                 data-ink-box
-                className={cn("pointer-events-auto absolute -translate-y-1/2", dragging && "select-none", isEditing && "z-30")}
+                className={cn("pointer-events-auto absolute -translate-y-1/2", dragging && "select-none", (isEditing || lifted) && "z-30", lifted && "before:absolute before:-inset-x-2.5 before:-inset-y-1.5 before:-z-10 before:rounded-control before:bg-raised before:shadow-lift")}
                 style={{
                   left: g.boxLeft,
-                  top: g.cy,
+                  top,
                   width: g.w,
                   textAlign: g.side === "left" ? "right" : "left",
                 }}
@@ -697,6 +854,8 @@ export function AnnotationMarks({
                     type="button"
                     data-margin-box={p.annotation.id}
                     title={p.annotation.text ?? undefined}
+                    onFocus={() => lines !== null && onFocus(p.annotation.id)}
+                    onBlur={() => lines !== null && onFocus(null)}
                     onClick={() => {
                       if (didDrag.current) {
                         didDrag.current = false;
@@ -725,10 +884,16 @@ export function AnnotationMarks({
                   >
                     {/* Continuation of a span split across columns/pages: marked
                         as such, so it never reads as a second annotation */}
-                    {p.copy && (
-                      <span className="mr-1 font-sans text-meta not-italic">{t("reader.continued")}</span>
-                    )}
-                    {p.annotation.text}
+                    <span
+                      data-ink-text
+                      className="block"
+                      style={cut ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" } : undefined}
+                    >
+                      {p.copy && (
+                        <span className="mr-1 font-sans text-meta not-italic">{t("reader.continued")}</span>
+                      )}
+                      {p.annotation.text}
+                    </span>
                   </button>
                 )}
               </div>

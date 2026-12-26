@@ -117,8 +117,8 @@ export function useSearch({
   const page = place === "page";
   const touch = place !== "dialog";
   const { notes } = useAllNotesQuery(on);
-  const annotations = useAllAnnotationsQuery(on);
-  const highlights = useAllHighlightsQuery(on);
+  const { annotations } = useAllAnnotationsQuery(on);
+  const { highlights } = useAllHighlightsQuery(on);
   const { data: tags = [] } = useQuery({
     queryKey: ["tags", "all"],
     queryFn: () => api<Tag[]>("/api/tags").catch(() => []),
@@ -167,6 +167,7 @@ export function useSearch({
           page ? t("place.continueAtPage", { place, page: page + 1 }) : t("place.continueAt", { place }),
         startLine: (line) => t(`place.lines.${line}`),
         compareRef: (ref) => t("palette.compareRef", { ref }),
+        writtenOn: (ref) => t("searchPage.writtenOn", { ref }),
       },
     }, opened?.query === query ? opened.groups : undefined);
     // commands is rebuilt each render; its labels follow the state it reads

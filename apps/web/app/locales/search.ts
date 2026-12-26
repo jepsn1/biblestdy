@@ -12,6 +12,7 @@ const en = {
   colourOn: "Only {{color}} in full",
   showAllColours: "Show all colours",
   showAll: "Show all {{n}}",
+  writtenOn: "What you wrote on {{ref}}",
   notTheText: "In what you wrote and marked. The Bible text can't be searched yet.",
 };
 
@@ -22,6 +23,7 @@ const da: typeof en = {
   colourOn: "Kun {{color}} vises tydeligt",
   showAllColours: "Vis alle farver",
   showAll: "Vis alle {{n}}",
+  writtenOn: "Det du har skrevet til {{ref}}",
   notTheText: "I det du har skrevet og markeret. Bibelteksten kan ikke søges endnu.",
 };
 

@@ -1,7 +1,7 @@
 import type { Note } from './anchor.js'
 import { anchorReference } from './anchor.js'
 import { bookIndex, chapterCount } from './books.js'
-import type { ScriptureRef } from './scripture-href.js'
+import { refEndChapter, refTouchesChapter, type ScriptureRef } from './scripture-href.js'
 import { CANONICAL, localRef, numberingOf, refTouchesChapterIn, type Numbering, type NumberingLike, type Scheme } from './versification.js'
 
 /**
@@ -55,6 +55,36 @@ function aboutTouches({ about }: PlacedNote, at: ReadingChapter): boolean {
   if (about?.chapter === undefined) return false
   const ref = { book: about.book, chapter: about.chapter }
   return refTouchesChapterIn(ref, plain(numberingOf(at.abbr).scheme), at.book, at.chapter, plain(about.scheme))
+}
+
+/** The verses something has in a chapter; 0 to 0 = the chapter as a whole. */
+export interface VerseSpan {
+  start: number
+  /** Infinity: to the chapter's end. */
+  end: number
+}
+
+const WHOLE: VerseSpan = { start: 0, end: 0 }
+
+/** Where a note stands in a chapter, in the reading translation's numbers,
+ * first verse first; empty = nowhere in it. */
+export function spansIn(note: PlacedNote, at: ReadingChapter, abbrOf: AbbrOf): VerseSpan[] {
+  const spans: VerseSpan[] = aboutTouches(note, at) ? [WHOLE] : []
+  for (const { ref, from } of citedIn(note, at.book, abbrOf)) {
+    const here = localRef(ref, at.abbr, from)?.ref ?? ref
+    if (!refTouchesChapter(here, at.book, at.chapter)) continue
+    spans.push(
+      here.verse === undefined
+        ? WHOLE
+        : {
+            start: here.chapter < at.chapter ? 1 : here.verse,
+            end: refEndChapter(here) > at.chapter ? Infinity : (here.endVerse ?? here.verse),
+          },
+    )
+  }
+  // A book of one chapter: put under the book is on its chapter
+  if (!spans.length && oneChapter(at.book) && note.about?.book === at.book) return [WHOLE]
+  return spans.sort((a, b) => a.start - b.start || a.end - b.end)
 }
 
 /** The section of a note beside this chapter; null = it doesn't touch the book. */
