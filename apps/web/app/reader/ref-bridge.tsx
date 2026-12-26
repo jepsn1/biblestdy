@@ -22,6 +22,7 @@ import { ScriptureRefContext } from "./ref-context";
 import { $removeChipTidy } from "./ref-tidy-lexical";
 import { $insertScriptureRef, $isScriptureRefNode, $restoreSelection, $selectChip } from "./scripture-ref-node";
 import { endsSpotlight } from "./spotlight";
+import { letGo, noteScroller } from "./note-scroll";
 import { $caretTo, $insertVerse, $placeOf } from "./verse-insert";
 
 const canonical = (href: string) => {
@@ -161,6 +162,7 @@ export function RefBridge() {
         detail.result = "there";
         return;
       }
+      letGo(noteScroller(aside));
       if (chip) light(chip);
       const after = textNow();
       const undo = () => {
@@ -173,8 +175,22 @@ export function RefBridge() {
     const onTake = (e: Event) => {
       (e as CustomEvent<{ done: boolean }>).detail.done = true;
       const place = readPlace(noteId);
-      // No place kept: the end, as ever
-      focusEditor(editor, () => (place ? $caretTo(place) : $getRoot().selectEnd()));
+      const $select = () => {
+        // No place kept: the end, as ever; under the verse a note began with
+        const [first, more] = $getRoot().getChildren();
+        const chip = !more && $isElementNode(first) && first.getChildrenSize() === 1 && $isScriptureRefNode(first.getFirstChild());
+        if (place || chip) $caretTo(place);
+        else $getRoot().selectEnd();
+      };
+      focusEditor(editor, $select);
+      requestAnimationFrame(() => {
+        const root = editor.getRootElement();
+        const at = window.getSelection()?.anchorNode;
+        const line = at instanceof Element ? at : at?.parentElement;
+        if (!root || !line || !root.contains(line)) return;
+        letGo(noteScroller(root));
+        scrollWithin(line === root ? (root.lastElementChild ?? root) : line, "nearest");
+      });
     };
     const unlisten = () => {
       aside?.removeEventListener(ADD_REF, onAdd);

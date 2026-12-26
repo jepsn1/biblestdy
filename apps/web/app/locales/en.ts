@@ -168,6 +168,8 @@ export default {
     createNote: "New note",
     createNoteHint: "A longer note that opens beside the text",
     noteLink: "Add to note…",
+    addToOpen: "Add to note",
+    noteLinkOther: "Add to another note…",
     noteLinkHint: "Put this verse in one of your notes",
     copy: "Copy",
     copyHint: "Copies the text with its reference (also ⌘C / Ctrl+C)",

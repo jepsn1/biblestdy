@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useNavigation } from "react-router";
-import { whenIdle } from "~/lib/lazy-module";
+import { useLazyModule, whenIdle } from "~/lib/lazy-module";
 import "../locales/tabs";
-import { tabAgain, useBarBottom, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
+import { askCaret, noteBar, useOpenNote } from "../reader/open-note";
+import { tabAgain, useBarBottom, useBarNote, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
 import { goUp, markTrail, placeOf, switchTab } from "./tab-history";
 import { TabIcon } from "./tab-icons";
 import { keptHref } from "./tab-memory";
@@ -15,8 +16,13 @@ import { wordFit } from "./word-fit";
 
 const CAPSULE = ["read", "notes", "settings"] as const;
 
-/** Where a tab leads: back to where it was left. */
-function hrefOf(tab: Tab): string {
+/** Where a tab leads: back to where it was left; Notes to the note you are
+ * working in (`working`: its id), when you come from the text. */
+function hrefOf(tab: Tab, working?: string): string {
+  if (tab === "notes" && working) {
+    const at = memory.href("notes") ?? "";
+    return at.split("?")[0] === `/notes/${working}` ? at : `/notes/${working}`;
+  }
   if (tab !== "read") return memory.href(tab) ?? TAB_ROOT[tab];
   return memory.href("read") ?? lastReadPage(localStorage.getItem("lastRead"));
 }
@@ -67,6 +73,15 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   const [idle, setIdle] = useState(false);
   useEffect(() => whenIdle(() => setIdle(true)), []);
 
+  const working = useOpenNote();
+  const bar = useBarNote();
+  const { value: open } = useLazyModule(noteBar, !!working);
+  /** "Back to note": its caret stands where it was left, ready to write. */
+  function toNote(id: string) {
+    askCaret()(id);
+    switchTab("notes", hrefOf("notes", id), hrefOf("read"), navigate);
+  }
+
   const row = useBarBottom();
   const capsule = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
@@ -99,14 +114,15 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   function press(e: MouseEvent, tab: Tab) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (tab !== current) return switchTab(tab, hrefOf(tab), hrefOf("read"), navigate);
+    if (tab !== current) return switchTab(tab, hrefFrom(tab), hrefOf("read"), navigate);
     if (tab === "read" || tab !== place) return; // the place is never lost; or it is still loading
     if (at === TAB_ROOT[tab]) tabAgain(tab);
     // An open note: to the list it was opened from
     else goUp(openNote ? at.replace(/\/[^/?]+(?=\?|$)/, "") : TAB_ROOT[tab], navigate);
   }
+  const hrefFrom = (tab: Tab) => hrefOf(tab, place === "read" ? working?.id : undefined);
   const link = (tab: Tab) => ({
-    to: hrefOf(tab),
+    to: hrefFrom(tab),
     onClick: (e: MouseEvent) => press(e, tab),
     prefetch: idle ? ("render" as const) : ("none" as const),
     draggable: false,
@@ -138,6 +154,7 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
           <TabIcon tab="search" current={current === "search"} />
         </Link>
       </nav>
+      {working && open && place === "read" && !hidden && <open.NoteBar ref={bar} note={working} over onBack={() => toNote(working.id)} />}
       {!covered && !openNote && <TabMessage keyboard={keyboard} />}
     </>
   );

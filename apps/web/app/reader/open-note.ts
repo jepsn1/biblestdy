@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { lazyModule } from "~/lib/lazy-module";
 import type { Note } from "@biblestdy/shared";
 import type { NoteText } from "./note-sync";
 import { draftUser, onDraftUser, readDraft } from "~/lib/note-drafts";
@@ -15,9 +16,13 @@ import { ALL_NOTES, discardNote, freshNotes, isUntouched } from "./use-notes";
 export type OpenNote = {
   id: string;
   title: string;
-  /** Made here and not written in yet: closed like that, it goes. */
-  fresh?: true;
+  /** Begun here and not written in yet (use-notes' freshNotes: the text it began
+   * with): closed like that, it goes. */
+  fresh?: string;
 };
+
+/** Its bar over the tabs: only fetched where a note is open. */
+export const noteBar = lazyModule(() => import("./note-bar"));
 
 const PREFIX = "openNote:";
 const listeners = new Set<() => void>();
@@ -42,7 +47,7 @@ export function peekOpenNote(): OpenNote | null {
   } catch {
     // Blocked or not ours: none
   }
-  if (open?.fresh) freshNotes.add(open.id);
+  if (typeof open?.fresh === "string") freshNotes.set(open.id, open.fresh);
   return open;
 }
 
@@ -73,9 +78,9 @@ export function useOpenNote(): OpenNote | null {
  * begun and left empty, goes. */
 export function openTheNote({ id, title }: { id: string; title: string }) {
   const before = peekOpenNote();
-  const fresh = freshNotes.has(id);
-  if (before?.id === id && before.title === title && !!before.fresh === fresh) return;
-  put({ id, title, ...(fresh && { fresh }) });
+  const fresh = freshNotes.get(id);
+  if (before?.id === id && before.title === title && before.fresh === fresh) return;
+  put({ id, title, ...(fresh !== undefined && { fresh }) });
   if (before && before.id !== id) dropUntouched(before.id);
 }
 
@@ -85,6 +90,9 @@ export function closeTheNote(id?: string) {
   if (!before || (id && before.id !== id)) return;
   places.delete(before.id);
   put(null);
+  // The Notes tab was left on it: it comes back to the list
+  const [path, list] = memory.href("notes")?.split("?") ?? [];
+  if (path === `/notes/${before.id}`) memory.visit("notes", list ? `/notes?${list}` : "/notes");
   dropUntouched(before.id);
 }
 
@@ -92,11 +100,7 @@ export function closeTheNote(id?: string) {
 export function dropUntouched(id: string) {
   if (!freshNotes.has(id)) return;
   const note = readDraft(id) ?? queryClient.getQueryData<Note[]>(ALL_NOTES)?.find((n) => n.id === id);
-  if (!note || !isUntouched(note)) return;
-  // The Notes tab was left on it: it comes back to the list
-  const [path, list] = memory.href("notes")?.split("?") ?? [];
-  if (path === `/notes/${id}`) memory.visit("notes", list ? `/notes?${list}` : "/notes");
-  void discardNote(queryClient, id, note.body);
+  if (note && isUntouched({ id, title: note.title, body: note.body })) void discardNote(queryClient, id, note.body);
 }
 
 /** Where a note's page stood when it was left for the text. For this session. */
@@ -105,12 +109,13 @@ export const leftAt = (id: string, top: number) => void places.set(id, top);
 export const stoodAt = (id: string): number | null => places.get(id) ?? null;
 
 /* "Back to note", or a note just made: its caret is asked for, once */
-let asked: { id: string; keyboard: () => void } | null = null;
+let asked: { id: string | null; keyboard: () => void } | null = null;
 
 /** On the way to a note to write on in it: its caret stands where it was left.
  * Inside the tap: iOS keeps the keyboard up for a field focused later only if one
- * was focused in the gesture, so this holds it until the note's text is there. */
-export function askCaret(id: string) {
+ * was focused in the gesture, so this holds it until the note's text is there.
+ * Then say which note (null: none after all). */
+export function askCaret(): (id: string | null) => void {
   asked?.keyboard();
   const field = document.createElement("input");
   field.setAttribute("aria-hidden", "true");
@@ -125,12 +130,16 @@ export function askCaret(id: string) {
     document.body.append(field);
     field.focus({ preventScroll: true });
   }
-  asked = { id, keyboard: letGo };
+  const mine = (asked = { id: null as string | null, keyboard: letGo });
+  return (id) => {
+    mine.id = id;
+    if (!id) letGo();
+  };
 }
 /** The note is there: whether its caret was asked for. Then focus it, and call
  * what is returned. */
 export function takeCaret(id: string): (() => void) | null {
-  if (asked?.id !== id) return null;
+  if (!asked || asked.id !== id) return null;
   const { keyboard } = asked;
   asked = null;
   return keyboard;

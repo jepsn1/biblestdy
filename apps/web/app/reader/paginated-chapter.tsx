@@ -38,7 +38,7 @@ import { NotePanel } from "./note-panel";
 import { MARKER } from "./note-markers";
 import { readHref } from "../notes/verse-resolver";
 import { noteEditor } from "./note-editor-loader";
-import { preloadWhenIdle } from "~/lib/lazy-module";
+import { preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { boxesFitLane, crossingSlide, LANE, PAD, pagedFits, sheetLayout, stripFits, type Span } from "./sheet-layout";
 import { AnnotationMarks } from "./annotation-marks";
 import { MarksLoadError, useMarksLoad } from "./marks-load-error";
@@ -54,8 +54,10 @@ import { scrollsItself, wheelTurner } from "./wheel-turn";
 import { PEN_STYLES, TOOL_KEYS, ToolPalette, ToolStatus, type PenStyle, type ReaderTool, type ToolKind } from "./tool-palette";
 import { useLocalizer } from "./localizer";
 import { stepRef } from "./dialog-events";
-import { aboutChapter, needsMap, noteMarksInChapter } from "./note-marks";
-import { NOTE_FULL, type NoteReturn, returnAfterJump, returnsTo } from "./note-drawer";
+import { needsMap, noteMarksInChapter } from "./note-marks";
+import { noteTitle } from "../notes/note-list";
+import { readDraft } from "~/lib/note-drafts";
+import { askCaret, closeTheNote, noteBar, openTheNote, peekOpenNote, useOpenNote } from "./open-note";
 import { useAllNotesQuery, useNotes } from "./use-notes";
 import { moreRefs, type RefLocator } from "./ref-location";
 import { noteMarkId, refSpot, resolveSpot, spotFromParam, spotParam, spotStartSelector, usePageHover, useSpotlightEnd } from "./spotlight";
@@ -88,6 +90,9 @@ function pageReader(content: HTMLElement | null, pageStride: number): ((el: Elem
     return Math.max(0, Math.floor(((r.left + r.right) / 2 - contentRect.left) / s / pageStride));
   };
 }
+
+/** The note's drawer: full height, one step, so one swipe leaves it. */
+const FULL = [1];
 
 /** A verse's notes, listed in a drawer (chapter-text.tsx): how many, and the
  * list again. */
@@ -264,45 +269,9 @@ export function PaginatedChapter({
    * selection ("note:<note>:<anchor>") or text reference ("ref:<note>:<href>",
    * by canonical href) — see spotlight.ts. */
   const [spotId, setSpotId] = useState<string | null>(null);
-  /** A note in a drawer while one of its verses is shown in the text
-   * (note-drawer.ts): folded to a bar, "Back to note · Close". The note stays
-   * mounted, where it was. */
-  const [folded, setFolded] = useState(false);
-  /** The bar's height, px: large text gives it more rows. */
-  const [barHeight, setBarHeight] = useState(0);
-  const barRef = useCallback((el: HTMLElement | null) => {
-    if (!el) return;
-    // From the sheet's top: its handle too
-    const measure = () => setBarHeight(el.offsetTop + el.offsetHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   /** The full note drawer follows the keyboard (#261): Close stays on screen. */
   const [noteSheet, setNoteSheet] = useState<HTMLDivElement | null>(null);
-  useKeyboardFit(noteSheet?.closest<HTMLElement>("[data-slot=drawer-popup]") ?? null, !folded);
-  const backToNoteRef = useRef<HTMLButtonElement>(null);
-  /** What had focus in the note as it folded: opened up, it has it again. */
-  const foldedFrom = useRef<HTMLElement | null>(null);
-  function foldNote() {
-    if (!folded) foldedFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setFolded(true);
-    // Once the sheet no longer holds the focus
-    requestAnimationFrame(() => requestAnimationFrame(() => backToNoteRef.current?.focus({ preventScroll: true })));
-  }
-  /** "Back to note", Back, or dragged up: the note where it was left. */
-  function unfoldNote() {
-    const popup = noteSheet?.closest<HTMLElement>("[data-slot=drawer-popup]");
-    setFolded(false);
-    setSpotId(null);
-    requestAnimationFrame(() => {
-      const el = foldedFrom.current;
-      if (el?.isConnected && el.getClientRects().length > 0) el.focus({ preventScroll: true });
-      else if (!popup?.contains(document.activeElement)) popup?.focus({ preventScroll: true });
-    });
-  }
-
+  useKeyboardFit(noteSheet?.closest<HTMLElement>("[data-slot=drawer-popup]") ?? null, true);
   const {
     highlights: allHighlights,
     loaded: highlightsLoaded,
@@ -329,7 +298,7 @@ export function PaginatedChapter({
   };
   const annotationsApi = useAnnotations(chapter.translationId, chapter.book, chapter.chapter, chapter);
   const notesApi = useNotes(chapter.translationId, chapter.book, chapter.chapter);
-  const { notes: allNotes, loaded: allNotesLoaded, failed: allNotesFailed } = useAllNotesQuery(true);
+  const { notes: allNotes, loaded: allNotesLoaded, failed: allNotesFailed, fetching: allNotesFetching } = useAllNotesQuery(true);
   // A failed load is said (MarksLoadError), never shown as "no marks here"
   // — this chapter's, or the run-on next chapter's
   const { failed: marksFailed, retry: retryMarks } = useMarksLoad();
@@ -370,13 +339,17 @@ export function PaginatedChapter({
   /** Where the spotlit reference lands in this chapter (#210); null = none here. */
   const spotPlace = resolveSpot(spotId, noteMarks, chapter, localLookup);
   const chapterKey = `${chapter.translationId}/${chapter.book}.${chapter.chapter}`;
-  // ?note=<id> keeps the panel open across chapter navigation (references
-  // table jumps); ?mark=<mark id> flips to the linked span and flashes it.
+  /** The note in the side slot. The note you are working in (open-note.ts) can
+   * be out of it: a drawer closes over the text, the bar then says it is open. */
   const openNoteId = sideView !== null && sideView !== "connections" ? sideView : null;
+  const scrollMode = useScrollMode();
+  /** The whole reader area, rem (measured below; 0: not yet). */
+  const [areaRem, setAreaRem] = useState(0);
+  const measured = scrollMode || areaRem > 0;
+  const sideInDrawer = scrollMode || (areaRem > 0 && areaRem < SIDE_BY_SIDE_MIN);
   /** Opening a note borrows the side slot; closing falls back to the sticky
    * connections preference. */
   const setOpenNoteId = (id: string | null) => {
-    setFolded(false);
     setNoteList(null);
     openedAt.current = null;
     if (id) toList.current = false;
@@ -405,17 +378,58 @@ export function PaginatedChapter({
   const [noteList, setNoteList] = useState<NoteList | null>(null);
   /** The icon in the text the note was opened by: closing gives it the focus. */
   const openedAt = useRef<string | null>(null);
-  /** Phones: where the reader was before "Show in Bible" scrolled the text
-   * (note-drawer.ts). Closing the note goes back there. */
-  const noteReturn = useRef<NoteReturn | null>(null);
-  // ?note=<id> (cross-chapter reference jump) claims the slot on arrival
+  // ?note=<id> (a link, a verse of a note on another page) claims the slot on
+  // arrival; with ?mark, where it would lie over the verse, only the bar
   const wantedNote = searchParams.get("note");
+  const wantedMark = searchParams.get("mark");
   useEffect(() => {
-    if (!wantedNote) return;
+    if (!wantedNote || !measured) return;
+    if (sideInDrawer && wantedMark) {
+      onSideViewChange(null);
+      const note = allNotes.find((n) => n.id === wantedNote);
+      if (peekOpenNote()?.id !== wantedNote) openTheNote({ id: wantedNote, title: note ? noteTitle(note, "") : "" });
+      return;
+    }
     noteEditor.preload(); // in parallel with the notes list it waits on
     onSideViewChange(wantedNote);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedNote]);
+  }, [wantedNote, measured, sideInDrawer, allNotesLoaded]);
+  // Beside the text it is there as long as it is open; put away, it is closed
+  const working = useOpenNote();
+  const { value: bar } = useLazyModule(noteBar, !!working && sideInDrawer);
+  const beside = useRef<string | null>(null);
+  /** Back beside the text by itself (a restart, another tab): the focus stays. */
+  const [stillId, setStillId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!measured || sideInDrawer) {
+      beside.current = null;
+      return;
+    }
+    const was = beside.current;
+    beside.current = openNoteId;
+    if (openNoteId) return;
+    if (was) return closeTheNote(was);
+    const kept = peekOpenNote();
+    if (!kept || wantedNote) return;
+    setStillId(kept.id);
+    onSideViewChange(kept.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measured, sideInDrawer, openNoteId]);
+  // Its name as it is now: opened by a link, or renamed on another device
+  const kept = sideInDrawer && !openNoteId && working ? allNotes.find((n) => n.id === working.id) : undefined;
+  const keptName = kept && noteTitle(readDraft(kept.id) ?? kept, "");
+  useEffect(() => {
+    if (kept && keptName !== undefined) openTheNote({ id: kept.id, title: keptName });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept?.id, keptName]);
+  // Deleted on another device: there is nothing to go back to
+  const lost = allNotesLoaded && !allNotesFailed && !allNotesFetching && !!working && !allNotes.some((n) => n.id === working.id);
+  useEffect(() => {
+    if (!lost || !working) return;
+    closeTheNote(working.id);
+    if (openNoteId === working.id) setOpenNoteId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lost]);
   // The note editor is its own chunk (M8): fetch it once the chapter has
   // painted and the browser is idle, or at once when a note is about to open
   // (pointer over / focus on a note icon) — opening one then feels instant
@@ -441,7 +455,6 @@ export function PaginatedChapter({
   // Chip ↔ page hover (#213)
   const refHover = usePageHover(openNote, noteMarks, chapter, localLookup, spotId);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const scrollMode = useScrollMode();
   const strip = useChapterStrip();
   // Chapters run on (#flow). Where this one starts: after the verses the
   // page before already carried (a page turn), else at its first verse.
@@ -602,7 +615,6 @@ export function PaginatedChapter({
   // phone's bottom drawers instead. Measured on the whole reader area (the
   // pane above shrinks when a panel opens).
   const areaRef = useRef<HTMLDivElement>(null);
-  const [areaRem, setAreaRem] = useState(0);
   useLayoutEffect(() => {
     const el = areaRef.current;
     if (!el || scrollMode) return;
@@ -617,8 +629,7 @@ export function PaginatedChapter({
     observer.observe(el);
     return () => observer.disconnect();
   }, [scrollMode, textSize]);
-  const sideInDrawer = scrollMode || (areaRem > 0 && areaRem < SIDE_BY_SIDE_MIN);
-  // An open note has the bottom of the screen, as a bar too
+  // A note's drawer has the bottom of the screen
   useHideTabBar(sideInDrawer && !!openNote);
   /** The Notes panel is beside the text. */
   const notesBeside = !sideInDrawer && sideView === "connections" && !openNote;
@@ -654,9 +665,15 @@ export function PaginatedChapter({
   // Not while a load failed: "nothing yet" would be a guess
   const firstUseHint = loaded && !hasStudy && !hintDone && !marksFailed && !allNotesFailed;
 
-  /** A note on the selected words, about the chapter they stand in. */
+  /** A note begun at the selected words: their verse as a chip, the caret on the
+   * line below. It stands under no book (docs/margin-notes-spec.md 3.8). */
   async function addNote(anchor: Anchor) {
-    const created = await notesApi.add({ ...anchor, about: aboutChapter(anchor.book, anchor.chapter, translation.abbreviation) });
+    const give = askCaret();
+    const chip = await import("./verse-chip")
+      .then((m) => m.verseChip(anchor, anchorReferenceLabel(anchor, bookLocale(i18n.language)), translation.abbreviation))
+      .catch(() => null);
+    const created = await notesApi.add(chip ? { body: chip.markdown } : anchor);
+    give(created?.id ?? null);
     if (created) setOpenNoteId(created.id);
   }
 
@@ -674,15 +691,11 @@ export function PaginatedChapter({
   /** Bring a reference into view and spotlight it (#210) — one look for
    * every path. Desktop flips to its page (transform cancels out of both
    * rects, so the page math works from any current page); phones scroll it
-   * to the upper third of the pane. `arrived`: from another chapter. */
-  function jumpToSpot(spot: string, arrived = false) {
+   * to the upper third of the pane. */
+  function jumpToSpot(spot: string) {
     const el = spotEl(spot);
     const target = el ? pageOf(el, stride) : null;
-    if (scrollMode && el) {
-      const from = viewportOf()?.scrollTop ?? 0;
-      const to = scrollToEl(el, "smooth");
-      if (openNoteId && to !== null) noteReturn.current = returnAfterJump(noteReturn.current, from, to, arrived);
-    }
+    if (scrollMode && el) scrollToEl(el, "smooth");
     else if (target !== null) {
       wantedPage.current = null;
       wantedVerse.current = null;
@@ -691,8 +704,8 @@ export function PaginatedChapter({
     }
     setFlash(null); // another reference replaces the verse spotlight
     setSpotId(spot);
-    // The note's drawer would cover the words
-    if (sideInDrawer) foldNote();
+    // The note's drawer would cover the words: over to the text
+    if (sideInDrawer && openNoteId) setOpenNoteId(null);
   }
 
   /** A reference's first word, in this chapter's own text (a page can
@@ -754,7 +767,7 @@ export function PaginatedChapter({
    * click ends it) or a chip's "Show in Bible" — the same spotlight as a
    * selection's, keyed by its canonical href. `at`: where the reading
    * translation has it; "Read in WEB" switches translation on the way. On
-   * a phone the drawer folds to its bar, never closes. */
+   * a phone the drawer gives way to the bar over the tabs. */
   function readRef(ref: ScriptureRef, at: ScriptureRef, translationId?: string, toggle = false) {
     const spot = openNoteId ? refSpot(openNoteId, ref) : null;
     if (translationId) {
@@ -770,6 +783,7 @@ export function PaginatedChapter({
         return;
       }
     }
+    if (sideInDrawer) setOpenNoteId(null);
     navigate(readHref(at, openNoteId ?? undefined, spot ? spotParam(spot) : undefined));
   }
 
@@ -812,16 +826,16 @@ export function PaginatedChapter({
 
   // Consume ?mark once the chapter's marks are rendered and measured: a
   // selection's id, or a text reference's href (with ?note)
-  const wantedMark = searchParams.get("mark");
   useEffect(() => {
     if (!wantedMark || (!scrollMode && stride === 0)) return;
     const spot = spotFromParam(wantedMark, wantedNote);
     const el = spot && spotEl(spot);
     if (!spot || !el) return; // notes or the map still loading — retried when they land
-    jumpToSpot(spot, true);
+    jumpToSpot(spot);
     setSearchParams(
       (params) => {
         params.delete("mark");
+        if (sideInDrawer) params.delete("note"); // it is the bar's by now
         // Both came at once: these params are as old as the verse jump's
         if (scrollMode) params.delete("v");
         return params;
@@ -837,13 +851,16 @@ export function PaginatedChapter({
     onSideViewChange(null);
   }
 
+  /** Closed: no longer the note you are working in. */
   function closeNote() {
+    if (openNoteId) closeTheNote(openNoteId);
+    leaveNote();
+  }
+  /** Over to the text (a swipe, Back, a tap beside it): it stays open, on the
+   * bar (docs/open-note-spec.md 2). */
+  function leaveNote() {
     setOpenNoteId(null);
     setSpotId(null);
-    const back = noteReturn.current;
-    noteReturn.current = null;
-    const vp = scrollMode ? viewportOf() : null;
-    if (back?.from != null && vp && returnsTo(vp.scrollTop, back)) vp.scrollTo({ top: back.from, behavior: "smooth" });
     if (searchParams.has("note")) {
       setSearchParams(
         (params) => {
@@ -874,7 +891,6 @@ export function PaginatedChapter({
     setRovingVerse(null);
     readingPlace.current = null;
     placePage.current = null;
-    noteReturn.current = null;
     openedAt.current = null;
     setNoteList(null);
     // The reference spotlight ends with its chapter (#190)
@@ -1015,16 +1031,15 @@ export function PaginatedChapter({
   const spotExit = spotLabel
     ? { label: t("reader.spotShowing", { ref: spotLabel }), short: spotLabel, showAll: t("reader.spotShowAll"), onEnd: endSpot }
     : null;
-  /** The note drawer's steps: full, and the bar while a verse is shown. */
-  const barPoint = `${barHeight || 88}px`;
-  const noteSnaps = useMemo(() => (folded ? [barPoint, NOTE_FULL] : [NOTE_FULL]), [folded, barPoint]);
   /** Phones: the note's drawer is open. */
   const noteDrawer = sideInDrawer && scrollMode && !!openNote;
-  /** The end of the text: the tabs' room, also while they are away, so the text
-   * doesn't move under a note; its bar's, where that is taller. */
-  const tabsRoom = tabPhone ? "max(var(--corner-bottom), 24px) + var(--bar-bottom-h, 60px)" : "var(--corner-bottom)";
-  /** The note whose verses are tinted in the text: not one that covers it. */
-  const inkedNoteId = noteDrawer && !folded ? null : openNoteId;
+  /** The end of the text: the tabs' room, and the bar's with a note open, also
+   * while they are away, so the text doesn't move under a note. */
+  const tabsRoom = tabPhone
+    ? `max(var(--corner-bottom), 24px) + var(--bar-bottom-h, 60px)${working ? " + 8px + var(--bar-note-h, 56px)" : ""}`
+    : "var(--corner-bottom)";
+  /** The note whose verses are tinted in the text: one that stands beside it. */
+  const inkedNoteId = sideInDrawer ? null : openNoteId;
 
   // Mirror the page into the URL (replace, no history spam) and lastRead
   useEffect(() => {
@@ -1641,7 +1656,6 @@ export function PaginatedChapter({
       firstUseHint={firstUseHint}
       onDismissHint={dismissHint}
       onAddNote={(anchor) => void addNote(anchor)}
-      onAttachNote={(noteId, anchor) => void notesApi.attach(noteId, anchor)}
       onOpenNote={openNoteAt}
       onHoverMarks={
         openNote && !scrollMode
@@ -1759,7 +1773,7 @@ export function PaginatedChapter({
                 ref={contentBoxRef}
                 // Clear of the floating rows (0 where there are none)
                 className="relative px-4 pt-[calc(2rem+var(--bar-top))]"
-                style={{ paddingBottom: `max(24px + ${tabsRoom}, ${noteDrawer ? barHeight + 24 : 0}px)` }}
+                style={{ paddingBottom: `calc(24px + ${tabsRoom})` }}
               >
                 {/* The way on is at the chapter's end — say it up top */}
                 <MarksLoadError
@@ -1863,6 +1877,7 @@ export function PaginatedChapter({
                                   spotOn={spotPlace !== null}
                                   onFocusAnnotation={setActiveAnnotationId}
                                   onContinueAsNote={continueAsNote}
+                                  onAddNote={(anchor) => void addNote(anchor)}
                                   onOpenNote={setOpenNoteId}
                                   onRunOn={reportRunOn[i]}
                                   washHost={washHost}
@@ -1900,8 +1915,7 @@ export function PaginatedChapter({
                     source={source}
                     prev={prevButton}
                     next={nextButton}
-                    // With the note in a drawer, the line sits on its folded bar
-                    spot={sideInDrawer ? null : spotExit}
+                    spot={spotExit}
                     more={more}
                     className="chapter-foot mt-sheet-air shrink-0"
                   />
@@ -1951,6 +1965,7 @@ export function PaginatedChapter({
       {/* Errors and Undo on a wide screen with very large text: a line under
           the text, which gets shorter, never covered. Below 640 the tabs'
           message line has them; under a note's drawer, the note */}
+      {bar && sideInDrawer && !tabPhone && !openNote && working && <bar.NoteBar note={working} onBack={() => setOpenNoteId(working.id)} />}
       {scrollMode && !noteDrawer && (
         <InlineNotice
           place="page"
@@ -1965,7 +1980,7 @@ export function PaginatedChapter({
       )}
       {/* The spotlight says what it shows, and the way out (#210) */}
       <p role="status" className="sr-only">
-        {spotLabel ? (folded ? spotLabel : t("reader.spotAnnounce", { ref: spotLabel })) : ""}
+        {spotLabel ? t("reader.spotAnnounce", { ref: spotLabel }) : ""}
       </p>
       </Pane>
 
@@ -2009,6 +2024,7 @@ export function PaginatedChapter({
               place={chapter}
               locator={refLocator}
               onClose={closeNote}
+              still={stillId === openNote.id}
             />
           </split.ResizablePanel>
         </>
@@ -2043,21 +2059,13 @@ export function PaginatedChapter({
             open={!!openNote}
             onOpenChange={(open, { event, reason }) => {
               if (open) return;
-              // The phone's Back goes one step; everything else closes
+              // The phone's Back goes one step; everything else is over to the text
               const back = event.type === "popstate" || reason === "close-watcher";
-              if (back && folded) unfoldNote();
-              else if (back && noteList) backToList(noteList);
-              else closeNote();
+              if (back && noteList) backToList(noteList);
+              else leaveNote();
             }}
             showSwipeHandle
-            snapPoints={noteSnaps}
-            // A drag goes one step, however fast
-            snapToSequentialPoints
-            snapPoint={folded ? barPoint : NOTE_FULL}
-            onSnapPointChange={(point) => point === NOTE_FULL && folded && unfoldNote()}
-            // Under the bar the text is the reader's: it scrolls and takes taps
-            modal={!folded}
-            disablePointerDismissal={folded}
+            snapPoints={FULL}
           >
             <DrawerContent
               aria-label={openNote?.title || t("note.untitled")}
@@ -2066,25 +2074,8 @@ export function PaginatedChapter({
               stack={false}
               finalFocus={() => !toList.current && (document.querySelector<HTMLElement>(openedAt.current ?? "_") ?? true)}
             >
-              {openNote && folded && (
-                <div ref={barRef} data-note-bar="" className="shrink-0 px-[8px] pb-(--corner-bottom)">
-                  <InlineNotice place="note" className="px-[12px]" lineClassName="justify-start text-left" />
-                  <div className="note-bar">
-                    <span className="truncate font-serif font-medium">{spotLabel ?? (openNote.title || t("note.untitled"))}</span>
-                    <span>
-                      <Button ref={backToNoteRef} variant="soft" size="touch" data-spot-own="" onClick={unfoldNote}>
-                        {t("note.backToNote")}
-                      </Button>
-                      <Button variant="ghost" size="touch" onClick={closeNote}>
-                        {t("note.closeShort")}
-                      </Button>
-                    </span>
-                  </div>
-                </div>
-              )}
               {openNote && (
-                // Folded it keeps its place: squeezed, not taken away
-                <div ref={setNoteSheet} data-swipe-sheet="" className={cn("flex min-h-0 flex-1 flex-col", folded && "invisible")}>
+                <div ref={setNoteSheet} data-swipe-sheet="" className="flex min-h-0 flex-1 flex-col">
                 <NotePanel
                   // One panel per note: no text carries over to the next
                   key={openNote.id}

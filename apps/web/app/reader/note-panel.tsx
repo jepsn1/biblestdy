@@ -45,6 +45,8 @@ export type NotePanelProps = {
   mobile?: boolean;
   /** Picked from the list of a verse's notes: "‹ 2 notes" instead of Close. */
   list?: { count: number; onBack: () => void } | null;
+  /** Beside the text again after a restart: the reading keeps the focus. */
+  still?: boolean;
 };
 
 /** The way out, first in the header: a word that says where it leads. */

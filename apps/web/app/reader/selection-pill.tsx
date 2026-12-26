@@ -1,5 +1,5 @@
 import type { Anchor } from "@biblestdy/shared";
-import { Ellipsis, Highlighter, PenLine } from "lucide-react";
+import { Ellipsis, FileInput, Highlighter, PenLine } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,7 @@ const button = cn(
 );
 
 /**
- * The phone's tap-selection pill (#206): Highlight · Write in margin · More,
+ * The phone's tap-selection pill (#206), with a note open "Add to note" first: Highlight · Write in margin · More,
  * each an icon + word; large text wraps to more rows. A tap beside it closes;
  * Close itself shows on focus (screen readers, keys). Above the selection, as iOS's own
  * menu, or below it: it lies in the scrolled text (`host`) and moves with
@@ -35,6 +35,7 @@ export function SelectionPill({
   label,
   range,
   color,
+  onAdd,
   onHighlight,
   onWrite,
   onMore,
@@ -52,6 +53,8 @@ export function SelectionPill({
   range: string | null;
   /** The last-used highlight colour (its dot). */
   color: string;
+  /** With a note open: the verse goes straight into it, first in the row. */
+  onAdd?: () => void;
   onHighlight: () => void;
   onWrite: () => void;
   onMore: () => void;
@@ -146,7 +149,13 @@ export function SelectionPill({
           {range}
         </p>
       )}
-      <div className="flex flex-wrap">
+      <div className={cn("flex flex-wrap", onAdd && "[&>button]:gap-1 [&>button]:px-2")}>
+        {onAdd && (
+          <button type="button" className={cn(button, "font-semibold")} onClick={onAdd}>
+            <FileInput aria-hidden className="text-paper-accent" />
+            {t("menu.addToOpen")}
+          </button>
+        )}
         <button type="button" className={button} onClick={onHighlight}>
           {/* The pen with the colour it will use as a dot on its tip */}
           <span aria-hidden className="relative inline-flex">
@@ -159,13 +168,13 @@ export function SelectionPill({
           {t("menu.pillHighlight")}
         </button>
         <button type="button" className={button} onClick={onWrite}>
-          <PenLine aria-hidden />
-          {/* A narrow phone keeps its one row */}
-          <span className="max-[359px]:hidden">{t("menu.annotate")}</span>
-          <span className="min-[360px]:hidden">{t("menu.pillWrite")}</span>
+          <PenLine aria-hidden className={onAdd && "max-[439px]:hidden"} />
+          {/* A narrow phone keeps its one row; four of them are short words too */}
+          <span className={onAdd ? "hidden" : "max-[359px]:hidden"}>{t("menu.annotate")}</span>
+          <span className={onAdd ? undefined : "min-[360px]:hidden"}>{t("menu.pillWrite")}</span>
         </button>
         <button type="button" aria-haspopup="menu" className={button} onClick={onMore}>
-          <Ellipsis aria-hidden />
+          <Ellipsis aria-hidden className={onAdd && "max-[439px]:hidden"} />
           {t("menu.pillMore")}
         </button>
         <button type="button" className={cn(button, "not-focus-visible:sr-only")} onClick={onClose}>

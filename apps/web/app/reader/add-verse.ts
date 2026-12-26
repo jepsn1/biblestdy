@@ -1,15 +1,15 @@
-import { formatScriptureHref, parseScriptureHref, scriptureLinkMarkdown, scriptureLinks, type Anchor, type Note } from "@biblestdy/shared";
+import { formatScriptureHref, parseScriptureHref, scriptureLinks, type Anchor, type Note } from "@biblestdy/shared";
 import i18n from "~/lib/i18n";
 import "../locales/add-verse";
 import { clearDraft, draftDecision, readDraft, writeDraft, type NoteDraft } from "~/lib/note-drafts";
 import { postNotice, undoMs, type Place } from "~/lib/notices";
 import { api, ApiError, queryClient } from "~/lib/query";
-import { versification } from "./localizer";
 import { noteEditor } from "./note-editor-loader";
 import { keepPlace, readPlace, type NotePlace } from "./note-place";
 import { NoteChanged, type NoteText } from "./note-sync";
 import { closeTheNote, liveNote } from "./open-note";
-import { ALL_NOTES, freshNotes, heardNote, sendEdit } from "./use-notes";
+import { verseChip, type Chip } from "./verse-chip";
+import { ALL_NOTES, freshNotes, heardNote, putNote, sendEdit } from "./use-notes";
 
 /**
  * A verse marked in the text into a note (docs/open-note-spec.md 3–4). The note
@@ -22,18 +22,6 @@ import { ALL_NOTES, freshNotes, heardNote, sendEdit } from "./use-notes";
  * verse goes into that text instead; and where there were unsaved words too, into
  * both, for the note to ask about when it is opened, as always.
  */
-export type Chip = { href: string; text: string; markdown: string };
-
-/** The whole verses the words stand in, in the numbers notes are kept in. */
-export async function verseChip(anchor: Anchor, label: string, translation: string): Promise<Chip | null> {
-  const { book, chapter, startVerse, endVerse } = anchor;
-  const { canonicalRef } = await versification.load();
-  const ref = canonicalRef({ book, chapter, verse: startVerse, ...(endVerse > startVerse && { endVerse }) }, translation);
-  const href = ref && formatScriptureHref(ref);
-  const markdown = ref && scriptureLinkMarkdown(ref, label);
-  return href && markdown ? { href, text: label, markdown } : null;
-}
-
 const find = (id: string) => queryClient.getQueryData<Note[]>(ALL_NOTES)?.find((n) => n.id === id);
 async function noteOf(id: string): Promise<Note | null> {
   return find(id) ?? (await queryClient.fetchQuery({ queryKey: ALL_NOTES, queryFn: () => api<Note[]>("/api/notes") })).find((n) => n.id === id) ?? null;
@@ -104,6 +92,18 @@ export async function writeInto(
 
 const send = (id: string, text: NoteText & { baseUpdatedAt: string }) => sendEdit(id, text, undefined, (n) => heardNote(queryClient, n));
 
+/** Its icon stands in the text at once: the note with the verse among its
+ * references, until the server's own list is here. */
+function showIcon(note: Note, chip: Chip, { translationId, book, chapter }: Anchor) {
+  const ref = parseScriptureHref(chip.href);
+  if (!ref || note.refs?.some((r) => formatScriptureHref(r) === chip.href)) return;
+  const shown: Note = { ...note, refs: [...(note.refs ?? []), { ...ref, id: `new:${chip.href}`, origin: "inline", position: note.refs?.length ?? 0 }] };
+  for (const key of [ALL_NOTES, ["notes", translationId, book, chapter]])
+    if (queryClient.getQueryState(key)?.status === "success") queryClient.setQueryData<Note[]>(key, (list = []) => putNote(list, shown, "last"));
+}
+/** Taken back: as the server has it. */
+const relist = () => void queryClient.invalidateQueries({ queryKey: ["notes"] });
+
 /** One at a time per note, in the order asked. */
 const turns = new Map<string, Promise<unknown>>();
 function inTurn<T>(id: string, job: () => Promise<T>): Promise<T> {
@@ -164,6 +164,8 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
       const added = live.add(chip);
       if (added === "there") return void say(picked ? "thereIn" : "there");
       freshNotes.delete(noteId);
+      const known = find(noteId);
+      if (known) showIcon(known, chip, anchor);
       const undo = () => added.undo() || takeBack(added, null);
       return void say(picked ? "addedTo" : "added", "undo", undo);
     }
@@ -189,6 +191,7 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
     }
     function told(w: Written, key = picked ? "addedTo" : "added") {
       freshNotes.delete(noteId);
+      showIcon(find(noteId) ?? note!, chip!, anchor);
       keepPlace(noteId, to);
       say(key, "undo", () => takeBack(w, from));
     }
@@ -213,6 +216,7 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
       const written = await writeInto(note, async (body) => (body === after ? before : null), { send });
       if (!written) return changed();
       keepPlace(noteId, from);
+      relist();
       if (written.kept) whenBack(noteId);
     });
   }

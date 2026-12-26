@@ -49,13 +49,18 @@ export async function sendEdit(id: string, patch: NoteEdit, opts: EditOptions | 
   }
 }
 
-/** Notes made here and not yet written in (#261): one closed while still
- * untouched was abandoned — a "New note" tapped instead of "Add to note…" —
- * and is discarded, never left behind as an empty note. */
-export const freshNotes = new Set<string>();
+/** Notes begun here and not yet written in (#261), with the text they began
+ * with (none, or the verse): one closed while still untouched was abandoned — a
+ * "New note" tapped instead of "Add to note…" — and is discarded, never left
+ * behind as an empty note. */
+export const freshNotes = new Map<string, string>();
 
-/** Nothing but the verse it began with, if any. */
-export const isUntouched = (n: { title: string; body: string }) => !n.title.trim() && /^(\[[^\]]*\]\(bible:[^)\s]*\))?$/.test(n.body.trim());
+export const isUntouched = (n: { id: string; title: string; body: string }) => !n.title.trim() && n.body.trim() === freshNotes.get(n.id);
+const VERSE_ONLY = /^(\[[^\]]*\]\(bible:[^)\s]*\))?$/;
+/** Just made: untouched while it says no more than this. */
+function begun({ id, title, body }: Note) {
+  if (!title && VERSE_ONLY.test(body)) freshNotes.set(id, body);
+}
 
 export const ALL_NOTES = ["notes", "all"];
 const ALL_KEY = ALL_NOTES;
@@ -168,7 +173,7 @@ export function useNotes(translationId: string, book: string, chapter: number) {
       body: JSON.stringify(content),
     }).catch(failed);
     if (created) {
-      if (isUntouched(created)) freshNotes.add(created.id);
+      begun(created);
       if (inChapter(created)) updateList<Note>(qc, key, (n) => putNote(n, created, "last"));
       putInAll(qc, { ...created, tags: created.tags ?? [] });
       invalidateAll();
@@ -277,7 +282,7 @@ export function useNoteActions() {
       body: JSON.stringify(content),
     }).catch(failed);
     if (created) {
-      if (isUntouched(created)) freshNotes.add(created.id);
+      begun(created);
       put({ ...created, tags: [] });
       invalidateAll();
     }

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { modKey } from "~/components/hint";
 import { dismissNotice, mountPlace, type Notice, type Place, useNotice } from "~/lib/notices";
@@ -129,7 +129,7 @@ export function NoticeLine({
           {[notice.lead, notice.action].map(
             (act) =>
               act && (
-                <span key={act.label} className="contents">
+                <Fragment key={act.label}>
                   <span aria-hidden className="text-muted-foreground">
                     {" ·"}
                   </span>
@@ -150,7 +150,7 @@ export function NoticeLine({
                       <span className="font-normal text-muted-foreground pointer-coarse:hidden">({modKey()}Z)</span>
                     )}
                   </button>
-                </span>
+                </Fragment>
               ),
           )}
           {(error || closable) && (

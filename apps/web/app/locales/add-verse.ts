@@ -12,10 +12,10 @@ const en = {
   gone: "That note is no longer here.",
   failed: "Couldn’t add the verse.",
   open: "Open",
+  pick: "Add {{ref}} to",
   search: "Search your notes",
   clear: "Clear the search",
   none: "No notes with “{{query}}”",
-  edited: "Edited {{date}}",
 };
 const da: typeof en = {
   added: "{{ref}} føjet til",
@@ -27,10 +27,10 @@ const da: typeof en = {
   gone: "Den note er her ikke mere.",
   failed: "Verset kunne ikke føjes til.",
   open: "Åbn",
+  pick: "Føj {{ref}} til",
   search: "Søg i dine noter",
   clear: "Ryd søgningen",
   none: "Ingen noter med »{{query}}«",
-  edited: "Ændret {{date}}",
 };
 i18n.addResourceBundle("en", "translation", { addVerse: en }, true, false);
 i18n.addResourceBundle("da", "translation", { addVerse: da }, true, false);
