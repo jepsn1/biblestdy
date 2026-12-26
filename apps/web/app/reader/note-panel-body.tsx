@@ -813,6 +813,7 @@ export function NotePanelBody({
 
   /** A topic being typed, at the note's end. */
   const [addingTopic, setAddingTopic] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   /** What the note's menu leads to: the focus goes there, not back to "…". */
   const leads = useRef<"topic" | "book" | null>(null);
 
@@ -840,7 +841,11 @@ export function NotePanelBody({
           // the only red item; "Open in Notes" with it (a lone ⤢ next to
           // Close read as "maybe this closes it")
           <DropdownMenu
-            onOpenChange={(open) => open && (leads.current = null)}
+            open={moreOpen}
+            onOpenChange={(open) => {
+              if (open) leads.current = null;
+              setMoreOpen(open);
+            }}
             // A dialog opens once the menu has let go of the focus
             onOpenChangeComplete={(open) => !open && leads.current === "book" && setPickingAbout(true)}
           >
@@ -862,9 +867,12 @@ export function NotePanelBody({
                   {/* Its place is away beside a phone's photo */}
                   {!(mobile && checkingText) && (
                     <DropdownMenuItem
-                      onClick={() => {
+                      onClick={(e) => {
+                        // Its own handler closes the menu, but takes the focus back
+                        e.preventBaseUIHandler();
                         leads.current = "topic";
                         // In the tap itself, or an iPhone's keyboard stays down
+                        flushSync(() => setMoreOpen(false));
                         flushSync(() => setAddingTopic(true));
                       }}
                     >

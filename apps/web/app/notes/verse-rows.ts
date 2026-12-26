@@ -1,4 +1,4 @@
-import { refEndChapter, type ScriptureRef } from "@biblestdy/shared";
+import { formatScriptureHref, refEndChapter, type NoteAnchor, type ScriptureRef } from "@biblestdy/shared";
 import type { Localizer } from "../reader/localizer";
 import type { OverviewRow } from "./note-list";
 
@@ -19,12 +19,24 @@ export function attachedOnly(rows: readonly OverviewRow[], localizer: Pick<Local
   const out = new Set<string>();
   for (const row of rows) {
     if (row.kind !== "marked") continue;
-    const { translationId, book, chapter, startVerse, endVerse } = row.anchor;
-    // A psalm's title has no English verse: the psalm stands for it
-    const at = localizer.canonical({ book, chapter, verse: startVerse, endVerse }, translationId) ?? { book, chapter };
+    const at = verses(row.anchor, localizer);
     if (!cited.some((c) => covers(c, at))) out.add(row.key);
   }
   return out;
+}
+
+/** Each passage once: one both attached and in the text is the text's row.
+ * Out of the text again, its own row is back: nothing attached is lost. */
+export function eachOnce(rows: readonly OverviewRow[], localizer: Pick<Localizer, "canonical">): OverviewRow[] {
+  const cited = new Set(rows.flatMap((r) => (r.kind === "text" ? [formatScriptureHref(r.ref)] : [])));
+  return rows.filter((r) => r.kind === "text" || !cited.has(formatScriptureHref(verses(r.anchor, localizer))));
+}
+
+/** An anchor's verses by the numbers links store. A psalm's title has no
+ * English verse: the psalm stands for it. */
+function verses({ translationId, book, chapter, startVerse, endVerse }: NoteAnchor, localizer: Pick<Localizer, "canonical">): ScriptureRef {
+  const ref = { book, chapter, verse: startVerse, ...(endVerse > startVerse && { endVerse }) };
+  return localizer.canonical(ref, translationId) ?? { book, chapter };
 }
 
 function covers(outer: ScriptureRef, inner: ScriptureRef): boolean {

@@ -128,11 +128,15 @@ export function TagChips({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={submit}
           onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== "Escape") return;
+            // The field goes: on to "+ Add topic", or with no topics the line over it
+            const end = e.currentTarget.closest("[data-tour]");
             if (e.key === "Enter") submit();
-            if (e.key === "Escape") {
+            else {
               setDraft("");
               onAdding(false);
             }
+            requestAnimationFrame(() => (end?.querySelector<HTMLElement>("[data-tag-add]") ?? end?.querySelector<HTMLElement>("[data-add-verse]"))?.focus({ preventScroll: true }));
           }}
           placeholder={t("tags.placeholder")}
           aria-label={t("tags.inputLabel")}

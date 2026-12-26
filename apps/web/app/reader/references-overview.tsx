@@ -25,7 +25,7 @@ import {
   type OverviewRow,
   headedBy,
 } from "../notes/note-list";
-import { attachedOnly, snippetMax } from "../notes/verse-rows";
+import { attachedOnly, eachOnce, snippetMax } from "../notes/verse-rows";
 import { canonicalRef, localRef } from "@biblestdy/shared/versification";
 import { makeLocalizer } from "./localizer";
 import type { PagePlace, ReadRef } from "./ref-context";
@@ -153,7 +153,10 @@ export function ReferencesOverview({
   const markStateOf = useRefMarkState(page, note.refs, readingId);
   const markWords = useMarkStateWords();
 
-  const rows = useMemo(() => overviewRows(body, note.anchors), [body, note.anchors]);
+  const rows = useMemo(() => {
+    const every = overviewRows(body, note.anchors);
+    return loc ? eachOnce(every, loc) : every;
+  }, [body, note.anchors, loc]);
   /** Attached, and nowhere in the text. */
   const loose = useMemo(() => (loc ? attachedOnly(rows, loc) : null), [rows, loc]);
   // Those open the line by themselves, once; from then on it is the reader's

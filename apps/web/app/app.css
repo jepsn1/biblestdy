@@ -1689,17 +1689,6 @@
 .mdxeditor [class*="_selectTrigger_"][data-placeholder] > span:first-child {
   color: var(--muted-foreground);
 }
-/* "+ Add topic" keeps its small chip, with a 44px-tall hit area on touch (#262) */
-@media (pointer: coarse) {
-  [data-tag-add] {
-    position: relative;
-  }
-  [data-tag-add]::after {
-    content: "";
-    position: absolute;
-    inset: -11px -4px;
-  }
-}
 /* Popups (block-type select, link dialog) portal outside the panel's stacking
    context — without a z-index they end up behind the editor content */
 .mdxeditor-popup-container.mdxeditor-popup-container {

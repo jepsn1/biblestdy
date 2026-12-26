@@ -55,7 +55,13 @@ export function BookPicker({ open, mobile, book, onClose }: BookPickerProps) {
     </Drawer>
   ) : (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent variant="frame" className="max-h-[min(44rem,calc(100dvh-32px))] gap-0 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl">
+      <DialogContent
+        ref={popup}
+        variant="frame"
+        // On the book it stands under, else the search field
+        initialFocus={() => popup.current?.querySelector<HTMLElement>("li [aria-pressed=true]") ?? true}
+        className="max-h-[min(44rem,calc(100dvh-32px))] gap-0 pt-[24px] **:data-[slot=dialog-title]:pr-[40px] sm:max-w-xl"
+      >
         <DialogHeader className="shrink-0 edge-above px-[24px] pb-3">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{help}</DialogDescription>
@@ -76,7 +82,10 @@ function Books({ current, onBook }: { current: string | null; onBook: (id: strin
   const groups = canonGroups(query.trim() ? found.books : BOOKS.map((b) => b.id));
   // The one it stands under now is in sight
   const chosen = useRef<HTMLButtonElement>(null);
-  useEffect(() => chosen.current?.scrollIntoView({ block: "center" }), []);
+  useEffect(() => {
+    // Braces: newer browsers return a promise here, not a cleanup
+    chosen.current?.scrollIntoView({ block: "center" });
+  }, []);
   return (
     <div className="flex flex-col gap-6">
       {/* Enter takes the best match */}

@@ -3,7 +3,7 @@ import type { NoteAnchor } from "@biblestdy/shared";
 import * as vz from "@biblestdy/shared/versification";
 import { makeLocalizer } from "../reader/localizer";
 import { overviewRows } from "./note-list";
-import { attachedOnly, snippetMax } from "./verse-rows";
+import { attachedOnly, eachOnce, snippetMax } from "./verse-rows";
 
 const translation = (id: string) => ({ id, name: id, abbreviation: id, language: id === "BPH" ? "da" : "en" });
 const bph = makeLocalizer(vz, [translation("WEB"), translation("BPH")] as never, "BPH");
@@ -25,6 +25,18 @@ describe("attachedOnly", () => {
   });
   it("a chapter in the text isn't its verses", () => {
     expect(loose("[Joh 3](bible:JHN.3)", anchor("JHN", 3, 16))).toHaveLength(1);
+  });
+});
+
+describe("eachOnce", () => {
+  const keys = (body: string, ...anchors: NoteAnchor[]) => eachOnce(overviewRows(body, anchors), bph).map((r) => r.key[0]);
+  it("a passage attached and in the text is one row, in either numbering", () => {
+    expect(keys("[Joh 3,16](bible:JHN.3.16)", anchor("JHN", 3, 16))).toEqual(["t"]);
+    expect(keys("[Mal 3,23](bible:MAL.4.5)", anchor("MAL", 3, 23, "BPH"))).toEqual(["t"]);
+  });
+  it("another passage keeps its own row, also one inside a longer citation", () => {
+    expect(keys("[Joh 3,14-18](bible:JHN.3.14-18)", anchor("JHN", 3, 16))).toEqual(["t", "m"]);
+    expect(keys("Nothing", anchor("JHN", 3, 16))).toEqual(["m"]);
   });
 });
 
