@@ -14,7 +14,8 @@ import {
   type PagedFlow,
   type Rect,
 } from "./ink-geometry";
-import { routeArrows, stackBoxes, type Arrow, type FreeBox, type Range } from "./margin-layout";
+import type { Arrow, FreeBox, Range } from "./margin-layout";
+import { marginLayout } from "./margin-layout-loader";
 import { useMarginShare } from "./margin-share";
 import { wordRects } from "./word-rects";
 import { SPOT_FADE, touchesSpot, type SpotRange } from "./spotlight";
@@ -22,7 +23,6 @@ import { sameData, useMeasure, useSameData } from "./use-measure";
 import {
   bracketPath,
   leaderPath,
-  routedPath,
   SCRIBBLE_PAD_X,
   SCRIBBLE_PAD_Y,
   contourPath,
@@ -97,7 +97,7 @@ const NO_SIZE: Size = { h: 22, line: 22 }; // before it is measured: one line
 const isOwn = (p: Placement) => !p.copy && (p.annotation.width != null || (p.annotation.offsetX != null && p.annotation.offsetY != null));
 
 /** Shown places of every box nobody placed, and every arrow's way. */
-function layOut(items: MarginItem[], geo: InkGeometry) {
+function layOut(rule: typeof import("./margin-layout"), items: MarginItem[], geo: InkGeometry) {
   const shown = new Map<string, { y: number; lines: number | null }>();
   const room = { top: PAGE_AIR, bottom: geo.region.h - PAGE_AIR };
   for (const side of ["left", "right"] as const) {
@@ -114,7 +114,7 @@ function layOut(items: MarginItem[], geo: InkGeometry) {
       return beside ? [{ top: g.cy - i.size.h / 2, bottom: g.cy + i.size.h / 2 }] : [];
     });
     const boxes: FreeBox[] = free.map((i) => ({ key: i.p.key, want: i.p.laneCenter.y, height: i.size.h, line: i.size.line, whole: i.whole }));
-    for (const [key, at] of stackBoxes(boxes, fixed, room)) shown.set(key, at);
+    for (const [key, at] of rule.stackBoxes(boxes, fixed, room)) shown.set(key, at);
   }
 
   const arrows: Arrow[] = [];
@@ -126,7 +126,7 @@ function layOut(items: MarginItem[], geo: InkGeometry) {
     arrows.push({ key: i.p.key, side, x: g.departX, y: g.cy, ...landing(i.p, side, g.cy) });
   }
   const wall = BRACKET_GAP + 6;
-  return { shown, routes: routeArrows(arrows, { left: geo.textLeft - wall, right: geo.textRight + wall }, geo.lineHeight) };
+  return { shown, routes: rule.routeArrows(arrows, { left: geo.textLeft - wall, right: geo.textRight + wall }, geo.lineHeight) };
 }
 
 /** The marked line an arrow from this side goes to, and how it gets in. */
@@ -631,7 +631,10 @@ export function AnnotationMarks({
       }))
     : [];
   const others = useMarginShare(marginBoxes ? region : null, mine);
-  const margin = geo && mine.length > 0 ? layOut([...mine, ...others], geo) : null;
+  const { value: rule, error: ruleError } = useLazyModule(marginLayout, mine.length > 0);
+  const margin = rule && geo && mine.length > 0 ? layOut(rule, [...mine, ...others], geo) : null;
+  // Wait for the rule, so no box jumps; it can't be had: each at its own line
+  const showBoxes = marginBoxes && (!!rule || ruleError != null);
   /** A box and its arrow as shown. */
   const shownBox = (p: Placement) => {
     const at = margin?.shown.get(p.key);
@@ -682,7 +685,7 @@ export function AnnotationMarks({
         aria-hidden
         className={cn("pointer-events-none absolute inset-0 -z-10 h-full w-full overflow-visible", fade)}
       >
-        {marginBoxes &&
+        {showBoxes &&
           placements.map((p) => {
             const { g, route } = shownBox(p);
             if (!route && !g.showArrow) return null;
@@ -693,8 +696,8 @@ export function AnnotationMarks({
                 key={p.key}
                 data-margin-arrow={p.key}
                 d={
-                  route && tip
-                    ? routedPath(g.departX + (g.side === "left" ? LEAVE : -LEAVE), g.cy, route.turnX, route.level, tip.x, tip.y, p.annotation.id)
+                  rule && route && tip
+                    ? rule.routedPath(g.departX + (g.side === "left" ? LEAVE : -LEAVE), g.cy, route.turnX, route.level, tip.x, tip.y, p.annotation.id)
                     : leaderPath(g.departX, g.departY, g.anchorX, g.anchorY, p.annotation.id, g.approach)
                 }
                 fill="none"
@@ -715,7 +718,7 @@ export function AnnotationMarks({
             pens={pens.filter((p) => p.shape === "bracket").map((p) => ({ key: p.key, markId: p.markId, top: p.box.y + geo.boxTop, height: p.box.h }))}
           />
         )}
-        {marginBoxes &&
+        {showBoxes &&
           placements.map((p) => {
             const active = p.annotation.id === activeAnnotationId;
             const isEditing = editingId === p.key && !!sheet;

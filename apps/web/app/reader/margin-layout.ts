@@ -2,7 +2,9 @@
  * Where the margin notes stand beside the page, and how their arrows run.
  * Plain data in, plain data out: no DOM, and nothing here is ever stored —
  * a box the reader dragged or resized keeps its place, the others make room.
+ * Its own chunk (margin-layout-loader.ts): only a margin with notes needs it.
  */
+import { arrowStroke, hashSeed, mulberry32 } from "./scribble";
 
 export type Side = "left" | "right";
 
@@ -199,4 +201,40 @@ export function routeArrows(arrows: Arrow[], walls: Record<Side, number>, lineHe
     );
   }
   return routes;
+}
+
+/**
+ * An arrow whose way is given (`routeArrows`): out of the box, up or down
+ * the margin at `turnX`, in along `level` between two lines of text, and a
+ * soft arrival at (x2, y2). The same pen as `leaderPath`.
+ */
+export function routedPath(
+  x1: number,
+  y1: number,
+  turnX: number,
+  level: number,
+  x2: number,
+  y2: number,
+  seed: string,
+): string {
+  const rnd = mulberry32(hashSeed(seed + ":leader"));
+  const out = Math.sign(x2 - x1) || 1;
+  const wob = () => (rnd() - 0.5) * 0.9;
+  const drop = level - y1;
+  const pts: [number, number][] = [[x1, y1]];
+  if (Math.abs(drop) > 3) {
+    const r = Math.min(5, Math.abs(drop) / 2);
+    const sy = Math.sign(drop);
+    pts.push([turnX - out * Math.min(r, Math.abs(turnX - x1) / 2), y1], [turnX, y1 + sy * r]);
+    const n = Math.floor(Math.abs(drop) / 24);
+    for (let i = 1; i <= n; i++) pts.push([turnX + wob(), y1 + sy * r + ((drop - 2 * sy * r) * i) / (n + 1)]);
+    pts.push([turnX, level - sy * r], [turnX + out * r, level]);
+  } else pts.push([turnX, level]);
+  // Level until just before the words, then up or down to them
+  const from = pts[pts.length - 1][0];
+  const until = x2 - out * Math.min(16, Math.abs(x2 - from) / 2);
+  const n = Math.floor(Math.abs(until - from) / 28);
+  for (let i = 1; i <= n; i++) pts.push([from + ((until - from) * i) / (n + 1), level + wob()]);
+  pts.push([until, level], [until + (x2 - until) * 0.6, level + (y2 - level) * 0.45], [x2, y2]);
+  return arrowStroke(pts, rnd);
 }

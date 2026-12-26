@@ -8,7 +8,7 @@
 export const SCRIBBLE_PAD_X = 7;
 export const SCRIBBLE_PAD_Y = 2.5;
 
-function hashSeed(s: string): number {
+export function hashSeed(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -17,7 +17,7 @@ function hashSeed(s: string): number {
   return h >>> 0;
 }
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed;
   return () => {
     a |= 0;
@@ -124,44 +124,8 @@ export function leaderPath(
   return arrowStroke(pts, rnd);
 }
 
-/**
- * An arrow whose way is given (margin-layout.ts): out of the box, up or down
- * the margin at `turnX`, in along `level` between two lines of text, and a
- * soft arrival at (x2, y2). The same pen as `leaderPath`.
- */
-export function routedPath(
-  x1: number,
-  y1: number,
-  turnX: number,
-  level: number,
-  x2: number,
-  y2: number,
-  seed: string,
-): string {
-  const rnd = mulberry32(hashSeed(seed + ":leader"));
-  const out = Math.sign(x2 - x1) || 1;
-  const wob = () => (rnd() - 0.5) * 0.9;
-  const drop = level - y1;
-  const pts: [number, number][] = [[x1, y1]];
-  if (Math.abs(drop) > 3) {
-    const r = Math.min(5, Math.abs(drop) / 2);
-    const sy = Math.sign(drop);
-    pts.push([turnX - out * Math.min(r, Math.abs(turnX - x1) / 2), y1], [turnX, y1 + sy * r]);
-    const n = Math.floor(Math.abs(drop) / 24);
-    for (let i = 1; i <= n; i++) pts.push([turnX + wob(), y1 + sy * r + ((drop - 2 * sy * r) * i) / (n + 1)]);
-    pts.push([turnX, level - sy * r], [turnX + out * r, level]);
-  } else pts.push([turnX, level]);
-  // Level until just before the words, then up or down to them
-  const from = pts[pts.length - 1][0];
-  const until = x2 - out * Math.min(16, Math.abs(x2 - from) / 2);
-  const n = Math.floor(Math.abs(until - from) / 28);
-  for (let i = 1; i <= n; i++) pts.push([from + ((until - from) * i) / (n + 1), level + wob()]);
-  pts.push([until, level], [until + (x2 - until) * 0.6, level + (y2 - level) * 0.45], [x2, y2]);
-  return arrowStroke(pts, rnd);
-}
-
 /** A smooth stroke through `pts`, with a small arrowhead at its end. */
-function arrowStroke(pts: [number, number][], rnd: () => number): string {
+export function arrowStroke(pts: [number, number][], rnd: () => number): string {
   const steps = pts.length - 1;
   const [x2, y2] = pts[steps];
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
