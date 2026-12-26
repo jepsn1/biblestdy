@@ -18,12 +18,16 @@ const addVerse = lazyModule(() => import("./add-verse"));
 export function NoteBar({ note, onBack, over, ref }: { note: OpenNote; onBack: () => void; /** Floats over the tabs. */ over?: boolean; ref?: Ref<HTMLElement> }) {
   const { t } = useTranslation();
   const notice = useNotice("note");
-  useEffect(() => mountPlace("note"), []);
+  // Said here it goes with the bar (first: leaving, a place hands on what is
+  // left there); what failed stays, wherever it can be seen
+  const said = notice && notice.kind !== "error" ? notice.id : null;
+  useEffect(() => () => void (said !== null && dismissNotice(said)), [said]);
   useEffect(() => {
     if (!notice?.ms) return;
     const timer = window.setTimeout(() => dismissNotice(notice.id), notice.ms);
     return () => window.clearTimeout(timer);
   }, [notice]);
+  useEffect(() => mountPlace("note"), []);
   // Words kept here that couldn't be sent: once more, now the app is open
   useEffect(() => {
     if (readDraft(note.id)) void addVerse.load().then((m) => m.sendKept(note.id), () => undefined);

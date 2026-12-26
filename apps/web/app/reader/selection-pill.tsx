@@ -149,7 +149,7 @@ export function SelectionPill({
           {range}
         </p>
       )}
-      <div className={cn("flex flex-wrap", onAdd && "[&>button]:gap-1 [&>button]:px-2")}>
+      <div className={cn("flex flex-wrap", onAdd && "[&>button:not(:last-child)]:gap-1 [&>button:not(:last-child)]:px-2")}>
         {onAdd && (
           <button type="button" className={cn(button, "font-semibold")} onClick={onAdd}>
             <FileInput aria-hidden className="text-paper-accent" />
@@ -158,7 +158,7 @@ export function SelectionPill({
         )}
         <button type="button" className={button} onClick={onHighlight}>
           {/* The pen with the colour it will use as a dot on its tip */}
-          <span aria-hidden className="relative inline-flex">
+          <span aria-hidden className={cn("relative inline-flex", onAdd && "max-[359px]:hidden")}>
             <Highlighter />
             <span
               className="absolute -right-0.5 -bottom-0.5 size-[8px] rounded-full ring-1 ring-foreground/30"

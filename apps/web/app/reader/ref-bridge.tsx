@@ -78,6 +78,8 @@ export function RefBridge() {
     const textNow = () => bodyOf(realm.getValue(markdown$));
     // The caret as it last stood: clicking the overview takes focus away
     let last: BaseSelection | null = null;
+    /** After a verse just added, until the note is gone to. */
+    let fresh: BaseSelection | null = null;
     let aside: HTMLElement | null = null;
     let lit: HTMLElement | null = null;
     const unlight = () => {
@@ -165,6 +167,7 @@ export function RefBridge() {
       letGo(noteScroller(aside));
       if (chip) light(chip);
       const after = textNow();
+      fresh = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
       const undo = () => {
         if (textNow() !== after) return false;
         editor.dispatchCommand(UNDO_COMMAND, undefined);
@@ -192,7 +195,16 @@ export function RefBridge() {
         scrollWithin(line === root ? (root.lastElementChild ?? root) : line, "nearest");
       });
     };
+    // Come to by the keys after a verse was added: writing goes on after it,
+    // where the browser would start at the top
+    const onPress = () => (fresh = null);
+    const onFocus = () => {
+      const at = fresh;
+      fresh = null;
+      if (at) editor.update(() => void $restoreSelection(at));
+    };
     const unlisten = () => {
+      aside?.removeEventListener("pointerdown", onPress, true);
       aside?.removeEventListener(ADD_REF, onAdd);
       aside?.removeEventListener(TAKE_CARET, onTake);
       aside?.removeEventListener(SHOW_REF, onShow);
@@ -219,6 +231,8 @@ export function RefBridge() {
         aside?.addEventListener(REMOVE_REF, onRemove);
         aside?.addEventListener(ADD_REF, onAdd);
         aside?.addEventListener(TAKE_CARET, onTake);
+        aside?.addEventListener("pointerdown", onPress, true);
+        root?.addEventListener("focusin", onFocus);
       }),
       unlisten,
       unlight,

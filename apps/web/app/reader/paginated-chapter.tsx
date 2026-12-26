@@ -1965,7 +1965,12 @@ export function PaginatedChapter({
       {/* Errors and Undo on a wide screen with very large text: a line under
           the text, which gets shorter, never covered. Below 640 the tabs'
           message line has them; under a note's drawer, the note */}
-      {bar && sideInDrawer && !tabPhone && !openNote && working && <bar.NoteBar note={working} onBack={() => setOpenNoteId(working.id)} />}
+      {bar && sideInDrawer && !tabPhone && !openNote && working && (
+        // The paged sheet keeps clear of the home indicator already
+        <div className={scrollMode ? undefined : "[&>*]:pb-1!"}>
+          <bar.NoteBar note={working} onBack={() => setOpenNoteId(working.id)} />
+        </div>
+      )}
       {scrollMode && !noteDrawer && (
         <InlineNotice
           place="page"

@@ -196,6 +196,7 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
       say(key, "undo", () => takeBack(w, from));
     }
   }).catch((e: unknown) => {
+    relist(); // no icon for what isn't there
     if (e instanceof ApiError && e.status === 404) return gone();
     console.error("[note]", e);
     if (!(e instanceof ApiError && e.status === 401)) say("failed", "error"); // 401: off to sign-in
