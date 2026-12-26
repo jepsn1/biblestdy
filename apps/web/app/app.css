@@ -1946,11 +1946,20 @@
 .clipping-wash {
   z-index: -1;
 }
+@media (forced-colors: active) {
+  .clipping [data-lit] {
+    background: Mark;
+    color: MarkText;
+  }
+}
 .clipping-verse {
   position: relative;
   isolation: isolate;
   line-height: 1.7;
   overflow-wrap: break-word;
+  & + p {
+    margin-top: 8px;
+  }
 }
 .clipping-around {
   color: var(--strip-around);

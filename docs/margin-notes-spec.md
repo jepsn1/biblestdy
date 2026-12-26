@@ -113,6 +113,7 @@ Danish below assumes a yes to question 1. All Danish needs a native check.
 | Plain word | selects it | nothing |
 
 - Holding any word still selects it, ink or not.
+- "Add to note" from a highlight puts it in as a strip torn out of the page, with the mark or annotation the same menu shows; a mark alone puts in the verse (`open-note-spec.md`, 2026-12-26).
 - "Write in margin" on a highlight uses the highlight's words. The colour stays.
 - A highlight's menu loses its "New note" row. There, on a mark and in the margin sheet, the picker has New note first, so the row to the picker shows even when there are no notes yet.
 - On a mark without text it adds the text to that mark.

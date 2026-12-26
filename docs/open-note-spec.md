@@ -63,3 +63,22 @@ The owner asked for this and picked the look ("torn out") from four. It took the
 - The first link is a reference like any other: the icon at the verse, Notes by book, search and previews need nothing new. No change to the API.
 - The second says where it was cut (translation, first and last word) and the mark. It is in the address, not in a title: an editor from before clippings drops titles it doesn't know, but keeps addresses. Such an editor shows the quote as it reads here and saves it unharmed (`clipping-older.test.ts`).
 - Anything that isn't exactly this (edited by hand, bold words in it, an address that makes no sense) stays the quote it is.
+
+### A highlight, too (2026-12-26)
+
+The owner: "highlights should be able to do the same thing then.. add to note". Everything above holds; what differs:
+
+- **Where:** "Add to note", "Add to note…" and "Add to another note…" in a highlight's menu, and `a` while it is open. "New note" in its list makes a note with the strip. Words just selected, a tapped verse number and `a` on a verse still add a chip. The passage page has no menu on a highlight, only the way to the text.
+- **What it shows:** the words in their colour, drawn as in the Bible, no pen mark, no words of the reader's, and no room kept for them. In print the light paper's colours.
+- **Both on the same words:** the menu that shows both gives one strip with both. A highlight with a mark: its menu. A highlight with an annotation: the annotation's sheet, which has the colours too. It stands at the pen's words, and the colour goes as far as it goes in the verses shown. The annotation's editor on a desktop and the passage page know nothing of the highlight: the annotation alone. So does an annotation from another translation.
+- **Said:** "Highlight added to On love"; with an annotation's words on it, "Annotation added to On love". Read aloud: "John 3:16 in WEB, highlighted". A colour's own name isn't said or kept, so renaming it changes nothing.
+- **A mark without words and without a highlight** still adds a chip: not asked for.
+- **In the markdown** the colour stands before the mark, and where the highlighted words aren't the pen's, which they are:
+
+```
+> [John 3:16](bible:JHN.3.16) · [WEB](/read/JHN/3?v=16#clip=<translation>,16.0-16.24,hl-gold)
+> [John 3:7](bible:JHN.3.7) · [WEB](/read/JHN/3?v=7#clip=<translation>,7.2-7.4,hl-blue:7.0-7.8,underline)
+```
+
+- With a colour and no mark there is no pen. A colour the app doesn't know (removed later, or newer than this version) is kept and drawn in gold.
+- The version before this one (#326) shows such a strip as a quote with the verse and the words, and saves it unharmed (`clipping-older-colour.test.ts`).

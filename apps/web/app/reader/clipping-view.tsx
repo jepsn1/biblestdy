@@ -2,7 +2,7 @@ import { anchorReference, parseScriptureHref, type Translation } from "@biblestd
 import { localRef } from "@biblestdy/shared/versification";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { $getSelection, $isNodeSelection, type LexicalEditor, type NodeKey } from "lexical";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { useFumsView } from "~/lib/fums";
@@ -100,8 +100,8 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
       const next = {
         w: el.offsetWidth,
         h: el.offsetHeight,
-        mark: kind ? penMark(kind, runsOf("[data-marked]"), { left: 0, right: at.width }, seed) : "",
-        wash: washOf(runsOf("[data-lit]"), parseFloat(lineHeight)),
+        mark: kind ? penMark(kind, runsOf("[data-marked] > span"), { left: 0, right: at.width }, seed) : "",
+        wash: washOf(runsOf("[data-lit] > span"), parseFloat(lineHeight)),
         lines: Math.ceil(lettersOf(clipping) / Math.max(12, at.width / (parseFloat(fontSize) * 0.47))),
       };
       setDrawn((d) => (JSON.stringify(d) === JSON.stringify(next) ? d : next));
@@ -241,7 +241,19 @@ export function ClippingView({ editor, nodeKey, clipping }: { editor: LexicalEdi
                   {v.runs.map((r, j) => (
                     <span key={j}>
                       {j > 0 && " "}
-                      <span data-marked={r.marked ? "" : undefined} data-lit={r.lit ? "" : undefined}>{r.text}</span>
+                      {r.marked || r.lit ? (
+                        <span data-marked={r.marked ? "" : undefined} data-lit={r.lit ? "" : undefined}>
+                          {/* Each its own box: a line's last space is no part of the mark */}
+                          {r.text.split(" ").map((w, n) => (
+                            <Fragment key={n}>
+                              {n > 0 && " "}
+                              <span>{w}</span>
+                            </Fragment>
+                          ))}
+                        </span>
+                      ) : (
+                        r.text
+                      )}
                     </span>
                   ))}
                   {i === 0 && cut.gap ? " … " : " "}
