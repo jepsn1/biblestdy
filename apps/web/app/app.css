@@ -2389,6 +2389,26 @@ main[data-kb] {
 .note-head {
   padding-inline: calc(var(--note-edge) - 8px);
 }
+/* The pen marks in the margin sheet: equal cells, the shape over its word;
+   where a word doesn't fit they run on to the next line */
+.mark-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(88px, 6.2em), 1fr));
+  gap: 4px;
+  & > button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 6px 4px;
+    font-size: var(--text-list);
+    text-align: center;
+  }
+  & > [aria-pressed="true"] {
+    background-color: var(--wash-current);
+    font-weight: 500;
+  }
+}
 /* An open note folded away while one of its verses is shown: the verse, "Back to
    note", "Close". One row, the buttons under the verse where that is too narrow;
    its words stop growing at large text, so the Bible text keeps the room */

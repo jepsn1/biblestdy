@@ -1,0 +1,156 @@
+import { useSyncExternalStore } from "react";
+import type { Annotation } from "@biblestdy/shared";
+import i18n from "./i18n";
+import { draftUser } from "./note-drafts";
+import { notifyInfo } from "./notify";
+import { api, ApiError, queryClient, updateList } from "./query";
+
+/**
+ * Margin notes not saved yet. A margin note's words are put on the device
+ * (`marginDraft:<user>:<id>`) before they are sent, and go when the server
+ * has them: a save that fails, or a closed app, loses nothing. They are sent
+ * again when the connection is back and when the app opens. The id is the
+ * row's own, made here, so a retry after a lost answer is the same row.
+ *
+ * Per user, 30 days, gone on sign-out: like note-drafts.
+ */
+const PREFIX = "marginDraft:";
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+export type MarginDraft = Annotation & {
+  at: number;
+  /** The row is on the server already: its text is what's unsaved. */
+  known?: boolean;
+};
+
+let drafts: MarginDraft[] = [];
+let owner: string | null = null;
+const listeners = new Set<() => void>();
+const keyOf = (id: string) => `${PREFIX}${owner}:${id}`;
+
+function change(next: MarginDraft[]) {
+  drafts = next;
+  listeners.forEach((l) => l());
+}
+
+export const marginDraft = (id: string) => drafts.find((d) => d.id === id);
+
+/** False: the device kept nothing (storage blocked or full), only this page. */
+export function keepMarginDraft(row: Annotation, known?: boolean): boolean {
+  owner ??= draftUser();
+  const draft: MarginDraft = { ...row, known, at: Math.max(Date.now(), (marginDraft(row.id)?.at ?? 0) + 1) };
+  change([...drafts.filter((d) => d.id !== row.id), draft]);
+  try {
+    if (owner) localStorage.setItem(keyOf(row.id), JSON.stringify(draft));
+    return !!owner;
+  } catch {
+    return false;
+  }
+}
+
+export function dropMarginDraft(id: string) {
+  change(drafts.filter((d) => d.id !== id));
+  try {
+    localStorage.removeItem(keyOf(id));
+  } catch {
+    // storage blocked: nothing was kept
+  }
+}
+
+/** The app opened, or somebody signed in: what this user left unsaved is
+ * read and sent. */
+export function openMarginDrafts() {
+  const user = draftUser();
+  if (user === owner) return;
+  owner = user;
+  const found: MarginDraft[] = [];
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(PREFIX)) continue;
+      const d = JSON.parse(localStorage.getItem(key)!) as MarginDraft;
+      if (!(Date.now() - d.at < MAX_AGE_MS)) localStorage.removeItem(key);
+      else if (key === keyOf(d.id)) found.push(d);
+    }
+  } catch {
+    // storage blocked, or not ours to read: nothing was kept
+  }
+  change(found);
+  sendAll();
+}
+
+/** "Saved" takes the place of the "Not saved yet" that may still stand. */
+const sendAll = () => drafts.forEach((d) => void sendMarginDraft(d.id).then(() => notifyInfo(i18n.t("margin.saved")), () => {}));
+if (typeof window !== "undefined") window.addEventListener("online", sendAll);
+
+const sending = new Map<string, Promise<void>>();
+/** Sends one, and whatever was written in it meanwhile. Rejects when it
+ * couldn't: it stays here. */
+export function sendMarginDraft(id: string): Promise<void> {
+  const under = sending.get(id);
+  if (under) return under;
+  const run = send(id).finally(() => sending.delete(id));
+  sending.set(id, run);
+  return run;
+}
+
+async function send(id: string) {
+  let renamed = false;
+  for (let d = marginDraft(id); d; d = marginDraft(id)) {
+    const { at, known, ...row } = d;
+    let got: Annotation;
+    try {
+      got = await api<Annotation>(known ? `/api/annotations/${id}` : "/api/annotations", {
+        method: known ? "PATCH" : "POST",
+        body: JSON.stringify(known ? { text: row.text, mark: row.mark } : row),
+      });
+    } catch (e) {
+      // The row is gone, or the id taken: the words go in as a new one, once
+      if (renamed || !(e instanceof ApiError) || (e.status !== 404 && e.status !== 409)) throw e;
+      renamed = true;
+      dropMarginDraft(id);
+      id = newId();
+      keepMarginDraft({ ...row, id });
+      continue;
+    }
+    const now = marginDraft(id);
+    if (!now) {
+      // Removed while it was on its way
+      await api(`/api/annotations/${got.id}`, { method: "DELETE" }).catch(() => {});
+      return;
+    }
+    // Into the list before it leaves this one: it never blinks
+    updateList<Annotation>(queryClient, ["annotations", got.translationId, got.book, got.chapter], (n) => [...n.filter((x) => x.id !== got.id), got]);
+    dropMarginDraft(id);
+    // Written on since, or a retry met the text of the first try
+    if (now.at !== at || (!known && (got.text !== row.text || got.mark !== row.mark))) keepMarginDraft({ ...now, id: got.id }, true);
+    id = got.id;
+  }
+}
+
+/** A chapter's rows with the unsaved ones in their place. */
+export function withMarginDrafts(rows: Annotation[], unsaved: MarginDraft[], at: Pick<Annotation, "translationId" | "book" | "chapter">): Annotation[] {
+  const here = unsaved.filter((d) => d.translationId === at.translationId && d.book === at.book && d.chapter === at.chapter);
+  if (here.length === 0) return rows;
+  const ids = new Set(rows.map((r) => r.id));
+  return [
+    ...rows.map((r) => {
+      const d = here.find((x) => x.id === r.id);
+      return d ? { ...r, text: d.text, mark: d.mark } : r;
+    }),
+    ...here.filter((d) => !ids.has(d.id)),
+  ];
+}
+
+export function useMarginDrafts(): MarginDraft[] {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => drafts,
+    () => drafts,
+  );
+}
+
+/** A uuid, also where the page isn't https (crypto.randomUUID isn't there). */
+export const newId = () =>
+  "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+    (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16),
+  );

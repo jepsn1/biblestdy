@@ -7,7 +7,8 @@ import { bookLocale, useBookName } from "~/lib/book-name";
 import { referenceLabel } from "~/lib/reference-label";
 import { cn, focusRing } from "~/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { AnnotationEditor } from "./annotation-editor";
+import { marginSheet } from "./margin-sheet-loader";
+import { useLazyModule } from "~/lib/lazy-module";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE } from "./highlight-colors";
 import {
   bracketLanes,
@@ -323,6 +324,7 @@ export function AnnotationMarks({
   onEdit,
   onRemove,
   onPlace,
+  onContinueAsNote,
   onOpenNote,
 }: {
   annotations: Annotation[];
@@ -383,6 +385,7 @@ export function AnnotationMarks({
     id: string,
     patch: { offsetX?: number; offsetY?: number; width?: number; mark?: AnnotationMark | null },
   ) => void;
+  onContinueAsNote?: (anchor: Annotation, text: string) => Promise<boolean>;
   /** `at`: the mark's first word — the reader keeps it in view (#203). */
   onOpenNote: (id: string, at?: Place) => void;
 }) {
@@ -400,6 +403,8 @@ export function AnnotationMarks({
   // coordinates local px
   const scaleRef = useRef(1);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The editor, and the phone's bracket strips: with the margin sheet
+  const sheet = useLazyModule(marginSheet, annotations.length > 0).value;
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [resize, setResize] = useState<{ id: string; cx: number; w: number } | null>(null);
   const boxHeights = useRef(new Map<string, number>());
@@ -901,6 +906,12 @@ export function AnnotationMarks({
               />
             );
           })}
+        {compact && sheet && geo && (
+          <sheet.BracketStrips
+            edge={geo.contentLeft + (pens.find((p) => !p.isNote)?.edge ?? 0)}
+            pens={pens.filter((p) => !p.isNote && p.shape === "bracket").map((p) => ({ key: p.key, markId: p.markId, top: p.box.y + geo.boxTop, height: p.box.h }))}
+          />
+        )}
         {shownTabs.map((m) => {
           const chip = chipById.get(m.id);
           if (!chip) return null;
@@ -989,7 +1000,7 @@ export function AnnotationMarks({
         {marginBoxes &&
           shownPlacements.map((p) => {
             const active = p.annotation.id === activeAnnotationId;
-            const isEditing = editingId === p.key;
+            const isEditing = editingId === p.key && !!sheet;
             const g = geom(p, drag, resize, boxHeights.current.get(p.key));
             const dragging = !p.copy && drag?.id === p.annotation.id;
             return (
@@ -1093,7 +1104,7 @@ export function AnnotationMarks({
                     />
                   ))}
                 {isEditing ? (
-                  <AnnotationEditor
+                  <sheet.AnnotationEditor
                     text={p.annotation.text ?? ""}
                     mark={p.shape}
                     onMark={(mark) => onPlace(p.annotation.id, { mark })}
@@ -1110,11 +1121,13 @@ export function AnnotationMarks({
                       setEditingId(null);
                     }}
                     onCancel={() => setEditingId(null)}
+                    onAsNote={(text) => void onContinueAsNote?.(p.annotation, text).then((done) => done && setEditingId(null))}
                   />
                 ) : (
                   // A real button (#61): Enter/Space open the editor too
                   <button
                     type="button"
+                    data-margin-box={p.annotation.id}
                     title={p.annotation.text ?? undefined}
                     onClick={() => {
                       if (didDrag.current) {

@@ -64,6 +64,9 @@ import { useHighlights } from "./use-highlights";
 import { ColourKey } from "./colour-key";
 import { turnStill } from "./turn-still";
 import { revealColor, setHighlightFilter, useHighlightFilter } from "~/lib/highlight-filter";
+import { notifyError } from "~/lib/notify";
+import { anchorReferenceLabel } from "./copy-attribution";
+import { marginSheet } from "./margin-sheet-loader";
 import { useAnnotations } from "./use-annotations";
 import { barSpace, useHideTabBar, useTabPhone } from "../tabs/bar-state";
 import { useTabSpot } from "../tabs/use-tab-spot";
@@ -655,6 +658,17 @@ export function PaginatedChapter({
   async function addNote(anchor: Anchor) {
     const created = await notesApi.add({ ...anchor, about: aboutChapter(anchor.book, anchor.chapter, translation.abbreviation) });
     if (created) setOpenNoteId(created.id);
+  }
+
+  /** A margin note grown too long: a note with the verse as a chip. */
+  async function continueAsNote(anchor: Anchor, text: string): Promise<boolean> {
+    const body = await marginSheet
+      .load()
+      .then((m) => m.marginNoteBody(anchor, anchorReferenceLabel(anchor, bookLocale(i18n.language)), translation.abbreviation, text))
+      .catch((e: unknown) => void notifyError(e));
+    const created = body && (await notesApi.add({ body }));
+    if (created) setOpenNoteId(created.id);
+    return !!created;
   }
 
   /** Bring a reference into view and spotlight it (#210) — one look for
@@ -1621,6 +1635,7 @@ export function PaginatedChapter({
       onEditAnnotation={annotationsApi.edit}
       onMarkAnnotation={(id, mark) => void annotationsApi.place(id, { mark })}
       onRemoveAnnotation={annotationsApi.remove}
+      onContinueAsNote={continueAsNote}
       onSelectionChange={onSelectionChange}
       rovingVerse={rovingVerse}
       onRovingVerseChange={setRovingVerse}
@@ -1706,6 +1721,7 @@ export function PaginatedChapter({
         onEdit={annotationsApi.edit}
         onRemove={annotationsApi.remove}
         onPlace={annotationsApi.place}
+        onContinueAsNote={continueAsNote}
         onOpenNote={openNoteAt}
       />
     </div>
@@ -1847,6 +1863,7 @@ export function PaginatedChapter({
                                   activeAnnotationId={activeAnnotationId}
                                   spotOn={spotPlace !== null}
                                   onFocusAnnotation={setActiveAnnotationId}
+                                  onContinueAsNote={continueAsNote}
                                   onOpenNote={setOpenNoteId}
                                   onRunOn={reportRunOn[i]}
                                   washHost={washHost}

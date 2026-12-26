@@ -195,11 +195,10 @@ export function collisions<B extends Rect, W extends Rect>(boxes: B[], words: W[
 export function inFlowInkKey(
   markers: Iterable<readonly { id: string }[]>,
   lines: Iterable<readonly { id: string; text?: string | null }[]>,
-  editingId: string | null,
 ): string {
   const ids = (groups: Iterable<readonly { id: string; text?: string | null }[]>) =>
     [...groups].flatMap((g) => g.map((x) => `${x.id}:${x.text?.length ?? 0}`)).join(",");
-  return `${ids(markers)}|${ids(lines)}|${editingId ?? ""}`;
+  return `${ids(markers)}|${ids(lines)}`;
 }
 
 /** A note link's bracket in one text column, waiting for its lane (#211):

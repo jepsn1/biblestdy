@@ -1,3 +1,4 @@
+import "../locales/landing";
 import {
   BookOpen,
   ChevronDown,
