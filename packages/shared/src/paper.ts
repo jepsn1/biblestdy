@@ -159,8 +159,9 @@ export interface NotePaperSummary {
 }
 
 /**
- * `book` asks which book the page is about: made for a new note that ends
- * with About null, always first in the list, never answered by a guess.
+ * `book` asks which book the page is about: made for a new note only when
+ * neither its heading, a verse on it nor where it was started from says so;
+ * always first in the list, never answered by a guess.
  */
 export type PaperCheckKind = 'book' | 'word' | 'unreadable' | 'verse'
 

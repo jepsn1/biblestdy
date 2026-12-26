@@ -5,7 +5,7 @@ import "../locales/note-editor";
 import "../locales/notes-home";
 import { ScriptureRefContext } from "./ref-context";
 
-/** Desktop toolbar: "From paper", in words beside "+ Verse" (the phones' has
+/** Desktop toolbar: "From paper", in words beside "Insert verse" (the phones' has
  * no room: note-extras, the More menu, the app's dock bar). */
 export function FromPaperTool() {
   const { t } = useTranslation();

@@ -72,7 +72,7 @@ function revealCaret(text: HTMLElement) {
  * chunk (M8): ~270KB gz that most reading sessions never need. Load it via
  * `noteEditor` (note-editor-loader.ts), which sets up the Prism global first.
  * Inline scripture references (#160) live here too: the chip node, the `@`
- * typeahead and the "+ Verse" button — all in this chunk.
+ * typeahead and the "Insert verse" button — all in this chunk.
  */
 export function NoteEditor({
   editorRef,

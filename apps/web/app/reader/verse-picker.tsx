@@ -23,7 +23,7 @@ export type VersePickerProps = {
 };
 
 /**
- * "+ Verse"'s picker (#160): the forgiving verse input in a dialog — a
+ * "Insert verse"'s picker (#160): the forgiving verse input in a dialog — a
  * drawer on phones — with focus in the field; Enter inserts. Its own chunk
  * (note-panel loads it when idle), so neither the reader's first paint nor
  * the editor chunk carries Base UI's dialog and drawer.

@@ -8,7 +8,7 @@ import { pageMarks, type MarkKind, type PageMark } from "../notes/page-marks";
 import { ScriptureRefContext } from "./ref-context";
 
 /**
- * The open chapter's marks for the note's `@` menu and "+ Verse" (#191) —
+ * The open chapter's marks for the note's `@` menu and "Insert verse" (#191) —
  * from the reader's own caches (loaded already; never fetched here — by
  * key, not by importing the reader's hooks, which would split /read's
  * first-paint chunks). Off the reader: none.

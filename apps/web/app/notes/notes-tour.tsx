@@ -36,7 +36,7 @@ import {
  * reaches the card, Shift+Tab or Esc goes back. The Notes page tour moves
  * focus to each target (nothing is being written there). Either way the
  * card never shows over another dialog (the first-run style choice, the
- * palette, "+ Verse"), under the phone keyboard, or for a target off screen.
+ * palette, "Insert verse"), under the phone keyboard, or for a target off screen.
  */
 
 /** Popups that aren't ours: the card waits while one is up. */
@@ -120,7 +120,7 @@ type TourProps = {
   kit: TourKit;
 };
 
-/** First note opened: write here → what it is about → "+ Verse" → the verses overview. */
+/** First note opened: write here → "Insert verse" → the line with the verses. */
 export function NoteTour({ body, ...props }: TourProps & { body: string }) {
   return <Tour id="note" body={body} {...props} />;
 }
@@ -228,7 +228,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
         // Turned off meanwhile ("Spring over" on the other tour)
         if (!replay && !tourDue(id)) return l.end();
         if (now - opened < (replay ? 300 : 700) || now - lastKey.current < 800 || l.foreignPopup()) return;
-        // The note: the rich editor (the "+ Verse" step) is usually here already
+        // The note: the rich editor (the "Insert verse" step) is usually here already
         if (id === "note" && !root()?.querySelector('[data-tour="note-verse"]') && now - opened < 4000) return;
         if (!claimTour(id)) return;
         // The list may stand where it was left: the tour goes from its top
@@ -262,7 +262,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     // Enter and Tab itself
     const typedInNote = (target: EventTarget | null) => {
       if (id !== "note") return;
-      // The text itself — not the toolbar ("+ Verse" by Enter isn't typing)
+      // The text itself — not the toolbar ("Insert verse" by Enter isn't typing)
       const text = root()?.querySelector(NOTE_BODY);
       if (!text?.contains(target as Node)) return;
       live.current.end(live.current.place ? "later" : undefined);
@@ -322,7 +322,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     refsAtStep.current = refs;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per step
   }, [place?.index]);
-  // "+ Verse" step: a reference went in → on to the overview
+  // "Insert verse" step: a reference went in → on to the overview
   useEffect(() => {
     if (place && insertedSince(step, refsAtStep.current, refs)) next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -336,7 +336,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     const el = find(step);
     if (!el) return;
     const described = focusTarget(el);
-    el.setAttribute("data-tour-active", step?.inset ? "inset" : step?.bare ? "bare" : "");
+    el.setAttribute("data-tour-active", step?.inset ? "inset" : "");
     const prior = described.getAttribute("aria-describedby");
     described.setAttribute("aria-describedby", prior ? `${prior} ${textId}` : textId);
     if (!keepFocus && focusedStep.current !== place.index) {
@@ -385,7 +385,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     if (step && el) {
       const pad = holePad(step);
       const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) + pad;
-      scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), pad, radius, step.bare ? 0 : pad));
+      scrimRef.current?.setAttribute("d", scrimPath(window.innerWidth, window.innerHeight, visibleRect(el), pad, radius));
     }
     const arrow = arrowRef.current;
     const card = cardRef.current;

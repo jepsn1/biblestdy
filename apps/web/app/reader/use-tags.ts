@@ -26,7 +26,6 @@ export function useNoteTags(noteId: string) {
     qc.setQueryData<Tag[]>(key, updated);
     // The Notes list shows and filters by topics
     qc.setQueryData<Note[]>(["notes", "all"], (n) => n?.map((x) => (x.id === noteId ? { ...x, tags: updated } : x)));
-    void qc.invalidateQueries({ queryKey: ["connections"] });
     void qc.invalidateQueries({ queryKey: ["topic"] });
   }
 

@@ -17,9 +17,6 @@ export type TourStep = {
   /** A pane, not a control: its ring sits inside its edge (a pane's edge is
    * its scroll box's, which would clip a ring outside it). */
   inset?: boolean;
-  /** Bare words in a row as high as a finger: the ring stands clear of them
-   * at the sides, and on the row's own edge above and below. */
-  bare?: boolean;
   /** Further down the page: scrolled into view when its turn comes. */
   reveal?: boolean;
   /** Inserting a reference moves this step on (it never waits for one). */
@@ -42,7 +39,6 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
       inset: true,
       atTextEnd: true,
     },
-    { id: "about", text: "tour.note.about", target: '[data-tour="note-about"]', side: "bottom", align: "start", bare: true },
     { id: "verse", text: "tour.note.verse", target: '[data-tour="note-verse"]', side: "bottom", align: "start", advancesOnInsert: true },
     { id: "refs", text: "tour.note.refs", target: '[data-tour="note-refs"]', side: "top", align: "start", reveal: true },
   ],
@@ -101,19 +97,19 @@ type Box = { left: number; top: number; width: number; height: number };
 /** How far the scrim's hole reaches past the target: round a control's
  * ring (2px, 2px out) and no further, a pane's edge (its ring is inside). Its corners
  * are the target's own, that much wider. */
-export const holePad = (step: Pick<TourStep, "inset" | "bare">) => (step.inset ? 0 : step.bare ? 8 : 4);
+export const holePad = (step: Pick<TourStep, "inset">) => (step.inset ? 0 : 4);
 
 /**
  * The scrim (#192): the whole viewport, with a rounded hole round the
  * target — one SVG path, even-odd, so the hole lets clicks through to it.
  */
-export function scrimPath(vw: number, vh: number, hole: Box | null, pad = 0, radius = 8, padY = pad): string {
+export function scrimPath(vw: number, vh: number, hole: Box | null, pad = 0, radius = 8): string {
   const page = `M0 0H${vw}V${vh}H0Z`;
   if (!hole) return page;
   const x = Math.max(0, hole.left - pad);
-  const y = Math.max(0, hole.top - padY);
+  const y = Math.max(0, hole.top - pad);
   const w = Math.min(vw, hole.left + hole.width + pad) - x;
-  const h = Math.min(vh, hole.top + hole.height + padY) - y;
+  const h = Math.min(vh, hole.top + hole.height + pad) - y;
   if (w <= 0 || h <= 0) return page;
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   const n = (v: number) => Math.round(v * 10) / 10;

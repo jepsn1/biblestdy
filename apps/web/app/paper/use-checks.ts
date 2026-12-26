@@ -14,7 +14,7 @@ export type Asking = "word" | "verse" | null;
  * One round of a note's checks: the questions open when it began, one at a
  * time; answered ones stay in their place, and nothing moves on by itself.
  */
-export function useChecks(note: Pick<Note, "id" | "about">, details: PaperDetails | undefined, bridge: PaperBridge | null) {
+export function useChecks(note: Pick<Note, "id" | "about" | "refs">, details: PaperDetails | undefined, bridge: PaperBridge | null) {
   const qc = useQueryClient();
   const noteId = note.id;
   const [round, setRound] = useState<string[] | null>(null);
@@ -52,8 +52,9 @@ export function useChecks(note: Pick<Note, "id" | "about">, details: PaperDetail
     [qc, noteId],
   );
 
-  // The book was chosen somewhere else: nothing left to ask
-  const bookCheck = note.about ? details?.checks.find((c) => c.kind === "book" && !c.done)?.id : undefined;
+  // It stands somewhere, by a book chosen elsewhere or a verse in it: nothing
+  // left to ask
+  const bookCheck = note.about || note.refs.length ? details?.checks.find((c) => c.kind === "book" && !c.done)?.id : undefined;
   useEffect(() => {
     if (bookCheck) finish(bookCheck).catch((e: unknown) => console.error("[paper check]", e));
   }, [bookCheck, finish]);

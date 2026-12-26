@@ -89,7 +89,6 @@ async function discardNote(qc: QueryClient, id: string) {
     console.error("[discard]", e); // an empty note stays: harmless
   }
   void qc.invalidateQueries({ queryKey: ["notes"] });
-  void qc.invalidateQueries({ queryKey: ["connections"] });
 }
 
 /** Mutations must not fail silently (#64) — inline notice, return null, let callers
@@ -147,7 +146,6 @@ export function useNotes(translationId: string, book: string, chapter: number) {
   function invalidateAll() {
     void qc.invalidateQueries({ queryKey: ["notes"] });
     // The connections panel is a view over the same graph
-    void qc.invalidateQueries({ queryKey: ["connections"] });
     void qc.invalidateQueries({ queryKey: ["trash"] }); // Recently deleted (#261)
   }
 
@@ -258,7 +256,6 @@ export function useNoteActions() {
   const put = (note: Note) => putInAll(qc, note);
   function invalidateAll() {
     void qc.invalidateQueries({ queryKey: ["notes"] });
-    void qc.invalidateQueries({ queryKey: ["connections"] });
     void qc.invalidateQueries({ queryKey: ["trash"] }); // Recently deleted (#261)
   }
 

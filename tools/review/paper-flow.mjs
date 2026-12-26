@@ -165,6 +165,14 @@ const readings = () => call("GET", "/paper/readings");
 const back = (p) => p.evaluate(() => history.back());
 const openId = (p) => p.waitForURL(/\/notes\/[0-9a-f-]{36}/, { timeout: 20_000 }).then(() => new URL(p.url()).pathname.split("/")[2]);
 
+/** Opens the line the note's verses are behind, at its end. */
+async function verses(p) {
+  const line = p.locator("[data-note-verses] button[aria-expanded]").first();
+  await line.scrollIntoViewIfNeeded();
+  if ((await line.getAttribute("aria-expanded")) === "false") await line.click();
+  await p.locator("[data-note-verses] [data-row]").first().waitFor();
+}
+
 const flows = {
   /** The privacy page is public: nothing on it asks the API and sends a visitor to sign-in. */
   async privacy() {
@@ -349,8 +357,7 @@ const flows = {
     await button(p, "Hide the page").tap();
     await button(p, "See the page").waitFor();
     // The verses end the note, in its own scroll
-    await p.locator("[data-note-end-heading]").first().scrollIntoViewIfNeeded();
-    await p.locator('[data-tour="note-refs"] [data-row]').first().waitFor();
+    await verses(p);
     // Writing: the tools stand on the keyboard (a made-up one), and a tap on one keeps the caret
     await editor(p).locator("p, li").last().tap();
     await p.evaluate(() => {
@@ -372,9 +379,10 @@ const flows = {
     await ctx.addInitScript(() => localStorage.setItem("uiLanguage", "da"));
     const p = await ctx.newPage();
     await p.goto(`${BASE}/notes/${id}?book=all`); // rows, however many notes there are
-    const verses = (where) => until(async () => (await where.innerText().catch(() => "")).match(/80,\d+/)?.[0], "the verse is named");
-    const row = await verses(p.locator(`[data-note-row="${id}"]`));
-    const open = await verses(p.locator('[data-tour="note-refs"]'));
+    const named = (where) => until(async () => (await where.innerText().catch(() => "")).match(/80,\d+/)?.[0], "the verse is named");
+    const row = await named(p.locator(`[data-note-row="${id}"]`));
+    await verses(p);
+    const open = await named(p.locator('[data-tour="note-refs"]'));
     must(row === open, `the list says ${row}, the note ${open}`);
     await ctx.close();
   },
@@ -433,11 +441,11 @@ const flows = {
     const there = (body) => call("PATCH", `/notes/${id}`, { body });
     await there("Written here.\n\nFrom the phone.");
     // Something else of the note is saved here, and its answer has the new text
-    await button(p, "What is this note about?").click();
-    await button(p.getByRole("dialog"), /^Genesis/).click();
-    await button(p.getByRole("dialog"), "All of Genesis").click();
+    await button(p.locator(".note-head"), /^More/).click();
+    await p.getByRole("menuitem", { name: "Put under a book…" }).click();
+    await button(p.getByRole("dialog"), "Genesis").click();
     await editor(p).getByText("From the phone.").waitFor();
-    must((await noteOf(id)).about?.book === "GEN", "About isn't saved");
+    must((await noteOf(id)).about?.book === "GEN", "the book isn't saved");
     // Words here that aren't saved, and newer ones there: the person chooses
     const type = async (words) => {
       await editor(p).getByText("Written here.").click();

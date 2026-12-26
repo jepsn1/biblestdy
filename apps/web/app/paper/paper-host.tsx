@@ -163,7 +163,6 @@ function Host({ userId }: { userId: string }) {
     void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
     return Promise.all([
       qc.invalidateQueries({ queryKey: ["notes"] }),
-      qc.invalidateQueries({ queryKey: ["connections"] }),
     ]);
   }, [qc]);
 

@@ -12,33 +12,37 @@ import { cn, focusField, focusRing } from "~/lib/utils";
 const HALF = "answers inline-flex min-h-[32px] items-center bg-wash-fill text-control font-medium hover:bg-wash-press active:bg-wash-down pointer-coarse:min-h-[48px]";
 
 /**
- * Tag chips + inline add box (issue #10). A chip links to its topic page;
- * chips with onRemove carry an ×. Enter adds, empty input blurs away.
+ * A note's topics + inline add box (issue #10); nothing while it has none. A
+ * chip links to its topic page and carries an ×. Enter adds, empty input blurs away.
  * A removed chip becomes "Removed · Undo" in its own place (#257) until
  * its time is up; Undo adds the topic back by name.
  */
 export function TagChips({
   tags,
+  label,
+  adding,
+  onAdding,
   onAdd,
   onRemove,
-  addLabel,
 }: {
   tags: Tag[];
+  /** Names the group to a screen reader. */
+  label: string;
+  /** A new one is being typed. */
+  adding: boolean;
+  onAdding: (on: boolean) => void;
   onAdd: (name: string) => void;
-  /** Absent = chips are read-only links (e.g. note-derived topics).
-   * Resolves true when removed (then the chip offers Undo in place). */
-  onRemove?: (tag: Tag) => Promise<boolean>;
-  addLabel?: string;
+  /** Resolves true when removed (then the chip offers Undo in place). */
+  onRemove: (tag: Tag) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
-  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   /** Removed chips, where they were: index in the list at removal. */
   const [gone, setGone] = useState<{ tag: Tag; at: number; focus: boolean }[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
 
   async function remove(tag: Tag, at: number, focus: boolean) {
-    if (!onRemove || !(await onRemove(tag))) return;
+    if (!(await onRemove(tag))) return;
     setGone((g) => [...g.filter((x) => x.tag.id !== tag.id), { tag, at, focus }]);
   }
   function drop(id: string, hadFocus: boolean) {
@@ -64,11 +68,13 @@ export function TagChips({
     const name = draft.trim();
     if (name) onAdd(name);
     setDraft("");
-    setAdding(false);
+    onAdding(false);
   }
 
+  // Only when used: a note without topics has none of this
+  if (!shown.length && !adding) return null;
   return (
-    <div ref={rootRef} className="flex min-w-0 flex-wrap items-center gap-2">
+    <div ref={rootRef} role="group" aria-label={label} className="flex min-w-0 flex-wrap items-center gap-2">
       {shown.map((item, i) => {
         const tg = item.tag;
         if (item.kind === "gone")
@@ -95,24 +101,22 @@ export function TagChips({
           <Link
             to={`/notes?topic=${encodeURIComponent(tg.name)}`}
             title={t("tags.openTopic")}
-            className={cn(HALF, "min-w-0 pl-3 break-words pointer-coarse:pl-4", onRemove ? "rounded-l-full pr-1" : "rounded-full pr-3 pointer-coarse:pr-4", focusRing)}
+            className={cn(HALF, "min-w-0 rounded-l-full pr-1 pl-3 break-words pointer-coarse:pl-4", focusRing)}
           >
             {tg.name}
           </Link>
-          {onRemove && (
-            <button
-              type="button"
-              aria-label={t("tags.remove", { name: tg.name })}
-              onClick={(e) => void remove(tg, i, e.currentTarget === document.activeElement)}
-              className={cn(
-                HALF,
-                "w-8 shrink-0 justify-center rounded-r-full text-muted-foreground hover:text-destructive pointer-coarse:w-[48px]",
-                focusRing,
-              )}
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={t("tags.remove", { name: tg.name })}
+            onClick={(e) => void remove(tg, i, e.currentTarget === document.activeElement)}
+            className={cn(
+              HALF,
+              "w-8 shrink-0 justify-center rounded-r-full text-muted-foreground hover:text-destructive pointer-coarse:w-[48px]",
+              focusRing,
+            )}
+          >
+            <X className="size-3.5" />
+          </button>
         </span>
         );
       })}
@@ -124,11 +128,15 @@ export function TagChips({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={submit}
           onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== "Escape") return;
+            // The field goes: on to "+ Add topic", or with no topics the line over it
+            const end = e.currentTarget.closest("[data-tour]");
             if (e.key === "Enter") submit();
-            if (e.key === "Escape") {
+            else {
               setDraft("");
-              setAdding(false);
+              onAdding(false);
             }
+            requestAnimationFrame(() => (end?.querySelector<HTMLElement>("[data-tag-add]") ?? end?.querySelector<HTMLElement>("[data-add-verse]"))?.focus({ preventScroll: true }));
           }}
           placeholder={t("tags.placeholder")}
           aria-label={t("tags.inputLabel")}
@@ -139,8 +147,8 @@ export function TagChips({
           )}
         />
       ) : (
-        <Chip data-tag-add="" onClick={() => setAdding(true)} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
-          {addLabel ?? t("tags.add")}
+        <Chip data-tag-add="" onClick={() => onAdding(true)} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
+          {t("tags.add")}
         </Chip>
       )}
     </div>

@@ -2,7 +2,7 @@ import i18n from "~/lib/i18n";
 
 /**
  * Words of the Notes page, and of what the reader's notes panel, the new-note
- * choice and the About row share with it, en + da. They ship with the lazy
+ * choice and an open note share with it, en + da. They ship with the lazy
  * chunks that use them, never the reader's first paint (bundle budget).
  * Importing this module adds them to i18next as `notesHome.*`.
  */
@@ -18,7 +18,7 @@ const en = {
   emptyTitle: "Got notes on paper?",
   emptyBody: "Take a photo and we'll copy it, word for word.",
   emptyWriteTitle: "Write your first note",
-  emptyWriteBody: "Your notes gather here, under the book of the Bible they are about.",
+  emptyWriteBody: "Your notes gather here, under the books of the Bible they mention.",
   dropTitle: "Drop note image here",
   dropBody: "Or paste it with {{keys}}",
   dropNow: "Let go to read the page",
@@ -40,8 +40,6 @@ const en = {
   topic: "Topic",
   count_one: "{{count}} note",
   count_other: "{{count}} notes",
-  mentions_one: "{{count}} more mentions it",
-  mentions_other: "{{count}} more mention it",
   noMatches: "No notes match “{{query}}”.",
   bookEmpty: "No notes on {{book}} yet.",
   topicEmpty: "No notes have this topic.",
@@ -49,25 +47,15 @@ const en = {
   listLabel: "Your notes",
   skipToNotes: "Skip to your notes",
   signedOut: "Sign in to see your notes and write new ones.",
-  // About
-  about: "About {{book}}, chapter {{n}}",
-  aboutPsalm: "About {{book}}, psalm {{n}}",
-  aboutBook: "About {{book}}",
-  aboutAsk: "What is this note about?",
-  aboutGuess: "{{book}}?",
-  change: "Change",
-  wholeOf: "All of {{book}}",
-  anotherBook: "Another book…",
-  noParticularBook: "No particular book",
+  // The book it was put under
+  under: "Under {{book}}",
   // Groups
   chapter: "Chapter {{n}}",
   psalm: "Psalm {{n}}",
   wholeBook: "Whole book",
   otherChapters: "Other chapters",
   otherPsalms: "Other psalms",
-  mentioned: "Mentioned in other notes",
   // A note's row
-  from: "from {{book}}",
   readVerse: "Read in the Bible:",
   moreVerses_one: "and {{count}} more verse",
   moreVerses_other: "and {{count}} more verses",
@@ -106,7 +94,7 @@ const da: typeof en = {
   emptyTitle: "Har du noter på papir?",
   emptyBody: "Tag et billede, så skriver vi siden af, ord for ord.",
   emptyWriteTitle: "Skriv din første note",
-  emptyWriteBody: "Dine noter samles her, under den bog i Bibelen, de handler om.",
+  emptyWriteBody: "Dine noter samles her, under de bøger i Bibelen, de nævner.",
   dropTitle: "Slip billede af din note her",
   dropBody: "Eller indsæt det med {{keys}}",
   dropNow: "Slip, så læser vi siden",
@@ -127,8 +115,6 @@ const da: typeof en = {
   topic: "Emne",
   count_one: "{{count}} note",
   count_other: "{{count}} noter",
-  mentions_one: "{{count}} mere nævner bogen",
-  mentions_other: "{{count}} flere nævner bogen",
   noMatches: "Ingen noter passer til »{{query}}«.",
   bookEmpty: "Ingen noter til {{book}} endnu.",
   topicEmpty: "Ingen noter har dette emne.",
@@ -136,22 +122,12 @@ const da: typeof en = {
   listLabel: "Dine noter",
   skipToNotes: "Spring til dine noter",
   signedOut: "Log ind for at se dine noter og skrive nye.",
-  about: "Handler om {{book}}, kapitel {{n}}",
-  aboutPsalm: "Handler om {{book}}, salme {{n}}",
-  aboutBook: "Handler om {{book}}",
-  aboutAsk: "Hvad handler noten om?",
-  aboutGuess: "{{book}}?",
-  change: "Skift",
-  wholeOf: "Hele {{book}}",
-  anotherBook: "En anden bog…",
-  noParticularBook: "Ingen bestemt bog",
+  under: "Under {{book}}",
   chapter: "Kapitel {{n}}",
   psalm: "Salme {{n}}",
   wholeBook: "Hele bogen",
   otherChapters: "Andre kapitler",
   otherPsalms: "Andre salmer",
-  mentioned: "Nævnt i andre noter",
-  from: "fra {{book}}",
   readVerse: "Læs i Bibelen:",
   moreVerses_one: "og {{count}} vers mere",
   moreVerses_other: "og {{count}} vers mere",

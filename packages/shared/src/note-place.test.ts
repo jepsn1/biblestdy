@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteAnchor, NoteRef } from './anchor.js'
 import type { NoteAbout } from './note-about.js'
-import { bookCounts, groupForBook, groupForChapter, homeChapter, sectionFor, shelvesOf, type PlacedNote } from './note-place.js'
+import { countUnder, groupForBook, groupForChapter, homeChapter, sectionFor, shelvesOf, type PlacedNote } from './note-place.js'
 import { parseScriptureHref } from './scripture-href.js'
 
 const abbrOf = (id: string) => id.toUpperCase()
@@ -29,10 +29,13 @@ const at = (book: string, chapter: number, abbr = 'NIV') => ({ book, chapter, ab
 const ids = (notes: TestNote[]) => notes.map((n) => n.id)
 
 describe('shelvesOf', () => {
-  it('the book it is about, whatever it cites', () => {
-    expect(shelvesOf(note('n', { book: 'HEB' }, ['LEV.14.5']))).toEqual(['HEB'])
+  it('every book it cites and the one it was put under', () => {
+    expect(shelvesOf(note('n', { book: 'HEB' }, ['LEV.14.5']))).toEqual(['LEV', 'HEB'])
+    // “On love”, begun at John 3:16 and citing Romans 5:8
+    expect(shelvesOf(note('n', null, ['JHN.3.16', 'ROM.5.8']))).toEqual(['JHN', 'ROM'])
+    expect(shelvesOf(note('n', { book: 'ROM' }, ['ROM.5.8']))).toEqual(['ROM'])
   })
-  it('without one, every book it cites, once, in Bible order', () => {
+  it('each once, in Bible order', () => {
     expect(shelvesOf(note('n', null, ['HEB.9.7', 'LEV.14.5', 'LEV.16'], ['web GEN 1 1']))).toEqual(['GEN', 'LEV', 'HEB'])
   })
   it('none', () => expect(shelvesOf(note('n', null))).toEqual([]))
@@ -49,18 +52,19 @@ describe('sectionFor', () => {
     expect(section(n, at('GEN', 1))).toBeNull()
   })
 
-  it('about Hebrews, citing Leviticus', () => {
+  it('put under Hebrews, citing Leviticus: at home in both', () => {
     const n = note('n', eng('HEB', 9), ['LEV.14.5'])
     expect(section(n, at('LEV', 14))).toBe('chapter')
-    expect(section(n, at('LEV', 1))).toBe('mentioned')
+    expect(section(n, at('LEV', 1))).toBe('rest')
     expect(section(n, at('HEB', 9))).toBe('chapter')
     expect(section(n, at('HEB', 1))).toBe('rest')
   })
 
-  it('about a whole book: under the book, or the chapter it cites', () => {
+  it('put under a book: where it cites it, else the book itself', () => {
     const n = note('n', { book: 'LEV' }, ['LEV.14.5'])
     expect(section(n, at('LEV', 14))).toBe('chapter')
-    expect(section(n, at('LEV', 15))).toBe('book')
+    expect(section(n, at('LEV', 15))).toBe('rest')
+    expect(section(note('n', { book: 'LEV' }, ['HEB.9.7']), at('LEV', 15))).toBe('book')
   })
 
   it('Malachi 3 and 4', () => {
@@ -106,10 +110,11 @@ describe('sectionFor', () => {
 
 describe('homeChapter', () => {
   const home = (n: PlacedNote, book: string, abbr = 'NIV') => homeChapter(n, book, abbr, abbrOf)
-  it('About’s chapter, else the earliest cited', () => {
+  it('the stored chapter, else the earliest cited', () => {
     expect(home(note('n', eng('LEV', 16), ['LEV.14.5']), 'LEV')).toBe(16)
     expect(home(note('n', null, ['LEV.16.1', 'LEV.14.5']), 'LEV')).toBe(14)
-    expect(home(note('n', { book: 'LEV' }, ['LEV.14.5']), 'LEV')).toBeNull()
+    expect(home(note('n', { book: 'LEV' }, ['LEV.14.5']), 'LEV')).toBe(14)
+    expect(home(note('n', { book: 'LEV' }, ['HEB.9.7']), 'LEV')).toBeNull()
   })
   it('in the reading translation’s numbers', () => {
     expect(home(note('n', eng('MAL', 4)), 'MAL', 'BPH')).toBe(3)
@@ -137,25 +142,24 @@ describe('groups and counts', () => {
     const g = groupForChapter(notes, at('LEV', 14), abbrOf)
     expect(ids(g.chapter)).toEqual(['here', 'heb-here'])
     expect(ids(g.book)).toEqual(['whole'])
-    expect(ids(g.rest)).toEqual(['about4', 'verse9', 'late'])
-    expect(ids(g.mentioned)).toEqual(['heb'])
+    expect(ids(g.rest)).toEqual(['about4', 'verse9', 'heb', 'late'])
   })
 
-  it('on the book’s page: the book, its chapters, then mentions', () => {
+  it('on the book’s page: the book, its chapters, and nothing twice', () => {
     const g = groupForBook(notes, 'LEV', 'NIV', abbrOf)
     expect(ids(g.book)).toEqual(['whole'])
     expect(g.chapters.map((c) => [c.chapter, ids(c.notes)])).toEqual([
       [4, ['verse9', 'about4']],
-      [14, ['here']],
+      [14, ['here', 'heb-here']],
+      [16, ['heb']],
       [19, ['late']],
     ])
-    expect(ids(g.mentioned)).toEqual(['heb', 'heb-here'])
   })
 
-  it('counts the shelf, and other books’ notes that cite it wherever they show', () => {
-    expect(bookCounts(notes, 'LEV')).toEqual({ onShelf: 5, mentioned: 2 })
-    expect(bookCounts(notes, 'GEN')).toEqual({ onShelf: 2, mentioned: 0 })
-    expect(bookCounts(notes, 'REV')).toEqual({ onShelf: 0, mentioned: 0 })
+  it('counts what stands under a book', () => {
+    expect(countUnder(notes, 'LEV')).toBe(7)
+    expect(countUnder(notes, 'GEN')).toBe(2)
+    expect(countUnder(notes, 'REV')).toBe(0)
   })
 })
 

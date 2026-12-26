@@ -39,7 +39,8 @@ export interface ComposeInput {
 export interface Composed {
   title: string;
   markdown: string;
-  /** target 'new': what the note is about. */
+  /** target 'new': the book the note is put under. A chapter only when the
+   * page's own heading says so. */
   about: NoteAbout | null;
   checks: PaperCheck[];
   leftOut: PaperLeftOut[];
@@ -57,8 +58,10 @@ export function composeNote(
   let title = '';
   let markdown = '';
   let headingAbout: NoteAbout | null = null;
-  /** The one-tap answers to "which book", likeliest first. */
-  const books: string[] = [];
+  /** Books the heading only mentions: one-tap answers to "which book". */
+  let mentioned: string[] = [];
+  /** A verse, linked or asked about, says where the note belongs. */
+  let places = false;
   let linked = 0;
   let renumbered = false;
   const checks: PaperCheck[] = [];
@@ -96,7 +99,7 @@ export function composeNote(
     if (heading && n === 0 && target === 'new') {
       const said = placeOf(heading, links, clean, { language, numbering });
       headingAbout = said.about;
-      books.push(...said.books);
+      mentioned = said.books;
       const linkedHere = links.links.filter((l) => l.inline === heading);
       if (linkedHere.length > 0) {
         blocks.unshift(referenceLine(heading, linkedHere));
@@ -104,16 +107,17 @@ export function composeNote(
     } else if (heading) {
       blocks.unshift({ type: 'heading', depth: 2, inline: heading });
     }
-    books.push(...links.links.slice(0, 1).map((l) => l.canonical.book));
+    places ||= links.links.length > 0 || links.doubts.some((d) => d.suggestion);
     const text = writeMarkdown(blocks);
     if (text) markdown += (markdown ? '\n\n' : '') + text;
     if (markdown.length > MAX_BODY) return { ok: false, tooLongAt: id };
     checks.push(...checksOf(id, clean.doubts, links.doubts, clean, blocks));
   }
 
-  const about = target === 'new' ? (headingAbout ?? place) : null;
-  if (target === 'new' && !about && pages.length > 0) {
-    checks.unshift(bookCheck(pages[0].id, books));
+  const started = place && { book: place.book };
+  const about = target === 'new' ? (headingAbout ?? started) : null;
+  if (target === 'new' && !about && !places && pages.length > 0) {
+    checks.unshift(bookCheck(pages[0].id, mentioned));
   }
   return {
     ok: true,
@@ -168,7 +172,7 @@ function numberingFor(
 const TOGETHER = /^\s*(?:[-–—.,;&+]|og|and|samt|til|to|through)*\s*$/i;
 
 /**
- * What a heading says the page is about: its first reference that isn't a
+ * Where a heading puts the page: its first reference that isn't a
  * look elsewhere ("jf. Sl 23"), or the book it names and nothing else.
  * Several chapters are the book: About names one at most. A book named among
  * other words is only offered.
@@ -267,7 +271,8 @@ function checksOf(
   }));
 }
 
-/** Pages often name no book. The person is asked; nothing is guessed. */
+/** The page names no book and no verse, and was started from none: the person
+ * is asked; nothing is guessed. */
 function bookCheck(pageId: string, books: string[]): PaperCheck {
   return {
     id: `${pageId}-book`,

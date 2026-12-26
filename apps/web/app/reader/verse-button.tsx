@@ -1,7 +1,7 @@
 import { formatScriptureHref, type MarkLink, type ScriptureRef } from "@biblestdy/shared";
 import { rootEditor$, useCellValue } from "@mdxeditor/editor";
 import { COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, type BaseSelection } from "lexical";
-import { BookPlus, Plus } from "lucide-react";
+import { BookPlus } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,7 @@ export function isVerseShortcut(e: Pick<KeyboardEvent, "code" | "ctrlKey" | "met
 }
 
 /**
- * "+ Bibelvers" / "+ Verse" (#160): the word-labelled way to put a
+ * "Insert verse" (#160): the word-labelled way to put a
  * reference in the text, first after undo/redo on every screen (`@` is the
  * shortcut, said in its tooltip). A ghost button — "+ Ny note" owns the only
  * fill. Opens the forgiving verse input in a dialog (a drawer on phones;
@@ -146,7 +146,7 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
           type="button"
           data-tour="note-verse"
           className="dock-button"
-          aria-label={t("note.verseButton")}
+          aria-label={t("note.insertVerseTitle")}
           onPointerDown={() => editor && (saved.current = saveSelection(editor))}
           onClick={() => {
             const keep = saved.current;
@@ -182,8 +182,8 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
           }}
           className="note-tool row-answers"
         >
-          <Plus aria-hidden />
-          {t("note.verseButton")}
+          <BookPlus aria-hidden />
+          {t("note.insertVerseTitle")}
         </button>
       </Hint>
       <VersePicker open={open} mobile={mobile} onClose={close} marks={marks} describe={markKind} />
