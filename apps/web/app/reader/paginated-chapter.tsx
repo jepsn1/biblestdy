@@ -36,7 +36,7 @@ import { BookNotes, bookNotesPanel } from "./book-notes";
 import { HighlightMarks } from "./highlight-marks";
 import { NotePanel } from "./note-panel";
 import { MARKER } from "./note-markers";
-import { readHref } from "../notes/verse-resolver";
+import { readHref } from "../notes/read-href";
 import { noteEditor } from "./note-editor-loader";
 import { preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { boxesFitLane, crossingSlide, LANE, PAD, pagedFits, sheetLayout, stripFits, type Span } from "./sheet-layout";
@@ -55,7 +55,7 @@ import { PEN_STYLES, TOOL_KEYS, ToolPalette, ToolStatus, type PenStyle, type Rea
 import { useLocalizer } from "./localizer";
 import { stepRef } from "./dialog-events";
 import { needsMap, noteMarksInChapter } from "./note-marks";
-import { noteTitle } from "../notes/note-list";
+import { noteTitle } from "../notes/note-title";
 import { readDraft } from "~/lib/note-drafts";
 import { askCaret, closeTheNote, noteBar, openTheNote, peekOpenNote, useOpenNote } from "./open-note";
 import { useAllNotesQuery, useNotes } from "./use-notes";

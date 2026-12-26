@@ -1,5 +1,5 @@
 import type { Anchor } from "@biblestdy/shared";
-import { readHref } from "./verse-resolver";
+import { readHref } from "./read-href";
 
 /**
  * What a tap on a margin note, a highlight or a pen mark opens, wherever it is

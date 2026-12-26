@@ -18,11 +18,11 @@ const en = {
   none: "No notes with “{{query}}”",
 };
 const da: typeof en = {
-  added: "{{ref}} føjet til",
+  added: "{{ref}} tilføjet",
   addedTo: "{{ref}} føjet til {{title}}",
   there: "{{ref}} står der allerede",
   thereIn: "{{ref}} står allerede i {{title}}",
-  kept: "{{ref}} føjet til. Ikke gemt endnu, ligger på denne enhed.",
+  kept: "{{ref}} tilføjet. Ikke gemt endnu, ligger på denne enhed.",
   changed: "Noten er ændret siden.",
   gone: "Den note er her ikke mere.",
   failed: "Verset kunne ikke føjes til.",

@@ -41,7 +41,7 @@ import { MarkerPopover, NoteMarker, type MarkerSection } from "./note-marker";
 import { coverInto, spanSize } from "./mark-coverage";
 import type { SpotRange } from "./spotlight";
 import { useOpenNote } from "./open-note";
-import { noteTitle } from "../notes/note-list";
+import { noteTitle } from "../notes/note-title";
 import { inAnchor } from "./held-selection";
 import { LONG_PRESS_MS } from "./selection-geometry";
 import type { SelectionHandlesApi } from "./selection-handles";

@@ -7,7 +7,8 @@ import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import "../locales/add-verse";
-import { byRecent, notePreview, noteTitle, searchNotes } from "../notes/note-list";
+import { notePreview, noteTitle } from "../notes/note-title";
+import { searchWritten, written } from "../notes/written";
 import { NOTE_INK_TEXT } from "./highlight-colors";
 
 /** "Add to note…": which one. The last written in is first; the keyboard stays
@@ -24,9 +25,9 @@ export function NotePicker({ notes, heading, onPick, onNew, onClose }: {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const [typed, setTyped] = useState("");
-  const recent = useMemo(() => byRecent(notes), [notes]);
+  const recent = useMemo(() => written(notes, []), [notes]);
   const query = typed.trim();
-  const found = query ? searchNotes(recent, query, { bookName: nameOf, locale: bookLocale(i18n.language), localizer: null }) : recent;
+  const found = query ? searchWritten(recent, query, { bookName: nameOf, locale: bookLocale(i18n.language), localizer: null }) : recent;
   const row = "menu-row min-h-[52px] w-full items-center px-[10px] py-1.5 text-left";
   return (
     <>
@@ -45,7 +46,9 @@ export function NotePicker({ notes, heading, onPick, onNew, onClose }: {
             <span className="text-phone">{t("menu.createNote")}</span>
           </button>
         )}
-        {found.map((note) => {
+        {found.map((item) => {
+          if (item.kind !== "note") return null;
+          const { note } = item;
           const preview = notePreview(note);
           return (
             <button key={note.id} type="button" className={row} onClick={() => onPick(note)}>

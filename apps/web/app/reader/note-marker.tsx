@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTitle } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { leaveOpen, useBackCloses } from "~/lib/back-closes";
 import { cn, focusRing } from "~/lib/utils";
-import { notePreview, noteTitle } from "../notes/note-list";
+import { notePreview, noteTitle } from "../notes/note-title";
 import { NOTE_INK_TEXT } from "./highlight-colors";
 import { MARKER, type MarkerNote } from "./note-markers";
 

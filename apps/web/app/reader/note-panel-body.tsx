@@ -28,7 +28,7 @@ import { InlineNotice } from "~/components/inline-notice";
 import { setOpenNote } from "~/lib/next-path";
 import { clearDraft, draftDecision, keepDraftThroughDelete, noteHasContent, type NoteDraft, readDraft, shouldKeepDraft, writeDraft } from "~/lib/note-drafts";
 import { NoteChanged, noteSync } from "./note-sync";
-import { noteTitle } from "../notes/note-list";
+import { noteTitle } from "../notes/note-title";
 import { readPlace } from "./note-place";
 import { closeTheNote, dropUntouched, leftAt, noteIsLive, openTheNote, peekOpenNote, stoodAt, takeCaret } from "./open-note";
 import { freshNotes, isUntouched, type EditOptions, type NoteEdit } from "./use-notes";

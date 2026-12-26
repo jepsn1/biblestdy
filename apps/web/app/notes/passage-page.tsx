@@ -27,7 +27,7 @@ import { NoteGroup, NoteRows } from "./note-rows";
 import { openMargin } from "./open-margin";
 import { markAnchor, marksOf, passageGroups, passageMarks, type Mark } from "./passage-list";
 import type { Shelves } from "./use-shelves";
-import { readHref } from "./verse-resolver";
+import { readHref } from "./read-href";
 import { marginPlace, type Written } from "./written";
 
 /** More verses than this, and they are folded: what is written comes first. */
