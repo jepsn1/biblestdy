@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { AnnotationMark } from "@biblestdy/shared";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
+import { useMarginText } from "./margin-panel";
 import { MARGIN_MAX } from "./margin-sheet-loader";
 
 /** Pen styles in menu/editor order. */
@@ -19,6 +20,7 @@ export function AnnotationEditor({
   onMark,
   onRemoveText,
   onAsNote,
+  onText,
   className,
 }: {
   text: string;
@@ -31,16 +33,17 @@ export function AnnotationEditor({
   onRemove: () => void;
   onCancel: () => void;
   onAsNote: (text: string) => void;
+  /** Every change, for one who keeps what is left in it. */
+  onText?: (text: string) => void;
   className?: string;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(text);
-  const [cut, setCut] = useState("");
+  const draft = useMarginText(text);
   const ref = useRef<HTMLTextAreaElement>(null);
   // Opened on purpose (click / Enter on the annotation): focus the field
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   const save = () => {
-    const trimmed = draft.trim();
+    const trimmed = draft.text.trim();
     if (trimmed) onSave(trimmed);
     else if (onRemoveText) onRemoveText(); // emptied: the mark stays, with Undo
     else onCancel();
@@ -52,14 +55,10 @@ export function AnnotationEditor({
     >
       <textarea
         ref={ref}
-        value={draft}
+        value={draft.text}
         onChange={(e) => {
-          const next = e.target.value;
-          if (next.length > MARGIN_MAX) {
-            if (next.length - draft.length < 2) return; // typed: the field is full
-            setCut(next.slice(MARGIN_MAX)); // pasted: kept for "Continue as a note"
-          }
-          setDraft(next.slice(0, MARGIN_MAX));
+          draft.write(e.target.value);
+          onText?.(e.target.value.slice(0, MARGIN_MAX));
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
@@ -71,7 +70,7 @@ export function AnnotationEditor({
         aria-label={t("menu.annotationPlaceholder")}
         className={focusField}
       />
-      <MarginLimit text={draft} rest={cut} onAsNote={onAsNote} />
+      <MarginLimit text={draft.text} rest={draft.cut} onAsNote={onAsNote} />
       {mark && onMark && (
         <div role="radiogroup" aria-label={t("marks.style")}>
           <span className="label">{t("marks.style")}</span>

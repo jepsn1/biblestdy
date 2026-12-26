@@ -3,7 +3,8 @@ import type { Annotation } from "@biblestdy/shared";
 import i18n from "./i18n";
 import { draftUser } from "./note-drafts";
 import { notifyInfo } from "./notify";
-import { api, ApiError, queryClient, updateList } from "./query";
+import { putAnnotation } from "./annotation-lists";
+import { api, ApiError } from "./query";
 
 /**
  * Margin notes not saved yet. A margin note's words are put on the device
@@ -21,6 +22,8 @@ export type MarginDraft = Annotation & {
   at: number;
   /** The row is on the server already: its text is what's unsaved. */
   known?: boolean;
+  /** The last try to send it failed (this visit): Notes shows it on top. */
+  failed?: boolean;
 };
 
 let drafts: MarginDraft[] = [];
@@ -38,7 +41,7 @@ export const marginDraft = (id: string) => drafts.find((d) => d.id === id);
 /** False: the device kept nothing (storage blocked or full), only this page. */
 export function keepMarginDraft(row: Annotation, known?: boolean): boolean {
   owner ??= draftUser();
-  const draft: MarginDraft = { ...row, known, at: Math.max(Date.now(), (marginDraft(row.id)?.at ?? 0) + 1) };
+  const draft: MarginDraft = { ...row, known, failed: undefined, at: Math.max(Date.now(), (marginDraft(row.id)?.at ?? 0) + 1) };
   change([...drafts.filter((d) => d.id !== row.id), draft]);
   try {
     if (owner) localStorage.setItem(keyOf(row.id), JSON.stringify(draft));
@@ -96,7 +99,7 @@ export function sendMarginDraft(id: string): Promise<void> {
 async function send(id: string) {
   let renamed = false;
   for (let d = marginDraft(id); d; d = marginDraft(id)) {
-    const { at, known, ...row } = d;
+    const { at, known, failed: _, updatedAt: __, ...row } = d;
     let got: Annotation;
     try {
       got = await api<Annotation>(known ? `/api/annotations/${id}` : "/api/annotations", {
@@ -105,7 +108,10 @@ async function send(id: string) {
       });
     } catch (e) {
       // The row is gone, or the id taken: the words go in as a new one, once
-      if (renamed || !(e instanceof ApiError) || (e.status !== 404 && e.status !== 409)) throw e;
+      if (renamed || !(e instanceof ApiError) || (e.status !== 404 && e.status !== 409)) {
+        change(drafts.map((x) => (x.id === id ? { ...x, failed: true } : x)));
+        throw e;
+      }
       renamed = true;
       dropMarginDraft(id);
       id = newId();
@@ -119,7 +125,7 @@ async function send(id: string) {
       return;
     }
     // Into the list before it leaves this one: it never blinks
-    updateList<Annotation>(queryClient, ["annotations", got.translationId, got.book, got.chapter], (n) => [...n.filter((x) => x.id !== got.id), got]);
+    putAnnotation(got);
     dropMarginDraft(id);
     // Written on since, or a retry met the text of the first try
     if (now.at !== at || (!known && (got.text !== row.text || got.mark !== row.mark))) keepMarginDraft({ ...now, id: got.id }, true);
@@ -127,19 +133,20 @@ async function send(id: string) {
   }
 }
 
-/** A chapter's rows with the unsaved ones in their place. */
-export function withMarginDrafts(rows: Annotation[], unsaved: MarginDraft[], at: Pick<Annotation, "translationId" | "book" | "chapter">): Annotation[] {
-  const here = unsaved.filter((d) => d.translationId === at.translationId && d.book === at.book && d.chapter === at.chapter);
-  if (here.length === 0) return rows;
+/** A chapter's rows, or all there are, with the unsaved ones in their place. */
+export function withMarginDrafts(rows: Annotation[], unsaved: MarginDraft[], at?: Pick<Annotation, "translationId" | "book" | "chapter">): Annotation[] {
+  const here = at ? unsaved.filter((d) => d.translationId === at.translationId && d.book === at.book && d.chapter === at.chapter) : unsaved;
+  if (unsaved.length === 0) return rows;
   const ids = new Set(rows.map((r) => r.id));
   return [
     ...rows.map((r) => {
-      const d = here.find((x) => x.id === r.id);
-      return d ? { ...r, text: d.text, mark: d.mark } : r;
+      const d = unsaved.find((x) => x.id === r.id);
+      return d ? { ...r, text: d.text, mark: d.mark, updatedAt: writtenAt(d) } : r;
     }),
-    ...here.filter((d) => !ids.has(d.id)),
+    ...here.filter((d) => !ids.has(d.id)).map((d) => ({ ...d, updatedAt: writtenAt(d) })),
   ];
 }
+const writtenAt = (d: MarginDraft) => new Date(d.at).toISOString();
 
 export function useMarginDrafts(): MarginDraft[] {
   return useSyncExternalStore(

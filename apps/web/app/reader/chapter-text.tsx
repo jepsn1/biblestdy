@@ -16,12 +16,10 @@ import type { ReaderTool } from "./tool-palette";
 import { announceCopied, notifyCopyFailed, notifyCopyLimit } from "~/lib/notify";
 import { showVerses } from "~/lib/print-limit";
 import { singleKeyOff } from "~/lib/shortcuts";
-import { modKey } from "~/components/hint";
-import { Button } from "~/components/ui/button";
-import { ScrollArea } from "~/components/ui/scroll-area";
-import { preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
-import { cn, focusField, focusRing } from "~/lib/utils";
-import { MARGIN_MAX, marginSheet } from "./margin-sheet-loader";
+import { preloadWhenIdle } from "~/lib/lazy-module";
+import { cn, focusRing } from "~/lib/utils";
+import { MarginPanel, useMarginText } from "./margin-panel";
+import { marginSheet } from "./margin-sheet-loader";
 import { anchorReferenceLabel, canCopy, formatCopy } from "./copy-attribution";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE, NOTE_INK_WASH } from "./highlight-colors";
 import { inFlowInkKey, lineOf, menuTop, type Rect } from "./ink-geometry";
@@ -32,7 +30,6 @@ import {
   ActionMenuItem,
   ActionMenuMarks,
   ActionMenuSeparator,
-  AnchoredPanel,
   type VirtualAnchor,
 } from "./selection-menu";
 import { verseNoteLabel, type NoteMark } from "./note-marks";
@@ -241,16 +238,13 @@ export function ChapterText({
   const [touchSel, setTouchSel] = useState<{ a: WordPos; b: WordPos } | null>(null);
   /** Phone (#206): the tap-selection is held — handles up, no menu yet. */
   const [held, setHeld] = useState(false);
-  const [draft, setDraft] = useState("");
-  /** What was pasted past the limit: "Continue as a note" takes it along. */
-  const [cut, setCut] = useState("");
+  const draft = useMarginText();
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const margin = menu?.kind === "margin" ? menu : null;
   const marginRow = margin?.id ? annotations.find((a) => a.id === margin.id) : undefined;
   const marginRef = margin ? t("margin.heading", { ref: anchorReferenceLabel(margin.anchor, locale) }) : "";
-  const sheet = useLazyModule(marginSheet, !!margin).value;
   const anyMarks = annotations.length > 0;
   useEffect(() => (anyMarks ? preloadWhenIdle(marginSheet) : undefined), [anyMarks]);
   const Heading = headingLevel === 1 ? "h1" : "h2";
@@ -1065,7 +1059,7 @@ export function ChapterText({
   const openCompose = useRef<{ anchor: Anchor; id?: string; text: string } | null>(null);
   useEffect(() => {
     if (menu?.kind === "margin" && menu.writing) {
-      openCompose.current = { anchor: menu.anchor, id: menu.id, text: draft };
+      openCompose.current = { anchor: menu.anchor, id: menu.id, text: draft.text };
       return;
     }
     const left = openCompose.current;
@@ -1077,14 +1071,13 @@ export function ChapterText({
     if (left.id) onEditAnnotation(left.id, text);
     else onAddAnnotation(left.anchor, text);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on leaving the composer
-  }, [menu, draft]);
+  }, [menu, draft.text]);
   /** Opens the field for `anchor` (`id`: text for that row). The focus is
    * given here, inside the tap: later, iOS keeps the keyboard down. */
   function startWriting(anchor: Anchor, id?: string, text = "") {
     const next = { kind: "margin" as const, anchor, id, at: { verse: anchor.endVerse, word: anchor.endWord }, notes: [], ...(margin?.id === id && margin), writing: true };
     flushSync(() => {
-      setDraft(text);
-      setCut("");
+      draft.begin(text);
       setMenu(next);
     });
     const field = draftRef.current;
@@ -1108,15 +1101,6 @@ export function ChapterText({
       notes: hit?.notes ?? notesInStroke(noteMarks, a),
       writing: false,
     });
-  }
-  /** No letter past the limit; of a paste (or dictation) the end is kept
-   * for "Continue as a note". */
-  function writeDraft(text: string) {
-    if (text.length > MARGIN_MAX) {
-      if (text.length - draft.length < 2) return;
-      setCut(text.slice(MARGIN_MAX));
-    }
-    setDraft(text.slice(0, MARGIN_MAX));
   }
   /** Nothing is saved in the margin; the field stays until the note is there. */
   function asNote(text: string) {
@@ -1142,11 +1126,6 @@ export function ChapterText({
     if (!margin || !marginRow?.text) return discardDraft(keyboard);
     openCompose.current = null;
     setMenu({ ...margin, writing: false });
-  }
-
-  /** The effect above saves what is left in the field. */
-  function saveDraft(keyboard = false) {
-    closeMenu(keyboard);
   }
 
   /** "Open note: X" rows (#212): the notes linked at the clicked word, on
@@ -1696,101 +1675,47 @@ export function ChapterText({
         )}
       </ActionMenu>
 
-      <AnchoredPanel
+      <MarginPanel
         open={!!margin && (margin.writing || !!marginRow)}
+        heading={marginRef}
+        mobile={mobile}
+        anchor={virtualAnchor}
+        saved={marginRow?.text}
+        writing={!!margin?.writing}
+        draft={draft}
+        fieldRef={draftRef}
         // Tapped beside it or swiped away, what's written is kept (#261 panel
         // Q7) — only Cancel (or Esc) throws it away
-        onOpenChange={(open, keyboard) => {
-          if (open) return;
-          if (keyboard) discardDraft(true);
-          else saveDraft(false);
-        }}
-        anchor={virtualAnchor}
-        mobile={mobile}
-        label={marginRef}
-        initialFocus={margin?.writing ? draftRef : undefined}
-      >
-        <div className="flex min-h-[32px] shrink-0 items-center justify-between gap-2 px-[2px]">
-          <h2 aria-hidden className="min-w-0 text-list font-medium text-muted-foreground">{marginRef}</h2>
-          {!margin?.writing && (
-            <Button variant="ghost" size="touch" className="-my-1 -mr-[12px] shrink-0 gap-[6px] px-[12px] text-list" onClick={(e) => closeMenu(e.detail === 0)}>
-              <X aria-hidden />
-              {t("note.closeShort")}
-            </Button>
-          )}
-        </div>
-        {margin?.writing ? (
-          <>
-            {/* Large text on a small phone: this scrolls, Cancel and Save stay */}
-            <ScrollArea className="flex min-h-0 flex-col" viewportClassName="min-h-0">
-              <textarea
-                ref={draftRef}
-                value={draft}
-                onChange={(e) => writeDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveDraft(true);
-                }}
-                placeholder={t("menu.annotationPlaceholder")}
-                aria-label={t("menu.annotationPlaceholder")}
-                className={cn(
-                  "block h-24 w-full resize-none rounded-field border border-transparent bg-wash px-[14px] py-[10px] font-serif text-phone focus-visible:bg-transparent",
-                  focusField,
-                )}
-              />
-              {sheet && <sheet.MarginLimit text={draft} rest={cut} onAsNote={asNote} />}
-            </ScrollArea>
-            <div className="flex shrink-0 items-center justify-between gap-2">
-              <span className="text-meta whitespace-nowrap text-muted-foreground pointer-coarse:hidden">{t("menu.saveHint", { mod: modKey() })}</span>
-              {/* On a phone the keyboard is up: two halves of one line, not stacked */}
-              <span className={cn("ml-auto flex gap-2", mobile && "w-full gap-3 *:flex-1")}>
-                <Button variant="ghost" size="touch" onClick={(e) => cancelDraft(e.detail === 0)}>
-                  {t("menu.cancel")}
-                </Button>
-                <Button variant="paper" size="touch" onClick={(e) => saveDraft(e.detail === 0)}>
-                  {t("menu.save")}
-                </Button>
-              </span>
-            </div>
-          </>
-        ) : (
+        onClose={(keyboard) => (keyboard ? discardDraft(true) : closeMenu())}
+        onEdit={editMargin}
+        // The effect above saves what is left in the field
+        onSave={closeMenu}
+        onCancel={cancelDraft}
+        onAsNote={asNote}
+        rows={({ MarginRows }) =>
+          margin &&
           marginRow && (
-            <ScrollArea className="flex min-h-0 flex-col" viewportClassName={mobile ? "min-h-0" : "max-h-[60dvh]"}>
-              <button
-                type="button"
-                data-margin-text=""
-                onClick={editMargin}
-                className={cn("block w-full rounded-chip px-[2px] text-left font-serif text-reading break-words whitespace-pre-wrap italic", focusRing)}
-                style={{ color: NOTE_INK_TEXT }}
-              >
-                {marginRow.text}
-              </button>
-              <Button variant="soft" size="touch" className="my-[10px]" onClick={editMargin}>
-                {t("margin.edit")}
-              </Button>
-              {sheet && margin && (
-                <sheet.MarginRows
-                  annotation={marginRow}
-                  highlight={highlights.find((h) => h.id === margin.highlightId)}
-                  notes={margin.notes}
-                  preferred={defaultColor}
-                  onOpenNote={(noteId) => {
-                    setMenu(null);
-                    onOpenNote(noteId, { verse: margin.at.verse, word: margin.at.word });
-                  }}
-                  onRecolor={(color) => onRecolorHighlight(margin.highlightId!, color)}
-                  onRemoveHighlight={() => onRemoveHighlight(margin.highlightId!)}
-                  onAddToNote={allNotes.length > 0 ? () => setMenu({ kind: "attach", anchor: anchorOf(marginRow) }) : undefined}
-                  onMark={(mark) => onMarkAnnotation?.(marginRow.id, mark)}
-                  onDelete={() => {
-                    closeMenu();
-                    onRemoveAnnotation(marginRow.id);
-                  }}
-                />
-              )}
-            </ScrollArea>
+            <MarginRows
+              annotation={marginRow}
+              highlight={highlights.find((h) => h.id === margin.highlightId)}
+              notes={margin.notes}
+              preferred={defaultColor}
+              onOpenNote={(noteId) => {
+                setMenu(null);
+                onOpenNote(noteId, { verse: margin.at.verse, word: margin.at.word });
+              }}
+              onRecolor={(color) => onRecolorHighlight(margin.highlightId!, color)}
+              onRemoveHighlight={() => onRemoveHighlight(margin.highlightId!)}
+              onAddToNote={allNotes.length > 0 ? () => setMenu({ kind: "attach", anchor: anchorOf(marginRow) }) : undefined}
+              onMark={(mark) => onMarkAnnotation?.(marginRow.id, mark)}
+              onDelete={() => {
+                closeMenu();
+                onRemoveAnnotation(marginRow.id);
+              }}
+            />
           )
-        )}
-      </AnchoredPanel>
+        }
+      />
     </div>
   );
 }

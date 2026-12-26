@@ -7,7 +7,7 @@ import { useBookName } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 import "../locales/notes-home";
 import { useNoteList, type Ghost } from "./list-context";
-import { MarginRow } from "./margin-row";
+import { MarginItem } from "./margin-item";
 import { noteTitle } from "./note-list";
 import { NoteRow } from "./note-row";
 import type { Written } from "./written";
@@ -27,10 +27,6 @@ export function NoteRows({
   bookLabel?: (note: Note) => string | undefined;
 }) {
   const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
-  const elsewhere = (translationId: string) => {
-    const abbr = shelves.abbrOf(translationId);
-    return abbr === shelves.localizer.abbr ? undefined : abbr;
-  };
   return (
     <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-[12px]" : "surface-card p-[8px]")}>
       {items.map((item) => (
@@ -38,7 +34,7 @@ export function NoteRows({
           {ghost?.note.id === item.id ? (
             <GhostLine ghost={ghost} />
           ) : item.kind === "margin" ? (
-            <MarginRow margin={item.margin} variant="list" localizer={shelves.localizer} writtenIn={elsewhere(item.margin.translationId)} />
+            <MarginItem margin={item.margin} />
           ) : (
             <NoteRow
               note={item.note}

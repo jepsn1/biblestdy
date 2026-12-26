@@ -24,7 +24,7 @@ import { useReadingTranslationId } from "./add-reference";
 import { useNoteList } from "./list-context";
 import type { PassageView } from "./list-view";
 import { NoteGroup, NoteRows } from "./note-rows";
-import { openMargin } from "./open-margin";
+import { openInBible } from "./open-in-bible";
 import { markAnchor, marksOf, passageGroups, passageMarks, type Mark } from "./passage-list";
 import type { Shelves } from "./use-shelves";
 import { readHref } from "./verse-resolver";
@@ -187,7 +187,7 @@ function MarkLine({ mark }: { mark: Mark }): ReactNode {
   const label = referenceLabel(marginPlace(at, shelves.localizer), nameOf, bookLocale(i18n.language));
   const abbr = shelves.abbrOf(at.translationId);
   return (
-    <Link {...openMargin(at)} className="row-answers flex min-h-14 items-start gap-[12px] rounded-control p-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+    <Link {...openInBible(at)} className="row-answers flex min-h-14 items-start gap-[12px] rounded-control p-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
       <MarkGlyph kind={mark.kind === "highlight" ? { type: "highlight", color: mark.highlight.color } : { type: "pen", mark: mark.pen.mark ?? null, text: false }} className="mt-[0.4em] size-3.5" />
       <span className="flex min-w-0 flex-col gap-1">
         {at.quote && <span className="line-clamp-2 max-w-[40rem] font-serif text-phone break-words">{at.quote}</span>}

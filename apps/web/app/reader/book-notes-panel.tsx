@@ -1,6 +1,5 @@
 import type { Annotation } from "@biblestdy/shared";
 import { groupForChapter, shelvesOf, spansIn, type NoteSection } from "@biblestdy/shared/note-place";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, PenLine, Plus } from "lucide-react";
 import { useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +13,7 @@ import "../locales/notes-panel";
 import { chapterHeading } from "../notes/chapter-heading";
 import { notesHref } from "../notes/list-view";
 import { MarginRow } from "../notes/margin-row";
-import { openMargin } from "../notes/open-margin";
+import { openInBible } from "../notes/open-in-bible";
 import { NewNoteChoice } from "../notes/new-note-choice";
 import { NoteRow } from "../notes/note-row";
 import { PaperSlab } from "../notes/paper-slab";
@@ -25,7 +24,7 @@ import type { BookNotesProps } from "./book-notes";
 import { useLocalizer } from "./localizer";
 import { LoadError } from "./marks-load-error";
 import { aboutChapter, writtenElsewhere } from "./note-marks";
-import { annotationsQuery, useAllAnnotationsQuery } from "./use-annotations";
+import { useAllAnnotationsQuery } from "./use-annotations";
 import { useAllNotesQuery, useNoteActions } from "./use-notes";
 
 const SECTIONS: NoteSection[] = ["chapter", "book", "rest"];
@@ -42,13 +41,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   const nameOf = useBookName();
   const { notes, loaded: notesLoaded, failed, retry } = useAllNotesQuery(true);
   const margins = useAllAnnotationsQuery(true);
-  // What is written beside the open text shows at once: the chapter's own list
-  // is the newer one
-  const { data: here } = useQuery(annotationsQuery(translationId, book, chapter));
-  const items = useMemo(() => {
-    const isHere = (a: Annotation) => a.translationId === translationId && a.book === book && a.chapter === chapter;
-    return written(notes, here ? [...margins.annotations.filter((a) => !isHere(a)), ...here] : margins.annotations);
-  }, [notes, margins.annotations, here, translationId, book, chapter]);
+  const items = useMemo(() => written(notes, margins.annotations), [notes, margins.annotations]);
   const loaded = notesLoaded && margins.loaded;
   const localizer = useLocalizer(translationId);
   const offered = usePaperOffered();
@@ -78,7 +71,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     e.preventDefault();
     void revalidate().then(() => {
       onLeave?.();
-      void navigate(openMargin(margin).to);
+      void navigate(openInBible(margin).to);
     });
   }
 

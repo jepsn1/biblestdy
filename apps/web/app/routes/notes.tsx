@@ -15,6 +15,7 @@ import { bookLocale, useBookName } from "~/lib/book-name";
 import i18next from "~/lib/i18n";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
 import { postNotice, undoMs } from "~/lib/notices";
+import { notifyError } from "~/lib/notify";
 import { api } from "~/lib/query";
 import { loadReaderStyle } from "~/lib/reader-style";
 import { chipLabel } from "~/lib/reference-label";
@@ -29,6 +30,7 @@ import { NoteListProvider, type Ghost, type ListLayout, type NoteListValue } fro
 import { ChoosePassage } from "../notes/choose-passage";
 import { FoundRows } from "../notes/found-rows";
 import { DoorBar, Doors, NewNoteButton } from "../notes/list-parts";
+import { MarginNoteSheet } from "../notes/margin-note-sheet";
 import { listQuery, notesHref, parseListView, passageView, type ListView } from "../notes/list-view";
 import { noteTitle, referenceLabel } from "../notes/note-list";
 import { GhostLine } from "../notes/note-rows";
@@ -48,14 +50,15 @@ import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
 import { useStartPaper } from "../notes/use-start-paper";
 import { readHref } from "../notes/verse-resolver";
-import { countWritten, keepOrder, searchWritten, written, writtenNote, type Written } from "../notes/written";
+import { countWritten, keepOrder, marginPlace, searchWritten, written, writtenNote, type Written } from "../notes/written";
 import { WrittenCount } from "../notes/written-count";
 import { openPaper, usePaperOffered } from "../paper/open-paper";
 import { readingHref, readingPlace } from "../reader/chapter-nav";
 import { LoadError } from "../reader/marks-load-error";
 import { noteEditor } from "../reader/note-editor-loader";
 import { NotePanel, TOUR_KIT } from "../reader/note-panel";
-import { useAllAnnotationsQuery } from "../reader/use-annotations";
+import { marginSheet } from "../reader/margin-sheet-loader";
+import { annotationWrites, useAllAnnotationsQuery } from "../reader/use-annotations";
 import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
 import { isTabPhone, useTabAgain, useTabPhone } from "../tabs/bar-state";
@@ -137,6 +140,8 @@ function NotesPage({ params }: Route.ComponentProps) {
 
   const { notes, loaded: notesLoaded, fetching, failed: notesFailed, retry: retryNotes } = useAllNotesQuery(true);
   const { annotations, loaded: marginsLoaded, failed: marginsFailed, retry: retryMargins } = useAllAnnotationsQuery(true);
+  /** The margin note in the sheet (phones). */
+  const [marginId, setMarginId] = useState<string | null>(null);
   const marked = useAllHighlightsQuery(view.kind === "passage");
   const loaded = notesLoaded && marginsLoaded;
   const { shelves, failed: shelvesFailed, retry: retryShelves } = useShelves();
@@ -153,13 +158,13 @@ function NotesPage({ params }: Route.ComponentProps) {
   // Beside an open note the list turns its pages, the note stays
   const viewHref = (next: ListView) => notesHref(next, layout === "pane" ? params.id : undefined);
 
-  // With a note open the order stands still: a save makes it the last edited,
-  // but its row must not jump while you type. Another note or page re-sorts.
+  // The order stands still: a save makes a note or margin note the last edited,
+  // but its row must not jump. Another note or page re-sorts.
   const recent = useMemo(() => written(notes, annotations), [notes, annotations]);
   const orderKey = `${params.id ?? ""}|${viewKey}|${loaded}`;
   const [frozen, setFrozen] = useState(() => ({ key: orderKey, ids: recent.map((n) => n.id) }));
   if (frozen.key !== orderKey) setFrozen({ key: orderKey, ids: recent.map((n) => n.id) });
-  const ordered = params.id && frozen.key === orderKey ? keepOrder(recent, frozen.ids) : recent;
+  const ordered = frozen.key === orderKey ? keepOrder(recent, frozen.ids) : recent;
 
   /** The open note, once it was in the list. */
   const [seenId, setSeenId] = useState<string | null>(null);
@@ -266,6 +271,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   const doors = useRef<HTMLDivElement>(null);
   const doorsAway = useOutOfView(doors, viewport, layout === "phone" && !params.id, `${viewKey}|${query}|${loaded}`);
 
+  const writes = annotationWrites(annotations);
   const list: NoteListValue | null = shelves && {
     layout,
     shelves,
@@ -274,6 +280,25 @@ function NotesPage({ params }: Route.ComponentProps) {
     viewHref,
     onVerse: (note, verse) => navigate(verseHref(note.id, verse, shelves.localizer)),
     ghost,
+    margins: {
+      open: setMarginId,
+      finish: (margin, words) => {
+        const text = words.trim() || null;
+        if (text !== (margin.text?.trim() || null)) void writes.edit(margin.id, text);
+      },
+      mark: (id, mark) => void writes.place(id, { mark }),
+      remove: (id) => void writes.remove(id),
+      asNote: async (margin, text) => {
+        const abbr = shelves.abbrOf(margin.translationId);
+        const body = await marginSheet
+          .load()
+          .then((m) => m.marginNoteBody(margin, referenceLabel(marginPlace(margin, null), nameOf, locale), abbr, text))
+          .catch((e: unknown) => void notifyError(e));
+        const created = body && (await actions.create({ body }));
+        return created ? noteHref(created.id) : null;
+      },
+      go: (to) => void navigate(to),
+    },
     partial: marginsFailed,
   };
 
@@ -553,6 +578,11 @@ function NotesPage({ params }: Route.ComponentProps) {
         {listPane}
         {editorPane}
       </div>
+      {list && layout === "phone" && (
+        <NoteListProvider value={list}>
+          <MarginNoteSheet margin={annotations.find((a) => a.id === marginId && a.text)} items={recent} onClose={() => setMarginId(null)} />
+        </NoteListProvider>
+      )}
       {/* First visit (#162), while no note is open */}
       <NotesTourHost root={tourRoot} enabled={loaded && !!shelves && !params.id} kit={TOUR_KIT} />
     </main>

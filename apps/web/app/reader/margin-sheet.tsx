@@ -1,6 +1,6 @@
 import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor } from "@biblestdy/shared";
 import { scriptureLinkMarkdown } from "@biblestdy/shared";
-import { Eraser, FileText, Link2, Trash2 } from "lucide-react";
+import { BookOpen, Eraser, FileText, Link2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, focusRing } from "~/lib/utils";
 import { plainMarkdown } from "../paper/insert-text";
@@ -23,6 +23,7 @@ export function MarginRows({
   highlight,
   notes,
   preferred,
+  read,
   onOpenNote,
   onRecolor,
   onRemoveHighlight,
@@ -31,15 +32,18 @@ export function MarginRows({
   onDelete,
 }: {
   annotation: Annotation;
-  highlight: Highlight | undefined;
+  highlight?: Highlight;
   notes: NoteAtWord[];
-  preferred: HighlightColor;
+  preferred?: HighlightColor;
+  /** Away from the text (Notes): the way to it. */
+  read?: { label: string; onRead: () => void };
   onOpenNote: (noteId: string) => void;
-  onRecolor: (color: HighlightColor) => void;
-  onRemoveHighlight: () => void;
+  onRecolor?: (color: HighlightColor) => void;
+  onRemoveHighlight?: () => void;
   /** Absent: there are no notes yet. */
   onAddToNote?: () => void;
-  onMark: (mark: AnnotationMark) => void;
+  /** Absent: written in another translation, whose words its mark is on. */
+  onMark?: (mark: AnnotationMark) => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -49,12 +53,17 @@ export function MarginRows({
   if (mark === "contour") marks.push("contour");
   return (
     <MenuCtx.Provider value={PLAIN}>
+      {read && (
+        <ActionMenuItem icon={<BookOpen aria-hidden />} onSelect={read.onRead}>
+          {read.label}
+        </ActionMenuItem>
+      )}
       {notes.map((n) => (
         <ActionMenuItem key={n.noteId} icon={<FileText aria-hidden style={{ color: NOTE_INK_TEXT }} />} onSelect={() => onOpenNote(n.noteId)}>
           <span className="min-w-0 flex-1 truncate">{t("margin.open", { title: n.title || t("note.untitled") })}</span>
         </ActionMenuItem>
       ))}
-      {highlight && (
+      {highlight && preferred && onRecolor && onRemoveHighlight && (
         <>
           <ActionMenuColors value={highlight.color} preferred={preferred} onPick={onRecolor} />
           <ActionMenuItem icon={<Eraser aria-hidden />} onSelect={onRemoveHighlight}>
@@ -68,14 +77,16 @@ export function MarginRows({
           {t("menu.noteLink")}
         </ActionMenuItem>
       )}
-      <div role="group" aria-label={t("marks.style")} className="mark-cells">
-        {marks.map((m) => (
-          <button key={m} type="button" aria-pressed={m === mark} onClick={() => onMark(m)} className={cn("menu-row", focusRing)}>
-            <MarkIcon mark={m} className="size-5" />
-            {t(`marks.${m}`)}
-          </button>
-        ))}
-      </div>
+      {onMark && (
+        <div role="group" aria-label={t("marks.style")} className="mark-cells">
+          {marks.map((m) => (
+            <button key={m} type="button" aria-pressed={m === mark} onClick={() => onMark(m)} className={cn("menu-row", focusRing)}>
+              <MarkIcon mark={m} className="size-5" />
+              {t(`marks.${m}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <ActionMenuSeparator line />
       <ActionMenuItem destructive icon={<Trash2 aria-hidden />} onSelect={onDelete}>
         {t("note.delete")}

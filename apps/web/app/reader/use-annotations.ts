@@ -1,28 +1,30 @@
 import type { Anchor, Annotation, AnnotationMark, Chapter } from "@biblestdy/shared";
 import { useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryKey } from "@tanstack/react-query";
 import i18n from "~/lib/i18n";
 import { announce } from "~/lib/announce";
 import { dropMarginDraft, keepMarginDraft, marginDraft, newId, sendMarginDraft, useMarginDrafts, withMarginDrafts } from "~/lib/margin-drafts";
 import { marksRemoved, notifyError, notifyInfo, notifyUndo, removeWithUndo } from "~/lib/notify";
-import { api, updateList } from "~/lib/query";
+import { changeAnnotation, dropAnnotation, putAnnotation } from "~/lib/annotation-lists";
+import { api } from "~/lib/query";
 import { isTabPhone } from "~/tabs/bar-state";
 import { anchorQuote } from "./copy-attribution";
 import { useQuoteBackfill } from "./quote-backfill";
 
-/** All the user's annotations (Notes, search). Writes only touch chapter caches,
- * so it refetches each time it's enabled. `failed`: there is nothing to show
+/** All the user's annotations (Notes, search), the unsaved ones too; fetched
+ * again each time it's enabled. `failed`: there is nothing to show
  * for it, and the page says so. */
 export function useAllAnnotationsQuery(enabled: boolean) {
-  const { data: annotations = NONE_AT_ALL, isFetched, isLoadingError, refetch } = useQuery({
+  const { data: saved = NONE, isFetched, isLoadingError, refetch } = useQuery({
     queryKey: ["annotations", "all"],
     queryFn: () => api<Annotation[]>("/api/annotations"),
     enabled,
     staleTime: 0,
   });
+  const unsaved = useMarginDrafts();
+  const annotations = useMemo(() => withMarginDrafts(saved, unsaved), [saved, unsaved]);
   return { annotations, loaded: isFetched, failed: isLoadingError, retry: refetch };
 }
-const NONE_AT_ALL: Annotation[] = [];
 
 /** One chapter's annotations — shared with the neighbour prefetch. A failed
  * load stays an error (never "no annotations"): the reader says so. */
@@ -42,7 +44,6 @@ const NONE: Annotation[] = [];
  * and older ones without get them backfilled. A failed load is `failed`,
  * `retry` loads again. */
 export function useAnnotations(translationId: string, book: string, chapter: number, text?: Chapter) {
-  const qc = useQueryClient();
   const query = annotationsQuery(translationId, book, chapter);
   const key = query.queryKey;
 
@@ -52,8 +53,26 @@ export function useAnnotations(translationId: string, book: string, chapter: num
   const unsaved = useMarginDrafts();
   const annotations = useMemo(() => withMarginDrafts(saved, unsaved, { translationId, book, chapter }), [saved, unsaved, translationId, book, chapter]);
 
-  /** Put a (re)created annotation into the cache, replacing any same-id copy. */
-  const put = (a: Annotation) => updateList<Annotation>(qc, key, (n) => [...n.filter((x) => x.id !== a.id), a]);
+  const { put, save, ...writes } = annotationWrites(annotations, key);
+
+  /** body null = a plain pen mark in `mark` style. */
+  async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark, id = newId()): Promise<void> {
+    const row = { ...anchor, id, text: body, mark: mark ?? null, quote: (text && anchorQuote(text, anchor)) || "" };
+    if (body) return save({ ...row, offsetX: null, offsetY: null, width: null });
+    try {
+      put(await api<Annotation>("/api/annotations", { method: "POST", body: JSON.stringify(row) }));
+    } catch (e) {
+      notifyError(e, { retry: () => add(anchor, body, mark, id) });
+    }
+  }
+
+  return { annotations, loaded: isFetched, failed: isError, retry: refetch, add, ...writes };
+}
+
+/** What is done to rows already there, wherever they are listed: `rows` as
+ * shown; `key`: the list a removed one goes back into, besides its own. */
+export function annotationWrites(annotations: Annotation[], key?: QueryKey) {
+  const put = (a: Annotation) => putAnnotation(a, key);
 
   /** Margin text: on the device first, then to the server (lib/margin-drafts). */
   async function save(row: Annotation, known?: boolean) {
@@ -71,17 +90,6 @@ export function useAnnotations(translationId: string, book: string, chapter: num
       }
     };
     await send();
-  }
-
-  /** body null = a plain pen mark in `mark` style. */
-  async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark, id = newId()): Promise<void> {
-    const row = { ...anchor, id, text: body, mark: mark ?? null, quote: (text && anchorQuote(text, anchor)) || "" };
-    if (body) return save({ ...row, offsetX: null, offsetY: null, width: null });
-    try {
-      put(await api<Annotation>("/api/annotations", { method: "POST", body: JSON.stringify(row) }));
-    } catch (e) {
-      notifyError(e, { retry: () => add(anchor, body, mark, id) });
-    }
   }
 
   /** text null removes the margin text: the mark stays, plain, with Undo. */
@@ -111,7 +119,7 @@ export function useAnnotations(translationId: string, book: string, chapter: num
     const unsaved = marginDraft(id);
     if (unsaved) dropMarginDraft(id);
     await removeWithUndo({
-      hide: () => updateList<Annotation>(qc, key, (n) => n.filter((x) => x.id !== id)),
+      hide: () => dropAnnotation(id),
       unhide: () => {
         if (removed) put(removed);
         if (unsaved) keepMarginDraft(unsaved, unsaved.known);
@@ -145,13 +153,11 @@ export function useAnnotations(translationId: string, book: string, chapter: num
     const unsaved = marginDraft(id);
     if (unsaved && !unsaved.known) return save({ ...unsaved, ...patch });
     if (unsaved && "mark" in patch) keepMarginDraft({ ...unsaved, mark: patch.mark ?? null }, true);
-    updateList<Annotation>(qc, key, (n) =>
-      n.map((x) => (x.id === id ? { ...x, ...patch } : x)),
-    );
+    changeAnnotation(id, patch);
     await api(`/api/annotations/${id}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(
       (e: unknown) => notifyError(e, { retry: () => place(id, patch) }),
     );
   }
 
-  return { annotations, loaded: isFetched, failed: isError, retry: refetch, add, edit, remove, place, restore };
+  return { put, save, edit, remove, place };
 }
