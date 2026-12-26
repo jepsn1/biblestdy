@@ -1,23 +1,18 @@
 import { useTranslation } from "react-i18next";
 import type { Anchor, Note, NoteAbout, NoteAnchor, ScriptureRef } from "@biblestdy/shared";
 import { formatScriptureHref, sameAbout, scriptureLinkMarkdown, scriptureLinks } from "@biblestdy/shared";
-import { usePanelRef } from "react-resizable-panels";
-import { cn, focusRing } from "~/lib/utils";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "~/components/ui/resizable";
+import { isNativeShell } from "~/lib/api-base";
+import { cn } from "~/lib/utils";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
-import { Camera, Ellipsis, Maximize2, Trash2 } from "lucide-react";
+import { ArrowDown, Camera, Ellipsis, Maximize2, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { announce } from "~/lib/announce";
 import { Button } from "~/components/ui/button";
 import { Hint, modKey } from "~/components/hint";
 import { spotlightsChip } from "~/lib/shortcuts";
 import { Popover, PopoverContent } from "~/components/ui/popover";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { ScrollArea, ScrollContent } from "~/components/ui/scroll-area";
 import { TextField } from "~/components/text-field";
 import { Drawer, DrawerContent, DrawerTitle, preloadDrawer } from "~/components/lazy-drawer";
 import type { EditorKit, PagePlace, ReadRef } from "./ref-context";
@@ -26,6 +21,7 @@ import type { DeleteConfirmProps } from "./delete-confirm";
 import { bookLocale } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
 import { notifyError, notifyUndo } from "~/lib/notify";
+import { scrollWithin } from "~/lib/scroll-within";
 import { dismissNotice } from "~/lib/notices";
 import { InlineNotice } from "~/components/inline-notice";
 import { setOpenNote } from "~/lib/next-path";
@@ -38,12 +34,10 @@ import { PanelHeader } from "./panel-header";
 import { INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
-import { refsHeight } from "./refs-height";
-import { TagChips } from "./tag-chips";
+import { caretToEndOf, holdPlace, noteScroller } from "./note-scroll";
 import { noteEditor, referencesOverview } from "./note-editor-loader";
 import { VERSE_FOCUS } from "./keyboard-selection";
 import { LoadError } from "./marks-load-error";
-import { useNoteTags } from "./use-tags";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { NoteTourHost } from "../notes/tour-host";
 import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
@@ -65,14 +59,13 @@ function VersePicker(props: VersePickerProps) {
 
 const MENU_KIT = { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger };
 
-/** The references overview (#161), a chunk of its own; until it arrives a
- * blank heading-high strip holds its place. */
+/** The references overview (#161), a chunk of its own. */
 function ReferencesOverview(props: ReferencesOverviewProps) {
   const { value } = useLazyModule(referencesOverview);
-  return value ? <value.ReferencesOverview {...props} /> : <div aria-hidden className="h-9" />;
+  return value ? <value.ReferencesOverview {...props} /> : null;
 }
 
-/** About, "Saved", "From paper": a chunk of its own, fetched with the note. */
+/** About, "Saved", the note's end: a chunk of its own, fetched with the note. */
 const noteExtras = lazyModule(() => import("./note-extras"));
 
 /** The note's photos and checks, and the compare view (paper/): only where
@@ -88,29 +81,15 @@ function ComparePane(props: ComparePaneProps) {
   return value ? <value.ComparePane {...props} /> : null;
 }
 
-/** Room for the tags row while writing: a window ≥ 40rem tall (a phone at
+/** Where the note is written, and the tools it is written with. */
+const WRITES = '[data-tour="note-editor"], .note-dock, [data-dock-panel], [data-verse-row]';
+
+/** A window ≥ 40rem tall (a phone at
  * 100–125% text; not at 150%+, nor in landscape). */
 const roomyFits = (heightRem: number) => heightRem >= 40;
 
 /** What the editor chunk borrows from here (ref-context.ts: EditorKit). */
 const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
-/** The note's tags (issue #10) — own component so the query mounts per note. */
-function NoteTagsRow({ noteId }: { noteId: string }) {
-  const { t } = useTranslation();
-  const { tags, failed, retry, add, remove } = useNoteTags(noteId);
-  return (
-    <>
-      <TagChips
-        tags={tags}
-        onAdd={(name) => void add(name)}
-        onRemove={remove}
-      />
-      {/* A failed load isn't "no topics" */}
-      <LoadError failed={failed} message={t("note.topicsLoadFailed")} onRetry={retry} className="mt-1" />
-    </>
-  );
-}
-
 /**
  * A newer text than the one in the editor: one row above it, until chosen —
  * "Use newer" puts it in the editor, "Keep current" drops it. An unsaved
@@ -173,8 +152,30 @@ function FallbackEditor({
   mobile: boolean;
 }) {
   const { t } = useTranslation();
+  // As high as its words, like the editor: the page scrolls, not this
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current?.querySelector("textarea");
+    if (!el) return;
+    const page = noteScroller(el);
+    const fit = () => {
+      const place = page?.scrollTop ?? 0;
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+      if (page) page.scrollTop = place;
+    };
+    fit();
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={box} className="flex flex-col">
       {!mobile && (
         <div aria-hidden className="note-edge flex h-[44px] shrink-0 items-center gap-2">
           {Array.from({ length: 6 }, (_, i) => (
@@ -212,7 +213,7 @@ function FallbackEditor({
         placeholder={t("note.bodyPlaceholder")}
         aria-label={t("note.bodyLabel")}
         data-tour="note-body"
-        className="note-edge min-h-0 flex-1 resize-none bg-transparent py-3 font-serif text-reading leading-relaxed outline-none placeholder:text-muted-foreground"
+        className="note-edge min-h-[160px] resize-none overflow-hidden bg-transparent pt-3 pb-[40px] font-serif text-reading leading-relaxed outline-none placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -238,11 +239,10 @@ function DeleteConfirm(props: DeleteConfirmProps) {
  * the header, and "Saved" beside it after a visit's first save); a failed
  * save shows "Not saved · Retry" in the note's notice line, by the text.
  *
- * The references overview at the bottom (#161, references-overview.tsx)
- * lists the references in the text, then the reader's selections; its pane
- * hugs its content (at most ~40%) until the reader drags the handle. On a
- * phone, and beside the note's photo, it and the topics are one row until
- * opened: the text is the note.
+ * It is one page that scrolls (panel, December 2026): title, about, photos,
+ * text, then the note's verses and topics, pushed down as it grows. What stands
+ * still is the way out over it, its messages, and the tools: stuck to its top
+ * on a desktop, on the keyboard on a phone.
  */
 export function NotePanelBody({
   note,
@@ -311,6 +311,11 @@ export function NotePanelBody({
   const lastInput = useRef(0);
   const composing = useRef(false);
   const focusOnReady = useRef(false);
+  /** Where the page stood when the editor (re)started. */
+  const placeOnReady = useRef(0);
+  const markPlace = () => {
+    placeOnReady.current = noteScroller(titleRef.current)?.scrollTop ?? 0;
+  };
   useEffect(() => {
     if (!Editor || handedOver) return;
     let timer = 0;
@@ -322,6 +327,7 @@ export function NotePanelBody({
       }
       // Writing in the textarea: the editor gets the focus (caret at the end)
       focusOnReady.current = document.activeElement === fallbackRef.current;
+      markPlace();
       setHandedOver(true);
     };
     timer = window.setTimeout(check, 0);
@@ -334,7 +340,10 @@ export function NotePanelBody({
     // the reader chose meanwhile keeps it.
     requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!active || active === document.body) focusBody();
+      if (active && active !== document.body) return;
+      const vp = noteScroller(titleRef.current);
+      if (vp) holdPlace(vp, placeOnReady.current);
+      focusBody();
     });
   }
   // A failed editor download: Retry, then (a deploy renamed the chunk) a
@@ -371,6 +380,8 @@ export function NotePanelBody({
     const blank = !note.title && !note.body;
     if (!aside?.contains(document.activeElement))
       requestAnimationFrame(() => {
+        const vp = noteScroller(titleRef.current);
+        if (vp) holdPlace(vp, 0);
         if (blank) titleRef.current?.focus({ preventScroll: true });
         else if (editorRef.current) focusBody();
         // Editor chunk still loading: its plain-text stand-in, caret at the end
@@ -464,6 +475,7 @@ export function NotePanelBody({
     if (!offer) clearDraft(note.id); // else it waits for its answer
     // The editor starts again: whoever was in it still is
     focusOnReady.current = !!document.activeElement?.closest('[data-tour="note-editor"]');
+    markPlace();
     setEditorKey((k) => k + 1);
   }
 
@@ -643,7 +655,7 @@ export function NotePanelBody({
       void notifyUndo(t("note.refRemoved", { ref: chipLabel(ref, locale) }), async () => setBody(before), { place: "note" });
     });
   }
-  // "+ Verse" in the overview: the toolbar button's dialog (verse-button),
+  // "+ Verse" under the text: the toolbar button's dialog (verse-button),
   // or — editor not here yet — the same picker, into the stand-in
   const [picking, setPicking] = useState(false);
   function addVerse() {
@@ -651,21 +663,18 @@ export function NotePanelBody({
     else setPicking(true);
   }
 
-  // Phone, or beside the photo: the verses and topics are one row; a tap
-  // opens them, going on with the text folds them again (Freja, Kasper)
   const [writing, setWriting] = useState(false);
-  const [refsOpen, setRefsOpen] = useState(false);
-  // Fetched (and counted as read) once opened, then kept: its Undo rows too
-  const [refsSeen, setRefsSeen] = useState(false);
-  if (refsOpen && !refsSeen) setRefsSeen(true);
-  const refsId = useId();
+  const stops = useRef(0);
+  useEffect(() => () => window.clearTimeout(stops.current), []);
   // Short in rem (large text, #196; a desktop too): "From paper" is in the
-  // menu only, About and the topics with the verses behind their one row, the
-  // photo's row is short words, the desktop's tools one row. A phone being
-  // written in: all above the text but the title steps aside
+  // menu only, the photo's row is short words, the desktop's tools one row
   const roomy = useViewportFits(roomyFits, true, "height");
   const tight = !roomy;
-  const folded = mobile && tight && writing;
+  // Phones, and the app (#273): the format bar docks on the keyboard and is
+  // there only while writing. A narrow window with a mouse has no such keyboard,
+  // and keeps it above the text
+  const [touchPhone] = useState(() => window.matchMedia("(width < 640px) and (pointer: coarse)").matches);
+  const dock = mobile && (touchPhone || isNativeShell());
 
   // What the note is about: shown as chosen at once, saved on its own
   const [aboutSaving, setAboutSaving] = useState<{ about: NoteAbout | null } | null>(null);
@@ -713,8 +722,6 @@ export function NotePanelBody({
    * it: the rest steps aside. */
   const checkingText = mobile ? compare.open || asking : tight && asking;
   const besidePhoto = !mobile && compare.open;
-  /** The verses and topics are behind the row under the text. */
-  const footed = (mobile || besidePhoto || tight) && !peek;
   // Straight from paper: the header asks to have it read, for a while
   const { fresh } = compare;
   const [look, setLook] = useState(false);
@@ -762,45 +769,75 @@ export function NotePanelBody({
   useEffect(() => () => picked.current?.(undefined), []);
   const { value: extras } = useLazyModule(noteExtras);
 
-  // Desktop: the overview's pane hugs its content, capped at 40% of the
-  // split, until the reader drags the handle; beside a photo, or with large
-  // text, it is its one row until opened
-  const refsPanel = usePanelRef();
-  const foot = useRef<HTMLDivElement>(null);
-  const groupEl = useRef<HTMLDivElement | null>(null);
-  const userSized = useRef(false);
-  const natural = useRef(0);
-  const hug = useCallback(() => {
-    const panel = refsPanel.current;
-    const group = groupEl.current;
-    if (!panel || !group || userSized.current) return;
-    const px = refsHeight({ natural: natural.current, room: group.clientHeight, folds: footed, open: refsOpen, row: foot.current?.offsetHeight || undefined });
-    if (px && Math.abs(panel.getSize().inPixels - px) > 0.5) panel.resize(`${px}px`);
-  }, [refsPanel, footed, refsOpen]);
-  useEffect(hug, [hug]);
-  // The photo comes or goes: a height dragged for the other view isn't kept
+  // The page that scrolls, and what is stuck to its top (the tools, a question
+  // about the text): its scroll padding, so nothing is brought in under them
+  const [vp, setVp] = useState<HTMLDivElement | null>(null);
+  const [stuck, setStuck] = useState(false);
+  const editorLiveNow = !!Editor && handedOver;
+  useLayoutEffect(() => {
+    if (!vp) return;
+    const over = asking ? vp.querySelector<HTMLElement>("[data-note-asks]") : dock ? null : vp.querySelector<HTMLElement>('.mdxeditor > [role="toolbar"]');
+    if (!over) return;
+    const fit = () => vp.style.setProperty("--note-over", `${over.offsetHeight}px`);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(over);
+    // Its line shows once it has stuck: the text then runs under it
+    const root = vp;
+    const seen = () => setStuck(over.getBoundingClientRect().top <= root.getBoundingClientRect().top + 0.5 && root.scrollTop > 0);
+    seen();
+    root.addEventListener("scroll", seen, { passive: true });
+    return () => {
+      ro.disconnect();
+      root.removeEventListener("scroll", seen);
+      vp.style.removeProperty("--note-over");
+      setStuck(false);
+    };
+  }, [vp, asking, dock, editorLiveNow, editorKey, tight, mobile]);
+  // The drawer's low height shows the verses alone; back up, the page is where
+  // it was
+  const before = useRef(0);
+  const wasPeek = useRef(peek);
+  useLayoutEffect(() => {
+    if (!vp || wasPeek.current === peek) return;
+    wasPeek.current = peek;
+    if (!peek) {
+      vp.scrollTop = before.current;
+      return;
+    }
+    vp.scrollTop = 0;
+    scrollWithin(vp.querySelector('[data-row][aria-pressed="true"]'), "nearest");
+  }, [vp, peek]);
   useEffect(() => {
-    userSized.current = false;
-  }, [footed]);
-  function toggleRefs() {
-    userSized.current = false;
-    setRefsOpen((o) => !o);
+    if (!vp || peek) return;
+    before.current = vp.scrollTop;
+    const keep = () => void (wasPeek.current || (before.current = vp.scrollTop));
+    vp.addEventListener("scroll", keep, { passive: true });
+    return () => vp.removeEventListener("scroll", keep);
+  }, [vp, peek]);
+  /** The empty page under it all: on with the text. */
+  function writeOn() {
+    const text = vp?.querySelector<HTMLElement>('[data-tour="note-editor"] [contenteditable="true"]');
+    if (!text) return focusFallback();
+    text.focus({ preventScroll: true });
+    caretToEndOf(text);
   }
-  const onNaturalHeight = useCallback(
-    (px: number) => {
-      natural.current = px;
-      hug();
-    },
-    [hug],
-  );
-  useEffect(() => {
-    const group = groupEl.current;
-    if (mobile || !group) return;
-    const ro = new ResizeObserver(hug);
-    ro.observe(group);
-    if (foot.current) ro.observe(foot.current);
-    return () => ro.disconnect();
-  }, [mobile, hug]);
+
+  // "Verses and topics" in the menu, while they are out of sight
+  const end = () => vp?.querySelector<HTMLElement>('[data-tour="note-refs"]') ?? null;
+  const [endAway, setEndAway] = useState(false);
+  const toEnd = useRef(false);
+  function goToEnd() {
+    const to = end();
+    if (!vp || !to) return;
+    const heading = [...to.querySelectorAll<HTMLElement>("[data-note-end-heading]")].find((el) => el.offsetParent);
+    heading?.focus({ preventScroll: true });
+    const over = parseFloat(getComputedStyle(vp).scrollPaddingTop) || 0;
+    vp.scrollTo({
+      top: vp.scrollTop + to.getBoundingClientRect().top - vp.getBoundingClientRect().top - over - 16,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
 
   // A browser that shrinks the page for its keyboard, instead of laying it over
   // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
@@ -837,18 +874,33 @@ export function NotePanelBody({
           // Delete lives here, away from the thumb (#261 panel Q2), last and
           // the only red item; "Open in Notes" with it (a lone ⤢ next to
           // Close read as "maybe this closes it")
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (!open || !vp) return;
+              toEnd.current = false;
+              const top = end()?.getBoundingClientRect().top;
+              const box = vp.getBoundingClientRect();
+              setEndAway(top !== undefined && !(mobile && checkingText) && (top > box.bottom - 48 - (parseFloat(getComputedStyle(vp).scrollPaddingBottom) || 0) || top < box.top - 48));
+            }}
+            onOpenChangeComplete={(open) => !open && toEnd.current && goToEnd()}
+          >
             <DropdownMenuTrigger
               render={<Button variant="ghost" aria-label={t("note.moreLabel")} className="tab-label h-12 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-10" />}
             >
               <Ellipsis aria-hidden className="size-[1.125rem]" />
               <span>{t("note.more")}</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" finalFocus={() => !toEnd.current}>
               {(mobile || besidePhoto || tight) && paperOffered && extras && (
                 <DropdownMenuItem onClick={fromPaper}>
                   <Camera aria-hidden />
                   {t("notesHome.fromPaper")}
+                </DropdownMenuItem>
+              )}
+              {endAway && extras && (
+                <DropdownMenuItem onClick={() => (toEnd.current = true)}>
+                  <ArrowDown aria-hidden />
+                  {t("noteEditor.versesAndTopics")}
                 </DropdownMenuItem>
               )}
               {onOpenInNotes && (
@@ -888,35 +940,6 @@ export function NotePanelBody({
           }}
         />
       )}
-
-      {/* The peek is the text above it and the references; the rest waits.
-          Written in, a phone keeps the title's first line only */}
-      <div className={cn(
-        "note-edge shrink-0 pb-2",
-        (peek || (mobile && compare.open) || (mobile && tight && refsOpen)) && "hidden")}>
-        <TitleField
-          ref={titleRef}
-          value={title}
-          onChange={setTitle}
-          onEnter={() => (editorRef.current ? focusBody() : focusFallback())}
-          oneLine={mobile && writing}
-          lines={tight ? 2 : 3}
-          className={cn(page && !tight ? "text-display" : "text-title", tight && "hyphens-auto", checkingText && "hidden")}
-        />
-        {/* What it is about and its photo: one row where there is room */}
-        <div className={cn("flex flex-col @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5", tight ? "pt-1.5" : "@min-[42rem]:pt-2")}>
-          {!tight && (
-            <div data-kb-hide="" className={cn("min-h-[48px] pointer-fine:min-h-[40px]", checkingText && "hidden")}>
-              {aboutRow}
-            </div>
-          )}
-          {paperHere && (
-            <div data-kb-hide="" className={folded ? "hidden" : "min-w-0 @min-[42rem]:contents"}>
-              <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} onAsking={setAsking} />
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
           removed · Undo" — above the text, seen in the phone peek too */}
@@ -973,6 +996,7 @@ export function NotePanelBody({
             placeholder={t("note.bodyPlaceholder")}
             dark={dark}
             mobile={mobile}
+            dock={dock}
             tight={tight}
           />
         ) : (
@@ -992,137 +1016,102 @@ export function NotePanelBody({
             mobile={mobile}
           />
         );
-        const references = (
-          <ReferencesOverview
-            menuKit={MENU_KIT}
-            note={note}
-            body={liveBody}
-            onReadRef={onReadRef}
-            spot={spot}
-            onShowAnchor={onShowAnchor}
-            onDetach={onDetach}
-            onAttach={onAttach}
-            onAddVerse={addVerse}
-            onShowInText={showInText}
-            onInsertInText={insertInText}
-            onRemoveRef={removeRef}
-            locator={locator}
-            page={place}
-            bare={footed}
-            onNaturalHeight={mobile ? undefined : onNaturalHeight}
-            mobile={mobile}
-          />
-        );
-        // One shape whatever is shown: the list keeps its state
-        const below = (
+        const head = (
           <>
-            {footed && (
-              <div ref={foot} data-kb-hide="" className="min-h-[48px] shrink-0">
-                {extras && (
-                  <extras.NoteFoot
-                    note={note}
-                    body={liveBody}
-                    open={refsOpen}
-                    controls={refsId}
-                    onToggle={toggleRefs}
-                    onAddVerse={addVerse}
-                    onFromPaper={mobile && !tight && paperOffered ? fromPaper : undefined}
-                  />
-                )}
-              </div>
-            )}
-            {tight && footed ? (
-              // Large text: the verses, About and the topics scroll as one
-              refsOpen && (
-                <ScrollArea id={refsId} data-kb-hide="" className="min-h-0 flex-1">
-                  <div>{references}</div>
-                  <div className="note-edge py-2">
-                    {aboutRow}
-                    <NoteTagsRow noteId={note.id} />
-                  </div>
-                </ScrollArea>
-              )
-            ) : (
-              <>
-                {(!footed || refsSeen) && (
-                  <div
-                    id={refsId}
-                    // Keyboard up (#261): the writing gets the room
-                    data-kb-hide=""
-                    className={cn("flex min-h-0 flex-1 flex-col", footed && !refsOpen && "hidden")}
-                  >
-                    {references}
-                  </div>
-                )}
-                {footed && refsOpen && (
-                  <div data-kb-hide="" className="note-edge shrink-0 py-2">
-                    <NoteTagsRow noteId={note.id} />
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        );
-        const parts = mobile ? (
-          // Stacked: editor breathes, references capped below it
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* Listens only: focus in/out, keys typed inside the editor */}
-            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-            <div
-              data-tour="note-editor"
-              data-note-rest={writing ? undefined : ""}
-              className={cn("flex min-h-0 flex-1 flex-col", peek && "hidden")}
-              onFocus={(e) => {
-                // A verse opened from its chip is still reading; so is its
-                // drawer, which is in here for React only
-                if (e.currentTarget.contains(e.target) && !e.target.closest("[data-scripture-ref]")) setWriting(true);
-              }}
-              onBlur={(e) => {
-                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-                setWriting(false);
-              }}
-              onPointerDown={() => setRefsOpen(false)}
-              onKeyDown={() => setRefsOpen(false)}
-            >
-              {editor}
+            <div className={cn("note-edge", (peek || (mobile && compare.open)) && "hidden")}>
+              <TitleField
+                ref={titleRef}
+                value={title}
+                onChange={setTitle}
+                onEnter={() => (editorRef.current ? focusBody() : focusFallback())}
+                lines={tight ? 2 : 3}
+                className={cn(page && !tight ? "text-display" : "text-title", tight && "hyphens-auto", checkingText && "hidden")}
+              />
             </div>
+            {/* What it is about and its photo: one row where there is room. A
+                question about the text stays over it */}
             <div
-              data-tour="note-refs"
+              data-note-asks={asking ? "" : undefined}
               className={cn(
-                "flex shrink-0 flex-col bg-pane",
-                peek ? "min-h-0 flex-1" : tight && refsOpen ? "h-[70%]" : "max-h-[60%]",
-                // The text beside its photo gets the room
-                checkingText && !peek && "hidden",
+                "note-edge flex flex-col pb-2 @min-[42rem]:flex-row @min-[42rem]:flex-wrap @min-[42rem]:items-center @min-[42rem]:gap-x-4 @min-[42rem]:gap-y-1.5",
+                tight ? "pt-1.5" : "@min-[42rem]:pt-2",
+                asking && "sticky top-0 z-10 bg-background",
+                (peek || (mobile && compare.open)) && "hidden",
               )}
             >
-              {below}
+              <div className={cn("min-h-[48px] pointer-fine:min-h-[40px]", (checkingText || asking) && "hidden")}>{aboutRow}</div>
+              {paperHere && (
+                <div className="min-w-0 @min-[42rem]:contents">
+                  <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} onAsking={setAsking} />
+                </div>
+              )}
             </div>
-          </div>
-        ) : (
-          <ResizablePanelGroup
-            orientation="vertical"
-            className="min-h-0 min-w-0 flex-1"
-            elementRef={groupEl}
-            onLayoutChanged={(_, meta) => {
-              if (!meta.isUserInteraction) return;
-              userSized.current = true;
-              if (footed) setRefsOpen((refsPanel.current?.getSize().inPixels ?? 0) > (foot.current?.offsetHeight ?? 48) + 12);
+          </>
+        );
+        const text = (
+          // The frame: the page that scrolls, and under it, with the keyboard up,
+          // the tools (dock-bar.tsx puts them here). Listens only: focus in and out
+          // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+          <div
+            className={cn("note-frame relative flex min-h-0 min-w-0 flex-1 flex-col", dock && "note-docked")}
+            data-writing={writing ? "" : undefined}
+            data-stuck={stuck ? "" : undefined}
+            onFocus={(e) => {
+              // A verse opened from its chip is still reading; so is its
+              // drawer, which is in here for React only
+              const at = e.target;
+              if (!e.currentTarget.contains(at) || !at.closest(WRITES) || at.closest("[data-scripture-ref]")) return;
+              window.clearTimeout(stops.current);
+              setWriting(true);
+            }}
+            onBlur={(e) => {
+              const to = e.relatedTarget as Element | null;
+              if (e.currentTarget.contains(to) && to?.closest(WRITES)) return;
+              // The tools go after the tap that took the focus has landed: gone
+              // under it, the page moves and the tap misses
+              window.clearTimeout(stops.current);
+              stops.current = window.setTimeout(() => setWriting(false), 120);
             }}
           >
-            <ResizablePanel
-              id="editor"
-              data-tour="note-editor"
-              defaultSize="72%"
-              minSize="30%"
-              className="flex min-h-0 flex-col"
-            >
-              {editor}
-            </ResizablePanel>
-            <ResizableHandle withHandle className="note-handle" />
-            <ResizablePanel id="references" data-tour="note-refs" panelRef={refsPanel} defaultSize="28%" minSize="44px" maxSize="60%" className="flex flex-col bg-pane">
-              {below}
-            </ResizablePanel>
-          </ResizablePanelGroup>
+            <ScrollArea viewportRef={setVp} className="note-page min-h-0 flex-1">
+              <ScrollContent className="flex min-h-full flex-col">
+                <div aria-hidden className="note-line" />
+                {head}
+                <div data-tour="note-editor" data-note-rest={mobile && !writing ? "" : undefined} className={cn("shrink-0", peek && "hidden")}>
+                  {editor}
+                </div>
+                {extras && (
+                  // The text beside its photo gets the room
+                  <div className={cn("shrink-0", mobile && checkingText && !peek && "hidden")}>
+                    <extras.NoteEnd note={note} body={liveBody} peek={peek}>
+                      <ReferencesOverview
+                        menuKit={MENU_KIT}
+                        note={note}
+                        body={liveBody}
+                        onReadRef={onReadRef}
+                        spot={spot}
+                        onShowAnchor={onShowAnchor}
+                        onDetach={onDetach}
+                        onAttach={onAttach}
+                        onAddVerse={addVerse}
+                        onShowInText={showInText}
+                        onInsertInText={insertInText}
+                        onRemoveRef={removeRef}
+                        locator={locator}
+                        page={place}
+                        peek={peek}
+                        mobile={mobile}
+                      />
+                    </extras.NoteEnd>
+                  </div>
+                )}
+                {/* The empty page under it: a tap writes on, as anywhere below
+                    the last line (keys have the text itself) */}
+                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+                <div data-note-rest-of-page="" className="note-rest grow cursor-text" onClick={writeOn} />
+              </ScrollContent>
+            </ScrollArea>
+          </div>
         );
         // The photo and its copy together: side by side where the panel is
         // wide enough for both, else the photo above
@@ -1138,20 +1127,10 @@ export function NotePanelBody({
                 <ComparePane note={note} bridge={bridge} mobile={mobile} compare={compare} />
               </div>
             )}
-            {parts}
+            {text}
           </div>
         );
       })()}
-
-      {/* Tags group study across the graph (issue #10) — chips open topic pages */}
-      {!mobile && !footed && (
-        <div
-          data-kb-hide=""
-          className={cn("note-edge shrink-0 bg-pane pt-1 pb-4", peek && "hidden")}
-        >
-          <NoteTagsRow noteId={note.id} />
-        </div>
-      )}
 
       {extras && (
         <extras.AboutPicker open={pickingAbout} mobile={mobile} about={about} place={place ?? null} linked={linkedBook} onClose={closeAbout} />

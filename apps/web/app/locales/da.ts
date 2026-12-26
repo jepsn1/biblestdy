@@ -251,8 +251,6 @@ const da: typeof en = {
     close: "Luk note",
     closeToList: "Noter, luk noten",
     references: "Bibelvers",
-    emptyBefore: "Ingen bibelvers endnu. Brug",
-    emptyAfter: ", eller markér ord i Bibelen.",
     groupText: "I teksten",
     groupMarked: "Markeret i Bibelen",
     showInText: "Find i noten",

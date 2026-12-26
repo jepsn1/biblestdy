@@ -2067,8 +2067,6 @@ export function PaginatedChapter({
               // A drawer opened on the note (a chip's preview, #281; the
               // verse picker, #277 F14) leaves its sheet as it is
               stack={false}
-              // One surface (#235): the note's own, and in the peek its foot's
-              className={notePeek ? "bg-pane" : undefined}
             >
               {/* The spotlight's exit line (#210): above the bar, which
                   stays where the thumb found it. Phones (#235): one row
@@ -2095,6 +2093,8 @@ export function PaginatedChapter({
                         ref={peekRef}
                         type="button"
                         data-note-peek=""
+                        // Ends the spotlight itself: ended first, this button is gone before its click
+                        data-spot-own=""
                         aria-label={`${t("note.backToNote")}: ${openNote.title || t("note.untitled")}`}
                         onClick={() => unfoldNote()}
                         className={cn("flex min-h-11 shrink-0 items-center gap-1 rounded-control px-1.5 py-2 text-left font-medium hover:bg-wash", focusRing)}

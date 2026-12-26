@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "~/lib/utils";
+import { scrollWithin } from "~/lib/scroll-within";
 import "../locales/tour";
 import { barSpace } from "../tabs/bar-state";
 import { afterTyping, claimTour, releaseTour, skipAllTours, writeTour } from "./tour-memory";
@@ -168,6 +169,7 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
   const find = (s: TourStep | undefined) => (s ? (root()?.querySelector<HTMLElement>(s.target) ?? null) : null);
   const visible = (s: TourStep) => {
     const el = find(s);
+    if (s.reveal) return !!el && shown(el);
     const seen = el && shown(el) && visibleRect(el);
     return !!seen && enoughInView(seen.height, el.getBoundingClientRect().height);
   };
@@ -202,8 +204,10 @@ function Tour({ id, root, body = "", replay = false, onEnd, kit }: TourProps & {
     const p = place;
     if (!p) return;
     const np = nextPlace(steps, p.index + 1, p.n, visible);
-    if (np) setPlace(np);
-    else end("seen");
+    if (!np) return end("seen");
+    const to = steps[np.index]!;
+    if (to.reveal) scrollWithin(find(to), "nearest");
+    setPlace(np);
   }
 
   // The latest of everything, for the listeners and the clock below

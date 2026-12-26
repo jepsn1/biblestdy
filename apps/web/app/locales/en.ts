@@ -212,8 +212,6 @@ export default {
     close: "Close note",
     closeToList: "Notes, close the note",
     references: "Verses",
-    emptyBefore: "No verses yet. Use",
-    emptyAfter: ", or select words in the Bible.",
     groupText: "In the text",
     groupMarked: "Marked in the Bible",
     showInText: "Find in note",

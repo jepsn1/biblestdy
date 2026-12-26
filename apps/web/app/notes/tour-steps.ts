@@ -20,6 +20,8 @@ export type TourStep = {
   /** Bare words in a row as high as a finger: the ring stands clear of them
    * at the sides, and on the row's own edge above and below. */
   bare?: boolean;
+  /** Further down the page: scrolled into view when its turn comes. */
+  reveal?: boolean;
   /** Inserting a reference moves this step on (it never waits for one). */
   advancesOnInsert?: boolean;
   /** The card points at the end of the text, not under the whole pane: a
@@ -42,7 +44,7 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
     },
     { id: "about", text: "tour.note.about", target: '[data-tour="note-about"]', side: "bottom", align: "start", bare: true },
     { id: "verse", text: "tour.note.verse", target: '[data-tour="note-verse"]', side: "bottom", align: "start", advancesOnInsert: true },
-    { id: "refs", text: "tour.note.refs", target: '[data-tour="note-refs"]', side: "top", align: "start", inset: true },
+    { id: "refs", text: "tour.note.refs", target: '[data-tour="note-refs"]', side: "top", align: "start", reveal: true },
   ],
   // Started by the first visit to the Notes page
   notes: [

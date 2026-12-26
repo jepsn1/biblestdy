@@ -38,7 +38,7 @@ import { VerseButton } from "./verse-button";
  * every width and text size — no sideways scroll; undo always in sight
  * (Birthe). The camera is there only where pages can be read.
  */
-export function DockBar() {
+export function DockBar({ label }: { label: string }) {
   const { t } = useTranslation();
   const [formatOpen, setFormatOpen] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -47,8 +47,8 @@ export function DockBar() {
   const panelId = useId();
   const { onFromPaper } = useContext(ScriptureRefContext);
 
-  // The panel lives beside the bar in the note's column (a sibling, so it
-  // takes room instead of covering the caret's line)
+  // The bar, and its panel, stand under the page that scrolls, not at its end
+  // (siblings, so they take room instead of covering the caret's line)
   useEffect(() => setHost(anchor.current?.closest<HTMLElement>(".note-docked") ?? null), []);
 
   // A tap in the text closes it (before Lexical moves the caret)
@@ -67,6 +67,8 @@ export function DockBar() {
   return (
     <>
       <span ref={anchor} hidden />
+      {host && createPortal(
+      <div role="toolbar" aria-label={label} className="note-dock">
       <Platter>
         <DockButton
           icon={CaseSensitive}
@@ -100,6 +102,7 @@ export function DockBar() {
       <Platter>
         <HideKeyboard onHide={() => setFormatOpen(false)} />
       </Platter>
+      </div>, host)}
       {host && formatOpen && createPortal(<FormatPanel id={panelId} />, host)}
     </>
   );

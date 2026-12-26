@@ -1207,8 +1207,7 @@
   padding-inline-start: 0.75rem;
   color: inherit;
 }
-/* The writing area fills the editor box under the toolbar: the note tour
-   rings all of it, not just the lines so far (#162) */
+/* The editor is as high as its text: the note's page scrolls, not it */
 .mdxeditor {
   display: flex;
   flex-direction: column;
@@ -1216,28 +1215,17 @@
 .mdxeditor > * {
   flex-shrink: 0;
 }
-.mdxeditor > .mdxeditor-root-contenteditable {
-  flex-grow: 1;
-}
-/* …and so does the editable itself (#262, owner: "you must hit the single
-   default line"): its two wrappers stretch, so a tap anywhere in the area
-   that looks like the note lands in the real contenteditable — native
-   focus, and iOS opens the keyboard inside the tap (Jonas). A tap below the
-   last line puts the caret at the end (note-editor.tsx) */
-.mdxeditor-root-contenteditable {
-  display: flex;
-  flex-direction: column;
-}
-.mdxeditor-root-contenteditable > div {
-  flex-grow: 1;
-}
-/* (its own parent stays a block: Lexical warns of stray focus in a flex one) */
+/* The editable has the space after the last line, and never less than a hand can
+   hit (#262, owner: "you must hit the single default line"): a tap there lands in
+   the real contenteditable — native focus, and iOS opens the keyboard inside the
+   tap (Jonas) — and puts the caret at the end (note-editor.tsx) */
 .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
-  min-height: 100%;
+  min-height: 160px;
+  padding-bottom: 40px;
 }
 /* The tools (DESIGN.md "Toolbar"): no surface of their own, 32px each with an
-   18px icon in muted ink, groups apart by space. A hairline under them only
-   while the text scrolls there. Narrow panels keep one row with slimmer ones */
+   18px icon in muted ink, groups apart by space. They stick to the page's top; a
+   hairline under them only once they have (data-stuck). Narrow panels keep one row with slimmer ones */
 @keyframes note-scrolled {
   to {
     border-color: var(--hair);
@@ -1255,9 +1243,14 @@
   border-bottom: 1px solid transparent;
   color: var(--muted-foreground);
   font-size: var(--text-control);
-  animation: note-scrolled linear both;
-  animation-timeline: scroll(nearest);
-  animation-range: 0 8px;
+  transition: border-color 120ms ease-out;
+  [data-stuck] & {
+    border-color: var(--hair);
+  }
+  /* A question about the text has that place */
+  :has(> [data-note-asks]) & {
+    position: static;
+  }
   @container (width < 47rem) {
     --tool: 1.75rem;
     column-gap: 4px;
@@ -1265,9 +1258,6 @@
   [data-note-sheet]:has([data-paper-compare]) & {
     --tool: 1.75rem;
     column-gap: 4px;
-  }
-  @supports not (animation-timeline: scroll()) {
-    border-color: var(--hair);
   }
   & > div {
     display: flex;
@@ -1347,18 +1337,14 @@
     min-height: 44px;
   }
 }
-/* At rest a phone has no tools: the line stands under the title's block */
-[data-note-rest] .mdxeditor::before,
-.note-docked::before {
-  content: "";
+/* The page has scrolled: a line under what stands still over it */
+.note-line {
   position: sticky;
+  z-index: 1;
   top: 0;
-  z-index: 2;
   flex-shrink: 0;
-  order: -1;
-  height: 0;
-  border-top: 1px solid var(--hair);
   margin-bottom: -1px;
+  border-top: 1px solid var(--hair);
   opacity: 0;
   animation: note-scrolled linear both;
   animation-timeline: scroll(nearest);
@@ -1396,9 +1382,8 @@
     scrollbar-width: none;
     padding: 2px 8px 1px calc(var(--note-edge, 12px) - 12px);
     mask-image: linear-gradient(to right, #000 calc(100% - var(--tb-fade)), transparent);
-    animation: tb-fade linear both, note-scrolled linear both;
-    animation-timeline: scroll(self inline), scroll(nearest);
-    animation-range: normal, 0 8px;
+    animation: tb-fade linear both;
+    animation-timeline: scroll(self inline);
   }
   .mdxeditor [role="toolbar"]::-webkit-scrollbar {
     display: none;
@@ -1433,36 +1418,10 @@
    keyboard's top edge, like Notes: Aa · Verse ··· ↶ ↷ · ⌄, each group one
    rounded platter (iOS 26's shared background, drawn in the page's own
    paper — no imitation glass, Mads), five controls in sight at every width
-   and text size (no sideways scroll). The writing area is the scroller,
-   not the editor's box, so the bar sits under the text, never over it, and
-   the caret Lexical keeps in sight is above the bar. */
+   and text size (no sideways scroll). It stands under the page that scrolls
+   (note-panel-body.tsx: .note-frame), never over the text. */
 .note-docked {
   overflow: hidden;
-}
-.note-docked > .mdxeditor-root-contenteditable {
-  flex: 1 1 0;
-  min-height: 0;
-  order: 0;
-}
-.note-docked > .mdxeditor-root-contenteditable > div {
-  flex: 1 1 0;
-  min-height: 0;
-}
-/* (its scroller stands beside the line that tells of it) */
-.note-docked {
-  timeline-scope: --note-text;
-}
-.note-docked::before {
-  position: relative;
-  animation-timeline: --note-text;
-}
-/* the editable itself scrolls: focusable, and its own box is what Lexical
-   keeps the caret inside */
-.note-docked > .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-timeline: --note-text;
 }
 .note-docked > :is(.note-dock, [data-dock-panel], [data-verse-row]) {
   display: none;
@@ -1470,7 +1429,7 @@
 /* …while the keyboard is up for the text (not the title or a topic): the
    bar, or the verse search in its place; Aa's panel just above it (in the
    column, so it takes room rather than covering the caret's line) */
-[data-kb] .note-docked:focus-within > .note-dock {
+[data-kb] .note-docked[data-writing] > .note-dock {
   display: flex;
   order: 2;
   align-items: flex-start;
@@ -1483,19 +1442,19 @@
   mask-image: none;
   animation: none;
 }
-[data-kb] .note-docked[data-dock="verse"]:focus-within > .note-dock {
+[data-kb] .note-docked[data-dock="verse"][data-writing] > .note-dock {
   display: none;
 }
-[data-kb] .note-docked:focus-within > [data-dock-panel] {
+[data-kb] .note-docked[data-writing] > [data-dock-panel] {
   display: flex;
   order: 1;
 }
-[data-kb] .note-docked:focus-within > [data-verse-row] {
+[data-kb] .note-docked[data-writing] > [data-verse-row] {
   display: flex;
   order: 2;
 }
 /* Aa's panel lies on the bar: one surface, one edge */
-[data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
+[data-kb] .note-docked[data-format-open][data-writing] > .note-dock {
   box-shadow: none;
 }
 .dock-platter {
@@ -1572,9 +1531,6 @@
 .note-docked > [data-verse-row] {
   min-height: 0;
   flex-shrink: 1;
-}
-.note-docked > .mdxeditor-root-contenteditable {
-  overflow: hidden;
 }
 .dock-segments {
   display: flex;
@@ -2163,9 +2119,6 @@ main[data-kb] {
   padding-top: max(var(--safe-top), var(--kb-top, 0px));
   padding-bottom: var(--kb-bottom, 0px);
 }
-main[data-kb] [data-notes-editor] > div {
-  padding-bottom: 0;
-}
 /* The app's keyboard covers other sheets' lower part (no pan in the shell,
    lib/native-shell): a bottom sheet sits on top of it instead */
 :root[data-kb-open] [data-slot="drawer-popup"][data-swipe-direction="down"]:not([data-snap-points]) {
@@ -2388,8 +2341,7 @@ main[data-kb] [data-notes-editor] > div {
 [data-note-sheet] {
   --note-edge: 20px;
 }
-/* A small phone: narrower edges, and the photo's row and the foot stay one
-   line each, so the text keeps its room */
+/* A small phone: narrower edges, and the photo's row stays one line */
 @media (width < 380px) {
   [data-note-sheet] {
     --note-edge: 14px;
@@ -2399,22 +2351,6 @@ main[data-kb] [data-notes-editor] > div {
   }
   [data-note-paper] > :first-child > .group\/button {
     padding-inline: 12px;
-  }
-  [data-note-foot] {
-    column-gap: 0;
-    & > button {
-      gap: 6px;
-      padding-inline: 12px 8px;
-    }
-    & > button + button {
-      padding-inline: 8px 12px;
-    }
-  }
-}
-/* The tone between the text and its foot is gone there */
-@media (forced-colors: active) {
-  [data-tour="note-refs"] {
-    border-top: 1px solid;
   }
 }
 @media (width >= 48rem) {
@@ -2429,9 +2365,25 @@ main[data-kb] [data-notes-editor] > div {
 [data-slot="drawer-popup"] [data-note-sheet] {
   --background: var(--surface-float);
 }
-/* …and what shows under it, down to the glass, is the note's foot */
-[data-slot="drawer-content"]:has([data-note-sheet]) {
-  background-color: var(--surface-pane);
+/* Its verses lie a tone over it: in the dark `raised` is darker than the drawer */
+[data-slot="drawer-popup"] .note-verses {
+  background-color: var(--surface-button);
+}
+/* The page: what is stuck to its top is never scrolled over (note-panel-body.tsx);
+   its end stands clear of the tabs, or of the screen's edge */
+.note-page > [data-slot="scroll-area-viewport"] {
+  scroll-padding: var(--note-over, 0px) 0 16px;
+}
+.note-rest {
+  min-height: 24px;
+  [data-notes-editor] & {
+    min-height: calc(24px + max(var(--bar-bottom), var(--corner-bottom)));
+  }
+  @media (width >= 48rem) {
+    [data-note-sheet] & {
+      min-height: 64px;
+    }
+  }
 }
 .note-edge {
   padding-inline: var(--note-edge);
@@ -2461,19 +2413,6 @@ main[data-kb] [data-notes-editor] > div {
 /* What puts away an error stands at its end */
 .note-strip[data-notice-kind="error"] > button:last-child {
   margin-left: auto;
-}
-/* The foot is a tone lower than the sheet: that is its line. The grip shows
-   where it can be dragged */
-.note-handle {
-  background-color: transparent;
-  & > div {
-    background-color: var(--wash-down);
-    transition: background-color 120ms ease-out;
-  }
-  &:hover > div,
-  &:active > div {
-    background-color: var(--muted-foreground);
-  }
 }
 /* The photo lies on its pane, on the title's line (compare-pane.tsx knows how
    much is left for it) */
@@ -2896,13 +2835,19 @@ main[data-kb] [data-notes-editor] > div {
     margin-inline: calc(var(--caps-side, 16px) - min(1.25rem, 24px));
     padding: 0 0 14px;
   }
-  /* The page shrunk for the keyboard: nothing under the tools but it */
-  [data-notes-editor] > div:has(> [data-kb]) {
-    padding-bottom: 0;
+  /* An open note's page runs on under the tabs; its scrollbar ends there */
+  [data-notes-editor] .note-page {
+    & > [data-slot="scroll-area-viewport"] {
+      scroll-padding-bottom: calc(var(--bar-bottom) + 16px);
+    }
+    & > [data-slot="scroll-area-scrollbar"] {
+      height: calc(100% - var(--bar-bottom));
+      margin-bottom: var(--bar-bottom);
+    }
   }
   /* The tools: a capsule 8 over the keyboard, in a row of its own (the text ends
      above it). Aa's panel and the verse search are the same piece */
-  [data-kb] .note-docked:focus-within > :is(.note-dock, [data-dock-panel], [data-verse-row]) {
+  [data-kb] .note-docked[data-writing] > :is(.note-dock, [data-dock-panel], [data-verse-row]) {
     flex-shrink: 0;
     margin: 4px 12px 8px;
     border-radius: 28px;
@@ -2914,24 +2859,23 @@ main[data-kb] [data-notes-editor] > div {
   }
   /* The text ends softly over them; note-editor.tsx keeps the caret's line out
      of the fade */
-  [data-kb] .note-docked:focus-within > .mdxeditor-root-contenteditable > div > [contenteditable="true"] {
-    padding-bottom: 20px;
+  [data-kb] .note-docked[data-writing] > .note-page > [data-slot="scroll-area-viewport"] {
     scroll-padding-bottom: 20px;
     mask-image: linear-gradient(to top, transparent, #000 min(20px, 12%));
   }
-  [data-kb] .note-docked[data-format-open]:focus-within > .note-dock {
+  [data-kb] .note-docked[data-format-open][data-writing] > .note-dock {
     margin-top: 0;
     box-shadow: var(--depth-control);
   }
-  [data-kb] .note-docked:focus-within > .note-dock {
+  [data-kb] .note-docked[data-writing] > .note-dock {
     gap: 0;
     height: 56px;
     padding: 4px;
   }
-  [data-kb] .note-docked:focus-within > [data-dock-panel] {
+  [data-kb] .note-docked[data-writing] > [data-dock-panel] {
     padding: 4px;
   }
-  [data-kb] .note-docked:focus-within > [data-verse-row] {
+  [data-kb] .note-docked[data-writing] > [data-verse-row] {
     flex-shrink: 1;
   }
   .note-docked .dock-platter,

@@ -419,9 +419,8 @@ function NotesPage({ params }: Route.ComponentProps) {
     >
       {open ? (
         // The sheet is as wide as the screen leaves it; its text keeps a
-        // readable measure (app.css, "The open note"). What shows under it is
-        // its foot
-        <div className="flex min-h-0 w-full flex-1 flex-col bg-pane pb-(--corner-bottom) max-sm:pb-[max(var(--corner-bottom),calc(var(--bar-bottom)+8px))] max-md:has-[[data-paper-compare]]:bg-background">
+        // readable measure and runs on under the tabs (app.css, "The open note")
+        <div className="flex min-h-0 w-full flex-1 flex-col">
           <NotePanel
             key={open.id}
             note={open}

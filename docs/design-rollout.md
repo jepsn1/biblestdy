@@ -192,8 +192,9 @@ The Notes pages have the look the owner approved. This was the plan for giving i
 ## 18. Verses and topics under a note (L)
 
 **Files.** `reader/{references-overview,tag-chips,note-extras,ref-removal}.tsx`, `notes/add-reference.tsx`.
+**Since 2026-12-26** they end the note's own scroll as a card; the foot and its measured heights are gone (DESIGN.md "The open note").
 **What changes.** A `bg-pane` foot instead of a line. Rows with `row-answers`; actions on hover and focus, one "…" on touch; no gold words on every row.
-**Must not change.** Blue references, measured heights (`refs-height.test.ts`), the spotlight, undo rows, credit lines.
+**Must not change.** Blue references, the spotlight, undo rows, credit lines.
 **Blocked by.** Owner question 4; build it as described, and show him before merging.
 
 ## 19. Note chips, chapter strip, page foot (M)
