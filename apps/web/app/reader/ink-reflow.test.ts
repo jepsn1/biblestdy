@@ -4,17 +4,16 @@ import { inFlowInkKey } from "./ink-geometry";
 import { createMeasureScheduler } from "./measure-scheduler";
 
 /**
- * #202: a phone's note markers sit IN the text flow. When they land after
+ * #202: the note icons sit IN the text flow. When they land after
  * the washes were measured, the words move along inside unchanged boxes —
  * no resize, so the highlight kept the old word spots (shifted by the icon).
  * The chapter keys its in-flow ink and re-runs every measurer on a change.
  */
 describe("in-flow ink key (#202)", () => {
-  const m = (id: string) => ({ id });
   it("changes when a marker comes or goes", () => {
     const none = inFlowInkKey([], []);
-    const one = inFlowInkKey([[m("a")]], []);
-    const two = inFlowInkKey([[m("a"), m("b")]], []);
+    const one = inFlowInkKey([[16, 1]], []);
+    const two = inFlowInkKey([[16, 2]], []);
     expect(new Set([none, one, two]).size).toBe(3);
   });
   it("changes when an inline pen line is added, rewritten or opened for editing", () => {
@@ -23,8 +22,8 @@ describe("in-flow ink key (#202)", () => {
     expect(inFlowInkKey([], [])).not.toBe(base);
   });
   it("is stable for the same ink (no needless re-measure)", () => {
-    expect(inFlowInkKey([[m("a")]], [[{ id: "p", text: "x" }]])).toBe(
-      inFlowInkKey([[m("a")]], [[{ id: "p", text: "x" }]]),
+    expect(inFlowInkKey([[16, 1]], [[{ id: "p", text: "x" }]])).toBe(
+      inFlowInkKey([[16, 1]], [[{ id: "p", text: "x" }]]),
     );
   });
 });
@@ -42,12 +41,12 @@ describe("reflow re-measures every watcher, pure reads first (#202)", () => {
 
 describe("chapter text wires its in-flow ink to a reflow (#202)", () => {
   const src = readFileSync(new URL("./chapter-text.tsx", import.meta.url), "utf8");
-  it("keys the markers and the pen lines", () => {
-    expect(src).toMatch(/useReflow\(inFlowInkKey\(markersByVerse\.values\(\), linesByVerse\.values\(\)\)\)/);
+  it("keys the icons and the pen lines", () => {
+    expect(src).toMatch(/useReflow\(inFlowInkKey\(\[\.\.\.markers\].*, linesByVerse\.values\(\)\)\)/);
   });
   it("prints in-flow ink only from those sources", () => {
-    // Every in-flow box (data-ink-box) is a marker or a pen line/editor
+    // Every in-flow box (data-ink-box) is a pen line, or an icon (note-marker.tsx)
     const boxes = src.match(/data-ink-box/g)?.length ?? 0;
-    expect(boxes).toBe(2);
+    expect(boxes).toBe(1);
   });
 });

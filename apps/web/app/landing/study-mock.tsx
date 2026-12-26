@@ -55,6 +55,7 @@ export function StudyMock() {
               lifted up, <Sup n={15} />
               that whoever believes in him should not perish, but have eternal life.{" "}
               <Sup n={16} />
+              <FileText className="relative -top-[0.4em] -ml-px mr-[3px] inline size-[0.8em]" strokeWidth={2.2} style={{ color: NOTE_INK_TEXT }} />
               <span
                 className="landing-hl rounded-[3px] px-0.5 box-decoration-clone"
                 style={{
@@ -90,13 +91,9 @@ export function StudyMock() {
               should be saved through him.
             </p>
           </div>
-          {/* The margin: a thought beside its words, a note's chip */}
+          {/* The margin: a thought beside its words */}
           <div className="hidden w-[7.5rem] shrink-0 @min-[60rem]:block">
-            <span className="mt-[9.5rem] landing-late inline-flex h-6 note-chip text-meta font-medium">
-              <FileText className="size-3" />
-              {t("landing.mock.noteLabel")}
-            </span>
-            <p className="mt-[1.5rem] -rotate-2 landing-late font-serif text-list leading-snug italic" style={{ color: NOTE_INK_TEXT }}>
+            <p className="mt-[12.5rem] -rotate-2 landing-late font-serif text-list leading-snug italic" style={{ color: NOTE_INK_TEXT }}>
               {t("landing.mock.margin")}
             </p>
           </div>

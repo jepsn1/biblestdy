@@ -9,7 +9,6 @@ import {
   PAD,
   pagedFits,
   partsThatFit,
-  RAIL,
   sheetLayout,
   stripFits,
 } from "./sheet-layout";
@@ -50,15 +49,10 @@ describe("sheetLayout", () => {
     expect(l.lane).toBeCloseTo(3.75);
   });
 
-  it("notes only: a narrower chip rail keeps the spread", () => {
-    expect(sheetLayout(90, RAIL)).toEqual({ columns: 2, contentWidth: 60.5, lane: RAIL });
-  });
-
   it("never overflows the pane", () => {
     for (let pane = 20; pane <= 160; pane += 0.5) {
       expect(fits(pane, 0), `pane ${pane}`).toBe(true);
       expect(fits(pane, LANE), `pane ${pane} lanes`).toBe(true);
-      expect(fits(pane, RAIL), `pane ${pane} rail`).toBe(true);
     }
   });
 });
@@ -84,7 +78,7 @@ describe("large text: paging, measure", () => {
     for (let viewport = 20; viewport <= 160; viewport += 0.25) {
       if (!pagedFits(viewport)) continue;
       const pane = viewport;
-      for (const lane of [0, RAIL, LANE]) {
+      for (const lane of [0, LANE]) {
         const text = sheetLayout(pane, lane).contentWidth - 2 * PAD;
         expect(text, `viewport ${viewport}rem, lane ${lane}`).toBeGreaterThanOrEqual(MEASURE_MIN);
       }

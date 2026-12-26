@@ -15,10 +15,6 @@ import type { EditOptions, NoteEdit } from "./use-notes";
 /** What the notes tours' chunk borrows from here (tour-host.tsx). */
 export const TOUR_KIT: TourKit = { Popover, PopoverContent, Button };
 
-/** Marks a control that opens a note (margin chip, phone marker): the side
- * panel takes focus from it and hands it back on close (#63). */
-export const NOTE_OPENER = "data-note-opener";
-
 export type NotePanelProps = {
   note: Note;
   /** Resolves when the server saved; rejects on failure (save state). */

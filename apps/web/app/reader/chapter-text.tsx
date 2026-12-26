@@ -10,7 +10,8 @@ import { BookCopy, Copy, Eraser, FileText, Link2, PenLine, X } from "lucide-reac
 import { flushSync } from "react-dom";
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "~/lib/auth-client";
-import { bookLocale } from "~/lib/book-name";
+import { bookLocale, useBookName } from "~/lib/book-name";
+import { referenceLabel } from "~/lib/reference-label";
 import type { ReaderTool } from "./tool-palette";
 import { announceCopied, notifyCopyFailed, notifyCopyLimit } from "~/lib/notify";
 import { showVerses } from "~/lib/print-limit";
@@ -34,7 +35,9 @@ import {
   AnchoredPanel,
   type VirtualAnchor,
 } from "./selection-menu";
-import { verseMarkers, verseNoteLabel, type NoteMark, type VerseMarker } from "./note-marks";
+import { verseNoteLabel, type NoteMark } from "./note-marks";
+import { citesMore, MARKER, markerNotes, noteMarkers, type MarkerNote } from "./note-markers";
+import { MarkerPopover, NoteMarker, type MarkerSection } from "./note-marker";
 import { coverInto, spanSize } from "./mark-coverage";
 import type { SpotRange } from "./spotlight";
 import { inAnchor } from "./held-selection";
@@ -43,11 +46,9 @@ import type { SelectionHandlesApi } from "./selection-handles";
 import { SELECTION_UI_ATTR } from "./selection-ui";
 import { announce } from "~/lib/announce";
 import { lightTap } from "~/lib/native-touch";
-import { linkedHint as sayLinked } from "./linked-hint";
 import { anchorOf, eraseClick, notesAtWord, notesInStroke, wordClick, type NoteAtWord } from "./word-click";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 import { TAP_MAX_MS, TAP_SLOP_PX, isTap, lastScroll, movePress, startPress, watchScroll, type Press } from "./tap-rule";
-import { NOTE_OPENER } from "./note-panel";
 import { noteEditor } from "./note-editor-loader";
 import { compareDialog } from "./compare-loader";
 import { noteCompareFocus, noteCompareSelection } from "./compare-target";
@@ -64,7 +65,6 @@ import {
 } from "./keyboard-selection";
 import type { NoteList } from "./paginated-chapter";
 import type { Place } from "./reading-place";
-import { notePreview, noteTitle } from "../notes/note-list";
 import { wordEnds, wordRects } from "./word-rects";
 
 function isColor(value: unknown): value is HighlightColor {
@@ -83,8 +83,6 @@ type MenuState =
   /** The margin sheet: a margin note read, or written (`id`: that row's, a
    * plain mark's too; none: a new one on `anchor`). */
   | { kind: "margin"; anchor: Anchor; id?: string; at: WordPos; highlightId?: string; notes: NoteAtWord[]; writing: boolean }
-  /** Words several notes link: pick one (#212). */
-  | { kind: "notes"; notes: NoteAtWord[]; at: WordPos; words: Anchor }
   /** Picking an existing note to anchor to the selection too. */
   | { kind: "attach"; anchor: Anchor }
   /** Compare translations is open for it (#167): no menu, but the
@@ -95,8 +93,6 @@ type MenuState =
 // Marked spans carry no inline decoration — AnnotationMarks draws a hand-drawn
 // ink loop around [data-annotation-anchor] spans plus the placed box + arrow.
 
-/** Annotations and notes (markdown docs) share the anchor pipeline; note ids
- * are namespaced "note:<id>" so clicks/marks can tell them apart. */
 type AnchorRef = { id: string };
 type WordSeg = { annotation: AnchorRef | null; words: WordPiece[] };
 
@@ -150,6 +146,7 @@ export function ChapterText({
   onAddNote,
   onAttachNote,
   onOpenNote,
+  onHoverMarks,
   onFocusAnnotation,
   tool,
   onSelectionChange,
@@ -203,6 +200,9 @@ export function ChapterText({
   onAttachNote: (noteId: string, anchor: Anchor) => void;
   /** `at`: the word the note was opened from — the reader keeps it in view (#203). */
   onOpenNote: (id: string, at?: Place, list?: NoteList) => void;
+  /** The pointer is on an icon: its references (null: gone), for the note open
+   * beside the text (#213). */
+  onHoverMarks?: (marks: NoteMark[] | null) => void;
   onFocusAnnotation: (id: string | null) => void;
   /** Desktop tool palette: a tool acts on each selection directly (no menu). */
   tool?: ReaderTool;
@@ -220,8 +220,7 @@ export function ChapterText({
   firstUseHint?: boolean;
   onDismissHint?: () => void;
   /** Phone (#13): native selection is disabled — tapping a word selects it
-   * with two drag handles to stretch the span; the menu waits (#206). Note
-   * marks show as a small marker after the verse number (#63). */
+   * with two drag handles to stretch the span; the menu waits (#206). */
   mobile?: boolean;
   /** Only these verses: chapters run on across pages — the end of one page
    * carries the next chapter's opening, and that chapter then goes on from
@@ -276,14 +275,7 @@ export function ChapterText({
   coverInto(
     annotationCoverage,
     chapter.verses,
-    [
-      ...annotations.map((n) => ({ ...n, value: { id: n.id } })),
-      // Per-anchor identity — a note anchored twice here is two distinct marks.
-      // Verse-level marks (#159) own no words: only their chip opens them.
-      ...noteMarks
-        .filter((m) => !m.verseLevel)
-        .map((m) => ({ ...m, value: { id: `note:${m.noteId}:${m.id}` } })),
-    ].sort((a, b) => spanSize(a) - spanSize(b)),
+    [...annotations].sort((a, b) => spanSize(a) - spanSize(b)).map((n) => ({ ...n, value: { id: n.id } })),
   );
 
   // Click layers (#212): the reader's own ink apart from the note links, so
@@ -294,6 +286,70 @@ export function ChapterText({
     chapter.verses,
     [...annotations].sort((a, b) => spanSize(a) - spanSize(b)).map((a) => ({ ...a, value: a })),
   );
+  const nameOf = useBookName();
+  // Verses in a note: a page icon after each one's number (note-markers.ts)
+  const markers = noteMarkers(noteMarks, chapter.verses);
+  /** The verse whose notes are listed. */
+  const [notesAt, setNotesAt] = useState<number | null>(null);
+  const markerOpen = notesAt !== null && markers.has(notesAt);
+  // The last one stays drawn while the list fades out
+  const lastMarker = useRef<number | null>(null);
+  if (markerOpen) lastMarker.current = notesAt;
+  /** The list this press closes: it does nothing more. */
+  const dismissing = useRef<number | null>(null);
+  const markerId = (verse: number) => `${chapter.chapter}:${verse}`;
+  const markerEl = (verse: number) => rootRef.current?.querySelector<HTMLElement>(`[${MARKER}="${markerId(verse)}"]`) ?? null;
+  const versePlace = (verse: number) => anchorReferenceLabel(buildAnchor(passage, { verse, word: 0 }, { verse, word: 0 }), locale);
+  function markerSections(verse: number): MarkerSection[] {
+    const m = markers.get(verse);
+    const rows = (list: MarkerNote[], whole: boolean) =>
+      list.map((note) => {
+        const wider = note.marks.filter((x) => citesMore(x, whole)).map((x) => (x.ref ? referenceLabel(x.ref, nameOf, locale) : anchorReferenceLabel(x, locale)));
+        return { note, cites: [...new Set(wider)].join(", ") };
+      });
+    return [
+      { place: heading, notes: rows(m?.chapter ?? [], true) },
+      { place: versePlace(verse), notes: rows(m?.verse ?? [], false) },
+    ].filter((s) => s.notes.length > 0);
+  }
+  /** While the list is open: the verses its notes cite with this one. */
+  const cited = (verse: number) =>
+    markerOpen && markers.get(notesAt)!.verse.some((n) => n.marks.some((m) => verse >= m.startVerse && verse <= m.endVerse));
+  function openFromMarker(id: string, verse: number) {
+    const count = markerNotes(markers.get(verse)!).length;
+    onOpenNote(id, { verse: verse, word: 0 }, count > 1 ? { count, reopen: () => setNotesAt(verse) } : undefined);
+  }
+  function pressMarker(verse: number, keyboard: boolean) {
+    const again = !keyboard && dismissing.current === verse;
+    dismissing.current = null;
+    const notes = markerNotes(markers.get(verse)!);
+    nextMenu.current = null;
+    setMenu(null);
+    setTouchSel(null);
+    if (notes.length === 1) openFromMarker(notes[0].noteId, verse);
+    else setNotesAt(again ? null : verse);
+  }
+  const noteMarker = ({ verse }: Verse) => {
+    const m = markers.get(verse);
+    if (!m) return null;
+    const count = markerNotes(m).length;
+    const place = [m.chapter.length > 0 && heading, m.verse.length > 0 && versePlace(verse)].filter(Boolean).join(", ");
+    return (
+      <NoteMarker
+        {...{ [MARKER]: markerId(verse) }}
+        count={count}
+        lang={i18n.language}
+        aria-label={t("reader.notesOn", { place, count })}
+        aria-haspopup={count > 1 ? "dialog" : undefined}
+        aria-expanded={count > 1 ? markerOpen && notesAt === verse : undefined}
+        onPress={(keyboard) => pressMarker(verse, keyboard)}
+        {...(onHoverMarks && {
+          onPointerEnter: () => onHoverMarks([...m.verse, ...m.chapter].flatMap((n) => n.marks)),
+          onPointerLeave: () => onHoverMarks(null),
+        })}
+      />
+    );
+  };
   const layersAt = (pos: WordPos) => ({
     annotation: inkCoverage.get(`${pos.verse}:${pos.word}`) ?? null,
     highlight: hlCoverage.get(`${pos.verse}:${pos.word}`) ?? null,
@@ -427,9 +483,8 @@ export function ChapterText({
       nextMenu.current = null;
       return;
     }
-    // Back to the chip, also when the list was opened again from a note
     const from =
-      menu?.kind === "notes" ? `[data-marker-verse="${menu.at.verse}"]` : menu?.kind === "margin" && !menu.writing && menu.id ? `[data-open-mark="${menu.id}"]` : null;
+      menu?.kind === "margin" && !menu.writing && menu.id ? `[data-open-mark="${menu.id}"]` : null;
     if (mobile && from) rootRef.current?.querySelector<HTMLElement>(from)?.focus({ preventScroll: true });
     setMenu(null);
     if (!dragSel.current) setTouchSel(null);
@@ -683,9 +738,9 @@ export function ChapterText({
         const m = menuRef.current;
         if (!m) return DOMRect.fromRect(EMPTY_RECT);
         const anchor =
-          m.kind === "notes" ? m.words : m.anchor;
+          m.anchor;
         const at =
-          m.kind === "ink" || m.kind === "notes" || m.kind === "margin"
+          m.kind === "ink" || m.kind === "margin"
             ? m.at
             : { verse: anchor.endVerse, word: anchor.endWord };
         const el = wordEl(at.verse, at.word);
@@ -700,8 +755,8 @@ export function ChapterText({
   );
 
   // Phone: the drawer covers the lower screen — scroll the selection above it.
-  // Not for a verse's notes or a margin note opened to read: the page stays
-  const menuOpen = menu !== null && menu.kind !== "notes" && !(menu.kind === "margin" && !menu.writing);
+  // Not for a margin note opened to read: the page stays
+  const menuOpen = menu !== null && !(menu.kind === "margin" && !menu.writing);
   useEffect(() => {
     if (!mobile || !menuOpen) return;
     const timer = window.setTimeout(() => {
@@ -816,7 +871,6 @@ export function ChapterText({
       const as = annotations.filter(overlaps);
       for (const h of hs) onRemoveHighlight(h.id);
       for (const a of as) onRemoveAnnotation(a.id);
-      if (hs.length + as.length === 0) linkedHint(notesInStroke(noteMarks, anchor));
     }
   }
 
@@ -856,6 +910,7 @@ export function ChapterText({
    * possible) — a mouse drag paints the same word-snapped wash the phone
    * handles do, and the release opens the menu. */
   function onPointerDown(event: React.PointerEvent) {
+    dismissing.current = markerOpen ? notesAt : null;
     press.current = { ...startPress(event.clientX, event.clientY, event.timeStamp, lastScroll()), mouse: event.pointerType === "mouse" };
     if (mobile) return armLongPress(event);
     if (event.button !== 0) return;
@@ -921,17 +976,12 @@ export function ChapterText({
     press.current = null;
     if (p?.mouse || event.button !== 0) return; // the mouse acts on pointerup
     if (p && !isTap(p, event.clientX, event.clientY, event.timeStamp)) return;
+    if (dismissing.current !== null) return void (dismissing.current = null);
     const pos = wordPosOf(event.target);
     // No press on the words just before: a VoiceOver/TalkBack double-tap
     // (or another virtual click) — straight to the menu, no pill (#206)
     const virtual = event.detail === 0 || !p || event.timeStamp - p.at > TAP_MAX_MS;
     if (pos) onWordClick(event, pos, virtual);
-  }
-
-  /** The eraser over a link alone (#212): links are never erased here —
-   * say which note holds it (`t` is shadowed by the tool in the stroke). */
-  function linkedHint(notes: NoteAtWord[]) {
-    sayLinked(t, notes);
   }
 
   function onWordClick(event: React.MouseEvent, pos: WordPos, virtual = false) {
@@ -944,7 +994,6 @@ export function ChapterText({
         const erase = eraseClick(layers);
         if (erase.kind === "annotation") onRemoveAnnotation(erase.annotation.id);
         else if (erase.kind === "highlight") onRemoveHighlight(erase.highlight.id);
-        else if (erase.kind === "hint") linkedHint(erase.notes);
       } else if (activeTool.kind === "highlight" && hit) {
         if (hit.color !== activeTool.color) onRecolorHighlight(hit.id, activeTool.color);
       } else applyTool(activeTool, buildAnchor(passage, pos, pos));
@@ -957,25 +1006,12 @@ export function ChapterText({
       return;
     }
     if (holding) setTouchSel(null); // a tap anywhere else lets it go
-    // The click map (C3): the reader's ink owns the word, with its notes as
-    // rows; a link alone opens its note. Phones keep a whole-verse link's
-    // words for tap-select — the verse's marker opens that note.
-    const click = wordClick(layers, { verseLinksOpen: !mobile });
-    if (click.kind === "openNote") {
-      event.stopPropagation();
-      onOpenNote(click.noteId, { verse: pos.verse, word: pos.word });
-      return;
-    }
+    // The click map (C3): the reader's ink owns the word, with its notes as rows
+    const click = wordClick(layers);
     if (click.kind === "inkMenu") {
       event.stopPropagation();
       setTouchSel(null);
       openInk(click.annotation, click.highlight, pos, click.notes);
-      return;
-    }
-    if (click.kind === "notes") {
-      event.stopPropagation();
-      setTouchSel(null);
-      setMenu({ kind: "notes", notes: click.notes, at: pos, words: buildAnchor(passage, pos, pos) });
       return;
     }
     if (click.kind === "margin") {
@@ -1115,7 +1151,7 @@ export function ChapterText({
 
   /** "Open note: X" rows (#212): the notes linked at the clicked word, on
    * top of a mark's menu. */
-  function noteRows(notes: NoteAtWord[], at: WordPos, separated = true) {
+  function noteRows(notes: NoteAtWord[], at: WordPos) {
     if (notes.length === 0) return null;
     return (
       <>
@@ -1128,34 +1164,7 @@ export function ChapterText({
             <span className="min-w-0 flex-1 truncate">{t("reader.openNoteNamed", { title: n.title || t("note.untitled") })}</span>
           </ActionMenuItem>
         ))}
-        {separated && <ActionMenuSeparator />}
-      </>
-    );
-  }
-
-  const notesOn = ({ words }: { words: Anchor }) => t("reader.notesOn", { ref: anchorReferenceLabel(words, locale) });
-  /** Phones: a verse's notes, a title and a line of text each. The note opened
-   * from here has the way back to it. */
-  function noteList(from: MenuState & { kind: "notes" }) {
-    const list = from.notes.length > 1 ? { count: from.notes.length, reopen: () => setMenu(from) } : undefined;
-    return (
-      <>
-        <h2 aria-hidden className="px-[12px] pt-[8px] pb-[10px] font-serif text-title font-medium text-balance">
-          {notesOn(from)}
-        </h2>
-        {from.notes.map(({ noteId, title }) => {
-          // As it is now: it may have been written in since
-          const note = allNotes.find((n) => n.id === noteId);
-          const preview = note && notePreview(note);
-          return (
-            <ActionMenuItem key={noteId} onSelect={() => onOpenNote(noteId, { verse: from.at.verse, word: from.at.word }, list)}>
-              <span className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center font-serif">
-                <span className="line-clamp-2 text-reading font-semibold">{(note ? noteTitle(note, "") : title) || t("note.untitled")}</span>
-                {preview && <span className="truncate text-muted-foreground">{preview}</span>}
-              </span>
-            </ActionMenuItem>
-          );
-        })}
+        <ActionMenuSeparator />
       </>
     );
   }
@@ -1180,8 +1189,7 @@ export function ChapterText({
     );
   }
 
-  // Inline ink (#63): annotation lines print after their END verse; note
-  // markers (phones) after the verse number of the mark's START verse.
+  // Inline ink (#63): annotation lines print after their END verse.
   const linesByVerse = new Map<number, Annotation[]>();
   if (inlineAnnotations)
     for (const a of [...annotations].filter((x) => x.text).sort((x, y) => x.startVerse - y.startVerse || x.startWord - y.startWord))
@@ -1211,16 +1219,8 @@ export function ChapterText({
         : `${t(`marks.${a.mark ?? (a.startVerse !== a.endVerse ? "bracket" : "circle")}`)}, ${anchorReferenceLabel(a, locale)}`}
     </button>
   );
-  // One marker per verse (#215): its note's short title, or "2 notes" → a list
-  const markersByVerse = new Map<number, VerseMarker[]>();
-  if (mobile)
-    for (const [verse, mk] of verseMarkers(noteMarks, {
-      untitled: t("note.untitled"),
-      count: (count) => t("reader.notesCount", { count }),
-    }))
-      markersByVerse.set(verse, [mk]);
-  // They push the words along without resizing a box: re-measure the ink
-  useReflow(inFlowInkKey(markersByVerse.values(), linesByVerse.values()));
+  // The icons push the words along without resizing a box: re-measure the ink
+  useReflow(inFlowInkKey([...markers].map(([v, m]) => [v, markerNotes(m).length] as const), linesByVerse.values()));
   const laid = layoutChapter(chapter);
   const blocks = span ? sliceBlocks(laid, span) : laid;
   // Last piece of each verse (a verse can run over several poetry lines)
@@ -1243,7 +1243,7 @@ export function ChapterText({
     [VERSE_FOCUS]: v.verse,
     role: "button",
     "aria-haspopup": "menu" as const,
-    "aria-label": verseNoteLabel(t, noteMarks, v),
+    "aria-label": verseNoteLabel(t, noteMarks.filter((m) => !m.wholeChapter), v),
     title: t("reader.selectVerse", { n: v.label ?? v.verse }),
     tabIndex: v.verse === tabVerse ? 0 : -1,
     onClick: verseClick(v),
@@ -1370,7 +1370,7 @@ export function ChapterText({
           {bi === 0 && block.kind === "poetry" && opening?.showNumber && (
             // Poetry (a psalm) is set line by line — nothing to wrap around
             // the numeral, so it stands above the first line
-            <p className="mb-[0.15em]">{chapterNumeral(opening.verse, "above")}</p>
+            <p className="mb-[0.15em]">{chapterNumeral(opening.verse, "above")}{noteMarker(opening.verse)}</p>
           )}
           <p
             data-block={block.kind}
@@ -1430,6 +1430,9 @@ export function ChapterText({
                           {...verseControl(v)}
                           className={cn(
                             "mr-1 cursor-pointer rounded-sm align-[0.5em] font-sans text-[0.58em] leading-[0] font-medium text-muted-foreground tabular-nums select-none hover:text-foreground",
+                            markers.has(v.verse) && "note-marked",
+                            // One digit: a little more room to hit it
+                            markers.has(v.verse) && `${v.label ?? v.verse}`.length < 2 && "mr-1.5 [--note-gap:0.375rem]",
                             focusRing,
                           )}
                         >
@@ -1437,53 +1440,7 @@ export function ChapterText({
                         </span>
                       ))
                     ))}
-                  {piece.showNumber &&
-                    markersByVerse.get(v.verse)?.map((mk) => {
-                      // Phone note marker (#215): never over the text — it IS
-                      // text-flow. One note: open it; several: pick from a list
-                      const one = mk.notes.length === 1 ? mk.notes[0] : null;
-                      const at = { verse: v.verse, word: one?.startWord ?? 0 };
-                      return (
-                        <button
-                          key={mk.id}
-                          type="button"
-                          data-ink-box
-                          data-verse-marker={mk.notes.length}
-                          data-marker-verse={v.verse}
-                          lang={i18n.language}
-                          {...{ [NOTE_OPENER]: mk.notes[0].markId }}
-                          aria-label={
-                            one
-                              ? t("reader.openNoteNamed", { title: one.title || t("note.untitled") })
-                              : t("reader.notesGroupLabel", { count: mk.notes.length, passage: anchorReferenceLabel(buildAnchor(passage, at, at), locale) })
-                          }
-                          aria-haspopup={one ? undefined : "menu"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (one) {
-                              onOpenNote(one.noteId, { verse: at.verse, word: at.word });
-                              return;
-                            }
-                            setTouchSel(null);
-                            setMenu({
-                              kind: "notes",
-                              notes: mk.notes.map((n) => ({ noteId: n.noteId, title: n.title })),
-                              at,
-                              words: buildAnchor(passage, at, at),
-                            });
-                          }}
-                          className={cn(
-                            // 24px to see, 44px to touch (an invisible ring
-                            // round it); the label a quiet tab, as in the margin
-                            "note-chip relative -my-1 mr-1 inline-flex h-6 max-w-full align-middle text-[max(0.75rem,0.6em)] font-medium before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
-                            focusRing,
-                          )}
-                        >
-                          <FileText aria-hidden className="size-3 shrink-0" />
-                          <span className="min-w-0 truncate">{mk.text}</span>
-                        </button>
-                      );
-                    })}
+                  {piece.showNumber && !(block.kind === "poetry" && bi === 0 && pi === 0 && opening) && noteMarker(v)}
                   {groupByAnnotation(v.verse, piece.words, annotationCoverage).map((seg, si) => {
                     const active = seg.annotation && seg.annotation.id === activeAnnotationId;
                     const wordSpans = seg.words.map(({ i, text, cut }) => {
@@ -1498,7 +1455,7 @@ export function ChapterText({
                           data-verse={v.verse}
                           data-word={i}
                           data-spotlit={(spot && v.verse >= spot.start && v.verse <= spot.end) || undefined}
-                          data-flash={(flash && v.verse >= flash.start && v.verse <= flash.end) || undefined}
+                          data-flash={(flash && v.verse >= flash.start && v.verse <= flash.end) || cited(v.verse) || undefined}
                           className={cn(
                             (marked || mobile) && "cursor-pointer",
                             // The keyboard cursor's verse (#65)
@@ -1600,21 +1557,35 @@ export function ChapterText({
         {said}
       </p>
 
+      {lastMarker.current !== null && (
+        <MarkerPopover
+          open={markerOpen}
+          at={markerId(lastMarker.current)}
+          anchor={() => markerEl(lastMarker.current!)}
+          sections={markerSections(lastMarker.current)}
+          notes={allNotes}
+          onOpenNote={(id) => openFromMarker(id, lastMarker.current!)}
+          onClose={(toIcon) => {
+            setNotesAt(null);
+            if (toIcon) markerEl(lastMarker.current!)?.focus({ preventScroll: true });
+          }}
+        />
+      )}
+
       <ActionMenu
         // A fresh menu per view: focus lands on the new list
         key={menu?.kind === "attach" ? "attach" : "actions"}
         open={
           menu?.kind === "selection" ||
           menu?.kind === "ink" ||
-          menu?.kind === "attach" ||
-          menu?.kind === "notes"
+          menu?.kind === "attach"
         }
         // An item that opened the margin sheet has replaced this menu already
         onOpenChange={(open, keyboard) => !open && menuRef.current?.kind !== "margin" && closeMenu(keyboard)}
         anchor={virtualAnchor}
         mobile={mobile}
         heading={menu?.kind === "selection" || menu?.kind === "ink" ? anchorReferenceLabel(menu.anchor, locale) : undefined}
-        label={menu?.kind === "selection" ? `${t("menu.selectionLabel")}, ${anchorReferenceLabel(menu.anchor, locale)}` : menu?.kind === "notes" ? notesOn(menu) : t(
+        label={menu?.kind === "selection" ? `${t("menu.selectionLabel")}, ${anchorReferenceLabel(menu.anchor, locale)}` : t(
           highlight
             ? "menu.highlightLabel"
             : pen
@@ -1653,7 +1624,6 @@ export function ChapterText({
             </ActionMenuItem>
           </>
         )}
-        {menu?.kind === "notes" && (mobile ? noteList(menu) : noteRows(menu.notes, menu.at, false))}
         {menu?.kind === "ink" && (
           <>
             {noteRows(menu.notes, menu.at)}

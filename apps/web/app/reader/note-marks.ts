@@ -8,7 +8,6 @@ import {
   type Note,
   type NoteAbout,
   type NoteAnchor,
-  type Reference,
   type ScriptureRef,
 } from "@biblestdy/shared";
 import { noteTitle } from "../notes/note-list";
@@ -20,9 +19,8 @@ import type { Localizer } from "./localizer";
  * translation: word-precise on its home translation (the words it was made
  * on), and at verse level everywhere else — an anchor from another
  * translation, or an inline `bible:` ref, marks the whole verse (or bridge)
- * it lands on, never mapped word for word. Every link draws the same
- * bracket and label (#211, which dropped #159's "verse-level carries no
- * ink"): one link, one look, whichever way it was made. Verse-level marks go through
+ * it lands on, never mapped word for word. Every link looks the same: a small
+ * page icon at each verse it covers (note-markers.ts). Verse-level marks go through
  * the versification map (#163: English Mal 4:5 marks BPH Mal 3,23), so
  * they wait for it (`localize` null) rather than land on a wrong verse.
  *
@@ -36,10 +34,18 @@ import type { Localizer } from "./localizer";
 /** The reader's marks on this chapter, by id — what a tagged ref follows. */
 export type LiveMarks = { highlights: readonly (Anchor & { id: string })[]; annotations: readonly (Anchor & { id: string })[] };
 
-/** One drawn mark of a note in the current chapter. `verseLevel`: a whole
- * verse unit (another translation's anchor, or an inline ref) — bracketed
- * whole, like any link; its words open nothing of their own. */
-export type NoteMark = NoteAnchor & { noteId: string; title: string; verseLevel?: boolean };
+/** One reference of a note in the current chapter. */
+export type NoteMark = NoteAnchor & {
+  noteId: string;
+  title: string;
+  /** A whole verse unit (another translation's anchor, or an inline ref). */
+  verseLevel?: boolean;
+  /** An inline ref to a chapter, no verses named ("Romans 8"). */
+  wholeChapter?: boolean;
+  /** What it cites, in the reading translation's numbers: it may run into
+   * another chapter. Verse level only. */
+  ref?: ScriptureRef;
+};
 
 /** An anchor's verses as a translation-agnostic reference. */
 function anchorRef(a: NoteAnchor): ScriptureRef {
@@ -87,11 +93,9 @@ export function writtenElsewhere(
 }
 
 /**
- * The chapter's note marks, per anchor and ref: a note anchored twice draws
- * two marks, each opening the same document. Home-translation anchors keep
- * their words; anything else resolves through the bridge resolver (BPH 3:15
- * → the "14–15" unit) to whole verses. A verse unit gets at most one mark
- * per note, and none where the note already marks words starting there.
+ * The chapter's note marks, one per anchor and ref, each opening the same
+ * document. Home-translation anchors keep their words; anything else resolves
+ * through the bridge resolver (BPH 3:15 → the "14–15" unit) to whole verses.
  */
 export function noteMarksInChapter(notes: Note[], chapter: Chapter, localize: Localizer | null, live?: LiveMarks): NoteMark[] {
   const { translationId, book } = chapter;
@@ -114,13 +118,11 @@ export function noteMarksInChapter(notes: Note[], chapter: Chapter, localize: Lo
       const { startVerse, startWord, endVerse, endWord } = m;
       home.push({ id: r.id, noteId: n.id, title, translationId, book, chapter: c, startVerse, startWord, endVerse, endWord });
     }
-    const taken = new Set(home.map((m) => m.startVerse));
     const verseLevel: NoteMark[] = [];
-    const place = (id: string, ref: ScriptureRef | null) => {
+    const place = (id: string, ref: ScriptureRef | null, wholeChapter = false) => {
       if (!ref) return;
       const r = resolveInChapter(ref, chapter);
-      if (r === null || r === "notInTranslation" || taken.has(r.startVerse)) return;
-      taken.add(r.startVerse);
+      if (r === null || r === "notInTranslation") return;
       verseLevel.push({
         id,
         noteId: n.id,
@@ -133,24 +135,20 @@ export function noteMarksInChapter(notes: Note[], chapter: Chapter, localize: Lo
         endVerse: r.endVerse,
         endWord: Math.max(0, (wordCount.get(r.endVerse) ?? 1) - 1),
         verseLevel: true,
+        ref,
+        ...(wholeChapter && { wholeChapter }),
       });
     };
     if (localize) {
       for (const a of n.anchors)
         if (a.translationId !== translationId && a.book === book)
           place(a.id, localize.fromTranslation(anchorRef(a), a.translationId)?.ref ?? null);
-      for (const r of n.refs ?? []) if (r.book === book && !followed.has(r.id)) place(r.id, localize.local(r)?.ref ?? null);
+      for (const r of n.refs ?? []) if (r.book === book && !followed.has(r.id))
+          // Asked of the reference itself: the map writes the verses out
+          place(r.id, localize.local(r)?.ref ?? null, r.verse === undefined);
     }
     return [...home, ...verseLevel];
   });
-}
-
-/** The verses a mark covers, as a reference to name it by (#211: "Note
- * 'The bronze serpent', John 3:14–15"). */
-export function markReference(m: { book: string; chapter: number; startVerse: number; endVerse: number }): Reference {
-  const ref: Reference = { book: m.book, chapter: m.chapter, verse: m.startVerse };
-  if (m.endVerse !== m.startVerse) ref.endVerse = m.endVerse;
-  return ref;
 }
 
 /** The titles of the notes linked to a verse, in text order, once each —
@@ -186,43 +184,4 @@ export function verseNoteLabel(
   return notes.length
     ? t("reader.verseLabelNotes", { n, notes: notes.join(", "), text: v.text })
     : t("reader.verseLabel", { n, text: v.text });
-}
-
-/** A phone verse's one marker (#215): the notes whose marks START at that
- * verse, once each, in text order. One note shows its short title; two or
- * more say "2 notes" and open a list. `id`/`text` key the in-flow ink (a
- * marker that changes its words moves the text along: re-measure). */
-export type VerseMarker = {
-  id: string;
-  verse: number;
-  notes: { noteId: string; title: string; markId: string; startWord: number }[];
-  /** What it prints: the short title, or the count ("2 notes"). */
-  text: string;
-};
-
-/** A title cut to about `max` characters, at a word break when one is near
- * ("The bronze serpent" → "The bronze…"). The full title is the marker's name. */
-export function shortTitle(title: string, max = 12): string {
-  const s = title.trim().replace(/\s+/g, " ");
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return `${(space >= max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:–—-]+$/, "")}…`;
-}
-
-/** One marker per verse (#215), keyed by the verse a mark starts at. */
-export function verseMarkers(
-  marks: NoteMark[],
-  labels: { untitled: string; count: (n: number) => string },
-): Map<number, VerseMarker> {
-  const byVerse = new Map<number, NoteMark[]>();
-  for (const m of [...marks].sort((a, b) => a.startVerse - b.startVerse || a.startWord - b.startWord))
-    byVerse.set(m.startVerse, [...(byVerse.get(m.startVerse) ?? []), m]);
-  const out = new Map<number, VerseMarker>();
-  for (const [verse, list] of byVerse) {
-    const notes = [...new Map(list.map((m) => [m.noteId, { noteId: m.noteId, title: m.title, markId: m.id, startWord: m.startWord }])).values()];
-    const text = notes.length === 1 ? shortTitle(notes[0].title || labels.untitled) : labels.count(notes.length);
-    out.set(verse, { id: `${verse}:${notes.map((n) => n.noteId).join(",")}`, verse, notes, text });
-  }
-  return out;
 }

@@ -34,11 +34,12 @@ import { ChapterText } from "./chapter-text";
 import { VERSE_FOCUS } from "./keyboard-selection";
 import { BookNotes, bookNotesPanel } from "./book-notes";
 import { HighlightMarks } from "./highlight-marks";
-import { NOTE_OPENER, NotePanel } from "./note-panel";
+import { NotePanel } from "./note-panel";
+import { MARKER } from "./note-markers";
 import { readHref } from "../notes/verse-resolver";
 import { noteEditor } from "./note-editor-loader";
 import { preloadWhenIdle } from "~/lib/lazy-module";
-import { boxesFitLane, crossingSlide, LANE, PAD, pagedFits, RAIL, sheetLayout, stripFits, type Span } from "./sheet-layout";
+import { boxesFitLane, crossingSlide, LANE, PAD, pagedFits, sheetLayout, stripFits, type Span } from "./sheet-layout";
 import { AnnotationMarks } from "./annotation-marks";
 import { MarksLoadError, useMarksLoad } from "./marks-load-error";
 import { ChapterEnd, type EndState, type EndStep } from "./chapter-end";
@@ -163,7 +164,7 @@ export function useScrollMode() {
  *   is one spread width. We translate the flow sideways — no body scroll.
  * - Phone: one ragged-right column scrolling vertically inside a ScrollArea
  *   (still no body scroll). No paging.
- * Ink (highlights, scribbles, note chips) is measured from the word spans in
+ * Ink (highlights, scribbles) is measured from the word spans in
  * the region's local space, so it lands on the right words in both.
  */
 export function PaginatedChapter({
@@ -359,6 +360,8 @@ export function PaginatedChapter({
   // A ref tagged with a mark follows it (#216): all highlights, the colour
   // key's faded ones too
   const noteMarks = noteMarksInChapter(notesApi.notes, chapter, localize, { highlights: allHighlights, annotations: annotationsApi.annotations });
+  /** Their icons stand in the text: the words move when they come and go. */
+  const iconsKey = noteMarks.map((m) => `${m.startVerse}-${m.endVerse}`).join();
   /** Stored (canonical) numbers here, once the map is in (null meanwhile). */
   const localLookup = useMemo(
     () => (localize ? (r: ScriptureRef) => localize.local(r)?.ref ?? null : null),
@@ -396,11 +399,11 @@ export function PaginatedChapter({
     }
     setOpenNoteId(id);
     setNoteList(list ?? null);
-    openedAt.current = at ? `#${CHAPTER_TEXT_ID} [data-marker-verse="${at.verse}"]` : null;
+    openedAt.current = at ? `#${CHAPTER_TEXT_ID} [${MARKER}="${chapter.chapter}:${at.verse}"]` : null;
   };
   /** The list of a verse's notes this one was picked from: its way back. */
   const [noteList, setNoteList] = useState<NoteList | null>(null);
-  /** The chip in the text the note was opened by: closing gives it the focus. */
+  /** The icon in the text the note was opened by: closing gives it the focus. */
   const openedAt = useRef<string | null>(null);
   /** Phones: where the reader was before "Show in Bible" scrolled the text
    * (note-drawer.ts). Closing the note goes back there. */
@@ -415,12 +418,12 @@ export function PaginatedChapter({
   }, [wantedNote]);
   // The note editor is its own chunk (M8): fetch it once the chapter has
   // painted and the browser is idle, or at once when a note is about to open
-  // (pointer over / focus on a note chip) — opening one then feels instant
+  // (pointer over / focus on a note icon) — opening one then feels instant
   useEffect(() => preloadWhenIdle(noteEditor), []);
   useEffect(() => preloadWhenIdle(bookNotesPanel), []);
   useEffect(() => {
     const onIntent = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.(`[${NOTE_OPENER}]`)) noteEditor.preload();
+      if ((e.target as Element | null)?.closest?.(`[${MARKER}]`)) noteEditor.preload();
     };
     document.addEventListener("pointerover", onIntent, { passive: true });
     document.addEventListener("focusin", onIntent);
@@ -625,13 +628,10 @@ export function PaginatedChapter({
   const hasAnnotations = annotationsApi.annotations.length > 0;
   // Annotations off the text (#63): margin boxes only where a real lane
   // fits; otherwise (phones, large text, narrow panes) each prints as a line
-  // under its verse. Note chips alone get a narrower rail.
+  // under its verse.
   const marginBoxes =
     !scrollMode && hasAnnotations && boxesFitLane(sheetLayout(paneRem, LANE), pane.rem);
-  const layout = sheetLayout(
-    paneRem,
-    marginBoxes ? LANE : !scrollMode && noteMarks.length > 0 ? RAIL : 0,
-  );
+  const layout = sheetLayout(paneRem, marginBoxes ? LANE : 0);
   const inlineAnnotations = scrollMode ? annotationBoxesOpen : !marginBoxes;
 
   // First-use hint: until dismissed, or until the reader has anything
@@ -794,12 +794,10 @@ export function PaginatedChapter({
   const more = (() => {
     if (scrollMode || !openNoteId || !stride) return null;
     const root = mainRef.current ?? regionRef.current;
-    const pages = noteMarks
+    const words = noteMarks
       .filter((m) => m.noteId === openNoteId && (flowFrom === null || m.startVerse >= flowFrom))
-      .map((m) => {
-        const el = root?.querySelector(`[data-verse="${m.startVerse}"][data-word="${m.verseLevel ? 0 : m.startWord}"]`);
-        return el ? pageOf(el, stride) : null;
-      });
+      .map((m) => root?.querySelector(`[data-verse="${m.startVerse}"][data-word="${m.verseLevel ? 0 : m.startWord}"]`));
+    const pages = [...new Set(words)].map((el) => (el ? pageOf(el, stride) : null));
     const found = moreRefs(pages, page);
     if (!found || found.page >= pageCount) return null;
     const vars = { count: found.count, page: found.page + 1 };
@@ -987,7 +985,7 @@ export function PaginatedChapter({
     const wanted = wantedPage.current;
     setPage((p) => resolvePage(wanted ?? p, pageCount));
     setResolvedKey(chapterKey);
-  }, [pageCount, stride, chapterKey, scrollMode, verseTick]);
+  }, [pageCount, stride, chapterKey, scrollMode, verseTick, iconsKey]);
 
   // The reference spotlight stays until the next click or tap (not a page
   // turn), Escape, chapter change or another reference (#190) — no timer
@@ -1510,7 +1508,7 @@ export function PaginatedChapter({
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!content || scrollMode || stride === 0 || resolvedKey !== chapterKey) return;
-    const sig = `${chapterKey}|${stride}|${pageCount}|${layout.columns}|${textSize}|${inlineAnnotations}|${annotationsApi.annotations.length}`;
+    const sig = `${chapterKey}|${stride}|${pageCount}|${layout.columns}|${textSize}|${inlineAnnotations}|${annotationsApi.annotations.length}|${iconsKey}`;
     const reflow = layoutSig.current.startsWith(`${chapterKey}|`) && sig !== layoutSig.current;
     layoutSig.current = sig;
     const focusedVerse = document.activeElement?.closest?.(`[${VERSE_FOCUS}]`);
@@ -1556,7 +1554,7 @@ export function PaginatedChapter({
     placePage.current = page;
     restoring.current = false;
     if (placeRef) placeRef.current = readingPlace.current?.verse ?? null;
-  }, [scrollMode, stride, resolvedKey, chapterKey, pageCount, layout.columns, textSize, inlineAnnotations, annotationsApi.annotations.length, page, placeRef, fontTick]);
+  }, [scrollMode, stride, resolvedKey, chapterKey, pageCount, layout.columns, textSize, inlineAnnotations, annotationsApi.annotations.length, iconsKey, page, placeRef, fontTick]);
 
   // Off-page controls are inert (no Tab stop on a hidden page); the verse
   // cursor stays on this page, and follows a page turn if it had focus.
@@ -1645,6 +1643,14 @@ export function PaginatedChapter({
       onAddNote={(anchor) => void addNote(anchor)}
       onAttachNote={(noteId, anchor) => void notesApi.attach(noteId, anchor)}
       onOpenNote={openNoteAt}
+      onHoverMarks={
+        openNote && !scrollMode
+          ? (marks) => {
+              const m = marks?.find((x) => x.noteId === openNote.id);
+              refHover.onHoverMark(m ? noteMarkId(m) : null);
+            }
+          : undefined
+      }
       onFocusAnnotation={setActiveAnnotationId}
       tool={scrollMode ? undefined : tool}
       verses={flowFrom !== null ? { from: flowFrom, to: Number.MAX_SAFE_INTEGER } : undefined}
@@ -1652,7 +1658,7 @@ export function PaginatedChapter({
   );
 
   /** Anything that moves the words without resizing a box: ink re-measures. */
-  const layoutKey = `${stride}:${layout.columns}:${textSize}:${inlineAnnotations}`;
+  const layoutKey = `${stride}:${layout.columns}:${textSize}:${inlineAnnotations}:${iconsKey}`;
 
   // A turn hides the pane-fixed margin ink until the slide lands
   useEffect(() => {
@@ -1693,12 +1699,11 @@ export function PaginatedChapter({
     </>
   );
 
-  /** Margin ink (boxes, arrows, note chips) shares the region's box (inset-0). */
+  /** Margin ink (boxes, arrows) shares the region's box (inset-0). */
   const inkLayers = (
     <div ref={setMarginHost} className="pointer-events-none absolute inset-0">
       <AnnotationMarks
         annotations={annotationsApi.annotations}
-        noteMarks={noteMarks}
         flowRef={contentRef}
         scopeRef={mainRef}
         page={scrollMode ? 0 : page}
@@ -1707,22 +1712,16 @@ export function PaginatedChapter({
         marginHidden={turning || sliding}
         compact={scrollMode}
         marginBoxes={marginBoxes}
-        railChips={!scrollMode}
         regionRef={regionRef}
         contentRef={contentBoxRef}
         layoutKey={layoutKey}
         activeAnnotationId={activeAnnotationId}
         spot={spotPlace}
-        hover={refHover.hover}
-        onHoverMark={refHover.onHoverMark}
-        openNoteId={inkedNoteId}
-        eraser={!scrollMode && tool.kind === "erase"}
         onFocus={setActiveAnnotationId}
         onEdit={annotationsApi.edit}
         onRemove={annotationsApi.remove}
         onPlace={annotationsApi.place}
         onContinueAsNote={continueAsNote}
-        onOpenNote={openNoteAt}
       />
     </div>
   );
@@ -1937,7 +1936,7 @@ export function PaginatedChapter({
             <ToolStatus tool={tool} onDone={() => setToolPick((p) => ({ ...p, kind: "select" }))} />
             {/* Room left of the text (px) for the key: never over the
                 words or the foot's Previous (it spills 0.5rem left), nor
-                the margin lane — the note chips and annotation boxes live
+                the margin lane — the annotation boxes live
                 there; without room it waits in the gutter */}
             <ColourKey
               room={
