@@ -376,6 +376,10 @@ export function ChapterText({
   );
   useEffect(() => onSelectionChange(selAnchor), [selAnchor, onSelectionChange]);
   const holding = !!mobile && held && !!touchSel && !menu;
+  const holdingNow = useRef(false);
+  useLayoutEffect(() => {
+    holdingNow.current = holding;
+  });
   /** "Selected: John 3:16. Highlight, Write in margin, More, Close." (polite, on a tap-select) */
   const [said, setSaid] = useState("");
   // Any other way the selection goes or its menu comes ends the hold
@@ -712,6 +716,10 @@ export function ChapterText({
       if (next && root.contains(next)) return;
       setFocusedVerse(null);
       if (menuRef.current || dragSel.current) return;
+      // Held by a finger: a tap elsewhere lets it go, not the focus. A tapped
+      // verse number has it, and Safari's buttons don't take it over: the pill
+      // was gone between the press on it and its click
+      if (holdingNow.current && !next) return;
       if (next?.closest(`[${SELECTION_UI_ATTR}]`) || (next && root.closest("#chapter-text")?.contains(next)))
         return;
       setTouchSel(null);
