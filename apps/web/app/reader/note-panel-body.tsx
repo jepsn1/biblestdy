@@ -1112,7 +1112,7 @@ export function NotePanelBody({
       })()}
 
       {extras && (
-        <extras.BookPicker open={pickingAbout} mobile={mobile} book={about?.book ?? null} onClose={closeAbout} />
+        <extras.BookPicker open={pickingAbout} mobile={mobile} tight={tight} book={about?.book ?? null} onClose={closeAbout} />
       )}
 
       {/* The note tour (#162): its code arrives only when it will show */}

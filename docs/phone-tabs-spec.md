@@ -127,7 +127,7 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Open note from the reader** (2026-12-26): a tap on its chip opens the note itself, full height at its title, keyboard down; the text behind stays still, and Close, one swipe or Back returns to the same line. 'Show in Bible' folds it to a bar at the bottom: the verse, 'Back to note' (or Back, or a pull up: the note where it was left) and 'Close' (the line you came from, unless you scrolled or are in another chapter). No tab bar while either is open.
 - **Open note from Notes**: Its own page over the list, the tab bar stays; a floating '< Notes' capsule, or Notes again, leads back.
 - **Note's More menu (From paper, Open in Notes, Delete)**: Round '…' button floating at the top right of the note.
-- **Note's about, verses and topics**: In the note's own scroll; verses and topics end it (2026-12-26, DESIGN.md "The open note"). "…" has "Verses and topics" to jump there and, first, "From paper".
+- **Note's verses, topics and book**: One closed line with the verses ends the note, in its own scroll; topics under it only when it has any (2026-12-26, DESIGN.md "The open note"). "…" has "From paper", "Add a topic" and "Put under a book…".
 - **Writing tools (Aa, insert verse, camera, undo, redo, hide keyboard)**: Floating capsule just above the keyboard, only while writing.
 - **New note (From paper, Write)**: Large buttons at the top of Notes; one floating 'New note' button above the tab bar once they scroll away. Also still in Notes on this book.
 - **Search your notes, and the book and topic filters**: On the Notes page, searching notes only. Now remembered when you switch tabs.

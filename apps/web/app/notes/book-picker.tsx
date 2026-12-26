@@ -15,6 +15,8 @@ import "../locales/notes-home";
 export type BookPickerProps = {
   open: boolean;
   mobile: boolean;
+  /** Large text in a low window: only the title stands still. */
+  tight: boolean;
   /** The book the note was put under; null = none. */
   book: string | null;
   /** The choice (null = "No book"), or undefined when closed without one. */
@@ -23,24 +25,28 @@ export type BookPickerProps = {
 
 /** Puts a note under a book, besides those it cites. Books only: a chapter is
  * never asked for. */
-export function BookPicker({ open, mobile, book, onClose }: BookPickerProps) {
+export function BookPicker({ open, mobile, tight, book, onClose }: BookPickerProps) {
   const { t } = useTranslation();
   const popup = useRef<HTMLDivElement>(null);
   const title = t("noteEditor.putUnderTitle");
   const help = t("noteEditor.putUnderHelp");
+  const none = (
+    <Button variant="soft" size="touch" aria-pressed={book === null} className="aria-pressed:bg-wash-current" onClick={() => onClose(null)}>
+      {t("notesHome.noBook")}
+      {book === null && <Check aria-hidden />}
+    </Button>
+  );
+  const Help = mobile ? DrawerDescription : DialogDescription;
   const body = (
     <>
-      <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(30rem,55dvh)]">
-        <div className="px-[20px] pt-1 pb-5 md:px-[24px]">
+      <ScrollArea className="min-h-0 flex-1" viewportClassName={tight ? undefined : "max-h-[min(30rem,55dvh)]"}>
+        <div className="flex flex-col gap-4 px-[20px] pt-1 pb-5 md:px-[24px]">
+          {tight && <Help>{help}</Help>}
+          {tight && <div className="flex">{none}</div>}
           <Books current={book} onBook={onClose} />
         </div>
       </ScrollArea>
-      <div className="edge-below flex shrink-0 px-[20px] pt-[12px] pb-[20px] md:px-[24px] md:pb-[24px]">
-        <Button variant="soft" size="touch" aria-pressed={book === null} className="aria-pressed:bg-wash-current" onClick={() => onClose(null)}>
-          {t("notesHome.noBook")}
-          {book === null && <Check aria-hidden />}
-        </Button>
-      </div>
+      {!tight && <div className="edge-below flex shrink-0 px-[20px] pt-[12px] pb-[20px] md:px-[24px] md:pb-[24px]">{none}</div>}
     </>
   );
   return mobile ? (
@@ -48,7 +54,7 @@ export function BookPicker({ open, mobile, book, onClose }: BookPickerProps) {
       <DrawerContent showCloseButton ref={popup} initialFocus={popup} className="[--drawer-content-max-height:min(92dvh,calc(100dvh-var(--safe-top)-1rem))]">
         <DrawerHeader className="edge-above pt-[12px] pb-3">
           <DrawerTitle className="pr-[40px]">{title}</DrawerTitle>
-          <DrawerDescription>{help}</DrawerDescription>
+          {!tight && <Help>{help}</Help>}
         </DrawerHeader>
         {body}
       </DrawerContent>
@@ -64,7 +70,7 @@ export function BookPicker({ open, mobile, book, onClose }: BookPickerProps) {
       >
         <DialogHeader className="shrink-0 edge-above px-[24px] pb-3">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{help}</DialogDescription>
+          {!tight && <Help>{help}</Help>}
         </DialogHeader>
         {body}
       </DialogContent>
