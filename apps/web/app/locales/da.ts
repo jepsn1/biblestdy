@@ -686,7 +686,6 @@ const da: typeof en = {
     themeChanged: "Tema: {{value}}",
     styleChanged: "Stil: {{value}}",
     noMatches: "Intet fundet for »{{q}}«",
-    noTextSearch: "Vi kan ikke søge i selve bibelteksten endnu — skriv et bibelvers, fx 1 Kor 13,4.",
     untitled: "Note uden titel",
     count_one: "{{count}} resultat",
     count_other: "{{count}} resultater",

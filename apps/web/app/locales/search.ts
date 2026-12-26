@@ -1,9 +1,9 @@
 import i18n from "~/lib/i18n";
 
 /**
- * The Search page's own words, en + da (the rest it shares with the dialog,
- * `palette.*` in en.ts / da.ts). They ship with the page: importing this module
- * adds `searchPage.*` to i18next.
+ * Words of the search, en + da: the Search page's own, and what the results say
+ * there and in the dialog (the rest is `palette.*` in en.ts / da.ts). They ship
+ * with the search: importing this module adds `searchPage.*` to i18next.
  */
 const en = {
   recent: "Recent places",
@@ -11,6 +11,8 @@ const en = {
   recentCleared: "Recent places cleared",
   colourOn: "Only {{color}} in full",
   showAllColours: "Show all colours",
+  showAll: "Show all {{n}}",
+  notTheText: "In what you wrote and marked. The Bible text can't be searched yet.",
 };
 
 const da: typeof en = {
@@ -19,6 +21,8 @@ const da: typeof en = {
   recentCleared: "Seneste steder er ryddet",
   colourOn: "Kun {{color}} vises tydeligt",
   showAllColours: "Vis alle farver",
+  showAll: "Vis alle {{n}}",
+  notTheText: "I det du har skrevet og markeret. Bibelteksten kan ikke søges endnu.",
 };
 
 i18n.addResourceBundle("en", "translation", { searchPage: en }, true, false);

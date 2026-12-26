@@ -28,6 +28,7 @@ import { bookQuery, compareQuery, findPassages, reversedBook, typoBooks, type Pa
  * match on their marked words (`quote`); highlights also on the reader's own
  * name for their colour ("God speaking" — not plain "gold", too noisy; that
  * finds the colour itself). Rows carry the words to bold (`match`).
+ * A group shows five rows, then "Show all 12", which opens it in place.
  * Never touches scripture (reading quota): rows are references and titles.
  */
 
@@ -71,6 +72,8 @@ export type PaletteItem = {
   filterColor?: HighlightColor;
   /** Opens Compare translations for this passage, without moving the reader (#167). */
   compare?: Reference & { chapter: number };
+  /** "Show all 12": shows the rest of this group, in place. */
+  opens?: GroupId;
 };
 
 export type PaletteAction = {
@@ -120,10 +123,10 @@ export type PaletteContext = {
     closest: string;
     morePassages: (n: number) => string;
     invalid: string;
-    /** Nothing found: says so, with the typed text… */
+    /** Nothing found: says so, with the typed text. */
     noMatches: (q: string) => string;
-    /** …and that the Bible text itself isn't searchable yet. */
-    noTextSearch: string;
+    /** The last row of a group with more than it shows: "Show all 12". */
+    showAll: (n: number) => string;
     /** A colour row: "Focus on God speaking" + "Colour · 2 highlights". */
     focusColor: (name: string) => string;
     colorDetail: (n: number) => string;
@@ -139,7 +142,9 @@ export type PaletteContext = {
   };
 };
 
-export const LIMITS = { passages: 5, books: 6, actions: 6, notes: 5, annotations: 5, highlights: 5, topics: 5, recent: 5, common: 4, phoneCommon: 3, colorHits: 20 };
+/** `group`: rows before "Show all"; `narrowed`: the same, when a prefix asks
+ * for that kind alone. */
+export const LIMITS = { group: 5, narrowed: 50, recent: 5, common: 4, phoneCommon: 3 };
 
 /** Lowercase, accents folded (é → e), so matching ignores both. */
 export function fold(s: string): string {
@@ -304,10 +309,23 @@ const actionItem = (a: PaletteAction, q = ""): PaletteItem => ({
   match: q || undefined,
 });
 
-export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] {
-  const raw = input.trim();
+const NONE_OPEN: ReadonlySet<GroupId> = new Set();
 
-  if (!raw && ctx.page) {
+/** The rows for the typed text; `opened`: the groups shown in full. */
+export function buildResults(input: string, ctx: PaletteContext, opened = NONE_OPEN): PaletteItem[] {
+  return search(input, ctx, opened).items;
+}
+
+/** The rows, and whether the reader's own words were searched for what is
+ * typed (not a passage, topics or commands alone): then the list ends by
+ * saying that the Bible text wasn't. */
+export function search(input: string, ctx: PaletteContext, opened = NONE_OPEN): { items: PaletteItem[]; words: boolean } {
+  const raw = input.trim();
+  return raw ? typedResults(raw, ctx, opened) : { items: launcher(ctx), words: false };
+}
+
+function launcher(ctx: PaletteContext): PaletteItem[] {
+  if (ctx.page) {
     const recent = placesToOffer(ctx.recent, null, LIMITS.recent);
     return [
       ...[...(recent.continueAt ? [recent.continueAt] : []), ...recent.recent].map((r): PaletteItem => ({
@@ -319,43 +337,49 @@ export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] 
       ...START_PLACES.map((s): PaletteItem => ({ id: `start:${s.book}/${s.chapter}`, group: "start", label: refLabel(ctx, s), detail: ctx.labels.startLine(s.line), href: chapterHref(s) })),
     ];
   }
-  if (!raw) {
-    // A launcher: a few commands first, then where you were — "Continue"
-    // first, each on the page last open (#142) — and, for a newcomer, good
-    // places to start
-    const common = ctx.actions.filter((a) => a.common).slice(0, ctx.phone ? LIMITS.phoneCommon : LIMITS.common).map((a) => actionItem(a));
-    const out: PaletteItem[] = ctx.phone ? [] : common;
-    const offer = placesToOffer(ctx.recent, ctx.here, LIMITS.recent);
-    const recentItem = (r: RecentPassage, label: string): PaletteItem => ({
-      id: `recent:${r.book}/${r.chapter}`,
-      group: "recent",
-      label,
-      href: chapterHref(r, r.page ?? 0),
-    });
-    if (offer.continueAt) out.push(recentItem(offer.continueAt, ctx.labels.continueAt(refLabel(ctx, offer.continueAt), offer.continueAt.page)));
-    for (const r of offer.recent) out.push(recentItem(r, refLabel(ctx, r)));
-    // Phone: the top is never only commands (Sofie) — nothing read, start here
-    if (offer.start || (ctx.phone && !offer.continueAt)) {
-      for (const s of START_PLACES) {
-        if (s.book === ctx.here.book && s.chapter === ctx.here.chapter) continue;
-        out.push({ id: `start:${s.book}/${s.chapter}`, group: "start", label: refLabel(ctx, s), detail: ctx.labels.startLine(s.line), href: chapterHref(s) });
-      }
+  // A launcher: a few commands first, then where you were — "Continue"
+  // first, each on the page last open (#142) — and, for a newcomer, good
+  // places to start
+  const common = ctx.actions.filter((a) => a.common).slice(0, ctx.phone ? LIMITS.phoneCommon : LIMITS.common).map((a) => actionItem(a));
+  const out: PaletteItem[] = ctx.phone ? [] : common;
+  const offer = placesToOffer(ctx.recent, ctx.here, LIMITS.recent);
+  const recentItem = (r: RecentPassage, label: string): PaletteItem => ({
+    id: `recent:${r.book}/${r.chapter}`,
+    group: "recent",
+    label,
+    href: chapterHref(r, r.page ?? 0),
+  });
+  if (offer.continueAt) out.push(recentItem(offer.continueAt, ctx.labels.continueAt(refLabel(ctx, offer.continueAt), offer.continueAt.page)));
+  for (const r of offer.recent) out.push(recentItem(r, refLabel(ctx, r)));
+  // Phone: the top is never only commands (Sofie) — nothing read, start here
+  if (offer.start || (ctx.phone && !offer.continueAt)) {
+    for (const s of START_PLACES) {
+      if (s.book === ctx.here.book && s.chapter === ctx.here.chapter) continue;
+      out.push({ id: `start:${s.book}/${s.chapter}`, group: "start", label: refLabel(ctx, s), detail: ctx.labels.startLine(s.line), href: chapterHref(s) });
     }
-    if (ctx.phone) out.push(...common);
-    return out;
   }
+  if (ctx.phone) out.push(...common);
+  return out;
+}
 
+function typedResults(raw: string, ctx: PaletteContext, opened: ReadonlySet<GroupId>): { items: PaletteItem[]; words: boolean } {
   const prefix = raw[0];
   const only = prefix === ">" ? "actions" : prefix === "#" ? "topics" : prefix === "@" ? "notes" : null;
   // "compare rom 8:28" (#167): the passage, with Compare on top
   const compareText = only || !ctx.labels.compareRef ? null : compareQuery(raw);
   const q = only ? raw.slice(1).trim() : (compareText ?? raw);
   const out: PaletteItem[] = [];
+  /** A group's rows: the first few and "Show all", or every one once opened. */
+  const add = <T,>(group: GroupId, hits: T[], row: (hit: T, i: number) => PaletteItem, limit = only ? LIMITS.narrowed : LIMITS.group) => {
+    const cut = hits.length > limit && !opened.has(group);
+    out.push(...(cut ? hits.slice(0, limit) : hits).map(row));
+    if (cut) out.push({ id: `more:${group}`, group, label: ctx.labels.showAll(hits.length), opens: group });
+  };
 
   // 1. The passages it could mean (only a sure one scopes your study to
   // it: a typo's guess still searches your words, "3 john" is a book first)
   const bookPart = only ? undefined : /^\s*(\d?\.?\s*\p{L}[\p{L}\s.']*)$/u.exec(q)?.[1];
-  const hits = only || bookPart ? [] : findPassages(q, ctx.locale, LIMITS.passages);
+  const hits = only || bookPart ? [] : findPassages(q, ctx.locale, Infinity);
   const ref = hits[0]?.kind === "exact" || hits[0]?.kind === "prefix" ? hits[0].ref : null;
   const passageItem = (h: PassageHit, i: number): PaletteItem => {
     const label = refLabel(ctx, h.ref);
@@ -374,20 +398,19 @@ export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] 
     ref && ref.chapter !== undefined && ctx.labels.compareRef
       ? { id: "compare", group: "passage", label: ctx.labels.compareRef(refLabel(ctx, ref)), compare: { ...ref, chapter: ref.chapter } }
       : null;
-  const passageRows = hits.map(passageItem);
-  if (compareItem) passageRows.splice(compareText !== null ? 0 : 1, 0, compareItem);
-  out.push(...passageRows);
+  add("passage", hits, passageItem);
+  if (compareItem) out.splice(compareText !== null ? 0 : 1, 0, compareItem);
 
   // 2. Books (word-start, both languages, "first john" too, a misspelt name
   // last); Enter = chapter 1, Tab completes. "3 john" also offers John 3.
   if (bookPart) {
-    const found = suggestBooks(bookQuery(bookPart), ctx.locale, LIMITS.books);
+    const found = suggestBooks(bookQuery(bookPart), ctx.locale, Infinity);
     const ids = found.length ? found.map((s) => s.id) : typoBooks(bookPart, ctx.locale);
-    for (const id of ids) {
+    add("books", ids, (id) => {
       const name = bookName(id, ctx.locale);
       const alt = bookName(id, ctx.locale === "da" ? "en" : "da");
-      out.push({ id: `book:${id}`, group: "books", label: name, detail: alt !== name ? alt : undefined, href: `/read/${id}/1`, complete: `${name} `, match: bookPart });
-    }
+      return { id: `book:${id}`, group: "books", label: name, detail: alt !== name ? alt : undefined, href: `/read/${id}/1`, complete: `${name} `, match: bookPart };
+    });
     const flipped = reversedBook(bookPart, ctx.locale);
     if (flipped) out.push(passageItem(flipped, 1));
   } else if (!only && !hits.length && /\d/.test(q) && /\p{L}/u.test(q)) {
@@ -448,7 +471,7 @@ export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] 
       scored.sort((a, b) => a.score - b.score);
       notes = scored.map(({ n, score, body }) => noteItem(ctx, n, q, score === 1 ? snippet(body, q) : undefined));
     }
-    out.push(...notes.slice(0, only ? 50 : LIMITS.notes));
+    add("notes", notes, (n) => n);
   }
 
   // 5. Margin notes: on the typed passage (this version first, in verse
@@ -462,11 +485,11 @@ export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] 
       : q
         ? ctx.annotations.filter((a) => wordPrefixMatch(noteText(a), q) || wordPrefixMatch(quoteOf(a), q))
         : [];
-    out.push(...hits.slice(0, only ? 50 : LIMITS.annotations).map((a) => annotationItem(ctx, a, onPassage ? "" : q)));
+    add("annotations", hits, (a) => annotationItem(ctx, a, onPassage ? "" : q));
   }
 
   // 6. Highlights: on the typed passage (as margin notes), else by the
-  // marked words or their colour's own name (then all of that colour)
+  // marked words or their colour's own name
   if (!only || only === "notes") {
     const elsewhere = (h: Highlight) => Number(h.translationId !== ctx.translationId);
     const byName = (h: Highlight) => wordPrefixMatch(ctx.colorLabel(h.color) ?? "", q);
@@ -477,32 +500,31 @@ export function buildResults(input: string, ctx: PaletteContext): PaletteItem[] 
       : q
         ? ctx.highlights.filter((h) => wordPrefixMatch(quoteOf(h), q) || byName(h))
         : [];
-    const limit = only ? 50 : hits.some(byName) ? LIMITS.colorHits : LIMITS.highlights;
-    out.push(...hits.slice(0, limit).map((h) => highlightItem(ctx, h, onPassage ? "" : q)));
+    add("highlights", hits, (h) => highlightItem(ctx, h, onPassage ? "" : q));
   }
 
   // 7. Topics
   if ((!only && !ref) || only === "topics") {
     const hits = q ? ctx.tags.filter((t) => wordPrefixMatch(t.name, q)) : ctx.tags;
-    out.push(
-      ...hits.slice(0, only ? 50 : LIMITS.topics).map((t) => ({
-        id: `topic:${t.id}`,
-        group: "topics" as const,
-        label: `#${t.name}`,
-        href: `/notes?topic=${encodeURIComponent(t.name)}`,
-        match: q || undefined,
-      })),
-    );
+    add("topics", hits, (t) => ({
+      id: `topic:${t.id}`,
+      group: "topics",
+      label: t.name,
+      href: `/notes?topic=${encodeURIComponent(t.name)}`,
+      match: q || undefined,
+    }));
   }
 
   // 8. Commands last while searching (still found by name, both languages)
   if (!only || only === "actions") {
     const hits = q ? ctx.actions.filter((a) => wordPrefixMatch([a.label, ...a.keywords].join(" "), q)) : ctx.actions;
-    out.push(...hits.slice(0, only ? hits.length : LIMITS.actions).map((a) => actionItem(a, q)));
+    add("actions", hits, (a) => actionItem(a, q), only ? Infinity : LIMITS.group);
   }
 
   if (out.length === 0) {
-    out.push({ id: "none", group: "hint", label: ctx.labels.noMatches(raw), detail: ctx.labels.noTextSearch, disabled: true });
+    out.push({ id: "none", group: "hint", label: ctx.labels.noMatches(raw), disabled: true });
   }
-  return out;
+  // "rom 99" and nothing else: a passage mistyped, not words
+  const notAPassage = out.length === 1 && out[0].id === "invalid";
+  return { items: out, words: !!q && !ref && (!only || only === "notes") && !notAPassage };
 }
