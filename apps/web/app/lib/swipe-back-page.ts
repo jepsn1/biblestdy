@@ -18,6 +18,8 @@ const KEPT = 4;
 
 interface Picture {
   href: string;
+  /** Its place in the history, by the router's index. */
+  idx: number;
   page: HTMLElement;
   /** The tabs, where they stood. */
   row: HTMLElement[];
@@ -27,6 +29,7 @@ interface Picture {
 const pictures: Picture[] = [];
 const SCROLLS = '[data-slot="scroll-area-viewport"]';
 const hrefNow = () => window.location.pathname + window.location.search;
+const idxNow = () => (window.history.state as { idx?: number } | null)?.idx ?? 0;
 const shown = (el: Element) => el.getClientRects().length > 0;
 
 /** The page's outermost element, a child of <body>. */
@@ -42,6 +45,7 @@ function take() {
   const root = getComputedStyle(document.documentElement);
   const picture: Picture = {
     href: hrefNow(),
+    idx: idxNow(),
     page: page.cloneNode(true) as HTMLElement,
     row: [...document.querySelectorAll(".tab-fade, .tab-row")].filter(shown).map((el) => el.cloneNode(true) as HTMLElement),
     scrolls: [...page.querySelectorAll(SCROLLS)].map((el) => el.scrollTop),
@@ -54,17 +58,27 @@ function take() {
 }
 
 let swiping = false;
-// The router changes the address before it draws: the old page still stands
-const push = window.history.pushState;
-window.history.pushState = function (state, title, url) {
-  if (!swiping && url && new URL(url, window.location.href).pathname + new URL(url, window.location.href).search !== hrefNow()) {
-    try {
-      take();
-    } catch (e) {
-      console.error("[swipe back]", e); // plain ground under the page, then
-    }
+/** The router changes the address before it draws: the old page still stands. */
+function leaving(url: string | URL | null | undefined, deeper: boolean) {
+  if (!url) return;
+  const to = new URL(url, window.location.href);
+  // Signed out: nothing of that reader's may show again
+  if (to.pathname === "/signin") return void (pictures.length = 0);
+  if (!deeper || swiping || to.pathname + to.search === hrefNow()) return;
+  try {
+    take();
+  } catch (e) {
+    console.error("[swipe back]", e); // plain ground under the page, then
   }
-  return push.call(this, state, title, url);
+}
+const { pushState, replaceState } = window.history;
+window.history.pushState = function (state, title, url) {
+  leaving(url, true);
+  return pushState.call(this, state, title, url);
+};
+window.history.replaceState = function (state, title, url) {
+  leaving(url, false);
+  return replaceState.call(this, state, title, url);
 };
 
 /** The layer under the page: its picture, or the plain ground. */
@@ -101,13 +115,19 @@ interface Target {
   page: boolean;
 }
 
+/** The back control in there, the innermost if there are more. */
+function controlIn(scope: Element): HTMLElement | undefined {
+  const inDialog = scope.closest('[role="dialog"]') !== null;
+  return [...scope.querySelectorAll<HTMLElement>("[data-swipe-back]")].filter((el) => shown(el) && (inDialog || !el.closest('[role="dialog"]'))).at(-1);
+}
+
 function targetAt(at: EventTarget | null): Target | null {
   if (!(at instanceof Element)) return null;
   const dialog = at.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
   const scope = dialog ?? pageOf(at);
   // On the page while something modal is open: not this page's turn
   if (!scope || (!dialog && (!scope.querySelector("main") && scope.tagName !== "MAIN"))) return null;
-  const back = [...scope.querySelectorAll<HTMLElement>("[data-swipe-back]")].filter((el) => shown(el) && (dialog || !el.closest('[role="dialog"]'))).at(-1);
+  const back = controlIn(scope);
   if (!back) return null;
   return { back, sheet: back.closest<HTMLElement>("[data-swipe-sheet]") ?? scope, page: !dialog };
 }
@@ -121,7 +141,7 @@ function begin({ back, sheet, page }: Target) {
   if (document.activeElement instanceof HTMLElement && sheet.contains(document.activeElement)) document.activeElement.blur();
   const width = sheet.offsetWidth;
   const to = back.closest("[data-swipe-to]")?.getAttribute("data-swipe-to") ?? back.getAttribute("href");
-  const picture = to === null ? pictures.at(-1) : pictures.find((p) => p.href === to);
+  const picture = pictures.find((p) => (to === null ? p.idx === idxNow() - 1 : p.href === to));
   const row = document.querySelector(".tab-row");
   const layer = page ? under(picture, !row || !shown(row)) : null;
   if (layer) {
@@ -165,11 +185,18 @@ function begin({ back, sheet, page }: Target) {
       const yes = goesBack(x, width, speed);
       await glide(yes ? width : 0, restMs(yes ? width - x : x, speed));
       if (!yes) return clear();
-      back.click();
-      // Until the page before stands there, its picture does
-      const late = performance.now() + 900;
-      while (back.isConnected && shown(back) && performance.now() < late) await frame();
-      if (back.isConnected && shown(back)) await glide(0, 200); // it stayed: a question, or no way back
+      // The page may have drawn itself anew meanwhile (a note that arrived)
+      const now = back.isConnected ? back : controlIn(sheet);
+      if (!now) {
+        await glide(0, 200);
+        return clear();
+      }
+      now.click();
+      // Until the page before stands there, its picture does; a slow network
+      // may keep it waiting
+      const late = performance.now() + (page ? 5000 : 900);
+      while (now.isConnected && shown(now) && performance.now() < late) await frame();
+      if (now.isConnected && shown(now)) await glide(0, 200); // it stayed
       else {
         await frame();
         await frame();
@@ -216,8 +243,13 @@ function hear(): () => void {
   const onStart = (e: TouchEvent) => {
     if (run) {
       // A second finger: neither here nor there
-      if (e.touches.length > 1 && e.cancelable) e.preventDefault();
-      return;
+      if (e.touches.length > 1) {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      // The first finger went unheard
+      void run.cancel();
+      run = null;
     }
     from = null;
     const touch = e.touches[0];

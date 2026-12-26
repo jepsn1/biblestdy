@@ -11,9 +11,10 @@ export function BackLink({
   to,
   onBack,
   before,
+  swipe = true,
   children,
-}: ({ to: string; onBack?: undefined } | { to?: undefined; onBack: () => void }) & { /** Read out before the name. */ before?: string; children: ReactNode }) {
-  useSwipeBack();
+}: ({ to: string; onBack?: undefined } | { to?: undefined; onBack: () => void }) & { /** Read out before the name. */ before?: string; /** False: a step in a form, no page to swipe away. */ swipe?: boolean; children: ReactNode }) {
+  useSwipeBack(swipe);
   const className = cn(
     "-ml-2 inline-flex min-h-12 max-w-full items-center gap-1 self-start rounded-control pr-3 pl-0 text-phone font-medium text-muted-foreground answers hover:bg-wash hover:text-foreground active:bg-wash-press active:text-foreground",
     focusRing,
@@ -26,7 +27,7 @@ export function BackLink({
     </>
   );
   return to === undefined ? (
-    <button type="button" data-swipe-back="" onClick={onBack} className={className}>
+    <button type="button" data-swipe-back={swipe ? "" : undefined} onClick={onBack} className={className}>
       {inside}
     </button>
   ) : (

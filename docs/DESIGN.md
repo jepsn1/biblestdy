@@ -294,6 +294,7 @@ Spec with every measure: `docs/phone-tabs-spec.md`. From 640 up none of this exi
 - **Top of a page:** capsules 44 high, 8 under the status bar, `--glass`, `shadow-control`; quieter than the bottom row. Read has the place, the translation and "…" (This chapter); an open note "‹ Notes" and "…".
 - **Text fades out behind both rows** into the page's colour (`tab-fade`, `reader-status`): from 24 over the bottom row, from 16 under the top one. A page's first and last lines lie outside the fade.
 - **Room for them:** `--bar-top` and `--bar-bottom` (0 where there is no row). A page ends 24 above the bottom row (`tab-page`), and scroll padding, verse jumps and handles count from them.
+- **Swipe back** from the left edge, iPhone app only (`lib/swipe-back.ts`): it presses the page's own back control, so every page opened from a list has one: `BackLink`, `PanelHeader back`, or `data-swipe-back` + `useSwipeBack()`. The page before lies underneath, a quarter to the left and in shade. Not for steps in a form.
 - **At most one more floating thing:** the message line (8 above the row, `bg-raised shadow-rest rounded-field`), "New note" (48 high, 12 above it, steps aside for a message), or the strip for selected words.
 - **Writing tools:** the same capsule, 56 high, 8 above the keyboard, only while writing, in a row of its own.
 - Layers: rows 29–30; tour, drawers and dialogs cover them.
