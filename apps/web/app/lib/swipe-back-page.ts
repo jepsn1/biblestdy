@@ -6,7 +6,9 @@
 import { goesBack, heading, restMs } from "./swipe-back-rules";
 
 /** A touch this near the left edge may become a swipe. */
-const EDGE = 24;
+const EDGE = 32;
+/** Held longer than this first, it is a press on the text (the caret's loupe). */
+const HELD_MS = 400;
 /** How far the page underneath starts to the left, of the screen's width. */
 const PARALLAX = 0.25;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -71,10 +73,13 @@ function under(picture: Picture | undefined, withTabs: boolean): HTMLElement {
   layer.className = "swipe-under";
   layer.inert = true;
   layer.setAttribute("aria-hidden", "true");
+  const shade = document.createElement("div");
+  shade.className = "swipe-shade";
+  layer.append(shade);
   if (!picture) return layer;
   layer.style.setProperty("--bar-top", picture.bars.top);
   layer.style.setProperty("--bar-bottom", picture.bars.bottom);
-  layer.append(picture.page.cloneNode(true), ...(withTabs ? picture.row.map((el) => el.cloneNode(true)) : []));
+  layer.prepend(picture.page.cloneNode(true), ...(withTabs ? picture.row.map((el) => el.cloneNode(true)) : []));
   // These speak for the page on top (app.css: --bar-*), or are found by name
   for (const name of ["data-bar-top", "data-bar-bottom", "data-swipe-back", "data-tab"])
     layer.querySelectorAll(`[${name}]`).forEach((el) => el.removeAttribute(name));
@@ -130,9 +135,11 @@ function begin({ back, sheet, page }: Target) {
     sheet.style.transition = how;
     sheet.style.transform = `translateX(${x}px)`;
     if (!layer) return;
-    layer.style.transition = ms ? `${how}, --swipe-dim ${ms}ms ${EASE}` : "none";
+    layer.style.transition = how;
     layer.style.transform = `translateX(${(x / width - 1) * PARALLAX * 100}%)`;
-    layer.style.setProperty("--swipe-dim", String(1 - x / width));
+    const shade = layer.lastElementChild as HTMLElement;
+    shade.style.transition = ms ? `opacity ${ms}ms ${EASE}` : "none";
+    shade.style.opacity = String(1 - x / width);
   };
   const clear = () => {
     layer?.remove();
@@ -176,6 +183,14 @@ function begin({ back, sheet, page }: Target) {
   };
 }
 
+/** An end of the selected text is near: its handle is being dragged. */
+function onSelection(y: number): boolean {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return false;
+  const lines = [...selection.getRangeAt(0).getClientRects()];
+  return [lines[0], lines.at(-1)].some((r) => r && y > r.top - 30 && y < r.bottom + 30);
+}
+
 let listeners = 0;
 let stop = () => {};
 
@@ -190,8 +205,11 @@ export function listen(): () => void {
   };
 }
 
+const KINDS = ["touchmove", "touchend", "touchcancel"] as const;
+const hard = { capture: true, passive: false } as const;
+
 function hear(): () => void {
-  let from: { id: number; x: number; y: number; target: Target } | null = null;
+  let from: { id: number; x: number; y: number; at: number; target: Target } | null = null;
   let run: ReturnType<typeof begin> | null = null;
   let trail: { x: number; t: number }[] = [];
 
@@ -204,14 +222,24 @@ function hear(): () => void {
     from = null;
     const touch = e.touches[0];
     if (swiping || !touch || e.touches.length > 1 || touch.clientX > EDGE || window.innerWidth >= 640) return;
-    const target = targetAt(e.target);
-    if (target) from = { id: touch.identifier, x: touch.clientX, y: touch.clientY, target };
+    const target = onSelection(touch.clientY) ? null : targetAt(e.target);
+    if (!target) return;
+    from = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: e.timeStamp, target };
+    // What was touched may leave the page meanwhile (the keyboard's tools do):
+    // its touches then reach it alone, no longer the document
+    const el = e.target as Element;
+    const alone = (ev: Event) => {
+      if (!el.isConnected) (ev.type === "touchmove" ? onMove : over)(ev as TouchEvent);
+      if (ev.type !== "touchmove") KINDS.forEach((kind) => el.removeEventListener(kind, alone, hard));
+    };
+    KINDS.forEach((kind) => el.addEventListener(kind, alone, hard));
   };
   const onMove = (e: TouchEvent) => {
     const touch = from && [...e.changedTouches].find((t) => t.identifier === from!.id);
     if (!from || !touch) return;
     const dx = touch.clientX - from.x;
     if (!run) {
+      if (e.timeStamp - from.at > HELD_MS) return void (from = null);
       const way = heading(dx, touch.clientY - from.y);
       if (way === "other" || !e.cancelable || !from.target.back.isConnected) from = null;
       if (way !== "back" || !from) return;
@@ -238,7 +266,6 @@ function hear(): () => void {
     void was.end(speed);
   };
 
-  const hard = { capture: true, passive: false } as const;
   document.addEventListener("touchstart", onStart, hard);
   document.addEventListener("touchmove", onMove, hard);
   document.addEventListener("touchend", over, hard);
