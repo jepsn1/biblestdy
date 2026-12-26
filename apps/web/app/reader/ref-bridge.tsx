@@ -172,6 +172,9 @@ export function RefBridge() {
       }
       letGo(noteScroller(aside));
       if (chip) light(chip);
+      // Again once its message stands over the text, which is shorter by then
+      const el = lit;
+      window.setTimeout(() => el?.isConnected && scrollWithin(el, "nearest"), 100);
       const after = textNow();
       fresh = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
       const undo = () => {
