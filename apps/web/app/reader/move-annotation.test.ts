@@ -87,6 +87,18 @@ describe("an annotation goes into a note", () => {
     expect(annotations).toMatchObject([{ id: "a1", deleted: false, text: "born of water" }]);
     expect(shown()).toEqual(["born of water"]);
   });
+  it("read in another translation: Undo shows it there again at once", async () => {
+    const other = ["annotations", "niv", "JHN", 3];
+    const elsewhere = () => queryClient.getQueryData<Annotation[]>(other)!.map((x) => x.text);
+    for (const gone of [false, true]) {
+      queryClient.setQueryData(other, list());
+      await move();
+      expect(elsewhere()).toEqual([]);
+      if (gone) annotations.length = 0; // for good, elsewhere: written again
+      await said()!.action!.run();
+      expect(elsewhere()).toEqual(["born of water"]);
+    }
+  });
   it("a mark somebody chose stays on the words", async () => {
     annotations = [row({ mark: "underline" })];
     queryClient.setQueryData(["annotations", "all"], list());

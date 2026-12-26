@@ -1,5 +1,5 @@
 import type { Annotation, Translation } from "@biblestdy/shared";
-import { dropAnnotation, putAnnotation } from "~/lib/annotation-lists";
+import { dropAnnotation, listsWith, putAnnotation } from "~/lib/annotation-lists";
 import { bookLocale } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
 import { dropMarginDraft, keepMarginDraft, marginDraft, sendMarginDraft } from "~/lib/margin-drafts";
@@ -132,19 +132,26 @@ type Gone = { back: () => Promise<unknown> };
 /** The annotation from the text. `known`: the server has it. Rejects when it is
  * still there. */
 async function takeAway(row: Annotation, known: boolean): Promise<Gone> {
-  const ids = new Set(rows().map((r) => r.id));
+  let ids = new Set(rows().map((r) => r.id));
+  // Another translation's chapter shows it too: back there as well
+  const lists = listsWith(row.id);
   // A save under way would bring it back
   await sendMarginDraft(row.id).catch(() => undefined);
   // …as a new one, where it had been deleted elsewhere
-  const id = rows().find((r) => !ids.has(r.id) && r.id !== row.id && r.text === row.text && r.startVerse === row.startVerse)?.id ?? row.id;
+  const madeAnew = () => rows().find((r) => !ids.has(r.id) && r.id !== row.id && r.text === row.text && r.startVerse === row.startVerse);
+  const id = madeAnew()?.id ?? row.id;
   if (id !== row.id) dropAnnotation(row.id);
   row = { ...row, id };
   const draft = marginDraft(id);
   known = draft ? !!draft.known : known || rows().some((r) => r.id === id);
   const keptMark = !!row.mark;
+  const showAgain = (a: Annotation) => lists.forEach((key) => putAnnotation(a, key));
   const write = async (known: boolean, text = row.text) => {
+    ids = new Set(rows().map((r) => r.id));
     keepMarginDraft({ ...row, text }, known);
     await sendMarginDraft(id).catch(() => undefined); // it is here, and is tried again
+    const saved = rows().find((r) => r.id === id) ?? madeAnew();
+    if (saved) showAgain(saved);
   };
   if (!known) {
     // Never sent. The try whose answer was lost may have made it
@@ -171,6 +178,7 @@ async function takeAway(row: Annotation, known: boolean): Promise<Gone> {
       try {
         const there = await api<Annotation>(`/api/annotations/${id}/restore`, { method: "POST" });
         putAnnotation(there);
+        showAgain(there);
         if (there.text !== row.text) await write(true);
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 404)) throw e;
