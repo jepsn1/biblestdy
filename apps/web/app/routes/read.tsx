@@ -341,9 +341,9 @@ function Reader({ loaderData }: { loaderData: ReadData & { chapter: Chapter } })
   const [sideView, setSideView] = useState<string | null>(() =>
     notesOpenAtStart() ? "connections" : null,
   );
-  // Margin notes where the text scrolls (#15): off until switched on — then
-  // the boxes stand under their verses, on the next visit too
-  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(() => localStorage.getItem(MARGIN_NOTES_KEY) === "1");
+  // Margin notes where the text scrolls (#15): shown until switched off, or a
+  // new reader's first one seems lost
+  const [annotationBoxesOpen, setAnnotationBoxesOpen] = useState(() => localStorage.getItem(MARGIN_NOTES_KEY) !== "0");
   function toggleMarginNotes() {
     localStorage.setItem(MARGIN_NOTES_KEY, annotationBoxesOpen ? "0" : "1");
     setAnnotationBoxesOpen(!annotationBoxesOpen);
