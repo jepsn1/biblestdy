@@ -50,10 +50,13 @@ export function useKeyboardFit(popup: HTMLElement | null, active: boolean) {
     write();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
+    // Opened with the keyboard: measured on its way up, so again once it stands
+    popup.addEventListener("transitionend", update);
     return () => {
       cancelAnimationFrame(frame);
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
+      popup.removeEventListener("transitionend", update);
       clear();
     };
   }, [popup, active]);

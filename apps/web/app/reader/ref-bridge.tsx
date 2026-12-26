@@ -145,6 +145,12 @@ export function RefBridge() {
     const onAdd = (e: Event) => {
       const detail = (e as CustomEvent<AddRefDetail>).detail;
       const before = textNow();
+      // A verse number takes the focus but leaves the browser's own caret in the
+      // note (words being marked move it). The insert would shift that one to the
+      // line's start, and the next verse went in there
+      const root = editor.getRootElement();
+      const caret = window.getSelection();
+      if (root && !root.contains(document.activeElement) && root.contains(caret?.anchorNode ?? null)) caret?.removeAllRanges();
       let added = false;
       let chip: NodeKey | null = null;
       editor.update(
@@ -166,6 +172,9 @@ export function RefBridge() {
       }
       letGo(noteScroller(aside));
       if (chip) light(chip);
+      // Again once its message stands over the text, which is shorter by then
+      const el = lit;
+      window.setTimeout(() => el?.isConnected && scrollWithin(el, "nearest"), 100);
       const after = textNow();
       fresh = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
       const undo = () => {
@@ -188,11 +197,17 @@ export function RefBridge() {
       focusEditor(editor, $select);
       requestAnimationFrame(() => {
         const root = editor.getRootElement();
-        const at = window.getSelection()?.anchorNode;
-        const line = at instanceof Element ? at : at?.parentElement;
+        const caret = window.getSelection();
+        const at = caret?.anchorNode;
+        // The caret's own line, not its paragraph: that can be taller than the page.
+        // Beside a verse it has no place of its own: the verse's
+        const beside = at instanceof Element && at !== root ? at.childNodes[Math.max(0, caret!.anchorOffset - 1)] : null;
+        const line = beside instanceof Element ? beside : at instanceof Element ? at : at?.parentElement;
         if (!root || !line || !root.contains(line)) return;
         letGo(noteScroller(root));
-        scrollWithin(line === root ? (root.lastElementChild ?? root) : line, "nearest");
+        const words = caret!.getRangeAt(0);
+        const el = line === root ? (root.lastElementChild ?? root) : line;
+        scrollWithin(el, "nearest", words.getClientRects().length ? words : el);
       });
     };
     // Come to by the keys after a verse was added: writing goes on after it,

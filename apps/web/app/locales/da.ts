@@ -259,7 +259,6 @@ const da: typeof en = {
     titleLabel: "Notens titel",
     bodyPlaceholder: "Skriv din note…",
     close: "Luk note",
-    closeToList: "Noter, tilbage til listen",
     /** Phone (#195): over the text while a note is open (reader/note-bar.tsx) */
     backToNote: "Tilbage til noten",
     /** `notes`: "2 noter" */
