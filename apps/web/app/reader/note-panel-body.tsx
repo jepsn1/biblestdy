@@ -28,11 +28,14 @@ import { InlineNotice } from "~/components/inline-notice";
 import { setOpenNote } from "~/lib/next-path";
 import { clearDraft, draftDecision, keepDraftThroughDelete, noteHasContent, type NoteDraft, readDraft, shouldKeepDraft, writeDraft } from "~/lib/note-drafts";
 import { NoteChanged, noteSync } from "./note-sync";
-import { freshNotes, type EditOptions, type NoteEdit } from "./use-notes";
+import { noteTitle } from "../notes/note-title";
+import { readPlace } from "./note-place";
+import { closeTheNote, dropUntouched, leftAt, noteIsLive, openTheNote, peekOpenNote, stoodAt, takeCaret } from "./open-note";
+import { freshNotes, isUntouched, type EditOptions, type NoteEdit } from "./use-notes";
 import { useIsDark } from "~/lib/theme";
 import { useViewportFits } from "~/lib/text-size";
 import { PanelHeader } from "./panel-header";
-import { INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
+import { ADD_REF, INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
 import { caretToEndOf, holdPlace, noteScroller } from "./note-scroll";
@@ -252,7 +255,6 @@ export function NotePanelBody({
   note,
   onEdit,
   onRemove,
-  onDiscard,
   onDetach,
   onAttach,
   onShowAnchor,
@@ -265,6 +267,7 @@ export function NotePanelBody({
   locator,
   mobile = false,
   list,
+  still = false,
 }: NotePanelProps) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
@@ -338,7 +341,23 @@ export function NotePanelBody({
     timer = window.setTimeout(check, 0);
     return () => window.clearTimeout(timer);
   }, [Editor, handedOver]);
+  /** The caret was asked for (open-note's askCaret): given once the text is
+   * here, where its writer stopped, and the phone's keyboard with it. */
+  const caretAsked = useRef<(() => void) | null>(null);
+  function giveCaret(tries = 20) {
+    const detail = { done: false };
+    asideRef.current?.dispatchEvent(new CustomEvent(TAKE_CARET, { detail }));
+    if (!detail.done && tries) return void requestAnimationFrame(() => giveCaret(tries - 1));
+    caretAsked.current?.();
+    caretAsked.current = null;
+  }
+  useEffect(() => {
+    caretAsked.current ??= takeCaret(note.id);
+    if (caretAsked.current && editorRef.current) giveCaret();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note
+  }, [note.id]);
   function onEditorReady() {
+    if (caretAsked.current) return giveCaret();
     if (!focusOnReady.current) return;
     focusOnReady.current = false;
     // The textarea is gone, so focus fell to <body>: move it on. Anything
@@ -383,11 +402,14 @@ export function NotePanelBody({
     const aside = titleRef.current?.closest("aside");
     // A blank note starts at its title; one with words, at the end of them
     const blank = !note.title && !note.body;
-    if (!aside?.contains(document.activeElement))
+    if (!still && !caretAsked.current && !aside?.contains(document.activeElement))
       requestAnimationFrame(() => {
         const vp = noteScroller(titleRef.current);
-        if (vp) holdPlace(vp, 0);
+        const kept = readPlace(note.id);
+        if (vp && !kept) holdPlace(vp, 0);
         if (blank) titleRef.current?.focus({ preventScroll: true });
+        // Where it was written last
+        else if (editorRef.current && (kept || isUntouched(note))) giveCaret();
         else if (editorRef.current) focusBody();
         // Editor chunk still loading: its plain-text stand-in, caret at the end
         else focusFallback();
@@ -499,6 +521,37 @@ export function NotePanelBody({
     if (shouldKeepDraft(owner, { id: note.id, ...base }, { title, body })) writeDraft(note.id, { title, body, base: base.updatedAt });
   }, [owner, note.id, base, title, body]);
 
+  // The note you are working in (open-note.ts), by the name it has now
+  const name = owner === note.id ? noteTitle({ title, body }, "") : null;
+  useEffect(() => {
+    if (name !== null) openTheNote({ id: note.id, title: name });
+  }, [note.id, name]);
+
+  // A verse marked in the text beside it goes into the text here
+  useEffect(
+    () =>
+      noteIsLive({
+        id: note.id,
+        text: () => ({ title: latest.current.title, body: latest.current.body }),
+        add(chip) {
+          const detail: AddRefDetail = { href: chip.href, text: chip.text };
+          asideRef.current?.dispatchEvent(new CustomEvent(ADD_REF, { detail }));
+          if (detail.result) return detail.result;
+          // The plain-text stand-in: at its caret, else the end
+          const before = latest.current.body;
+          const at = lastInput.current && fallbackRef.current ? fallbackRef.current.selectionEnd : before.length;
+          const gap = at === before.length && !lastInput.current && before ? "\n\n" : /\S$/.test(before.slice(0, at)) ? " " : "";
+          const after = `${before.slice(0, at)}${gap}${chip.markdown}${/^\S/.test(before.slice(at)) ? " " : ""}${before.slice(at)}`;
+          setBody(after);
+          latest.current = { ...latest.current, body: after, dirty: true };
+          return { before, after, undo: () => false };
+        },
+        put: (text) => load({ title: latest.current.title, body: text }),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note: the rest is read as it is then
+    [note.id],
+  );
+
   // An open reader note comes back after sign-in (?note=); the Notes page
   // has it in its path already
   useEffect(() => {
@@ -516,23 +569,20 @@ export function NotePanelBody({
   }, [title, body]);
 
   // Closing (or switching notes) with a save still pending: flush it now.
-  // A note made in this visit and left blank is discarded instead (#261) —
+  // A note begun here and left untouched is discarded instead (#261) —
   // once it's really gone (a StrictMode re-mount comes straight back)
-  const discardRef = useRef(onDiscard);
-  useEffect(() => {
-    discardRef.current = onDiscard;
-  });
   useEffect(() => {
     const id = note.id;
     mounted.set(id, (mounted.get(id) ?? 0) + 1);
     return () => {
       mounted.set(id, (mounted.get(id) ?? 1) - 1);
       const l = latest.current;
-      const blank = l.id === id && !noteHasContent(l);
-      if (freshNotes.has(id) && blank && discardRef.current) {
-        const discard = discardRef.current;
+      if (l.id === id && isUntouched(l)) {
         window.setTimeout(() => {
-          if (!mounted.get(id) && freshNotes.has(id)) discard(id);
+          // Away to the text it is still the note you are working in
+          if (mounted.get(id) || (peekOpenNote()?.id === id && window.location.pathname.startsWith("/read"))) return;
+          closeTheNote(id);
+          dropUntouched(id);
         }, 0);
         return;
       }
@@ -579,6 +629,7 @@ export function NotePanelBody({
     latest.current = { ...l, dirty: false }; // saved here, not by the unmount flush
     freshNotes.delete(id); // deleted, not abandoned
     keepDraftThroughDelete(id);
+    closeTheNote(id);
     onClose();
     if (pending) await pending;
     onRemove(id);
@@ -781,6 +832,16 @@ export function NotePanelBody({
   // The page that scrolls, and what is stuck to its top (the tools, a question
   // about the text): its scroll padding, so nothing is brought in under them
   const [vp, setVp] = useState<HTMLDivElement | null>(null);
+  // As it was left for the text: at the same line
+  useLayoutEffect(() => {
+    if (!vp) return;
+    const id = note.id;
+    const top = stoodAt(id);
+    if (top) holdPlace(vp, top);
+    return () => {
+      if (peekOpenNote()?.id === id) leftAt(id, vp.scrollTop);
+    };
+  }, [vp, note.id]);
   const [stuck, setStuck] = useState(false);
   const editorLiveNow = !!Editor && handedOver;
   useLayoutEffect(() => {
@@ -926,7 +987,7 @@ export function NotePanelBody({
       )}
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
-          removed · Undo" — above the text; folded, its bar has them */}
+          removed · Undo" — above the text */}
       <InlineNotice place="note" className="note-edge" lineClassName="note-strip mb-2 justify-start text-left" />
       {theirs && (
         <DraftOffer
@@ -963,6 +1024,7 @@ export function NotePanelBody({
       {(() => {
         const editor = Editor && handedOver ? (
           <Editor.NoteEditor
+            noteId={note.id}
             key={`${note.id}:${editorKey}`}
             editorRef={editorRef}
             // The live buffer: whatever was typed in the stand-in comes along

@@ -1,5 +1,5 @@
 import { formatScriptureHref, parseScriptureHref } from "@biblestdy/shared";
-import { rootEditor$, useCellValue } from "@mdxeditor/editor";
+import { markdown$, rootEditor$, useCellValue, useRealm } from "@mdxeditor/editor";
 import {
   $getNodeByKey,
   $getRoot,
@@ -7,17 +7,23 @@ import {
   $isElementNode,
   $isRangeSelection,
   HISTORY_PUSH_TAG,
+  SKIP_DOM_SELECTION_TAG,
+  UNDO_COMMAND,
   type BaseSelection,
   type LexicalNode,
   type NodeKey,
 } from "lexical";
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { scrollWithin } from "~/lib/scroll-within";
-import { INSERT_REF, REMOVE_REF, SHOW_REF, type RefEventDetail } from "./dialog-events";
+import { ADD_REF, INSERT_REF, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
 import { focusEditor, mergeRegister } from "./lexical-util";
+import { keepPlace, readPlace } from "./note-place";
+import { ScriptureRefContext } from "./ref-context";
 import { $removeChipTidy } from "./ref-tidy-lexical";
 import { $insertScriptureRef, $isScriptureRefNode, $restoreSelection, $selectChip } from "./scripture-ref-node";
 import { endsSpotlight } from "./spotlight";
+import { letGo, noteScroller } from "./note-scroll";
+import { $caretTo, $insertVerse, $placeOf } from "./verse-insert";
 
 const canonical = (href: string) => {
   const ref = parseScriptureHref(href);
@@ -56,15 +62,24 @@ function $chips(href: string): LexicalNode[] {
  * until the next click or Escape (#190)
  * (focus moves there, in the editor); "Insert in text" puts a chip where the
  * caret last was; its × on a text reference (#214) takes every chip of it
- * out (one step, so the removal notice's Undo puts them all back). Listens on the note panel's <aside>, so a second editor
+ * out (one step, so the removal notice's Undo puts them all back). A verse marked
+ * in the text (ADD_REF) goes in where the caret last stood, and that place is kept
+ * for when the note isn't on screen (note-place.ts). Listens on the note panel's <aside>, so a second editor
  * elsewhere never answers.
  */
+const asIs = (s: string) => s;
+
 export function RefBridge() {
   const editor = useCellValue(rootEditor$);
+  const realm = useRealm();
+  const { noteId, bodyOf = asIs } = useContext(ScriptureRefContext);
   useEffect(() => {
     if (!editor) return;
+    const textNow = () => bodyOf(realm.getValue(markdown$));
     // The caret as it last stood: clicking the overview takes focus away
     let last: BaseSelection | null = null;
+    /** After a verse just added, until the note is gone to. */
+    let fresh: BaseSelection | null = null;
     let aside: HTMLElement | null = null;
     let lit: HTMLElement | null = null;
     const unlight = () => {
@@ -87,15 +102,7 @@ export function RefBridge() {
         const node = $getNodeByKey(key);
         if ($isScriptureRefNode(node)) $selectChip(node);
       });
-      const el = editor.getElementByKey(key);
-      if (!el) return;
-      scrollWithin(el, "nearest");
-      // The tint: CSS .chip-flash, no timer (#190)
-      unlight();
-      el.classList.add("chip-flash");
-      lit = el;
-      document.addEventListener("click", onEnd, true);
-      document.addEventListener("keydown", onEnd, true);
+      light(key);
     };
     const onInsert = (e: Event) => {
       const detail = (e as CustomEvent<RefEventDetail>).detail;
@@ -117,7 +124,89 @@ export function RefBridge() {
         { tag: HISTORY_PUSH_TAG },
       );
     };
+    let keeps = 0;
+    const keepNow = () => {
+      if (!keeps) return;
+      window.clearTimeout(keeps);
+      keeps = 0;
+      keepPlace(noteId, editor.getEditorState().read(() => $placeOf(last)));
+    };
+    /** In view, and tinted: CSS .chip-flash, no timer (#190). */
+    const light = (key: NodeKey) => {
+      const el = editor.getElementByKey(key);
+      if (!el) return;
+      scrollWithin(el, "nearest");
+      unlight();
+      el.classList.add("chip-flash");
+      lit = el;
+      document.addEventListener("click", onEnd, true);
+      document.addEventListener("keydown", onEnd, true);
+    };
+    const onAdd = (e: Event) => {
+      const detail = (e as CustomEvent<AddRefDetail>).detail;
+      const before = textNow();
+      let added = false;
+      let chip: NodeKey | null = null;
+      editor.update(
+        () => {
+          if (last) $restoreSelection(last);
+          else $caretTo(readPlace(noteId));
+          added = $insertVerse($getSelection(), detail);
+          const sel = $getSelection();
+          if (!added || !$isRangeSelection(sel)) return;
+          const at = sel.anchor.getNode();
+          const node = sel.anchor.type === "element" && $isElementNode(at) ? at.getChildAtIndex(sel.anchor.offset - 1) : at.getPreviousSibling();
+          chip = node?.getKey() ?? null;
+        },
+        { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] },
+      );
+      if (!added) {
+        detail.result = "there";
+        return;
+      }
+      letGo(noteScroller(aside));
+      if (chip) light(chip);
+      const after = textNow();
+      fresh = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
+      const undo = () => {
+        if (textNow() !== after) return false;
+        editor.dispatchCommand(UNDO_COMMAND, undefined);
+        return textNow() === before;
+      };
+      detail.result = { before, after, undo };
+    };
+    const onTake = (e: Event) => {
+      (e as CustomEvent<{ done: boolean }>).detail.done = true;
+      const place = readPlace(noteId);
+      const $select = () => {
+        // No place kept: the end, as ever; under the verse a note began with
+        const [first, more] = $getRoot().getChildren();
+        const chip = !more && $isElementNode(first) && first.getChildrenSize() === 1 && $isScriptureRefNode(first.getFirstChild());
+        if (place || chip) $caretTo(place);
+        else $getRoot().selectEnd();
+      };
+      focusEditor(editor, $select);
+      requestAnimationFrame(() => {
+        const root = editor.getRootElement();
+        const at = window.getSelection()?.anchorNode;
+        const line = at instanceof Element ? at : at?.parentElement;
+        if (!root || !line || !root.contains(line)) return;
+        letGo(noteScroller(root));
+        scrollWithin(line === root ? (root.lastElementChild ?? root) : line, "nearest");
+      });
+    };
+    // Come to by the keys after a verse was added: writing goes on after it,
+    // where the browser would start at the top
+    const onPress = () => (fresh = null);
+    const onFocus = () => {
+      const at = fresh;
+      fresh = null;
+      if (at) editor.update(() => void $restoreSelection(at));
+    };
     const unlisten = () => {
+      aside?.removeEventListener("pointerdown", onPress, true);
+      aside?.removeEventListener(ADD_REF, onAdd);
+      aside?.removeEventListener(TAKE_CARET, onTake);
       aside?.removeEventListener(SHOW_REF, onShow);
       aside?.removeEventListener(INSERT_REF, onInsert);
       aside?.removeEventListener(REMOVE_REF, onRemove);
@@ -127,19 +216,27 @@ export function RefBridge() {
       editor.registerUpdateListener(({ editorState }) =>
         editorState.read(() => {
           const sel = $getSelection();
-          if ($isRangeSelection(sel)) last = sel.clone();
+          if (!$isRangeSelection(sel)) return;
+          last = sel.clone();
+          window.clearTimeout(keeps);
+          keeps = window.setTimeout(keepNow, 250);
         }),
       ),
+      keepNow,
       editor.registerRootListener((root) => {
         unlisten();
         aside = root?.closest("aside") ?? null;
         aside?.addEventListener(SHOW_REF, onShow);
         aside?.addEventListener(INSERT_REF, onInsert);
         aside?.addEventListener(REMOVE_REF, onRemove);
+        aside?.addEventListener(ADD_REF, onAdd);
+        aside?.addEventListener(TAKE_CARET, onTake);
+        aside?.addEventListener("pointerdown", onPress, true);
+        root?.addEventListener("focusin", onFocus);
       }),
       unlisten,
       unlight,
     );
-  }, [editor]);
+  }, [editor, realm, noteId, bodyOf]);
   return null;
 }

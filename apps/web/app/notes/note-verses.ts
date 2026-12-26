@@ -3,7 +3,7 @@ import { chipLabel } from "~/lib/reference-label";
 import type { Localizer } from "../reader/localizer";
 import { localPlace, overviewRows } from "./note-list";
 import type { NoteVerse } from "./note-row";
-import { readHref } from "./verse-resolver";
+import { readHref } from "./read-href";
 
 /** A verse button: what it opens, and its words ("3 Mos 14,5"). */
 export interface RowVerse {

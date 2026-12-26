@@ -2,19 +2,8 @@ import { describe, expect, it } from "vitest";
 import { bookName, parseReference, type Chapter, type Note, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import * as vz from "@biblestdy/shared/versification";
 import { makeLocalizer } from "../reader/localizer";
-import {
-  anchorForReference,
-  anchorLabel,
-  cutSnippet,
-  notePreview,
-  noteRefLabels,
-  noteTitle,
-  headedBy,
-  overviewRows,
-  referenceLabel,
-  refSnippet,
-  snippetChapters,
-} from "./note-list";
+import { anchorForReference, anchorLabel, cutSnippet, noteRefLabels, headedBy, overviewRows, referenceLabel, refSnippet, snippetChapters } from "./note-list";
+import { notePreview, noteTitle } from "./note-title";
 
 const T = "2026-11-01T00:00:00.000Z";
 const anchor = (book: string, chapter: number, startVerse: number, endVerse = startVerse) => ({

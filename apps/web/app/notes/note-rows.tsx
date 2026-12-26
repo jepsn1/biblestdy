@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils";
 import "../locales/notes-home";
 import { useNoteList, type Ghost } from "./list-context";
 import { MarginRow } from "./margin-row";
-import { noteTitle } from "./note-list";
+import { noteTitle } from "./note-title";
 import { NoteRow } from "./note-row";
 import type { Written } from "./written";
 

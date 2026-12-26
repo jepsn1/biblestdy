@@ -43,15 +43,17 @@ describe("wordClick (C3)", () => {
   });
   it("a highlight under a note link opens the highlight's menu, with the note as a row", () => {
     expect(wordClick({ annotation: null, highlight: gold, notes: one })).toEqual({
-      kind: "highlightMenu",
+      kind: "inkMenu",
+      annotation: null,
       highlight: gold,
       notes: [{ noteId: "n1", title: "Bronze serpent" }],
     });
   });
-  it("a pen mark under a note link opens the mark's menu, with the note as a row", () => {
+  it("a pen mark on a highlight opens one menu for both, with the note as a row", () => {
     expect(wordClick({ annotation: pen, highlight: gold, notes: one })).toMatchObject({
-      kind: "markMenu",
+      kind: "inkMenu",
       annotation: pen,
+      highlight: gold,
       notes: [{ noteId: "n1" }],
     });
   });

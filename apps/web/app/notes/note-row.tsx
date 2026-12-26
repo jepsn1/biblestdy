@@ -8,7 +8,7 @@ import { bookLocale } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 import "../locales/notes-home";
 import type { Localizer } from "../reader/localizer";
-import { notePreview, noteTitle } from "./note-list";
+import { notePreview, noteTitle } from "./note-title";
 import { rowVerses, type RowVerse } from "./note-verses";
 
 /** A verse button on a row: a reference in the text (canonical numbers), or
