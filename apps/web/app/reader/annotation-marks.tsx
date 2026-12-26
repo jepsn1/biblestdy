@@ -436,16 +436,6 @@ export function AnnotationMarks({
   } | null>(null);
   const didDrag = useRef(false);
 
-  // Cancel edit when clicking outside the open editor.
-  useEffect(() => {
-    if (!editingId) return;
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-annotation-editing]")) setEditingId(null);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [editingId]);
-
   // Measured: page-independent (every page's words, content-box space) —
   // a page turn only re-projects (below), it never re-reads the layout
   const [geo, setGeo] = useState<InkGeometry | null>(null);
@@ -846,7 +836,7 @@ export function AnnotationMarks({
                       setEditingId(null);
                     }}
                     onCancel={() => setEditingId(null)}
-                    onAsNote={(text) => void onContinueAsNote?.(p.annotation, text).then((done) => done && setEditingId(null))}
+                    onAsNote={(text) => onContinueAsNote?.(p.annotation, text) ?? Promise.resolve(false)}
                   />
                 ) : (
                   // A real button (#61): Enter/Space open the editor too

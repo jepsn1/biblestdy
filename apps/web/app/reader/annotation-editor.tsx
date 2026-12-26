@@ -6,12 +6,12 @@ import { useKeepTyped } from "~/lib/margin-drafts";
 import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
 import { useMarginText } from "./margin-panel";
-import { MARGIN_MAX } from "./margin-sheet-loader";
 
 /** Pen styles in the editor's order. */
 const MARK_STYLES: AnnotationMark[] = ["underline", "circle", "bracket"];
 
-/** Edit an annotation's text in place (the desktop margin box): ⌘/Ctrl+Enter saves, Esc cancels, Delete removes. */
+/** Edit an annotation's text in place (the desktop margin box): ⌘/Ctrl+Enter saves, Esc cancels,
+ * Delete removes; left any other way, what was written is saved. */
 export function AnnotationEditor({
   annotation,
   onSave,
@@ -21,7 +21,6 @@ export function AnnotationEditor({
   onMark,
   onRemoveText,
   onAsNote,
-  onText,
   className,
 }: {
   annotation: Annotation;
@@ -32,10 +31,10 @@ export function AnnotationEditor({
   onRemoveText?: () => void;
   onSave: (text: string) => void;
   onRemove: () => void;
+  /** Closed with nothing to save. */
   onCancel: () => void;
-  onAsNote: (text: string) => void;
-  /** Every change, for one who keeps what is left in it. */
-  onText?: (text: string) => void;
+  /** True once the note is there. */
+  onAsNote: (text: string) => Promise<boolean>;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -44,35 +43,59 @@ export function AnnotationEditor({
   const ref = useRef<HTMLTextAreaElement>(null);
   // Opened on purpose (click / Enter on the annotation): focus the field
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  /** What is in the field, until it is saved or thrown away: left any other
+   * way (a click beside it, a page turned), it is saved. */
+  const root = useRef<HTMLDivElement>(null);
+  const pending = useRef<(() => void) | null>(null);
+  const words = draft.text.trim();
   const save = () => {
-    const trimmed = draft.text.trim();
-    if (trimmed) onSave(trimmed);
+    pending.current = null;
+    if (words) onSave(words);
     else if (onRemoveText) onRemoveText(); // emptied: the mark stays, with Undo
     else onCancel();
   };
+  const decided = (then: () => void) => () => {
+    pending.current = null;
+    then();
+  };
+  const cancel = decided(onCancel);
+  const leave = useRef(cancel);
+  useEffect(() => {
+    const changed = words !== (annotation.text ?? "").trim();
+    pending.current = changed ? save : null;
+    leave.current = changed ? save : cancel;
+  });
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) leave.current();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      pending.current?.();
+    };
+  }, []);
   return (
     <div
+      ref={root}
       data-annotation-editing
       className={cn("annotation-editor surface-float rounded-field", className)}
     >
       <textarea
         ref={ref}
         value={draft.text}
-        onChange={(e) => {
-          draft.write(e.target.value);
-          onText?.(e.target.value.slice(0, MARGIN_MAX));
-        }}
+        onChange={(e) => draft.write(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
           if (e.key === "Escape") {
             e.stopPropagation();
-            onCancel();
+            cancel();
           }
         }}
         aria-label={t("menu.annotationPlaceholder")}
         className={focusField}
       />
-      <MarginLimit text={draft.text} rest={draft.cut} onAsNote={onAsNote} />
+      <MarginLimit text={draft.text} rest={draft.cut} onAsNote={(text) => void onAsNote(text).then((there) => there && cancel())} />
       {mark && onMark && (
         <div role="radiogroup" aria-label={t("marks.style")}>
           <span className="label">{t("marks.style")}</span>
@@ -85,11 +108,11 @@ export function AnnotationEditor({
         </div>
       )}
       <div>
-        <button type="button" data-danger="" className="row-answers" onClick={onRemove}>
+        <button type="button" data-danger="" className="row-answers" onClick={decided(onRemove)}>
           {t("note.delete")}
         </button>
         {onRemoveText && (
-          <button type="button" className="row-answers" onClick={onRemoveText}>
+          <button type="button" className="row-answers" onClick={decided(onRemoveText)}>
             {t("marks.removeText")}
           </button>
         )}
