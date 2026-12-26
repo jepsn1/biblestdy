@@ -225,65 +225,6 @@ export function notePreview(note: Pick<Note, "title" | "body">, max = 220): stri
   return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
 }
 
-/** Lowercase, accents and Danish letters folded, so "Nåde" finds "nade". */
-function fold(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/æ/g, "ae")
-    .replace(/ø/g, "o")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
-}
-
-/** Last edit first. */
-export function byRecent<N extends Pick<Note, "updatedAt">>(notes: readonly N[]): N[] {
-  return [...notes].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
-}
-
-type SearchIn = { bookName: (id: string) => string; locale: BookLocale; localizer: Localizer | null };
-
-/** What a note is found by. Reading its references out of its text is the
- * slow part of a search, and only the typed words change between letters: a
- * note object is read once per language and numbering. */
-const folded = new WeakMap<Note, { locale: BookLocale; localizer: Localizer | null; text: string }>();
-function searchText(n: Note, { bookName, locale, localizer }: SearchIn): string {
-  const known = folded.get(n);
-  if (known?.locale === locale && known.localizer === localizer) return known.text;
-  const text = fold(
-    [
-      n.title,
-      plainText(n.body),
-      ...noteRefLabels(n, bookName, locale),
-      ...noteRefLabels(n, bookName, locale, localizer),
-      ...n.anchors.map((a) => `${a.book} ${a.chapter}:${a.startVerse}`),
-      ...refsInMarkdown(n.body).map((r) => `${r.book} ${r.chapter}:${r.verse ?? ""}`),
-      ...(n.about ? [referenceLabel({ book: n.about.book, chapter: n.about.chapter }, bookName, locale), bookName(n.about.book)] : []),
-      ...(n.tags ?? []).map((t) => t.name),
-    ].join(" \n "),
-  );
-  folded.set(n, { locale, localizer, text });
-  return text;
-}
-
-/**
- * The notes, in their order, whose title, text, topics, book or references
- * contain every typed word. A reference is found by the stored numbers and by
- * the reading translation's ("Mal 4" and "Mal 3,19" are one place).
- */
-export function searchNotes<N extends Note>(
-  notes: readonly N[],
-  query: string,
-  within: SearchIn,
-): N[] {
-  const terms = fold(query).split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [...notes];
-  return notes.filter((n) => {
-    const hay = searchText(n, within);
-    // A number is that number: "1 mosebog" isn't "3 Mosebog 14"
-    return terms.every((t) => (/^\d+$/.test(t) ? new RegExp(`(^|\\D)${t}(\\D|$)`).test(hay) : hay.includes(t)));
-  });
-}
-
 /** Why a typed passage can't become a reference. */
 export type ReferenceProblem = "noChapter" | "crossChapter" | "noVerse";
 
@@ -312,17 +253,4 @@ export function anchorForReference(ref: Reference, chapter: Chapter): Anchor | R
     endVerse: at.endVerse,
     endWord: Math.max(0, words(end.text).length - 1),
   };
-}
-
-/**
- * Keeps the list still while a note is being edited: `notes` in the order of
- * `frozen` (ids as they stood when the view was entered), notes not in it
- * (new since) first in their given order. Saving a note bumps its last-edit
- * time — without this the row would jump to the top mid-sentence.
- */
-export function keepOrder<T extends { id: string }>(notes: T[], frozen: string[]): T[] {
-  const at = new Map(frozen.map((id, i) => [id, i]));
-  const fresh = notes.filter((n) => !at.has(n.id));
-  const known = notes.filter((n) => at.has(n.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!);
-  return [...fresh, ...known];
 }

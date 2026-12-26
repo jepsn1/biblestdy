@@ -23,6 +23,8 @@ export type BookNotesProps = {
   book: string;
   chapter: number;
   onOpenNote: (id: string) => void;
+  /** The drawer gives way to the text (phones). */
+  onLeave?: () => void;
   /** Drawer build (#13): touch-sized rows; the drawer owns focus. */
   mobile?: boolean;
 };
@@ -96,7 +98,7 @@ export function BookNotes({ onClose, ...list }: BookNotesProps & { onClose: () =
           focusAfter={() => headingRef.current}
           className="px-[20px] pt-4"
         />
-        {panel ? <panel.BookNotesPanel {...list} /> : !error && <div className="px-[20px] pt-8"><CardSkeleton of="notes" flat /></div>}
+        {panel ? <panel.BookNotesPanel {...list} onLeave={mobile ? onClose : undefined} /> : !error && <div className="px-[20px] pt-8"><CardSkeleton of="notes" flat /></div>}
       </ScrollArea>
     </aside>
   );
