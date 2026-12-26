@@ -2524,7 +2524,27 @@ main[data-kb] [data-notes-editor] > div {
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* The floating pieces' material: text runs sharp beneath them, so none of it may
+/* The text sinks into the page behind the tabs. It starts 24 over them, where a
+   page's last line ends, so the end of a page is never pale. */
+.tab-fade {
+  --ground: var(--surface-page);
+  position: fixed;
+  z-index: 28;
+  inset: auto 0 0;
+  height: calc(var(--bar-bottom) + 24px);
+  background-image: linear-gradient(
+    transparent,
+    color-mix(in oklch, var(--ground) 14%, transparent) 10px,
+    color-mix(in oklch, var(--ground) 50%, transparent) 24px,
+    color-mix(in oklch, var(--ground) 86%, transparent) 54px,
+    color-mix(in oklch, var(--ground) 96%, transparent) 84px
+  );
+  pointer-events: none;
+}
+.tab-fade[data-ground="read"] {
+  --ground: var(--background);
+}
+/* The floating pieces' material: text runs beneath them, so none of it may
    be readable through them. Solid; frosted on iPhones, where blur is cheap
    (on Android it can stutter over scrolling text). */
 :root {
@@ -2746,6 +2766,7 @@ main[data-kb] [data-notes-editor] > div {
 }
 @media print {
   .tab-row,
+  .tab-fade,
   .tab-message {
     display: none;
   }
@@ -3031,13 +3052,21 @@ main[data-kb] [data-notes-editor] > div {
   width: 20px;
   height: 20px;
 }
-/* The page's colour behind the clock, gone 8 below it */
+/* The page's colour behind the clock; from there the text comes up slowly, half
+   there under the capsules, whole 16 below them. A chapter begins lower, so its
+   first lines are never pale. */
 .reader-status {
   position: fixed;
-  z-index: 29;
+  z-index: 28;
   inset: 0 0 auto;
-  height: calc(var(--safe-top) + min(8px, var(--safe-top)));
-  background: linear-gradient(var(--background) var(--safe-top), transparent);
+  height: calc(var(--bar-top) + 16px);
+  background-image: linear-gradient(
+    var(--background) var(--safe-top),
+    color-mix(in oklch, var(--background) 86%, transparent) calc(var(--safe-top) + 24px),
+    color-mix(in oklch, var(--background) 46%, transparent) var(--bar-top),
+    color-mix(in oklch, var(--background) 14%, transparent) calc(var(--bar-top) + 8px),
+    transparent
+  );
   pointer-events: none;
 }
 /* A chapter that couldn't be shown: its words start under the row */
@@ -3065,7 +3094,11 @@ main[data-kb] [data-notes-editor] > div {
   }
   /* Gradients are dropped here */
   .reader-status {
+    height: var(--safe-top);
     background: Canvas;
+  }
+  .tab-fade {
+    display: none;
   }
 }
 @media print {

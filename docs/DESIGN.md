@@ -290,9 +290,9 @@ At most one per screen, for the job the screen exists for.
 ### Floating rows on a phone (below 640): `tabs/`, `reader/phone-top.tsx`
 
 Spec with every measure: `docs/phone-tabs-spec.md`. From 640 up none of this exists.
-- **Bottom row** (`TabBar`, once in `root.tsx`): a 60 high capsule with Read, Notes, Settings and a round Search beside it, 8 between, 16 from the sides, never under 24 from the bottom. `bg-float` at 94%, `shadow-float`, no blur. The tab you are on is a tinted piece with a *filled* icon in the accent and its word; the others are line icons, muted, with a spoken name. It never hides on scroll. It is away only under an open note, in photo and paper views, with the keyboard up, and on sign-in and public pages.
-- **Top of a page:** capsules 44 high, 8 under the status bar, `bg-float` at 94%, `shadow-control`; quieter than the bottom row. Read has the place, the translation and "…" (This chapter); an open note "‹ Notes" and "…".
-- **Text runs on beneath both rows, sharp.** No band, no fade; only the status bar has the page's colour behind it, gone 8 below (`status-fade`).
+- **Bottom row** (`TabBar`, once in `root.tsx`): a 60 high capsule with Read, Notes, Settings and a round Search beside it, 8 between, 16 from the sides, never under 24 from the bottom. `--glass` (solid; frosted on iPhones), `shadow-float`. The tab you are on is a tinted piece with a *filled* icon in the accent and its word; the others are line icons, muted, with a spoken name. It never hides on scroll. It is away only under an open note, in photo and paper views, with the keyboard up, and on sign-in and public pages.
+- **Top of a page:** capsules 44 high, 8 under the status bar, `--glass`, `shadow-control`; quieter than the bottom row. Read has the place, the translation and "…" (This chapter); an open note "‹ Notes" and "…".
+- **Text fades out behind both rows** into the page's colour (`tab-fade`, `reader-status`): from 24 over the bottom row, from 16 under the top one. A page's first and last lines lie outside the fade.
 - **Room for them:** `--bar-top` and `--bar-bottom` (0 where there is no row). A page ends 24 above the bottom row (`tab-page`), and scroll padding, verse jumps and handles count from them.
 - **At most one more floating thing:** the message line (8 above the row, `bg-raised shadow-rest rounded-field`), "New note" (48 high, 12 above it, steps aside for a message), or the strip for selected words.
 - **Writing tools:** the same capsule, 56 high, 8 above the keyboard, only while writing, in a row of its own.

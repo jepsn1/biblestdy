@@ -109,6 +109,7 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
 
   return (
     <>
+      {!hidden && <div aria-hidden data-ground={place} className="tab-fade" />}
       <nav {...row} aria-label={t("tabs.label")} hidden={hidden} data-moved={shown.moved || undefined} className="tab-row">
         <div ref={capsule} className="tab-capsule">
           {CAPSULE.map((tab) => (
