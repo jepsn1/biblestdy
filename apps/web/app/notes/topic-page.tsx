@@ -11,12 +11,12 @@ import { useNoteList } from "./list-context";
 import { referenceLabel } from "./note-list";
 import { GhostLine } from "./note-rows";
 import { FlatNotes } from "./notes-home";
-import type { Written } from "./written";
+import type { WrittenNote } from "./written";
 
 type Passage = { translationId: string; book: string; chapter: number };
 
 /** The notes with a topic, newest first, under the chapters that carry it. */
-export function TopicNotes({ topic, items }: { topic: string; items: readonly Written[] }) {
+export function TopicNotes({ topic, items }: { topic: string; items: readonly WrittenNote[] }) {
   const { t } = useTranslation();
   const { ghost } = useNoteList();
   const stray = ghost && !items.some((n) => n.id === ghost.note.id);

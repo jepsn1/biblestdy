@@ -93,7 +93,6 @@ export function MarginItem({ margin }: { margin: Annotation }) {
       ) : (
         <MarginRow
           margin={margin}
-          variant="list"
           localizer={shelves.localizer}
           writtenIn={own ? undefined : abbr}
           onOpen={() => (layout === "phone" ? margins.open(margin.id) : setEditing(true))}

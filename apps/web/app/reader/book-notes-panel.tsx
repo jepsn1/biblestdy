@@ -11,36 +11,30 @@ import { cn, focusRing } from "~/lib/utils";
 import "../locales/notes-panel";
 import { chapterHeading } from "../notes/chapter-heading";
 import { notesHref } from "../notes/list-view";
-import { MarginRow } from "../notes/margin-row";
 import { NewNoteChoice } from "../notes/new-note-choice";
 import { NoteRow } from "../notes/note-row";
 import { PaperSlab } from "../notes/paper-slab";
-import { countWritten, inVerseOrder, written, type Written } from "../notes/written";
-import { WrittenCount } from "../notes/written-count";
+import { byRecent, inVerseOrder, writtenNote, type WrittenNote } from "../notes/written";
 import { usePaperOffered } from "../paper/open-paper";
 import type { BookNotesProps } from "./book-notes";
 import { useLocalizer } from "./localizer";
 import { LoadError } from "./marks-load-error";
 import { aboutChapter, writtenElsewhere } from "./note-marks";
-import { useAllAnnotationsQuery } from "./use-annotations";
 import { useAllNotesQuery, useNoteActions } from "./use-notes";
 
 const SECTIONS: NoteSection[] = ["chapter", "book", "rest"];
 
 /**
- * What the Notes panel lists (book-notes has its frame): the notes and margin
- * notes on this chapter, on the whole book and on its other chapters, each once
- * (note-place), the chapter's in verse order. Grouped from the loaded lists of
+ * What the Notes panel lists (book-notes has its frame): the notes on this
+ * chapter, on the whole book and on its other chapters, each once (note-place), the chapter's in verse order. Grouped from the loaded lists of
  * all, so turning to the next chapter regroups without a request.
  */
-export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote, onLeave }: BookNotesProps) {
+export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote }: BookNotesProps) {
   const { t } = useTranslation();
   const id = useId();
   const nameOf = useBookName();
-  const { notes, loaded: notesLoaded, failed, retry } = useAllNotesQuery(true);
-  const margins = useAllAnnotationsQuery(true);
-  const items = useMemo(() => written(notes, margins.annotations), [notes, margins.annotations]);
-  const loaded = notesLoaded && margins.loaded;
+  const { notes, loaded, failed, retry } = useAllNotesQuery(true);
+  const items = useMemo(() => byRecent(notes.map(writtenNote)), [notes]);
   const localizer = useLocalizer(translationId);
   const offered = usePaperOffered();
   const { create } = useNoteActions();
@@ -57,7 +51,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     const found = groupForChapter(items, at, abbrOf);
     return { ...found, chapter: inVerseOrder(found.chapter, at, { spansIn }, abbrOf) };
   }, [items, book, chapter, abbr, abbrOf]);
-  const count = useMemo(() => countWritten(items.filter((w) => shelvesOf(w).includes(book))), [items, book]);
+  const count = useMemo(() => items.filter((w) => shelvesOf(w).includes(book)).length, [items, book]);
   const about = aboutChapter(book, chapter, abbr);
 
   const creating = useRef(false);
@@ -88,20 +82,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     book: t("notesHome.wholeBook"),
     rest: t(book === "PSA" ? "notesHome.otherPsalms" : "notesHome.otherChapters"),
   };
-  const row = (item: Written, section: NoteSection) => {
-    if (item.kind === "margin")
-      return (
-        <li key={item.id} className="row-hairline">
-          <MarginRow
-            margin={item.margin}
-            variant="panel"
-            onLeave={onLeave}
-            localizer={localizer}
-            writtenIn={item.margin.translationId === translationId ? undefined : abbrOf(item.margin.translationId)}
-          />
-        </li>
-      );
-    const n = item.note;
+  const row = ({ note: n }: WrittenNote, section: NoteSection) => {
     const within = section === "chapter" ? { book, chapter } : { book };
     return (
       <li key={n.id} className="row-hairline">
@@ -116,12 +97,10 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
       </li>
     );
   };
-  // Not known when the margin notes didn't load
-  const nothing = count.notes + count.margins === 0 && !margins.failed;
+  const nothing = count === 0;
 
   return (
     <div className="px-[20px] pb-8 font-sans">
-      <LoadError failed={margins.failed} message={t("notesHome.marginsFailed")} onRetry={margins.retry} className="pt-2 pb-5" />
       <div className="flex flex-col gap-8">
         {nothing ? (
           <div className="flex flex-col gap-3 pt-2">
@@ -136,9 +115,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
           </div>
         ) : (
           <div className="flex flex-col items-start gap-5">
-            <p className="text-phone text-muted-foreground">
-              {!margins.failed && <WrittenCount {...count} />}
-            </p>
+            <p className="text-phone text-muted-foreground">{t("notesHome.count", { count })}</p>
             <Button variant="soft" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
               <Plus aria-hidden />
               {t("notesHome.newNote")}
@@ -149,7 +126,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
         {!nothing &&
           SECTIONS.map((section) => {
             const list = groups[section];
-            if (list.length === 0 && (section !== "chapter" || margins.failed)) return null;
+            if (list.length === 0 && section !== "chapter") return null;
             return (
               <section key={section} aria-labelledby={`${id}-${section}`}>
                 <Heading id={`${id}-${section}`} to={section === "chapter" ? notesHref({ kind: "passage", book, chapter }) : undefined}>

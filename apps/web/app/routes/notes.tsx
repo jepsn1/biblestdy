@@ -55,8 +55,7 @@ import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
 import { useStartPaper } from "../notes/use-start-paper";
 import { readHref } from "../notes/read-href";
-import { countWritten, keepOrder, marginPlace, searchWritten, written, writtenNote, type Written } from "../notes/written";
-import { WrittenCount } from "../notes/written-count";
+import { isNote, keepOrder, marginPlace, searchNotes, written, writtenNote, type WrittenNote } from "../notes/written";
 import { openPaper, usePaperOffered } from "../paper/open-paper";
 import { readingHref, readingPlace } from "../reader/chapter-nav";
 import { LoadError } from "../reader/marks-load-error";
@@ -181,6 +180,8 @@ function NotesPage({ params }: Route.ComponentProps) {
   const withRemoved = showsRemoved
     ? [...ordered.slice(0, showsRemoved.at), writtenNote(showsRemoved.note), ...ordered.slice(showsRemoved.at)]
     : ordered;
+  /** Annotations aren't notes: only a passage's page has both. */
+  const noteItems = withRemoved.filter(isNote);
   const ghost: Ghost | null = showsRemoved && {
     note: showsRemoved.note,
     focus: showsRemoved.focus,
@@ -325,30 +326,26 @@ function NotesPage({ params }: Route.ComponentProps) {
   };
 
   const home = view.kind === "home";
-  const empty = home && loaded && !failed && !marginsFailed && recent.length === 0 && !ghost;
+  const empty = home && loaded && !failed && noteItems.length === 0;
   const found = useMemo(() => (query ? findPlaces(query, locale) : []), [query, locale]);
-  const hits = shelves && query ? searchWritten(withRemoved, query, { bookName: nameOf, locale, localizer: shelves.localizer }) : null;
-  const inTopic = view.kind === "topic" ? withRemoved.filter((w) => w.kind === "note" && w.note.tags?.some((tag) => tag.name === view.topic)) : [];
-  const noBook = shelves && view.kind === "none" ? withRemoved.filter((n) => shelves.place.shelvesOf(n).length === 0) : [];
-  const real = (items: readonly Written[]) => items.filter((n) => n.id !== ghost?.note.id);
-  const count = (items: readonly Written[]) => <WrittenCount {...countWritten(real(items))} />;
+  const hits = shelves && query ? searchNotes(noteItems, query, { bookName: nameOf, locale, localizer: shelves.localizer }) : null;
+  const inTopic = view.kind === "topic" ? noteItems.filter((w) => w.note.tags?.some((tag) => tag.name === view.topic)) : [];
+  const noBook = shelves && view.kind === "none" ? noteItems.filter((n) => shelves.place.shelvesOf(n).length === 0) : [];
+  const real = (items: readonly WrittenNote[]) => items.filter((n) => n.id !== ghost?.note.id);
+  const count = (items: readonly WrittenNote[]) => t("notesHome.count", { count: real(items).length });
 
   const heading: { title: string; count?: ReactNode } =
     view.kind === "home"
       ? { title: t("notes.title") }
       : view.kind === "all"
-        ? { title: t("notesHome.all"), count: loaded && count(ordered) }
+        ? { title: t("notesHome.all"), count: loaded && count(noteItems) }
         : view.kind === "none"
           ? { title: t("notesHome.noBook"), count: shelves && loaded && count(noBook) }
           : view.kind === "topic"
-            ? { title: view.topic, count: loaded && `${t("notesHome.topic")} · ${t("notesHome.count", { count: real(inTopic).length })}` }
+            ? { title: view.topic, count: loaded && `${t("notesHome.topic")} · ${count(inTopic)}` }
             : view.kind === "passage"
               ? { title: referenceLabel(passageRef(view, shelves), nameOf, locale) }
-              : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} items={ordered} /> };
-
-  // On the home page what isn't saved stands on top already
-  const unsaved = useMarginDrafts();
-  const flat = home ? withRemoved.filter((n) => !unsaved.some((d) => d.failed && d.id === n.id)) : withRemoved;
+              : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} items={real(noteItems)} /> };
 
   let body: ReactNode;
   if (failed)
@@ -375,11 +372,11 @@ function NotesPage({ params }: Route.ComponentProps) {
         {hits.length > 0 ? (
           <FlatNotes items={hits} title={t("notesHome.listLabel")} />
         ) : (
-          !found.length && !marginsFailed && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
+          !found.length && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
         )}
       </>
     );
-  else if (view.kind === "book") body = <BookNotes book={view.book} items={withRemoved} />;
+  else if (view.kind === "book") body = <BookNotes book={view.book} items={noteItems} />;
   else if (view.kind === "passage")
     body = (
       <PassageNotes view={view} items={withRemoved} annotations={annotations} highlights={marked.highlights} highlightsFailed={marked.failed} onRetryHighlights={marked.retry} />
@@ -396,17 +393,17 @@ function NotesPage({ params }: Route.ComponentProps) {
         )}
       </>
     );
-  else if (view.kind === "all" || withRemoved.length < FEW_NOTES)
+  else if (view.kind === "all" || noteItems.length < FEW_NOTES)
     body = (
       <>
-        {flat.length > 0 && <FlatNotes items={flat} title={t("notesHome.listLabel")} />}
+        {noteItems.length > 0 && <FlatNotes items={noteItems} title={t("notesHome.listLabel")} />}
         {home && <Topics tags={tags} />}
       </>
     );
   else
     body = (
       <>
-        <BookIndex items={ordered} />
+        <BookIndex items={real(noteItems)} />
         <Topics tags={tags} />
       </>
     );
@@ -503,7 +500,7 @@ function NotesPage({ params }: Route.ComponentProps) {
           <div className="flex flex-col gap-3 empty:hidden">
             {!home && search}
             <div>
-              <LoadError failed={!failed && marginsFailed} message={t("notesHome.marginsFailed")} onRetry={retryMargins} className="pb-3" />
+              <LoadError failed={!failed && marginsFailed && view.kind === "passage"} message={t("notesHome.marginsFailed")} onRetry={retryMargins} className="pb-3" />
               {(!empty || query) && <div className="flex flex-col gap-8">{list ? <NoteListProvider value={list}>{body}</NoteListProvider> : body}</div>}
             </div>
           </div>

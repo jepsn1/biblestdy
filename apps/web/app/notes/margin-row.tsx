@@ -17,57 +17,37 @@ import { marginPlace } from "./written";
  * `<li>`. The whole row opens it. */
 export function MarginRow({
   margin,
-  variant,
   localizer,
   writtenIn,
   onOpen,
   linked,
-  onLeave,
 }: {
   margin: Annotation;
-  variant: "list" | "panel";
-  /** Verse numbers in the reading translation; null while it loads. */
-  localizer: Localizer | null;
+  /** Verse numbers in the reading translation. */
+  localizer: Localizer;
   /** The abbreviation of the translation it was written in, if another. */
   writtenIn?: string;
-  /** Opens it in place; without it the row leads to its verse. */
-  onOpen?: () => void;
+  /** Opens it in place. */
+  onOpen: () => void;
   /** The verse is a link of its own. */
   linked?: boolean;
-  /** What lies over the text gives way to it. */
-  onLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
-  const list = variant === "list";
   const unsaved = useMarginDrafts().some((d) => d.id === margin.id && d.failed);
   const { to, onClick } = openMarginInBible(margin, localizer);
-  const look = cn(rowOpens, "line-clamp-3 italic text-(--note-ink-text)", list && "max-w-[40rem]");
+  const look = cn(rowOpens, "line-clamp-3 max-w-[40rem] italic text-(--note-ink-text)");
   const place = referenceLabel(marginPlace(margin, localizer), nameOf, bookLocale(i18n.language));
   return (
-    <div data-margin-row={margin.id} className={cn(rowLook(list), list && "@min-[40rem]/note:min-h-0")}>
-      {onOpen ? (
-        <button type="button" onClick={onOpen} data-no-press="" className={look}>
-          {margin.text?.trim()}
-        </button>
-      ) : (
-        <Link
-          to={to}
-          onClick={() => {
-            onClick?.();
-            onLeave?.();
-          }}
-          data-no-press=""
-          className={look}
-        >
-          {margin.text?.trim()}
-        </Link>
-      )}
+    <div data-margin-row={margin.id} className={cn(rowLook(true), "@min-[40rem]/note:min-h-0")}>
+      <button type="button" onClick={onOpen} data-no-press="" className={look}>
+        {margin.text?.trim()}
+      </button>
       <RowDetails
-        list={list}
+        list
         details={[
           unsaved && <span className="font-medium text-foreground">{t("notesHome.unsaved")}</span>,
-          list && margin.updatedAt && <RowDate iso={margin.updatedAt} />,
+          margin.updatedAt && <RowDate iso={margin.updatedAt} />,
           linked ? (
             <Link to={to} onClick={onClick} className={cn("relative z-10 rounded-sm tabular-nums underline-offset-4 hover:text-foreground hover:underline", focusRing)}>
               <span className="sr-only">{t("notesHome.readVerse")} </span>
