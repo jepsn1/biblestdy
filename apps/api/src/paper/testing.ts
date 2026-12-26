@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, vi } from 'vitest';
 import type { NoteAbout } from '@biblestdy/shared';
 import { schema } from '../db';
 import { aboutOf } from '../notes/about';
@@ -59,6 +59,13 @@ export interface StoreHarness {
     { outcome: string; reservedMicros: number; costMicros: number | null }[]
   >;
   deleteUser(id: string): Promise<void>;
+  /** Postgres only: nobody else can write what is in this table now, until
+   * `release`. */
+  hold?(table: 'paper_page' | 'paper_usage'): Promise<{
+    /** Resolves once someone waits to. */
+    waitedFor(): Promise<void>;
+    release(): Promise<void>;
+  }>;
 }
 
 export function inMemory(): StoreHarness {
@@ -137,6 +144,28 @@ export function postgres(): () => Promise<StoreHarness> {
       usage: () => db.select().from(paperUsage).orderBy(paperUsage.at),
       deleteUser: async (id) => {
         await db.delete(user).where(eq(user.id, id));
+      },
+      hold: async (table) => {
+        const client = await pool.connect();
+        await client.query('BEGIN');
+        await client.query(`SELECT 1 FROM ${table} FOR UPDATE`);
+        const { rows } = await client.query<{ pid: number }>(
+          'SELECT pg_backend_pid() AS pid',
+        );
+        return {
+          waitedFor: () =>
+            vi.waitFor(async () => {
+              const waiting = await admin.query(
+                'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+                [rows[0].pid],
+              );
+              if (waiting.rowCount === 0) throw new Error('nobody waits');
+            }),
+          release: async () => {
+            await client.query('COMMIT');
+            client.release();
+          },
+        };
       },
     };
   };

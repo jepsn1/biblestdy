@@ -10,6 +10,7 @@ import {
   type PaperStore,
   type ReaderKind,
   type ReadingRow,
+  type Spent,
   type UserPaper,
 } from './paper.store';
 import type { PageResult } from './prompt';
@@ -190,14 +191,19 @@ export class InMemoryPaperStore implements PaperStore {
           photos: this.stored.filter((p) => p.userId === userId).length,
           bytes: this.stored.reduce((n, p) => n + p.data.length, 0),
         }),
-      attemptsSince: (since) =>
+      pagesTaken: (since) =>
         done(
-          this.usage.filter(
-            (u) =>
-              u.userId === userId &&
-              u.at >= since &&
-              (COUNTED_OUTCOMES as readonly string[]).includes(u.outcome),
-          ).length,
+          this.stored.filter(
+            (p) =>
+              p.userId === userId &&
+              (p.state === 'queued' || p.state === 'reading'),
+          ).length +
+            this.usage.filter(
+              (u) =>
+                u.userId === userId &&
+                u.at >= since &&
+                (COUNTED_OUTCOMES as readonly string[]).includes(u.outcome),
+            ).length,
         ),
       noteState: (noteId) => {
         const n = this.notes.get(noteId);
@@ -257,7 +263,9 @@ export class InMemoryPaperStore implements PaperStore {
     workerId: string,
     pageId: string,
     outcome: PageOutcome,
+    spent?: Spent,
   ): Promise<boolean> {
+    if (spent) this.spend(spent);
     const page = this.stored.find(
       (p) =>
         p.id === pageId && p.workerId === workerId && p.state === 'reading',
@@ -325,10 +333,14 @@ export class InMemoryPaperStore implements PaperStore {
     return Promise.resolve(id);
   }
 
-  settleUsage(id: string, result: Parameters<PaperStore['settleUsage']>[1]) {
-    const row = this.usage.find((u) => u.id === id);
-    if (row) Object.assign(row, result);
+  settleUsage(spent: Spent) {
+    this.spend(spent);
     return Promise.resolve();
+  }
+
+  private spend({ usageId, ...result }: Spent) {
+    const row = this.usage.find((u) => u.id === usageId);
+    if (row) Object.assign(row, result);
   }
 
   forNotes(noteIds: string[]) {

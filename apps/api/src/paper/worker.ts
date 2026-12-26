@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { describeError } from '../http/describe-error';
 import type { PaperFinisher } from './finisher';
 import { costMicros, dayStart, monthStart, type PaperLimits } from './limits';
-import type { Budget, ClaimedPage, PaperStore } from './paper.store';
+import type {
+  Budget,
+  ClaimedPage,
+  PageOutcome,
+  PaperStore,
+  Spent,
+} from './paper.store';
 import type { PaperReader, ReadOutcome } from './reader';
 
 /** Pages read at the same time by one process. */
@@ -16,6 +22,12 @@ const LOOK_MS = 5_000;
  * service names its own. */
 const RETRY_MS = 2_000;
 const MAX_RETRY_MS = 20_000;
+
+/** An attempt's outcome, and what is still to be stored about its cost. */
+interface Attempt {
+  outcome: ReadOutcome;
+  spent?: Spent;
+}
 
 interface Logger {
   log(message: string): void;
@@ -145,17 +157,26 @@ export class PaperWorker {
     const stop = new AbortController();
     this.running.set(page.id, { page, stop });
     try {
-      const outcome = await this.attempts(reader, page, stop.signal);
-      if (stop.signal.aborted && !this.stopped) return;
-      const settled = await store.settle(
-        this.id,
-        page.id,
+      const { outcome, spent } = await this.attempts(reader, page, stop.signal);
+      if (stop.signal.aborted && !this.stopped) {
+        // Cancelled: the page is no longer ours, its cost still counts
+        if (spent) await store.settleUsage(spent);
+        return;
+      }
+      const save = (as: PageOutcome) =>
+        store.settle(this.id, page.id, as, spent);
+      const lost: PageOutcome = { state: 'failed', errorCode: 'interrupted' };
+      const settled = await save(
         this.stopped && stop.signal.aborted
-          ? { state: 'failed', errorCode: 'interrupted' }
+          ? lost
           : outcome.ok
             ? { state: 'read', page: outcome.page }
             : { state: 'failed', errorCode: outcome.code },
-      );
+      ).catch((err) => {
+        // What was read can't be stored. What it cost can, perhaps
+        log.error(describeError(err));
+        return save(lost);
+      });
       if (settled) await finisher.finish(page.userId, page.readingId);
     } catch (err) {
       // Left as it is: without a heartbeat it is failed within a minute
@@ -170,20 +191,22 @@ export class PaperWorker {
     reader: PaperReader,
     page: ClaimedPage,
     signal: AbortSignal,
-  ): Promise<ReadOutcome> {
+  ): Promise<Attempt> {
     const first = await this.attempt(reader, page, signal);
-    if (first.ok || !first.retryable || signal.aborted) return first;
-    const pause = first.retryAfterMs ?? this.deps.retryMs ?? RETRY_MS;
+    const { outcome, spent } = first;
+    if (outcome.ok || !outcome.retryable || signal.aborted) return first;
+    const pause = outcome.retryAfterMs ?? this.deps.retryMs ?? RETRY_MS;
     if (pause > MAX_RETRY_MS) return first;
+    if (spent) await this.deps.store.settleUsage(spent);
     await sleep(pause, signal);
-    return signal.aborted ? first : this.attempt(reader, page, signal);
+    return signal.aborted ? { outcome } : this.attempt(reader, page, signal);
   }
 
   private async attempt(
     reader: PaperReader,
     page: ClaimedPage,
     signal: AbortSignal,
-  ): Promise<ReadOutcome> {
+  ): Promise<Attempt> {
     const { store, log, limits } = this.deps;
     const began = this.now();
     const usageId = await store.reserve(
@@ -194,12 +217,14 @@ export class PaperWorker {
     );
     if (!usageId) {
       log.warn('budget reached: a page was not read');
-      return { ok: false, code: 'budget', retryable: false };
+      return { outcome: { ok: false, code: 'budget', retryable: false } };
     }
     if (signal.aborted) {
       // Cancelled meanwhile: nothing is sent, so nothing is held back
-      await store.settleUsage(usageId, { outcome: 'unsent', costMicros: 0 });
-      return { ok: false, code: 'service', retryable: false };
+      return {
+        outcome: { ok: false, code: 'service', retryable: false },
+        spent: { usageId, outcome: 'unsent', costMicros: 0 },
+      };
     }
     const outcome = await reader
       .read(
@@ -223,7 +248,8 @@ export class PaperWorker {
       : outcome.ok
         ? 'read'
         : outcome.code;
-    await store.settleUsage(usageId, {
+    const spent: Spent = {
+      usageId,
       outcome: result,
       ...(usage && {
         tokensIn: usage.tokensIn,
@@ -231,11 +257,11 @@ export class PaperWorker {
         // The fake reader's tokens cost nothing
         costMicros: reader.reserveMicros === 0 ? 0 : costMicros(usage),
       }),
-    });
+    };
     log.log(
       `${reader.kind}: ${result}, ${usage?.tokensIn ?? '?'} in, ${usage?.tokensOut ?? '?'} out, ${this.now() - began} ms`,
     );
-    return outcome;
+    return { outcome, spent };
   }
 }
 

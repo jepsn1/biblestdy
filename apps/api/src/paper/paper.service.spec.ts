@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NoteAbout, PaperReading } from '@biblestdy/shared';
 import { purgePaper } from '../trash/purge';
 import { PaperFinisher } from './finisher';
@@ -80,6 +80,11 @@ const suites: [string, () => () => Promise<StoreHarness> | StoreHarness][] = [
 
 describe.each(suites)('paper readings (%s)', (_, setUp) => {
   const harness = setUp();
+  // A test that failed halfway leaves its worker reading: into the next one
+  const workers: PaperWorker[] = [];
+  afterEach(async () => {
+    await Promise.all(workers.splice(0).map((w) => w.stop()));
+  });
 
   async function make(
     o: {
@@ -124,6 +129,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
         log: quiet,
         retryMs: 1,
       });
+      workers.push(worker);
       const service = new PaperService({
         store: h.store,
         reader: withReader,
@@ -660,6 +666,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
     const t = await make({ answers: [() => text('Et'), hang] });
     const settle = vi
       .spyOn(t.store, 'settle')
+      .mockRejectedValueOnce(new Error('gone'))
       .mockRejectedValueOnce(new Error('gone'));
     const { id } = await t.started(2);
     await vi.waitFor(() => expect(settle).toHaveBeenCalled());
@@ -674,6 +681,21 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       'reading',
     ]);
     await t.worker.stop();
+  });
+
+  it('fails a page whose text the database refuses, and still counts it', async () => {
+    const t = await make();
+    vi.spyOn(t.store, 'settle').mockRejectedValueOnce(new Error('json'));
+    const { id } = await t.started();
+    await t.worker.idle();
+    expect(await t.service.get(t.user, id)).toMatchObject({
+      status: 'attention',
+      pages: [{ state: 'failed', errorCode: 'interrupted' }],
+    });
+    expect(await t.usage()).toEqual([
+      expect.objectContaining({ outcome: 'read', costMicros: 20_000 }),
+    ]);
+    expect((await t.service.status(t.user)).pagesLeft).toBe(29);
   });
 
   it('keeps half an emoji out of a check', async () => {
@@ -871,6 +893,47 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
     await t.worker.idle();
     expect((await t.service.get(t.user, id)).status).toBe('done');
   });
+
+  it('counts a page once while its outcome is being saved', async () => {
+    const t = await make({ limits: { pagesPerDay: 3 } });
+    const left = async () => (await t.service.status(t.user)).pagesLeft;
+    const settle = t.store.settle.bind(t.store) as PaperStore['settle'];
+    const seen: number[] = [];
+    vi.spyOn(t.store, 'settle').mockImplementation(async (...args) => {
+      seen.push(await left());
+      const settled = await settle(...args);
+      seen.push(await left());
+      return settled;
+    });
+    await t.started();
+    await t.worker.idle();
+    expect([...seen, await left()]).toEqual([2, 2, 2]);
+  });
+
+  it.each(['paper_page', 'paper_usage'] as const)(
+    'counts a page once while the database waits to write its %s',
+    async (table) => {
+      let held: Awaited<ReturnType<NonNullable<typeof t.hold>>> | undefined;
+      const t = await make({
+        limits: { pagesPerDay: 3 },
+        answers: [
+          async () => {
+            held = await t.hold?.(table);
+            return text('Et');
+          },
+        ],
+      });
+      if (!t.hold) return; // in memory there is no halfway
+      await t.started();
+      await vi.waitFor(() => expect(held).toBeDefined());
+      await held!.waitedFor();
+      const halfway = (await t.service.status(t.user)).pagesLeft;
+      await held!.release();
+      await t.worker.idle();
+      expect(halfway).toBe(2);
+      expect((await t.service.status(t.user)).pagesLeft).toBe(2);
+    },
+  );
 
   it('never spends past the budget, whoever asks at once', async () => {
     const t = await make({
