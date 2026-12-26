@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { isShown, setHighlightFilter, toggleColor, useHighlightFilter, type HighlightFilter } from "~/lib/highlight-filter";
 import { useColorName, useHighlightLabels } from "~/lib/highlight-labels";
-import { lazyModule, useLazyModule } from "~/lib/lazy-module";
+import { lazyModule } from "~/lib/lazy-module";
+import { notifyError } from "~/lib/notify";
 import { cn } from "~/lib/utils";
 import { HIGHLIGHT_SWATCH } from "./highlight-colors";
 
@@ -56,8 +57,7 @@ export function ColourKey({ room }: { room?: number }) {
     }
   }, []);
   const [naming, setEditing] = useState(false);
-  const form = useLazyModule(names, naming).value;
-  // Its rows stay until the fields are here
+  const form = names.peek();
   const editing = naming && !!form;
   const open = editing || (fold ?? Object.keys(labels).length > 0);
   /** Said once by the live region (names saved), until the next action. */
@@ -248,7 +248,7 @@ export function ColourKey({ room }: { room?: number }) {
                   onFocus={names.preload}
                   onClick={() => {
                     setSaid(null);
-                    setEditing(true);
+                    names.load().then(() => setEditing(true), notifyError);
                   }}
                   className="key-row w-full whitespace-nowrap text-muted-foreground"
                 >
