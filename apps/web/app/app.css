@@ -2474,24 +2474,25 @@ main[data-kb] {
   background-image: linear-gradient(
     transparent,
     color-mix(in oklch, var(--ground) 14%, transparent) 10px,
-    color-mix(in oklch, var(--ground) 50%, transparent) 24px,
-    color-mix(in oklch, var(--ground) 86%, transparent) 54px,
-    color-mix(in oklch, var(--ground) 96%, transparent) 84px
+    color-mix(in oklch, var(--ground) 28%, transparent) 24px,
+    color-mix(in oklch, var(--ground) 38%, transparent) 70px,
+    color-mix(in oklch, var(--ground) 84%, transparent) 96px,
+    color-mix(in oklch, var(--ground) 96%, transparent) 112px
   );
   pointer-events: none;
 }
 .tab-fade[data-ground="read"] {
   --ground: var(--background);
 }
-/* The floating pieces' material: text runs beneath them, so none of it may
-   be readable through them. Solid; frosted on iPhones, where blur is cheap
-   (on Android it can stutter over scrolling text). */
+/* The floating pieces' material: frosted. The text beneath shows as soft tone and
+   colour, never as letters (tab-fade and reader-status stay thin behind them,
+   or there is nothing to frost). Solid where blur or see-through isn't wanted. */
 :root {
   --glass: var(--surface-float);
 }
-@supports (-webkit-touch-callout: none) {
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   :root {
-    --glass: color-mix(in oklch, var(--surface-float) 84%, transparent);
+    --glass: color-mix(in oklch, var(--surface-float) 58%, transparent);
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
@@ -2510,11 +2511,11 @@ main[data-kb] {
 .tab-search {
   border-radius: 30px;
   background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     @media not all and (prefers-reduced-transparency: reduce) {
       /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(180%);
+      backdrop-filter: blur(10px) saturate(180%);
     }
   }
   box-shadow: var(--depth-float);
@@ -2789,11 +2790,11 @@ main[data-kb] {
       border: 0;
       border-radius: 22px;
       background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     @media not all and (prefers-reduced-transparency: reduce) {
       /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(180%);
+      backdrop-filter: blur(10px) saturate(180%);
     }
   }
       box-shadow: var(--depth-control);
@@ -2991,11 +2992,11 @@ main[data-kb] {
   border: 0;
   border-radius: 22px;
   background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     @media not all and (prefers-reduced-transparency: reduce) {
       /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(180%);
+      backdrop-filter: blur(10px) saturate(180%);
     }
   }
   box-shadow: var(--depth-control);
@@ -3052,8 +3053,8 @@ main[data-kb] {
   height: calc(var(--bar-top) + 16px);
   background-image: linear-gradient(
     var(--background) var(--safe-top),
-    color-mix(in oklch, var(--background) 86%, transparent) calc(var(--safe-top) + 24px),
-    color-mix(in oklch, var(--background) 46%, transparent) var(--bar-top),
+    color-mix(in oklch, var(--background) 62%, transparent) calc(var(--safe-top) + 14px),
+    color-mix(in oklch, var(--background) 34%, transparent) var(--bar-top),
     color-mix(in oklch, var(--background) 14%, transparent) calc(var(--bar-top) + 8px),
     transparent
   );
