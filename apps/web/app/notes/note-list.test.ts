@@ -1,13 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { bookName, parseReference, type Chapter, type Note, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import * as vz from "@biblestdy/shared/versification";
 import { makeLocalizer } from "../reader/localizer";
 import {
   anchorForReference,
   anchorLabel,
-  byRecent,
   cutSnippet,
-  keepOrder,
   notePreview,
   noteRefLabels,
   noteTitle,
@@ -15,7 +13,6 @@ import {
   overviewRows,
   referenceLabel,
   refSnippet,
-  searchNotes,
   snippetChapters,
 } from "./note-list";
 
@@ -98,55 +95,6 @@ describe("referenceLabel", () => {
 /** Reading a Danish Bible (BPH numbers the Old Testament the Hebrew way). */
 const bph = makeLocalizer(vz, [{ id: "BPH", abbreviation: "BPH" }, { id: "WEB", abbreviation: "WEB" }] as Translation[], "BPH");
 
-describe("byRecent", () => {
-  it("last edit first, the given list untouched", () => {
-    const list = [{ updatedAt: "2026-01-02" }, { updatedAt: "2026-03-01" }, { updatedAt: "2026-02-01" }];
-    expect(byRecent(list).map((n) => n.updatedAt)).toEqual(["2026-03-01", "2026-02-01", "2026-01-02"]);
-    expect(list[0].updatedAt).toBe("2026-01-02");
-  });
-});
-
-describe("searchNotes", () => {
-  const notes = [
-    note("a", { title: "Sermon: God so loved", anchors: [anchor("JHN", 3, 16), anchor("ROM", 5, 8)], tags: [{ id: "t1", name: "nåde" }] }),
-    note("b", { title: "In the beginning", body: "John 1 echoes this", anchors: [anchor("GEN", 1, 1)] }),
-    note("c", { title: "Draft", body: "no passages yet", about: { book: "LEV", chapter: 14, scheme: "org" } }),
-    note("d", { title: "Elijah", body: "See [Mal 4:5](bible:MAL.4.5)" }),
-  ];
-  const find = (query: string) => searchNotes(notes, query, { bookName: da, locale: "da", localizer: bph }).map((n) => n.id);
-
-  it("keeps the given order, all of them with nothing typed", () => {
-    expect(find("  ")).toEqual(["a", "b", "c", "d"]);
-  });
-  it("finds words in title, text and topics, every word, accents folded", () => {
-    expect(find("echoes JOHN")).toEqual(["b"]);
-    expect(find("nade")).toEqual(["a"]);
-  });
-  it("finds a note by its reference, in the reader's language", () => {
-    expect(find("romerbrevet 5")).toEqual(["a"]);
-    expect(find("1 mosebog")).toEqual(["b"]);
-  });
-  it("reads a note once for all the letters of a search, again when it or the numbering changes", () => {
-    const text = vi.fn(() => "See [Mal 4:5](bible:MAL.4.5)");
-    const read = Object.defineProperty(note("e", {}), "body", { get: text, enumerable: true });
-    const search = (query: string, localizer: typeof bph | null = bph) => searchNotes([read], query, { bookName: da, locale: "da", localizer }).length;
-    expect(search("mal")).toBe(1);
-    const once = text.mock.calls.length;
-    expect([search("mala"), search("malak"), search("malak 3"), search("xx")]).toEqual([1, 1, 1, 0]);
-    expect(text).toHaveBeenCalledTimes(once);
-    expect(search("malak 3", null)).toBe(0);
-    expect(searchNotes([{ ...read, title: "Ny titel" }], "ny titel", { bookName: da, locale: "da", localizer: bph })).toHaveLength(1);
-  });
-  it("finds a note by the book and chapter it is about", () => {
-    expect(find("3 mosebog")).toEqual(["c"]);
-    expect(find("3 mosebog 14")).toEqual(["c"]);
-  });
-  it("finds a verse by either numbering: English Mal 4:5 is Danish Mal 3,23", () => {
-    expect(find("mal 4:5")).toEqual(["d"]);
-    expect(find("malakias 3,23")).toEqual(["d"]);
-  });
-});
-
 describe("notePreview", () => {
   it("is the text, markdown stripped", () => {
     expect(notePreview({ title: "Birds", body: "* one <u>dead</u>\n* one **alive**" })).toBe("one dead · one alive");
@@ -216,16 +164,6 @@ describe("anchorForReference", () => {
     };
     expect(anchorForReference({ book: "JHN", chapter: 3, verse: 15 }, bph)).toMatchObject({ startVerse: 14, endVerse: 14, endWord: 4 });
     expect(anchorForReference({ book: "JHN", chapter: 3, verse: 15, endVerse: 16 }, bph)).toMatchObject({ startVerse: 14, endVerse: 16 });
-  });
-});
-
-describe("keepOrder", () => {
-  const n = (id: string) => ({ id });
-  it("an edited note (now first by last edit) stays where it was", () => {
-    expect(keepOrder([n("b"), n("a"), n("c")], ["a", "b", "c"]).map((x) => x.id)).toEqual(["a", "b", "c"]);
-  });
-  it("a note new since the view was entered comes first; deleted ones drop out", () => {
-    expect(keepOrder([n("new"), n("a"), n("c")], ["a", "b", "c"]).map((x) => x.id)).toEqual(["new", "a", "c"]);
   });
 });
 

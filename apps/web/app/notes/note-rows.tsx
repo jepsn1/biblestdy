@@ -7,43 +7,48 @@ import { useBookName } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 import "../locales/notes-home";
 import { useNoteList, type Ghost } from "./list-context";
+import { MarginRow } from "./margin-row";
 import { noteTitle } from "./note-list";
 import { NoteRow } from "./note-row";
+import type { Written } from "./written";
 
-/** Rows of notes on one sheet, a hairline between them; flat beside an open
+/** Rows of notes and margin notes on one sheet, a hairline between them; flat beside an open
  * note. */
 export function NoteRows({
-  notes,
+  items,
   labelledBy,
   within,
   bookLabel,
 }: {
-  notes: readonly Note[];
+  items: readonly Written[];
   /** The id of the heading that names the list. */
   labelledBy: string;
   within?: { book: string; chapter?: number };
   bookLabel?: (note: Note) => string | undefined;
 }) {
   const { layout, shelves, currentId, noteHref, onVerse, ghost } = useNoteList();
+  const elsewhere = (translationId: string) => {
+    const abbr = shelves.abbrOf(translationId);
+    return abbr === shelves.localizer.abbr ? undefined : abbr;
+  };
   return (
     <ul data-notes-list="" aria-labelledby={labelledBy} className={cn("flex flex-col", layout === "pane" ? "-mx-[12px]" : "surface-card p-[8px]")}>
-      {notes.map((note) => (
-        <li
-          key={note.id}
-          className="@container/note row-hairline min-w-0"
-        >
-          {ghost?.note.id === note.id ? (
+      {items.map((item) => (
+        <li key={item.id} className="@container/note row-hairline min-w-0">
+          {ghost?.note.id === item.id ? (
             <GhostLine ghost={ghost} />
+          ) : item.kind === "margin" ? (
+            <MarginRow margin={item.margin} variant="list" localizer={shelves.localizer} writtenIn={elsewhere(item.margin.translationId)} />
           ) : (
             <NoteRow
-              note={note}
+              note={item.note}
               variant="list"
-              current={note.id === currentId}
+              current={item.id === currentId}
               localizer={shelves.localizer}
               within={within}
-              bookLabel={bookLabel?.(note)}
-              to={noteHref(note.id)}
-              onVerse={(verse) => onVerse(note, verse)}
+              bookLabel={bookLabel?.(item.note)}
+              to={noteHref(item.id)}
+              onVerse={(verse) => onVerse(item.note, verse)}
             />
           )}
         </li>

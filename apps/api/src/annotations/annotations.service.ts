@@ -160,6 +160,7 @@ function toAnnotation(row: typeof annotation.$inferSelect): Annotation {
     book: row.book,
     chapter: row.chapter,
     text: row.text,
+    updatedAt: row.updatedAt.toISOString(),
     quote: row.quote,
     startVerse: row.startVerse,
     startWord: row.startWord,

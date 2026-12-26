@@ -9,6 +9,7 @@ export function SearchField({
   onChange,
   label,
   clearLabel,
+  onEnter,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "onChange" | "children"> & {
@@ -18,6 +19,9 @@ export function SearchField({
   label: string;
   /** The cross, read out. */
   clearLabel: string;
+  /** Enter, "Go" on a phone's keyboard. False: there was nowhere to go, and
+   * the keyboard goes down. */
+  onEnter?: () => boolean;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -35,9 +39,11 @@ export function SearchField({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape" && value) onChange("");
+          if (e.key === "Enter" && onEnter && !e.nativeEvent.isComposing && !onEnter()) e.currentTarget.blur();
         }}
         placeholder={label}
         autoComplete="off"
+        enterKeyHint={onEnter && "go"}
         className={cn("pr-[10px] pl-[calc(1.25rem+24px)] focus-visible:bg-raised [&::-webkit-search-cancel-button]:hidden", value && "pr-[48px]")}
       />
       {value && (

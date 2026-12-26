@@ -6,18 +6,19 @@ import { api, updateList } from "~/lib/query";
 import { anchorQuote } from "./copy-attribution";
 import { useQuoteBackfill } from "./quote-backfill";
 
-/** All the user's highlights (palette search). Writes only touch chapter
- * caches, so it refetches each time it's enabled (palette opened). A failed
- * load finds nothing this time and is tried again on the next open. */
+/** All the user's highlights (Notes, search). Writes only touch chapter caches,
+ * so it refetches each time it's enabled. `failed`: there is nothing to show
+ * for it, and the page says so. */
 export function useAllHighlightsQuery(enabled: boolean) {
-  const { data: highlights = [] } = useQuery({
+  const { data: highlights = NONE_AT_ALL, isFetched, isLoadingError, refetch } = useQuery({
     queryKey: ["highlights", "all"],
     queryFn: () => api<Highlight[]>("/api/highlights"),
     enabled,
     staleTime: 0,
   });
-  return highlights;
+  return { highlights, loaded: isFetched, failed: isLoadingError, retry: refetch };
 }
+const NONE_AT_ALL: Highlight[] = [];
 
 /** One chapter's highlights — shared with the neighbour prefetch. A failed
  * load stays an error (never "no highlights"): the reader says so. */
