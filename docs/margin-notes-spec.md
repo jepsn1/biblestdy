@@ -393,7 +393,7 @@ Show slices 1–3 to a few real readers before building on.
 - Desktop: both start level with the bracket. Dragged boxes haven't moved.
 - One picture with highlight, underline, bracket, margin note and chips together still reads as Scripture first.
 
-**5. Every translation; nothing lost**
+**5. Every translation; nothing lost** (built 2026-12-26: `reader/margins-elsewhere.ts`)
 - Written in WEB, read in KJV: at the verse's end, "· WEB". Editing it there changes the same row. Its stored `quote` is untouched.
 - A verse numbered differently in Danish lands right (Malachi 4:5 = Danish 3,23).
 - The request without `everywhere` answers as before (API test).
@@ -407,13 +407,13 @@ Show slices 1–3 to a few real readers before building on.
 - Copy to a note leaves the margin note where it was.
 - A new note closed untouched leaves nothing in Notes or Recently deleted.
 
-**7. Margin notes in Notes; passage page** (built 2026-12-26, without the box and the unsaved row)
+**7. Margin notes in Notes; passage page** (built 2026-12-26, with the unsaved row of 5)
 - "rom 8 28", Go: everything on Romans 8:28 from every translation, then the rest of the chapter.
 - A book with only margin notes is in the list.
 - A note citing Romans 8 only in its text is found, and so is one with only that chapter stored.
 - A failed load says so; it never looks empty.
 
-**8. Writing box**
+**8. Writing box** (built 2026-12-26)
 - From Notes: four taps to a saved thought on Romans 8:28. It stands in the reader at that verse, in any translation.
 - Offline: the words stay in the box and at the top of Notes.
 
