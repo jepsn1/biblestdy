@@ -156,14 +156,14 @@ export function routeArrows(arrows: Arrow[], walls: Record<Side, number>, lineHe
       const over = !prev && !next ? a.y < a.line - 4 : side === "left" ? !prev : next;
       return { a, level: a.line + (over ? -1 : 1) * (lineHeight / 2), over };
     });
-    // A box over a tall bracket goes in at its top: the next box's arrow, to
-    // words in that bracket's first line, then comes from under them
+    // Words in a tall bracket's first line: the bracket is reached no higher
+    // than its top, so their arrow comes from under them
     made.forEach((m, i) => {
       const next = made[i + 1];
-      if (m.a.land !== "edge" || next?.a.land !== "gap" || !next.over || next.level > m.a.reach.top) return;
+      if (m.a.land !== "edge" || next?.a.land !== "gap" || !next.over || next.level - 2 * LEVEL_STEP >= m.a.reach.top) return;
       const after = made[i + 2]?.a;
       const last = !(after?.land === "gap" && Math.abs(after.line - next.a.line) < lineHeight / 4);
-      if (next.a.y < m.a.reach.top || (side === "right" && !last)) return;
+      if (side === "right" && !last) return;
       next.over = false;
       next.level = next.a.line + lineHeight / 2;
     });

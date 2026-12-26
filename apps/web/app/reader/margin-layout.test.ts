@@ -108,6 +108,13 @@ describe("routeArrows", () => {
     expect(routeArrows([a], walls, LH).get("a")!.level).toBe(140);
   });
 
+  it("comes from under words in a bracket's first line, clear of the bracket's own arrow", () => {
+    const bracket: Arrow = { ...inLine("a", "left", 70, 142), land: "edge", reach: { top: 96, bottom: 188 } };
+    const r = routeArrows([bracket, inLine("b", "left", 95, 100)], walls, LH);
+    expect(r.get("a")!.level).toBe(96);
+    expect(r.get("b")).toMatchObject({ level: 114, approach: "up" });
+  });
+
   it("parts several on one line over and under it", () => {
     for (const side of ["left", "right"] as const) {
       const two = routeArrows([inLine("a", side, 87, 100), inLine("b", side, 113, 100)], walls, LH);
