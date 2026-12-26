@@ -43,22 +43,21 @@ export function BookIndex({ items }: { /** Without one just deleted. */ items: r
   const flat = layout === "pane";
   const alone = !flat && CARD.wide;
   // Where some have both, the counts stand under the names on a phone, all alike
-  const long = index.old.concat(index.new).some((b) => b.notes && b.margins);
-  const row = { className: long ? "@max-[30rem]:[&>span]:flex-col" : undefined };
+  const under = index.old.concat(index.new).some((b) => b.notes && b.margins);
   const count = (n: Counts) => <WrittenCount {...n} />;
 
   return (
     <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-[12px]" : CARD.narrow)}>
       {ghost && <GhostLine ghost={ghost} />}
       <div className={cn("@min-[60rem]:mb-7.5", alone)}>
-        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(countWritten(items))} data-shelf="all" {...row} />
+        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(countWritten(items))} data-shelf="all" under={under} />
       </div>
       <div className={cn("grid grid-cols-1 items-start gap-x-8 gap-y-0.5", testaments.length > 1 && "@min-[60rem]:grid-cols-2")}>
         {testaments.map(({ title, books }) => (
           <Testament key={title} title={title} flat={flat}>
             {books.map(({ book, ...n }) => (
               <li key={book}>
-                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={count(n)} data-shelf={book} {...row} />
+                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={count(n)} data-shelf={book} under={under} />
               </li>
             ))}
           </Testament>
@@ -66,7 +65,7 @@ export function BookIndex({ items }: { /** Without one just deleted. */ items: r
       </div>
       {index.none > 0 && (
         <div className={cn("@min-[60rem]:mt-7.5", alone)}>
-          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count({ notes: index.none, margins: 0 })} data-shelf="none" {...row} />
+          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count({ notes: index.none, margins: 0 })} data-shelf="none" under={under} />
         </div>
       )}
     </div>

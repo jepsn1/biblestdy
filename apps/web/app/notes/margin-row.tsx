@@ -19,6 +19,7 @@ export function MarginRow({
   variant,
   localizer,
   writtenIn,
+  onLeave,
 }: {
   margin: Annotation;
   variant: "list" | "panel";
@@ -26,13 +27,24 @@ export function MarginRow({
   localizer: Localizer | null;
   /** The abbreviation of the translation it was written in, if another. */
   writtenIn?: string;
+  /** What lies over the text gives way to it. */
+  onLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const list = variant === "list";
+  const { to, onClick } = openMargin(margin);
   return (
-    <div data-margin-row={margin.id} className={rowLook(list)}>
-      <Link {...openMargin(margin)} data-no-press="" className={cn(rowOpens, "line-clamp-3 italic text-(--note-ink-text)", list && "max-w-[40rem]")}>
+    <div data-margin-row={margin.id} className={cn(rowLook(list), list && "@min-[40rem]/note:min-h-0")}>
+      <Link
+        to={to}
+        onClick={() => {
+          onClick();
+          onLeave?.();
+        }}
+        data-no-press=""
+        className={cn(rowOpens, "line-clamp-3 italic text-(--note-ink-text)", list && "max-w-[40rem]")}
+      >
         {margin.text?.trim()}
       </Link>
       <RowDetails
@@ -44,7 +56,12 @@ export function MarginRow({
             <PenLine aria-hidden className="size-4" />
             {t("notesHome.marginNote")}
           </span>,
-          writtenIn && <span>{t("notesHome.writtenIn", { abbr: writtenIn })}</span>,
+          writtenIn && (
+            <span>
+              <span className="sr-only">{t("notesHome.writtenIn", { abbr: "" })}</span>
+              {writtenIn}
+            </span>
+          ),
         ]}
       />
     </div>

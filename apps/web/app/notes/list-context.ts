@@ -27,6 +27,8 @@ export interface NoteListValue {
   viewHref: (view: ListView) => string;
   onVerse: (note: Note, verse: NoteVerse) => void;
   ghost: Ghost | null;
+  /** The margin notes didn't load: nothing here says "nothing written". */
+  partial: boolean;
 }
 
 const Context = createContext<NoteListValue | null>(null);

@@ -274,6 +274,7 @@ function NotesPage({ params }: Route.ComponentProps) {
     viewHref,
     onVerse: (note, verse) => navigate(verseHref(note.id, verse, shelves.localizer)),
     ghost,
+    partial: marginsFailed,
   };
 
   const home = view.kind === "home";
@@ -323,7 +324,7 @@ function NotesPage({ params }: Route.ComponentProps) {
         {hits.length > 0 ? (
           <FlatNotes items={hits} title={t("notesHome.listLabel")} />
         ) : (
-          !found.length && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
+          !found.length && !marginsFailed && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
         )}
       </>
     );
@@ -443,8 +444,10 @@ function NotesPage({ params }: Route.ComponentProps) {
           {/* The search stands close over what it searches */}
           <div className="flex flex-col gap-3 empty:hidden">
             {!home && search}
-            {!failed && <LoadError failed={marginsFailed} message={t("notesHome.marginsFailed")} onRetry={retryMargins} />}
-            {(!empty || query) && <div className="flex flex-col gap-8">{list ? <NoteListProvider value={list}>{body}</NoteListProvider> : body}</div>}
+            <div>
+              <LoadError failed={!failed && marginsFailed} message={t("notesHome.marginsFailed")} onRetry={retryMargins} className="pb-3" />
+              {(!empty || query) && <div className="flex flex-col gap-8">{list ? <NoteListProvider value={list}>{body}</NoteListProvider> : body}</div>}
+            </div>
           </div>
           {/* Where deleted things wait 30 days (#261): one quiet line, always
               there — an empty list is when someone comes looking */}

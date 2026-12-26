@@ -35,7 +35,7 @@ const SECTIONS: NoteSection[] = ["chapter", "book", "rest"];
  * (note-place), the chapter's in verse order. Grouped from the loaded lists of
  * all, so turning to the next chapter regroups without a request.
  */
-export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote }: BookNotesProps) {
+export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote, onLeave }: BookNotesProps) {
   const { t } = useTranslation();
   const id = useId();
   const nameOf = useBookName();
@@ -103,6 +103,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
           <MarginRow
             margin={item.margin}
             variant="panel"
+            onLeave={onLeave}
             localizer={localizer}
             writtenIn={item.margin.translationId === translationId ? undefined : abbrOf(item.margin.translationId)}
           />
@@ -123,60 +124,63 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
       </li>
     );
   };
-  const nothing = count.notes + count.margins === 0;
+  // Not known when the margin notes didn't load
+  const nothing = count.notes + count.margins === 0 && !margins.failed;
 
   return (
-    <div className="flex flex-col gap-8 px-[20px] pb-8 font-sans">
-      <LoadError failed={margins.failed} message={t("notesHome.marginsFailed")} onRetry={margins.retry} />
-      {nothing ? (
-        <div className="flex flex-col gap-3 pt-2">
-          <p className="pb-2 font-serif text-reading text-pretty">
-            {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
-          </p>
-          <PaperSlab variant="button" place={about} className="w-full" />
-          <Button variant={offered === false ? "paper" : "soft"} size="xl" className="w-full" onClick={() => void write()}>
-            <PenLine aria-hidden />
-            {t("notesHome.write")}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-5">
-          <p className="text-phone text-muted-foreground">
-            <WrittenCount {...count} />
-          </p>
-          <Button variant="soft" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
-            <Plus aria-hidden />
-            {t("notesHome.newNote")}
-          </Button>
-        </div>
-      )}
+    <div className="px-[20px] pb-8 font-sans">
+      <LoadError failed={margins.failed} message={t("notesHome.marginsFailed")} onRetry={margins.retry} className="pt-2 pb-5" />
+      <div className="flex flex-col gap-8">
+        {nothing ? (
+          <div className="flex flex-col gap-3 pt-2">
+            <p className="pb-2 font-serif text-reading text-pretty">
+              {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
+            </p>
+            <PaperSlab variant="button" place={about} className="w-full" />
+            <Button variant={offered === false ? "paper" : "soft"} size="xl" className="w-full" onClick={() => void write()}>
+              <PenLine aria-hidden />
+              {t("notesHome.write")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-5">
+            <p className="text-phone text-muted-foreground">
+              {!margins.failed && <WrittenCount {...count} />}
+            </p>
+            <Button variant="soft" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
+              <Plus aria-hidden />
+              {t("notesHome.newNote")}
+            </Button>
+          </div>
+        )}
 
-      {!nothing &&
-        SECTIONS.map((section) => {
-          const list = groups[section];
-          if (list.length === 0 && section !== "chapter") return null;
-          return (
-            <section key={section} aria-labelledby={`${id}-${section}`}>
-              <Heading id={`${id}-${section}`} to={section === "chapter" ? notesHref({ kind: "passage", book, chapter }) : undefined}>
-                {heading[section]}
-              </Heading>
-              {list.length === 0 ? (
-                <p className="pt-1 font-serif text-phone text-muted-foreground">
-                  {t(book === "PSA" ? "notesPanel.emptyPsalm" : "notesPanel.emptyChapter", { n: chapter })}
-                </p>
-              ) : (
-                <ul className="-mx-[12px] flex flex-col">{list.map((n) => row(n, section))}</ul>
-              )}
-            </section>
-          );
-        })}
+        {!nothing &&
+          SECTIONS.map((section) => {
+            const list = groups[section];
+            if (list.length === 0 && (section !== "chapter" || margins.failed)) return null;
+            return (
+              <section key={section} aria-labelledby={`${id}-${section}`}>
+                <Heading id={`${id}-${section}`} to={section === "chapter" ? notesHref({ kind: "passage", book, chapter }) : undefined}>
+                  {heading[section]}
+                </Heading>
+                {list.length === 0 ? (
+                  <p className="pt-1 font-serif text-phone text-muted-foreground">
+                    {t(book === "PSA" ? "notesPanel.emptyPsalm" : "notesPanel.emptyChapter", { n: chapter })}
+                  </p>
+                ) : (
+                  <ul className="-mx-[12px] flex flex-col">{list.map((n) => row(n, section))}</ul>
+                )}
+              </section>
+            );
+          })}
 
-      <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "-ml-[12px] self-start px-[12px]")}>
-        {t("notesHome.all")}
-        <ChevronRight aria-hidden />
-      </Link>
+        <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "-ml-[12px] self-start px-[12px]")}>
+          {t("notesHome.all")}
+          <ChevronRight aria-hidden />
+        </Link>
 
-      <NewNoteChoice open={choosing} onOpenChange={setChoosing} about={about} onWrite={() => void write()} />
+        <NewNoteChoice open={choosing} onOpenChange={setChoosing} about={about} onWrite={() => void write()} />
+      </div>
     </div>
   );
 }

@@ -31,7 +31,7 @@ import { readHref } from "./verse-resolver";
 import { marginPlace, type Written } from "./written";
 
 /** More verses than this, and they are folded: what is written comes first. */
-const MOST_VERSES = 5;
+const MOST_VERSES = 3;
 
 /** The page's place as a reference; "to the chapter's end" by its last verse. */
 export function passageRef(view: PassageView, shelves: Shelves | null): Reference {
@@ -63,7 +63,7 @@ export function PassageNotes({
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
-  const { shelves } = useNoteList();
+  const { shelves, partial } = useNoteList();
   const { book, chapter, verse } = view;
   const groups = useMemo(() => passageGroups(items, view, shelves), [items, view, shelves]);
   const marks = useMemo(() => passageMarks(marksOf(highlights, annotations), view, shelves), [highlights, annotations, view, shelves]);
@@ -80,8 +80,8 @@ export function PassageNotes({
   return (
     <>
       {beyond ? quiet(t("notesHome.hasVerses", { chapter: chapterName, count: verses })) : verse !== undefined && <VerseWords key={`${book}${chapter}.${verse}`} place={ref} />}
-      {nothing && !beyond && quiet(t("notesHome.nothingHere"))}
-      {!nothing && verse !== undefined && !beyond && (
+      {nothing && !beyond && !partial && quiet(t("notesHome.nothingHere"))}
+      {!nothing && verse !== undefined && !beyond && !(partial && !groups.on.length) && (
         <NoteGroup title={t(ref.endVerse ? "notesHome.onVerses" : "notesHome.onVerse")}>
           {(id) => (groups.on.length ? <NoteRows items={groups.on} labelledBy={id} within={within} /> : <div className="@min-[60rem]:pt-5">{quiet(t("notesHome.nothingHere"))}</div>)}
         </NoteGroup>
@@ -91,12 +91,14 @@ export function PassageNotes({
       )}
       {/* A chapter with nothing on the whole of it is one list, under the title */}
       {groups.rest.length > 0 && (
-        <NoteGroup title={t("notesHome.restOf", { chapter: chapterName })} bare={verse === undefined && !groups.whole.length}>
+        <NoteGroup title={t("notesHome.restOf", { chapter: chapterName.replace(/ /g, "\u00a0") })} bare={verse === undefined && !groups.whole.length}>
           {(id) => <NoteRows items={groups.rest} labelledBy={id} within={within} />}
         </NoteGroup>
       )}
-      <LoadError failed={highlightsFailed} message={t("notesHome.highlightsFailed")} onRetry={onRetryHighlights} />
-      {marks.length > 0 && <Marks marks={marks} />}
+      <div className="empty:hidden not-has-[section,p]:-mt-8">
+        <LoadError failed={highlightsFailed} message={t("notesHome.highlightsFailed")} onRetry={onRetryHighlights} />
+        {marks.length > 0 && <Marks marks={marks} />}
+      </div>
       <Link to={readHref({ book, chapter, ...(!beyond && ref) })} className={cn(buttonVariants({ variant: "raised", size: "xl" }), "self-stretch sm:self-start")}>
         <BookOpen aria-hidden />
         {t("notesHome.read", { chapter: chapterName })}
@@ -158,7 +160,7 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
   return (
     <section aria-labelledby={id} data-passage-marks="" className="flex flex-col gap-2.5">
       <h2 id={id} className="-ml-[12px] self-start">
-        <Button variant="ghost" size="touch" aria-expanded={open} onClick={() => setOpen(!open)} className="px-[12px] text-muted-foreground">
+        <Button variant="ghost" size="touch" aria-expanded={open} onClick={() => setOpen(!open)} className="px-[12px] text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-wash">
           {t("notesHome.highlights")} · {marks.length}
           <ChevronDown aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
         </Button>

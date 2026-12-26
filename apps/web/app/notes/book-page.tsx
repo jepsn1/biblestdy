@@ -19,7 +19,7 @@ export function BookCount({ shelves, book, items }: { shelves: Shelves; book: st
 export function BookNotes({ book, items }: { book: string; /** With a note just deleted, in its place. */ items: readonly Written[] }) {
   const { t } = useTranslation();
   const nameOf = useBookName();
-  const { shelves, ghost, viewHref } = useNoteList();
+  const { shelves, ghost, viewHref, partial } = useNoteList();
   const groups = useMemo(() => {
     const { place, localizer, abbrOf } = shelves;
     const { book: whole, chapters } = place.groupForBook(items, book, localizer.abbr, abbrOf);
@@ -31,7 +31,7 @@ export function BookNotes({ book, items }: { book: string; /** With a note just 
   return (
     <>
       {stray && <GhostLine ghost={ghost} />}
-      {listed.length === 0 && <p className="font-serif text-reading text-muted-foreground">{t("notesHome.bookEmpty", { book: nameOf(book) })}</p>}
+      {listed.length === 0 && !partial && <p className="font-serif text-reading text-muted-foreground">{t("notesHome.bookEmpty", { book: nameOf(book) })}</p>}
       {groups.whole.length > 0 && (
         <NoteGroup title={t("notesHome.wholeBook")}>{(id) => <NoteRows items={groups.whole} labelledBy={id} within={{ book }} />}</NoteGroup>
       )}

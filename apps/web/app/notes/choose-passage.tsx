@@ -27,7 +27,7 @@ export function ChoosePassage({ scheme, hrefOf, className }: { scheme: Scheme; h
   useEffect(() => preloadWhenIdle(panel), []);
   const title = t("notesHome.choosePlace");
   const trigger = (
-    <Button variant="ghost" size="touch" data-choose-place="" onPointerDown={panel.preload} className={cn("text-muted-foreground", className)}>
+    <Button variant="ghost" size="touch" data-choose-place="" onPointerDown={panel.preload} className={cn("text-left text-muted-foreground", className)}>
       <BookOpen aria-hidden />
       {title}
     </Button>

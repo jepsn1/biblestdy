@@ -18,7 +18,7 @@ export function FoundRows({ found, items }: { found: readonly Found[]; items: re
   const { t } = useTranslation();
   const nameOf = useBookName();
   const { i18n } = useTranslation();
-  const { shelves, viewHref } = useNoteList();
+  const { shelves, viewHref, partial } = useNoteList();
   const counted = useMemo(
     () =>
       found.map((f) => {
@@ -38,7 +38,7 @@ export function FoundRows({ found, items }: { found: readonly Found[]; items: re
             <IndexRow
               to={viewHref(view)}
               name={f.kind === "book" ? nameOf(f.book) : referenceLabel(f.ref, nameOf, bookLocale(i18n.language))}
-              detail={typeof count === "number" ? t(count ? "notesHome.written" : "notesHome.notWritten", { n: count }) : <WrittenCount {...count} />}
+              detail={partial ? undefined : typeof count === "number" ? t(count ? "notesHome.written" : "notesHome.notWritten", { n: count }) : <WrittenCount {...count} />}
             />
           </li>
         );

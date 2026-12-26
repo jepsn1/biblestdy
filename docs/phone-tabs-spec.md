@@ -43,7 +43,7 @@ TAPPING THE TAB YOU ARE ON. Read: nothing happens, so the place is never lost. N
 
 SEARCH PAGE (/search). Title "Search" (serif 32/40), then a 48 high field "Search, or go to John 3:16" (full width, rounded-field, bg-wash). The keyboard stays down until the field is tapped. Below on raised cards: Recent places, Good places to start, Search tips. The magnifier at the top of Read and "Find" at the bottom are gone.
 
-NOTES PAGE. As today, without the "< John 3" link. When the large buttons scroll away, one floating "New note" button appears: Plus icon and words, 48 high, filled accent, right edge 16, 12 above the tab bar. It opens the existing choice between From paper and Write. "Search your notes" stays on the page.
+NOTES PAGE. As today, without the "< John 3" link. When the large buttons scroll away, one floating "New note" button appears: Plus icon and words, 48 high, filled accent, right edge 16, 12 above the tab bar. It opens the existing choice between From paper and Write. Over the two large buttons stands the search, "Find a verse or a word", with "Choose book and chapter" under it (2026-12-26); both are there with no notes too.
 
 SETTINGS PAGE (/settings). Title "Settings" (serif 32/40) and one long page of today's cards: Account at the top, Install when possible, then Reading, Notes, Help, Support, and version, privacy and copyright at the bottom.
 
