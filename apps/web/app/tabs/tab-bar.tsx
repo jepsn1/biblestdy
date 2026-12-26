@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useNavigation } from "react-router";
 import { useLazyModule, whenIdle } from "~/lib/lazy-module";
 import "../locales/tabs";
-import { askCaret, noteBar, showNote, useOpenNote } from "../reader/open-note";
+import { askSight, noteBar, showNote, useOpenNote } from "../reader/open-note";
 import { tabAgain, useBarBottom, useBarNote, useKeyboardCover, useTabBarHidden, useTabPhone } from "./bar-state";
 import { goUp, markTrail, placeOf, switchTab } from "./tab-history";
 import { TabIcon } from "./tab-icons";
@@ -71,10 +71,10 @@ function Row({ place, openNote, at }: { place: Tab; openNote: boolean; at: strin
   const working = useOpenNote();
   const bar = useBarNote();
   const { value: open } = useLazyModule(noteBar, !!working);
-  /** "Back to note": over the text, its caret where it was left, ready to
-   * write. Where no text is on screen (the chapter failed): its own page. */
+  /** "Back to note": over the text, where it was left, to read: the keyboard
+   * comes with a tap in it. Where no text is on screen (the chapter failed): its own page. */
   function toNote(id: string) {
-    askCaret()(id);
+    askSight(id);
     if (showNote(id)) return;
     const at = hrefOf("notes");
     switchTab("notes", at.split("?")[0] === `/notes/${id}` ? at : `/notes/${id}`, hrefOf("read"), navigate);

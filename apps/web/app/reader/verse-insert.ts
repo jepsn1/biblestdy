@@ -12,6 +12,7 @@ import {
   type BaseSelection,
   type ElementNode,
   type LexicalNode,
+  type NodeKey,
 } from "lexical";
 import type { NotePlace } from "./note-place";
 import { $createClippingNode, $putClippings } from "./clipping-node";
@@ -98,6 +99,12 @@ export function $caretTo(place: NotePlace | null): void {
     if (block && $isElementNode(block) && $caretAt(block, at)) return;
   }
   $newLine(blocks.at(-1) ?? null);
+}
+
+/** The block the writer stopped in, and how far into it; nothing is changed. */
+export function $blockAt(place: NotePlace): { key: NodeKey; at: number } | null {
+  const block = $blocks()[place.line ? place.block - 1 : place.block];
+  return block ? { key: block.getKey(), at: place.line ? Infinity : place.at } : null;
 }
 
 /** An empty line after `block` (null: the note's first), the caret in it. */
