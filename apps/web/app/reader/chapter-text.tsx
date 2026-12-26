@@ -570,7 +570,7 @@ export function ChapterText({
   function hold(anchor: Anchor) {
     setMenu(null);
     setHeld(true);
-    setSaid(t("menu.selected", { ref: anchorReferenceLabel(anchor, locale) }));
+    setSaid(t("menu.selected", { ref: anchorReferenceLabel(anchor, locale), add: working ? `${t("menu.addToOpen")}, ` : "" }));
   }
 
   /** Compare translations for an anchor (#167): the dialog opens, the

@@ -19,3 +19,10 @@ Wins over `margin-notes-spec.md` where they differ (pill order 3.1, "Add to note
 - Unsaved words in the open note are never lost by an insert, also when it is not on screen, or was changed on another device.
 - Marking three words adds the whole verse's reference. Quoting the marked words is not in the first version.
 - A closed note adds nothing silently: without the bar there is no "open note".
+
+## As built (2026-12-26)
+
+- **The verse goes in through the client**, not a route of its own: only this device knows the unsaved words and where the caret was. The note's own editor does it when it is on screen (`ref-bridge.tsx` ADD_REF), else the same editor without a screen (`headless-note.ts`), at the kept place (`note-place.ts`: block and the words before it, so it is found again after a change elsewhere). `add-verse.ts`: kept as a draft first, sent with `baseUpdatedAt`; on a 409 it goes into the newer text, and where there were unsaved words too into both, and the note asks as always.
+- The same verse twice in a row is not added again; elsewhere in the open note it may stand several times. Picked from the list, a note that has it anywhere says so.
+- A note begun at a verse holds its chip and stands under no book. Untouched and closed, or left for anything but the text, it is gone, also from Recently deleted.
+- Deleted elsewhere: the bar goes; adding says "That note is no longer here." Signed out: nothing of it stays on the device.

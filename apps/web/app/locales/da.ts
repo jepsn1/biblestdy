@@ -236,7 +236,7 @@ const da: typeof en = {
     pillMore: "Mere",
     pillClose: "Luk",
     highlighted: "Fremhævet",
-    selected: "Markeret: {{ref}}. Fremhæv, Skriv i margenen, Mere, Luk.",
+    selected: "Markeret: {{ref}}. {{add}}Fremhæv, Skriv i margenen, Mere, Luk.",
     highlightLabel: "Handlinger for fremhævningen",
     cancel: "Annullér",
   },
@@ -259,8 +259,8 @@ const da: typeof en = {
     titleLabel: "Notens titel",
     bodyPlaceholder: "Skriv din note…",
     close: "Luk note",
-    closeToList: "Noter, luk noten",
-    /** Phone (#195): the note drawer, folded down while its reference is shown in the text */
+    closeToList: "Noter, tilbage til listen",
+    /** Phone (#195): over the text while a note is open (reader/note-bar.tsx) */
     backToNote: "Tilbage til noten",
     /** `notes`: "2 noter" */
     backTo: "Tilbage til {{notes}}",

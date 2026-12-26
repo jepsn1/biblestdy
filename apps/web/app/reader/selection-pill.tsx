@@ -152,7 +152,7 @@ export function SelectionPill({
       <div className={cn("flex flex-wrap", onAdd && "[&>button:not(:last-child)]:gap-1 [&>button:not(:last-child)]:px-2")}>
         {onAdd && (
           <button type="button" className={cn(button, "font-semibold")} onClick={onAdd}>
-            <FileInput aria-hidden className="text-paper-accent" />
+            <FileInput aria-hidden className="text-paper-accent max-[359px]:hidden" />
             {t("menu.addToOpen")}
           </button>
         )}

@@ -197,7 +197,7 @@ export default {
     pillMore: "More",
     pillClose: "Close",
     highlighted: "Highlighted",
-    selected: "Selected: {{ref}}. Highlight, Write in margin, More, Close.",
+    selected: "Selected: {{ref}}. {{add}}Highlight, Write in margin, More, Close.",
     highlightLabel: "Highlight actions",
     cancel: "Cancel",
   },
@@ -221,8 +221,8 @@ export default {
     titleLabel: "Note title",
     bodyPlaceholder: "Write your note…",
     close: "Close note",
-    closeToList: "Notes, close the note",
-    /** Phone (#195): the note drawer, folded down while its reference is shown in the text */
+    closeToList: "Notes, back to the list",
+    /** Phone (#195): over the text while a note is open (reader/note-bar.tsx) */
     backToNote: "Back to note",
     /** `notes`: "2 notes" */
     backTo: "Back to {{notes}}",

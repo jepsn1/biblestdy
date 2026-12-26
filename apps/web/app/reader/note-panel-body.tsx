@@ -987,7 +987,7 @@ export function NotePanelBody({
       )}
 
       {/* The note's notices (#257): "Couldn't save · Retry", "John 3:16
-          removed · Undo" — above the text; folded, its bar has them */}
+          removed · Undo" — above the text */}
       <InlineNotice place="note" className="note-edge" lineClassName="note-strip mb-2 justify-start text-left" />
       {theirs && (
         <DraftOffer
