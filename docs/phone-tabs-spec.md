@@ -121,9 +121,10 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Chapter copyright and API.Bible link**: End of the chapter, right after the Next button; always possible to scroll fully clear of the bar.
 - **Selected-words strip (Highlight, Note, More, close)**: Unchanged beside the words; now keeps clear of both floating rows.
 - **Selected-words More drawer**: Unchanged; covers the tab bar while open.
-- **Tapped highlight, pen mark or note list**: Unchanged drawer; covers the tab bar while open.
+- **Tapped highlight or pen mark**: Unchanged drawer; covers the tab bar while open.
+- **Tapped '2 notes'** (2026-12-26): a list drawer, 'Notes on John 3:16', a title and a line of text each (rows 56 or more). The text behind stays still. The note opened from it says '‹ 2 notes' where Close was; Back goes note, list, text; a swipe on the note goes straight to the text.
 - **Writing a margin note**: Unchanged small drawer; the tab bar is gone while the keyboard is up.
-- **Open note from the reader**: Unchanged drawer, half or full; no tab bar while it is open.
+- **Open note from the reader** (2026-12-26): a tap on its chip opens the note itself, full height at its title, keyboard down; the text behind stays still, and Close, one swipe or Back returns to the same line. 'Show in Bible' folds it to a bar at the bottom: the verse, 'Back to note' (or Back, or a pull up: the note where it was left) and 'Close' (the line you came from, unless you scrolled or are in another chapter). No tab bar while either is open.
 - **Open note from Notes**: Its own page over the list, the tab bar stays; a floating '< Notes' capsule, or Notes again, leads back.
 - **Note's More menu (From paper, Open in Notes, Delete)**: Round '…' button floating at the top right of the note.
 - **Note's about, verses and topics**: In the note's own scroll; verses and topics end it (2026-12-26, DESIGN.md "The open note"). "…" has "Verses and topics" to jump there and, first, "From paper".

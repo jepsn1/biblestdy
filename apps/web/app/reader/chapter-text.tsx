@@ -411,6 +411,9 @@ export function ChapterText({
       nextMenu.current = null;
       return;
     }
+    // Back to the chip, also when the list was opened again from a note
+    if (mobile && menu?.kind === "notes")
+      rootRef.current?.querySelector<HTMLElement>(`[data-marker-verse="${menu.at.verse}"]`)?.focus({ preventScroll: true });
     setMenu(null);
     if (!dragSel.current) setTouchSel(null);
     if (keyboard) {
@@ -675,8 +678,9 @@ export function ChapterText({
     [],
   );
 
-  // Phone: the drawer covers the lower screen — scroll the selection above it
-  const menuOpen = menu !== null;
+  // Phone: the drawer covers the lower screen — scroll the selection above it.
+  // Not for a verse's notes: they are read, and the page stays where it was
+  const menuOpen = menu !== null && menu.kind !== "notes";
   useEffect(() => {
     if (!mobile || !menuOpen) return;
     const timer = window.setTimeout(() => {
@@ -1080,7 +1084,7 @@ export function ChapterText({
           return (
             <ActionMenuItem key={noteId} onSelect={() => onOpenNote(noteId, { verse: from.at.verse, word: from.at.word }, list)}>
               <span className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center font-serif">
-                <span className="truncate text-reading font-semibold">{(note ? noteTitle(note, "") : title) || t("note.untitled")}</span>
+                <span className="line-clamp-2 text-reading font-semibold">{(note ? noteTitle(note, "") : title) || t("note.untitled")}</span>
                 {preview && <span className="truncate text-muted-foreground">{preview}</span>}
               </span>
             </ActionMenuItem>

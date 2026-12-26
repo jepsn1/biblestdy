@@ -2054,16 +2054,16 @@ export function PaginatedChapter({
               {openNote && folded && (
                 <div ref={barRef} data-note-bar="" className="shrink-0 px-[8px] pb-(--corner-bottom)">
                   <InlineNotice place="note" className="px-[12px]" lineClassName="justify-start text-left" />
-                  <div className="flex flex-wrap items-center gap-[4px] pt-[6px] pb-[8px]">
-                    <span className="min-w-0 flex-1 basis-[5.5rem] truncate px-[12px] font-serif text-reading font-medium">
-                      {spotLabel ?? (openNote.title || t("note.untitled"))}
+                  <div className="note-bar">
+                    <span className="truncate font-serif font-medium">{spotLabel ?? (openNote.title || t("note.untitled"))}</span>
+                    <span>
+                      <Button ref={backToNoteRef} variant="soft" size="touch" data-spot-own="" onClick={unfoldNote}>
+                        {t("note.backToNote")}
+                      </Button>
+                      <Button variant="ghost" size="touch" onClick={closeNote}>
+                        {t("note.closeShort")}
+                      </Button>
                     </span>
-                    <Button ref={backToNoteRef} variant="soft" size="touch" data-spot-own="" onClick={unfoldNote}>
-                      {t("note.backToNote")}
-                    </Button>
-                    <Button variant="ghost" size="touch" onClick={closeNote}>
-                      {t("note.closeShort")}
-                    </Button>
                   </div>
                 </div>
               )}
