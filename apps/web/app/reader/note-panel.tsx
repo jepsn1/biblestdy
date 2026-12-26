@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import type { TourKit } from "../notes/tour-host";
 import { LoadError } from "./marks-load-error";
-import { PanelHeader } from "./panel-header";
+import { PanelHeader, type Way } from "./panel-header";
 import type { PagePlace, ReadRef } from "./ref-context";
 import type { RefLocator } from "./ref-location";
 import type { EditOptions, NoteEdit } from "./use-notes";
@@ -43,22 +43,19 @@ export type NotePanelProps = {
   /** Drawer build (#13): stacked layout, touch targets, slim toolbar —
    * feature parity with the desktop split, not a squeezed clone of it. */
   mobile?: boolean;
-  /** Picked from the list of a verse's notes: "‹ 2 notes" instead of Close. */
-  list?: { count: number; onBack: () => void } | null;
+  /** Where a phone's way out leads: "‹ John 4" over the text, "‹ 2 notes" where
+   * it was picked from a verse's list, "‹ Romans 8:28" on the Notes page. */
+  way?: Way & { /** Instead of `onClose`. */ onBack?: () => void };
   /** Beside the text again after a restart: the reading keeps the focus. */
   still?: boolean;
 };
 
 /** The way out, first in the header: a word that says where it leads. */
-export function useWayOut({ page, mobile, list, onClose }: Pick<NotePanelProps, "page" | "mobile" | "list" | "onClose">) {
+export function useWayOut({ mobile, way, onClose }: Pick<NotePanelProps, "mobile" | "way" | "onClose">) {
   const { t } = useTranslation();
-  if (list) {
-    const notes = t("reader.notesCount", { count: list.count });
-    return { onClose: list.onBack, back: true, closeLabel: t("note.backTo", { notes }), closeText: notes };
-  }
-  // The Notes page on a phone: the list is the screen before this one
-  const back = !!page && !!mobile;
-  return { onClose, back, closeLabel: t(back ? "note.closeToList" : "note.close"), closeText: t(back ? "notes.title" : "note.closeShort") };
+  if (!mobile || !way) return { onClose, back: false, closeLabel: t("note.close"), closeText: t("note.closeShort") };
+  const place = way.number ? `${way.text} ${way.number}` : way.text;
+  return { onClose: way.onBack ?? onClose, back: true, closeLabel: t("note.backTo", { notes: place }), closeText: way };
 }
 
 /** The panel itself: its own chunk, out of the reader's first paint (budget),

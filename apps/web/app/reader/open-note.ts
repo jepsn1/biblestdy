@@ -145,6 +145,21 @@ export function takeCaret(id: string): (() => void) | null {
   return keyboard;
 }
 
+/** Whether this note's caret was asked for, and is still to come. */
+export const caretAskedFor = (id: string) => asked?.id === id;
+
+/** The reader on screen lays the note over its text; false where it can't (its
+ * list isn't here yet): then the note's own page is the way. */
+type Show = (id: string) => boolean;
+let shows: Show | null = null;
+export const showNote: Show = (id) => shows?.(id) ?? false;
+export function showsNotes(show: Show): () => void {
+  shows = show;
+  return () => {
+    if (shows === show) shows = null;
+  };
+}
+
 /** The open note's text on screen, for whoever puts something in it. */
 export interface LiveNote {
   id: string;
@@ -154,6 +169,8 @@ export interface LiveNote {
    * that verse was the last thing put in. */
   add(chip: { href: string; text: string; markdown: string }): { before: string; after: string; undo: () => boolean } | "there";
   put(body: string): void;
+  /** Its caret was asked for while it was on screen already. */
+  takeCaret(): void;
 }
 let live: LiveNote | null = null;
 export const liveNote = (id: string) => (live?.id === id ? live : null);

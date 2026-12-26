@@ -266,7 +266,7 @@ export function NotePanelBody({
   place,
   locator,
   mobile = false,
-  list,
+  way,
   still = false,
 }: NotePanelProps) {
   const { t, i18n } = useTranslation();
@@ -351,9 +351,12 @@ export function NotePanelBody({
     caretAsked.current?.();
     caretAsked.current = null;
   }
-  useEffect(() => {
+  const askedAgain = () => {
     caretAsked.current ??= takeCaret(note.id);
     if (caretAsked.current && editorRef.current) giveCaret();
+  };
+  useEffect(() => {
+    askedAgain();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note
   }, [note.id]);
   function onEditorReady() {
@@ -547,6 +550,7 @@ export function NotePanelBody({
           return { before, after, undo: () => false };
         },
         put: (text) => load({ title: latest.current.title, body: text }),
+        takeCaret: askedAgain,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened note: the rest is read as it is then
     [note.id],
@@ -883,7 +887,7 @@ export function NotePanelBody({
   // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
   const shrunk = useKeyboardCover() === 0 && mobile;
 
-  const wayOut = useWayOut({ page, mobile, list, onClose });
+  const wayOut = useWayOut({ mobile, way, onClose });
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
@@ -971,7 +975,7 @@ export function NotePanelBody({
             {title}
           </span>
         )}
-        <span className={cn("flex min-w-0 flex-1 justify-end", checkingText && "sr-only")} role="status">
+        <span className={cn("flex min-w-0 flex-1 justify-end overflow-hidden", checkingText && "sr-only")} role="status">
           {saved && extras && <extras.SavedMark look={look} brief={tight} />}
         </span>
       </PanelHeader>
@@ -1117,7 +1121,12 @@ export function NotePanelBody({
               stops.current = window.setTimeout(() => setWriting(false), 120);
             }}
           >
-            <ScrollArea viewportRef={setVp} className="note-page min-h-0 flex-1">
+            <ScrollArea
+              viewportRef={setVp}
+              className="note-page min-h-0 flex-1"
+              // In the drawer: a drag in the text scrolls it, never puts it away
+              {...(mobile && !page && { "data-base-ui-swipe-ignore": "" })}
+            >
               <ScrollContent className="flex min-h-full flex-col">
                 <div aria-hidden className="note-line" />
                 {head}

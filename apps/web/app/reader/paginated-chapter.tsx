@@ -57,11 +57,11 @@ import { stepRef } from "./dialog-events";
 import { needsMap, noteMarksInChapter } from "./note-marks";
 import { noteTitle } from "../notes/note-title";
 import { readDraft } from "~/lib/note-drafts";
-import { askCaret, closeTheNote, noteBar, openTheNote, peekOpenNote, useOpenNote } from "./open-note";
+import { askCaret, caretAskedFor, closeTheNote, liveNote, noteBar, openTheNote, peekOpenNote, showNote, showsNotes, useOpenNote } from "./open-note";
 import { useAllNotesQuery, useNotes } from "./use-notes";
 import { moreRefs, type RefLocator } from "./ref-location";
 import { noteMarkId, refSpot, resolveSpot, spotFromParam, spotParam, spotStartSelector, usePageHover, useSpotlightEnd } from "./spotlight";
-import { chipLabel } from "~/lib/reference-label";
+import { chipLabel, shortBookName } from "~/lib/reference-label";
 import { pageSpan, placeSelector, reflowPage, type Place } from "./reading-place";
 import { useHighlights } from "./use-highlights";
 import { ColourKey } from "./colour-key";
@@ -353,8 +353,11 @@ export function PaginatedChapter({
    * connections preference. */
   const setOpenNoteId = (id: string | null) => {
     setNoteList(null);
-    openedAt.current = null;
-    if (id) toList.current = false;
+    if (id) {
+      openedAt.current = null;
+      toList.current = false;
+      caretComes.current = caretAskedFor(id);
+    }
     onSideViewChange(
       id ?? (notesKeptOpen() ? "connections" : null),
     );
@@ -378,8 +381,10 @@ export function PaginatedChapter({
   };
   /** The list of a verse's notes this one was picked from: its way back. */
   const [noteList, setNoteList] = useState<NoteList | null>(null);
-  /** The icon in the text the note was opened by: closing gives it the focus. */
+  /** The icon in the text (or the bar) the note was opened by: closing gives it the focus. */
   const openedAt = useRef<string | null>(null);
+  /** The note takes the focus itself, with the keyboard: its drawer must not. */
+  const caretComes = useRef(false);
   // ?note=<id> (a link, a verse of a note on another page) claims the slot on
   // arrival; with ?mark, where it would lie over the verse, only the bar
   const wantedNote = searchParams.get("note");
@@ -399,6 +404,19 @@ export function PaginatedChapter({
   // Beside the text it is there as long as it is open; put away, it is closed
   const working = useOpenNote();
   const { value: bar } = useLazyModule(noteBar, !!working && sideInDrawer);
+  // "Back to note": its drawer, over the text
+  const show = (id: string) => {
+    if (!sideInDrawer || !allNotes.some((n) => n.id === id)) return false;
+    setOpenNoteId(id);
+    openedAt.current = ".open-note-back";
+    liveNote(id)?.takeCaret(); // still on its way down
+    return true;
+  };
+  const latestShow = useRef(show);
+  useEffect(() => {
+    latestShow.current = show;
+  });
+  useEffect(() => showsNotes((id) => latestShow.current(id)), []);
   const beside = useRef<string | null>(null);
   /** Back beside the text by itself (a restart, another tab): the focus stays. */
   const [stillId, setStillId] = useState<string | null>(null);
@@ -454,6 +472,10 @@ export function PaginatedChapter({
     notesApi.notes.find((f) => f.id === openNoteId) ??
     allNotes.find((f) => f.id === openNoteId) ??
     null;
+  /** Its drawer keeps it until it is down (then nothing of it is rendered). */
+  const lastNote = useRef(openNote);
+  if (openNote) lastNote.current = openNote;
+  const sheetNote = openNote ?? lastNote.current;
   // Chip ↔ page hover (#213)
   const refHover = usePageHover(openNote, noteMarks, chapter, localLookup, spotId);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -859,9 +881,12 @@ export function PaginatedChapter({
     if (openNoteId) closeTheNote(openNoteId);
     leaveNote();
   }
-  /** Over to the text (a swipe, Back, a tap beside it): it stays open, on the
-   * bar (docs/open-note-spec.md 2). */
+  /** Over to the text ("‹ John 4", a swipe, Back, a tap beside it): it stays
+   * open, on the bar (docs/open-note-spec.md 2). */
   function leaveNote() {
+    // The keyboard goes at once, not when the drawer is down
+    const field = document.activeElement;
+    if (sideInDrawer && field instanceof HTMLElement && noteSheet?.contains(field)) field.blur();
     setOpenNoteId(null);
     setSpotId(null);
     if (searchParams.has("note")) {
@@ -879,7 +904,7 @@ export function PaginatedChapter({
   const toList = useRef(false);
   function backToList(list: NoteList) {
     toList.current = true;
-    closeNote();
+    leaveNote();
     list.reopen();
   }
 
@@ -1034,6 +1059,12 @@ export function PaginatedChapter({
   const spotExit = spotLabel
     ? { label: t("reader.spotShowing", { ref: spotLabel }), short: spotLabel, showAll: t("reader.spotShowAll"), onEnd: endSpot }
     : null;
+  /** "‹ John 4": the chapter under the note's drawer, now. */
+  const toText = {
+    text: nameOf(chapter.book),
+    number: String(chapter.chapter),
+    short: shortBookName(chapter.book, bookLocale(i18n.language)),
+  };
   /** Phones: the note's drawer is open. */
   const noteDrawer = sideInDrawer && scrollMode && !!openNote;
   /** The end of the text: the tabs' room, and the bar's with a note open, also
@@ -1972,7 +2003,11 @@ export function PaginatedChapter({
       {bar && sideInDrawer && !tabPhone && !openNote && working && (
         // The paged sheet keeps clear of the home indicator already
         <div className={scrollMode ? undefined : "[&>*]:pb-1!"}>
-          <bar.NoteBar note={working} onBack={() => setOpenNoteId(working.id)} />
+          <bar.NoteBar note={working} onBack={() => {
+              askCaret()(working.id);
+              if (!showNote(working.id)) navigate(`/notes/${working.id}`);
+            }}
+          />
         </div>
       )}
       {scrollMode && !noteDrawer && (
@@ -2077,31 +2112,34 @@ export function PaginatedChapter({
             snapPoints={FULL}
           >
             <DrawerContent
-              aria-label={openNote?.title || t("note.untitled")}
+              aria-label={sheetNote?.title || t("note.untitled")}
               // A drawer opened on the note (a chip's preview, #281; the
               // verse picker, #277 F14) leaves its sheet as it is
               stack={false}
+              data-swipe-sheet=""
+              initialFocus={(by) => !caretComes.current && (by !== "touch" || (noteSheet?.closest<HTMLElement>("[data-slot=drawer-popup]") ?? true))}
               finalFocus={() => !toList.current && (document.querySelector<HTMLElement>(openedAt.current ?? "_") ?? true)}
             >
-              {openNote && (
-                <div ref={setNoteSheet} data-swipe-sheet="" className="flex min-h-0 flex-1 flex-col">
+              {sheetNote && (
+                <div ref={setNoteSheet} className="flex min-h-0 flex-1 flex-col">
                 <NotePanel
                   // One panel per note: no text carries over to the next
-                  key={openNote.id}
-                  note={openNote}
+                  key={sheetNote.id}
+                  note={sheetNote}
                   onEdit={notesApi.edit}
                   onRemove={notesApi.remove}
                   onDetach={notesApi.detach}
                   onAttach={notesApi.attach}
-                  onOpenInNotes={() => navigate(`/notes/${openNote.id}`)}
+                  // A phone has it whole here; its page there would lead to the list
+                  onOpenInNotes={tabPhone ? undefined : () => navigate(`/notes/${sheetNote.id}`)}
                   onShowAnchor={showAnchor}
                   onReadRef={readRef}
                   spot={spotId}
                   place={chapter}
                   locator={refLocator}
-                  onClose={closeNote}
+                  onClose={leaveNote}
                   mobile
-                  list={noteList && { count: noteList.count, onBack: () => backToList(noteList) }}
+                  way={noteList ? { text: t("reader.notesCount", { count: noteList.count }), onBack: () => backToList(noteList) } : toText}
                 />
                 </div>
               )}
