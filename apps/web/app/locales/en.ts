@@ -221,7 +221,6 @@ export default {
     titleLabel: "Note title",
     bodyPlaceholder: "Write your note…",
     close: "Close note",
-    closeToList: "Notes, back to the list",
     /** Phone (#195): over the text while a note is open (reader/note-bar.tsx) */
     backToNote: "Back to note",
     /** `notes`: "2 notes" */

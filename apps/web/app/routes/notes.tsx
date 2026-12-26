@@ -507,6 +507,8 @@ function NotesPage({ params }: Route.ComponentProps) {
               navigate(readHref(at, open.id, formatScriptureHref(r) ?? undefined));
             }}
             spot={null}
+            // Named as the page behind it
+            way={{ text: heading.title }}
             // A phone goes back up to the list, not on to another copy of it
             onClose={() => (phone ? goUp(notesHref(view), navigate) : navigate(notesHref(view)))}
           />
