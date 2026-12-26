@@ -6,8 +6,8 @@ import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
 import { MARGIN_MAX } from "./margin-sheet-loader";
 
-/** Pen styles in menu/editor order. */
-export const MARK_STYLES = ["contour", "underline", "circle", "bracket"] as const;
+/** Pen styles in the editor's order. */
+const MARK_STYLES: AnnotationMark[] = ["underline", "circle", "bracket"];
 
 /** Edit an annotation's text in place (the desktop margin box): ⌘/Ctrl+Enter saves, Esc cancels, Delete removes. */
 export function AnnotationEditor({
@@ -75,7 +75,8 @@ export function AnnotationEditor({
       {mark && onMark && (
         <div role="radiogroup" aria-label={t("marks.style")}>
           <span className="label">{t("marks.style")}</span>
-          {MARK_STYLES.map((m) => (
+          {/* A saved box stays a choice until another is picked */}
+          {(mark === "contour" ? [...MARK_STYLES, mark] : MARK_STYLES).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={mark === m} onClick={() => onMark(m)} className="row-answers">
               {t(`marks.${m}`)}
             </button>

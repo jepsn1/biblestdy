@@ -7,7 +7,7 @@ import { plainMarkdown } from "../paper/insert-text";
 import { NOTE_INK_TEXT } from "./highlight-colors";
 import { versification } from "./localizer";
 import { MARGIN_MAX } from "./margin-sheet-loader";
-import { ActionMenuColors, ActionMenuItem, ActionMenuSeparator, MarkIcon, MenuCtx } from "./selection-menu";
+import { ActionMenuColors, ActionMenuItem, ActionMenuMarks, ActionMenuSeparator, MenuCtx } from "./selection-menu";
 import type { NoteAtWord } from "./word-click";
 
 export { AnnotationEditor } from "./annotation-editor";
@@ -44,9 +44,6 @@ export function MarginRows({
 }) {
   const { t } = useTranslation();
   const mark = annotation.mark ?? (annotation.startVerse !== annotation.endVerse ? "bracket" : "circle");
-  // A saved box stays, and stands as a choice until another is picked
-  const marks: AnnotationMark[] = ["underline", "circle", "bracket"];
-  if (mark === "contour") marks.push("contour");
   return (
     <MenuCtx.Provider value={PLAIN}>
       {notes.map((n) => (
@@ -68,14 +65,7 @@ export function MarginRows({
           {t("menu.noteLink")}
         </ActionMenuItem>
       )}
-      <div role="group" aria-label={t("marks.style")} className="mark-cells">
-        {marks.map((m) => (
-          <button key={m} type="button" aria-pressed={m === mark} onClick={() => onMark(m)} className={cn("menu-row", focusRing)}>
-            <MarkIcon mark={m} className="size-5" />
-            {t(`marks.${m}`)}
-          </button>
-        ))}
-      </div>
+      <ActionMenuMarks value={mark} onPick={onMark} />
       <ActionMenuSeparator line />
       <ActionMenuItem destructive icon={<Trash2 aria-hidden />} onSelect={onDelete}>
         {t("note.delete")}

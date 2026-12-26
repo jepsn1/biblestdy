@@ -1415,8 +1415,8 @@ export function PaginatedChapter({
         setToolPick((p) => ({ ...p, kind: "select" }));
         return;
       }
-      // Pen on: 1–5 pick its style (text, box, underline, circle, bracket)
-      if (tool.kind === "annotate" && /^[1-5]$/.test(event.key)) {
+      // Pen on: 1–4 pick its style (text, underline, circle, bracket)
+      if (tool.kind === "annotate" && /^[1-4]$/.test(event.key)) {
         setToolPick((p) => ({ ...p, pen: PEN_STYLES[Number(event.key) - 1] }));
         return;
       }

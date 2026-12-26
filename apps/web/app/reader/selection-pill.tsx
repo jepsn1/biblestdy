@@ -1,5 +1,5 @@
 import type { Anchor } from "@biblestdy/shared";
-import { Ellipsis, FileText, Highlighter, X } from "lucide-react";
+import { Ellipsis, Highlighter, PenLine } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -14,14 +14,14 @@ type Rect = { left: number; right: number; top: number; bottom: number };
 
 const surface = "surface-float absolute z-30 rounded-field";
 const button = cn(
-  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 font-medium answers hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 font-medium whitespace-nowrap answers hover:bg-wash active:bg-wash-press [&_svg]:size-4 [&_svg]:shrink-0",
   focusRing,
 );
 
 /**
- * The phone's tap-selection pill (#206): Highlight · Note · More, each an
- * icon + word, then a gap and an icon-only × Close (#217) — set apart
- * so it never reads as a fourth action. Above the selection, as iOS's own
+ * The phone's tap-selection pill (#206): Highlight · Write in margin · More,
+ * each an icon + word; large text wraps to more rows. A tap beside it closes;
+ * Close itself shows on focus (screen readers, keys). Above the selection, as iOS's own
  * menu, or below it: it lies in the scrolled text (`host`) and moves with
  * the words, changing sides when it would leave the screen. Never takes focus,
  * never covers the selected words; a tap on its surface outside the
@@ -36,7 +36,7 @@ export function SelectionPill({
   range,
   color,
   onHighlight,
-  onNote,
+  onWrite,
   onMore,
   onClose,
 }: {
@@ -53,7 +53,7 @@ export function SelectionPill({
   /** The last-used highlight colour (its dot). */
   color: string;
   onHighlight: () => void;
-  onNote: () => void;
+  onWrite: () => void;
   onMore: () => void;
   onClose: () => void;
 }) {
@@ -135,7 +135,7 @@ export function SelectionPill({
       data-selection-ui=""
       role="group"
       aria-label={label}
-      className={cn(surface, "max-w-[calc(100vw-2rem)] p-0.5 transition-none duration-120 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none")}
+      className={cn(surface, "p-0.5 transition-none duration-120 animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none")}
       style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: "hidden" }}
       onClick={(e) => {
         if (!(e.target as Element).closest("button")) onClose();
@@ -146,37 +146,30 @@ export function SelectionPill({
           {range}
         </p>
       )}
-      <div className="flex items-start">
-        {/* At large text the actions wrap; Close stays top-right */}
-        <div className="flex min-w-0 flex-wrap">
-          <button type="button" className={button} onClick={onHighlight}>
-            {/* The pen with the colour it will use as a dot on its tip */}
-            <span aria-hidden className="relative inline-flex">
-              <Highlighter />
-              <span
-                className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-1 ring-foreground/30"
-                style={{ background: color }}
-              />
-            </span>
-            {t("menu.pillHighlight")}
-          </button>
-          <button type="button" className={button} onClick={onNote}>
-            <FileText aria-hidden />
-            {t("menu.pillNote")}
-          </button>
-          <button type="button" aria-haspopup="menu" className={button} onClick={onMore}>
-            <Ellipsis aria-hidden />
-            {t("menu.pillMore")}
-          </button>
-        </div>
-        <button
-          type="button"
-          aria-label={t("menu.pillClose")}
-          title={t("menu.pillClose")}
-          className={cn(button, "ml-[8px] w-11 shrink-0 justify-center px-0 text-muted-foreground hover:text-foreground [&_svg]:size-5")}
-          onClick={onClose}
-        >
-          <X aria-hidden />
+      <div className="flex flex-wrap">
+        <button type="button" className={button} onClick={onHighlight}>
+          {/* The pen with the colour it will use as a dot on its tip */}
+          <span aria-hidden className="relative inline-flex">
+            <Highlighter />
+            <span
+              className="absolute -right-0.5 -bottom-0.5 size-[8px] rounded-full ring-1 ring-foreground/30"
+              style={{ background: color }}
+            />
+          </span>
+          {t("menu.pillHighlight")}
+        </button>
+        <button type="button" className={button} onClick={onWrite}>
+          <PenLine aria-hidden />
+          {/* A narrow phone keeps its one row */}
+          <span className="max-[359px]:hidden">{t("menu.annotate")}</span>
+          <span className="min-[360px]:hidden">{t("menu.pillWrite")}</span>
+        </button>
+        <button type="button" aria-haspopup="menu" className={button} onClick={onMore}>
+          <Ellipsis aria-hidden />
+          {t("menu.pillMore")}
+        </button>
+        <button type="button" className={cn(button, "not-focus-visible:sr-only")} onClick={onClose}>
+          {t("menu.pillClose")}
         </button>
       </div>
     </div>,

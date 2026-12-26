@@ -73,16 +73,16 @@ function isColor(value: unknown): value is HighlightColor {
 
 /** What the action menu is open for. */
 type MenuState =
-  /** A fresh word selection (drag on desktop, tap + handles on phones). */
-  | { kind: "selection"; anchor: Anchor }
-  /** An existing highlight, opened from the word at `at`; `notes`: linked
+  /** A fresh word selection (drag on desktop, tap + handles on phones).
+   * `whole`: not reached through the pill (a screen reader), so with its actions. */
+  | { kind: "selection"; anchor: Anchor; whole?: boolean }
+  /** A highlight, a plain pen mark (no text) or both, opened from the word at
+   * `at`; `anchor`: the mark's words, else the highlight's; `notes`: linked
    * there too — an "Open note: X" row each, on top (#212). */
-  | { kind: "highlight"; highlight: Highlight; at: WordPos; notes: NoteAtWord[] }
+  | { kind: "ink"; anchor: Anchor; highlight: Highlight | null; annotation: Annotation | null; at: WordPos; notes: NoteAtWord[] }
   /** The margin sheet: a margin note read, or written (`id`: that row's, a
    * plain mark's too; none: a new one on `anchor`). */
   | { kind: "margin"; anchor: Anchor; id?: string; at: WordPos; highlightId?: string; notes: NoteAtWord[]; writing: boolean }
-  /** A plain pen mark (no text), opened from the word at `at`. */
-  | { kind: "mark"; annotation: Annotation; at: WordPos; notes: NoteAtWord[] }
   /** Words several notes link: pick one (#212). */
   | { kind: "notes"; notes: NoteAtWord[]; at: WordPos; words: Anchor }
   /** Picking an existing note to anchor to the selection too. */
@@ -249,6 +249,7 @@ export function ChapterText({
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const margin = menu?.kind === "margin" ? menu : null;
+  const { highlight = null, annotation: pen = null } = menu?.kind === "ink" ? menu : {};
   const marginRow = margin?.id ? annotations.find((a) => a.id === margin.id) : undefined;
   const marginRef = margin ? t("margin.heading", { ref: anchorReferenceLabel(margin.anchor, locale) }) : "";
   const sheet = useLazyModule(marginSheet, !!margin).value;
@@ -307,7 +308,7 @@ export function ChapterText({
   );
   useEffect(() => onSelectionChange(selAnchor), [selAnchor, onSelectionChange]);
   const holding = !!mobile && held && !!touchSel && !menu;
-  /** "Selected: John 3:16. Highlight, Note, More, Close." (polite, on a tap-select) */
+  /** "Selected: John 3:16. Highlight, Write in margin, More, Close." (polite, on a tap-select) */
   const [said, setSaid] = useState("");
   // Any other way the selection goes or its menu comes ends the hold
   useEffect(() => {
@@ -464,6 +465,12 @@ export function ChapterText({
       ?.focus({ preventScroll: true });
   }
 
+  /** The menu of the ink on a word. */
+  function openInk(annotation: Annotation | null, highlight: Highlight | null, at: WordPos, notes: NoteAtWord[]) {
+    const words = annotation ?? highlight;
+    if (words) setMenu({ kind: "ink", anchor: anchorOf(words), highlight, annotation, at, notes });
+  }
+
   /** Enter / menu key on a verse: the selection's menu; without one, the
    * verse's highlight (if it has one), else the whole verse selected. */
   function openMenuFor(cursor: number) {
@@ -475,8 +482,7 @@ export function ChapterText({
     for (let w = 0; w < count; w++) {
       const hit = hlCoverage.get(`${cursor}:${w}`);
       if (hit) {
-        const at = { verse: cursor, word: w };
-        setMenu({ kind: "highlight", highlight: hit, at, notes: notesAtWord(noteMarks, at) });
+        openInk(null, hit, { verse: cursor, word: w }, notesAtWord(noteMarks, { verse: cursor, word: w }));
         return;
       }
     }
@@ -484,9 +490,9 @@ export function ChapterText({
   }
 
   /** The whole verse, exactly as if its words were dragged over: the wash +
-   * the selection menu — or, with a palette tool on, that tool applied to it
+   * the selection menu (a finger: the pill, as for a tapped word) — or, with a palette tool on, that tool applied to it
    * (tool-first, like a drag). Verse number click/tap, and Enter. */
-  function selectVerse(verse: number, withTool = true) {
+  function selectVerse(verse: number, withTool = true, finger = false) {
     const sel = verseSel(verseIdx, verse);
     const anchor = buildAnchor(passage, sel.a, sel.b);
     if (withTool && activeTool) {
@@ -494,7 +500,15 @@ export function ChapterText({
       return;
     }
     setTouchSel(sel);
-    setMenu({ kind: "selection", anchor });
+    if (finger) hold(anchor);
+    else setMenu({ kind: "selection", anchor, whole: true });
+  }
+
+  /** Phone: the words stay selected under the pill, and their menu waits. */
+  function hold(anchor: Anchor) {
+    setMenu(null);
+    setHeld(true);
+    setSaid(t("menu.selected", { ref: anchorReferenceLabel(anchor, locale) }));
   }
 
   /** Compare translations for an anchor (#167): the dialog opens, the
@@ -513,9 +527,10 @@ export function ChapterText({
     });
   }
 
-  /** h / n / m / c / p on an anchor — from a focused verse or its open menu. */
-  function keyAction(key: string, anchor: Anchor, highlight: Highlight | null): boolean {
-    if (key === "h" && !highlight) {
+  /** h / n / m / a / c / p on an anchor — from a focused verse or its open
+   * menu (`ink`: what is on those words). */
+  function keyAction(key: string, anchor: Anchor, ink?: MenuState & { kind: "ink" }): boolean {
+    if (key === "h" && !ink) {
       const exists = highlights.some(
         (h) =>
           h.startVerse === anchor.startVerse &&
@@ -525,32 +540,32 @@ export function ChapterText({
       );
       if (!exists) addHighlight(anchor, defaultColor);
     } else if (key === "n") onAddNote(anchor);
-    else if (key === "m" && !highlight) {
-      startWriting(anchor);
+    else if (key === "m") {
+      startWriting(anchor, ink?.annotation?.id);
       // The wash stays on the words being annotated
       setTouchSel((sel) => sel ?? { a: { verse: anchor.startVerse, word: anchor.startWord }, b: { verse: anchor.endVerse, word: anchor.endWord } });
       return true;
-    } else if (key === "c") void copyAnchorText(anchor, true);
+    } else if (key === "a" && allNotes.length > 0) setMenu({ kind: "attach", anchor });
+    else if (key === "c") void copyAnchorText(anchor, true);
     else if (key === "p") startCompare(anchor);
     else return false;
     return true;
   }
 
-  /** Keys on a focused verse number (and h/n/m/c inside its action menu). */
+  /** Keys on a focused verse number (and h/n/m/a/c inside its action menu). */
   function onTextKey(e: KeyboardEvent) {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     const target = e.target as HTMLElement | null;
     const m = menuRef.current;
     // Shortcut letters inside the open action menu act like its items
-    if (m && (m.kind === "selection" || m.kind === "highlight") && target?.closest(`[${SELECTION_UI_ATTR}]`)) {
+    if (m && (m.kind === "selection" || m.kind === "ink") && target?.closest(`[${SELECTION_UI_ATTR}]`)) {
       if (e.shiftKey || singleKeyOff(e)) return; // off (#145): the menu's own typeahead
-      const anchor = m.kind === "highlight" ? m.highlight : m.anchor;
-      const willCompose = e.key === "m" && m.kind === "selection";
+      const goesOn = e.key === "m" || e.key === "a"; // to the margin sheet, or the notes
       // p hands the menu over to the dialog (its close keeps the selection)
-      if (keyAction(e.key, anchor, m.kind === "highlight" ? m.highlight : null)) {
+      if (keyAction(e.key, m.anchor, m.kind === "ink" ? m : undefined)) {
         e.preventDefault();
         e.stopPropagation(); // no typeahead in the menu
-        if (!willCompose) closeMenu(true);
+        if (!goesOn) closeMenu(true);
       }
       return;
     }
@@ -595,8 +610,8 @@ export function ChapterText({
         return handled();
       default:
         if (e.shiftKey || singleKeyOff(e)) return;
-        if (keyAction(e.key, keyTarget(cursor), null)) {
-          if (e.key !== "m" && e.key !== "p") setTouchSel(null);
+        if (keyAction(e.key, keyTarget(cursor))) {
+          if (e.key !== "m" && e.key !== "p" && e.key !== "a") setTouchSel(null);
           handled();
         }
     }
@@ -668,15 +683,9 @@ export function ChapterText({
         const m = menuRef.current;
         if (!m) return DOMRect.fromRect(EMPTY_RECT);
         const anchor =
-          m.kind === "highlight"
-            ? m.highlight
-            : m.kind === "mark"
-              ? m.annotation
-              : m.kind === "notes"
-                ? m.words
-                : m.anchor;
+          m.kind === "notes" ? m.words : m.anchor;
         const at =
-          m.kind === "highlight" || m.kind === "mark" || m.kind === "notes" || m.kind === "margin"
+          m.kind === "ink" || m.kind === "notes" || m.kind === "margin"
             ? m.at
             : { verse: anchor.endVerse, word: anchor.endWord };
         const el = wordEl(at.verse, at.word);
@@ -709,13 +718,11 @@ export function ChapterText({
   // off, so the browser has nothing to copy — supply the selected words plus
   // reference + copyright line (#27). Selection itself is untouched.
   const copyAnchor =
-    menu?.kind === "selection" || menu?.kind === "attach"
+    menu?.kind === "selection" || menu?.kind === "attach" || menu?.kind === "ink"
       ? menu.anchor
-      : menu?.kind === "highlight"
-        ? menu.highlight
-        : !menu && focusedVerse !== null
-          ? keyTarget(focusedVerse)
-          : null;
+      : !menu && focusedVerse !== null
+        ? keyTarget(focusedVerse)
+        : null;
   useEffect(() => {
     if (!copyAnchor) return;
     const onCopy = (e: ClipboardEvent) => {
@@ -788,7 +795,7 @@ export function ChapterText({
     if (t.kind === "annotate") {
       // The composer, wash kept on the words. After the stroke's own click
       // (fired on the words' common parent) — else it reads as an outside press
-      window.setTimeout(() => keyAction("m", anchor, null), 0);
+      window.setTimeout(() => keyAction("m", anchor), 0);
       return;
     }
     setTouchSel(null);
@@ -959,11 +966,10 @@ export function ChapterText({
       onOpenNote(click.noteId, { verse: pos.verse, word: pos.word });
       return;
     }
-    if (click.kind === "markMenu") {
-      // A plain pen mark: its own small menu (style, add text, remove)
+    if (click.kind === "inkMenu") {
       event.stopPropagation();
       setTouchSel(null);
-      setMenu({ kind: "mark", annotation: click.annotation, at: pos, notes: click.notes });
+      openInk(click.annotation, click.highlight, pos, click.notes);
       return;
     }
     if (click.kind === "notes") {
@@ -986,12 +992,6 @@ export function ChapterText({
       }
       return;
     }
-    if (click.kind === "highlightMenu") {
-      event.stopPropagation();
-      setTouchSel(null);
-      setMenu({ kind: "highlight", highlight: click.highlight, at: pos, notes: click.notes });
-      return;
-    }
     if (!mobile) {
       closeMenu();
       return;
@@ -1003,12 +1003,10 @@ export function ChapterText({
     const anchor = buildAnchor(passage, pos, pos);
     setTouchSel({ a: pos, b: pos });
     if (virtual) {
-      setMenu({ kind: "selection", anchor });
+      setMenu({ kind: "selection", anchor, whole: true });
       return;
     }
-    setMenu(null);
-    setHeld(true);
-    setSaid(t("menu.selected", { ref: anchorReferenceLabel(anchor, locale) }));
+    hold(anchor);
   }
 
   /** The pill's Highlight (#206): the last-used colour at once. The mark is
@@ -1170,6 +1168,7 @@ export function ChapterText({
       <ActionMenuItem
         hint={t("menu.noteLinkHint")}
         icon={<Link2 aria-hidden />}
+        shortcut="a"
         onSelect={() => {
           const attach = { kind: "attach" as const, anchor: anchorOf(words) };
           nextMenu.current = attach;
@@ -1204,7 +1203,7 @@ export function ChapterText({
         e.stopPropagation();
         if (a.text) return openMargin(a);
         setTouchSel(null);
-        setMenu({ kind: "mark", annotation: a, at: { verse: a.endVerse, word: a.endWord }, notes: notesInStroke(noteMarks, a) });
+        openInk(a, null, { verse: a.endVerse, word: a.endWord }, notesInStroke(noteMarks, a));
       }}
     >
       {a.text
@@ -1238,7 +1237,7 @@ export function ChapterText({
   // active tool), Enter does the same (#65 roving focus, onTextKey)
   const verseClick = (v: Verse) => (e: React.MouseEvent) => {
     e.stopPropagation(); // not an outside press for the menu it opens
-    selectVerse(v.verse);
+    selectVerse(v.verse, true, mobile && e.detail > 0);
   };
   const verseControl = (v: Verse) => ({
     [VERSE_FOCUS]: v.verse,
@@ -1266,16 +1265,21 @@ export function ChapterText({
     </span>
   );
 
-  /** Copy + Compare translations: one group, Compare right after Copy
-   * (#167). On phones it sits right after the colours, so it shows without
-   * scrolling at 150% text. */
-  const copyGroup = (anchor: Anchor) => (
+  /** Text for the margin: beside new words, a highlight's, or on a mark. */
+  const writeItem = (anchor: Anchor, id?: string) => (
+    <ActionMenuItem hint={t("menu.annotateHint")} icon={<PenLine aria-hidden />} shortcut="m" onSelect={() => startWriting(anchor, id)}>
+      {t("menu.annotate")}
+    </ActionMenuItem>
+  );
+  /** What words are used for, whatever ink is on them. */
+  const textRows = (anchor: Anchor) => (
     <>
-      <ActionMenuItem hint={t("menu.copyHint")} icon={<Copy aria-hidden />} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
-        {t("menu.copy")}
-      </ActionMenuItem>
+      {addToNote(anchor)}
       <ActionMenuItem hint={t("menu.compareHint")} icon={<BookCopy aria-hidden />} shortcut="p" onSelect={() => startCompare(anchor)}>
         {t("menu.compare")}
+      </ActionMenuItem>
+      <ActionMenuItem hint={t("menu.copyHint")} icon={<Copy aria-hidden />} shortcut="c" confirm={t("notice.copied")} onSelect={() => copyAnchorText(anchor)}>
+        {t("menu.copy")}
       </ActionMenuItem>
     </>
   );
@@ -1586,10 +1590,7 @@ export function ChapterText({
             range={selAnchor.endVerse !== selAnchor.startVerse ? anchorReferenceLabel(selAnchor, locale) : null}
             color={HIGHLIGHT_SWATCH[defaultColor]}
             onHighlight={() => void highlightNow(selAnchor)}
-            onNote={() => {
-              setTouchSel(null);
-              onAddNote(selAnchor);
-            }}
+            onWrite={() => startWriting(selAnchor)}
             onMore={() => setMenu({ kind: "selection", anchor: selAnchor })}
             onClose={() => setTouchSel(null)}
           />
@@ -1604,19 +1605,19 @@ export function ChapterText({
         key={menu?.kind === "attach" ? "attach" : "actions"}
         open={
           menu?.kind === "selection" ||
-          menu?.kind === "highlight" ||
+          menu?.kind === "ink" ||
           menu?.kind === "attach" ||
-          menu?.kind === "mark" ||
           menu?.kind === "notes"
         }
         // An item that opened the margin sheet has replaced this menu already
         onOpenChange={(open, keyboard) => !open && menuRef.current?.kind !== "margin" && closeMenu(keyboard)}
         anchor={virtualAnchor}
         mobile={mobile}
+        heading={menu?.kind === "selection" || menu?.kind === "ink" ? anchorReferenceLabel(menu.anchor, locale) : undefined}
         label={menu?.kind === "selection" ? `${t("menu.selectionLabel")}, ${anchorReferenceLabel(menu.anchor, locale)}` : menu?.kind === "notes" ? notesOn(menu) : t(
-          menu?.kind === "highlight"
+          highlight
             ? "menu.highlightLabel"
-            : menu?.kind === "mark"
+            : pen
               ? "marks.label"
               : menu?.kind === "attach"
               ? "menu.noteLink"
@@ -1635,95 +1636,50 @@ export function ChapterText({
           ))}
         {menu?.kind === "selection" && (
           <>
+            {mobile && menu.whole && writeItem(menu.anchor)}
             {/* Highlight = pick a colour; the account default is ringed */}
             <ActionMenuColors
               value={null}
               preferred={defaultColor}
               onPick={(color) => addHighlight(menu.anchor, color)}
             />
-            <ActionMenuSeparator />
-            {mobile && (
-              <>
-                {copyGroup(menu.anchor)}
-                <ActionMenuSeparator />
-              </>
-            )}
-            <ActionMenuItem
-              hint={t("menu.annotateHint")}
-              icon={<PenLine aria-hidden />}
-              shortcut="m"
-              onSelect={() => {
-                startWriting(menu.anchor);
-              }}
-            >
-              {t("menu.annotate")}
-            </ActionMenuItem>
-            {/* A pen mark, no text: box / underline / circle / bracket */}
+            {!mobile && writeItem(menu.anchor)}
+            {textRows(menu.anchor)}
+            <ActionMenuSeparator line />
+            {/* A pen mark, no text: underline / circle / bracket */}
             <ActionMenuMarks value={null} onPick={(mark) => onAddAnnotation(menu.anchor, null, mark)} />
-            <ActionMenuSeparator />
             <ActionMenuItem hint={t("menu.createNoteHint")} icon={<FileText aria-hidden />} shortcut="n" onSelect={() => onAddNote(menu.anchor)}>
               {t("menu.createNote")}
             </ActionMenuItem>
-            {addToNote(menu.anchor)}
-            {!mobile && (
-              <>
-                <ActionMenuSeparator />
-                {copyGroup(menu.anchor)}
-              </>
-            )}
           </>
         )}
         {menu?.kind === "notes" && (mobile ? noteList(menu) : noteRows(menu.notes, menu.at, false))}
-        {menu?.kind === "mark" && (
+        {menu?.kind === "ink" && (
           <>
             {noteRows(menu.notes, menu.at)}
-            <ActionMenuMarks
-              value={menu.annotation.mark ?? null}
-              onPick={(mark) => onMarkAnnotation?.(menu.annotation.id, mark)}
-            />
-            <ActionMenuSeparator />
-            <ActionMenuItem
-              icon={<PenLine aria-hidden />}
-              onSelect={() => {
-                startWriting(menu.annotation, menu.annotation.id);
-              }}
-            >
-              {t("marks.addText")}
-            </ActionMenuItem>
-            {addToNote(menu.annotation)}
-            {copyGroup(menu.annotation)}
-            <ActionMenuSeparator line />
-            <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveAnnotation(menu.annotation.id)}>
-              {t("marks.remove")}
-            </ActionMenuItem>
-          </>
-        )}
-        {menu?.kind === "highlight" && (
-          <>
-            {noteRows(menu.notes, menu.at)}
-            <ActionMenuColors
-              value={menu.highlight.color}
-              preferred={defaultColor}
-              onPick={(color) => {
-                if (color !== menu.highlight.color) onRecolorHighlight(menu.highlight.id, color);
-              }}
-            />
-            <ActionMenuSeparator />
-            {mobile && (
-              <>
-                {copyGroup(menu.highlight)}
-                <ActionMenuSeparator />
-              </>
+            {highlight && (
+              <ActionMenuColors
+                value={highlight.color}
+                preferred={defaultColor}
+                onPick={(color) => {
+                  if (color !== highlight.color) onRecolorHighlight(highlight.id, color);
+                }}
+              />
             )}
-            <ActionMenuItem hint={t("menu.createNoteHint")} icon={<FileText aria-hidden />} shortcut="n" onSelect={() => onAddNote(anchorOf(menu.highlight))}>
-              {t("menu.createNote")}
-            </ActionMenuItem>
-            {addToNote(menu.highlight)}
-            {!mobile && copyGroup(menu.highlight)}
+            {pen && <ActionMenuMarks value={pen.mark ?? null} onPick={(mark) => onMarkAnnotation?.(pen.id, mark)} />}
+            {writeItem(menu.anchor, pen?.id)}
+            {textRows(menu.anchor)}
             <ActionMenuSeparator line />
-            <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveHighlight(menu.highlight.id)}>
-              {t("menu.removeHighlight")}
-            </ActionMenuItem>
+            {highlight && (
+              <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveHighlight(highlight.id)}>
+                {t("menu.removeHighlight")}
+              </ActionMenuItem>
+            )}
+            {pen && (
+              <ActionMenuItem destructive icon={<Eraser aria-hidden />} onSelect={() => onRemoveAnnotation(pen.id)}>
+                {t("marks.remove")}
+              </ActionMenuItem>
+            )}
           </>
         )}
       </ActionMenu>

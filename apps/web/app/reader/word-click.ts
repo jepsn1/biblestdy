@@ -2,8 +2,8 @@ import type { Anchor, WordPos } from "@biblestdy/shared";
 
 /**
  * What a click (or tap) on a word does (#212, the panel's click map C3):
- * the reader's own ink owns the word — a mark opens its menu, with an
- * "Open note: X" row per note linked there on top; words with only a note
+ * the reader's own ink owns the word — a mark and a highlight open one
+ * menu, with an "Open note: X" row per note linked there on top; words with only a note
  * link open that note. The eraser takes the reader's ink, never a link:
  * over a link alone it says where to remove it. Pure; word-click.test.ts.
  */
@@ -42,10 +42,8 @@ export type WordLayers<H, A extends { text?: string | null }> = {
 };
 
 export type WordClick<H, A> =
-  /** A pen mark (no text): its menu, note rows on top. */
-  | { kind: "markMenu"; annotation: A; notes: NoteAtWord[] }
-  /** A highlight: its menu, note rows on top. */
-  | { kind: "highlightMenu"; highlight: H; notes: NoteAtWord[] }
+  /** A pen mark (no text), a highlight, or both: one menu, note rows on top. */
+  | { kind: "inkMenu"; annotation: A | null; highlight: H | null; notes: NoteAtWord[] }
   /** A margin note with text: always its own sheet (on desktop its editor),
    * whatever else is on the word: its notes and highlight are rows there. */
   | { kind: "margin"; annotation: A; highlight: H | null; notes: NoteAtWord[] }
@@ -65,9 +63,8 @@ export function wordClick<H, A extends { text?: string | null }>(
   { verseLinksOpen = true }: { verseLinksOpen?: boolean } = {},
 ): WordClick<H, A> {
   const rows = notes.map(({ noteId, title }) => ({ noteId, title }));
-  if (annotation && !annotation.text) return { kind: "markMenu", annotation, notes: rows };
-  if (annotation) return { kind: "margin", annotation, highlight, notes: rows };
-  if (highlight) return { kind: "highlightMenu", highlight, notes: rows };
+  if (annotation?.text) return { kind: "margin", annotation, highlight, notes: rows };
+  if (annotation || highlight) return { kind: "inkMenu", annotation, highlight, notes: rows };
   const own = verseLinksOpen ? rows : notes.filter((n) => !n.verseLevel).map(({ noteId, title }) => ({ noteId, title }));
   if (own.length === 1) return { kind: "openNote", noteId: own[0].noteId };
   if (own.length > 1) return { kind: "notes", notes: own };

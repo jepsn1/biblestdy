@@ -2242,27 +2242,18 @@ main[data-kb] {
   }
 }
 
-/* The selection pill at large text (#262 D6, Mads F7): one row of 44px
-   buttons over the text, not a tall card covering it — words grow with the
-   text size up to 17px, icons to 18px (px, so 200% doesn't double them). */
+/* The selection pill at large text (#262 D6, Mads F7): 44px buttons over the
+   text, not a tall card covering it — words grow with the text size up to
+   17px, icons to 18px (px, so 200% doesn't double them), and what doesn't
+   fit one row goes on the next. */
 [role="group"][data-selection-ui] {
-  max-width: calc(100vw - 32px);
-}
-@media (min-width: 360px) {
-  /* the three words fit in one row from 360px wide; narrower, they wrap */
-  [role="group"][data-selection-ui] > div > div {
-    flex-wrap: nowrap;
-  }
+  max-width: calc(100vw - 16px);
 }
 [role="group"][data-selection-ui] button {
   min-height: 44px;
   padding-inline: 10px;
   font-size: min(0.875rem, 17px);
   line-height: 1.2;
-}
-[role="group"][data-selection-ui] > div > button {
-  width: 44px;
-  padding-inline: 0;
 }
 [role="group"][data-selection-ui] svg {
   width: min(1rem, 18px);

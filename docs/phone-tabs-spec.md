@@ -119,8 +119,8 @@ LATER. A small frosted title that fades in when the large title scrolls away on 
 - **Next chapter**: Large 'Next: John 4' button at the end of the chapter, and at the top of the This chapter drawer.
 - **Undo, errors and 'Your page is ready' messages in the reader**: One floating message line just above the tab bar, on every tab. Goes to the note while a note is open.
 - **Chapter copyright and API.Bible link**: End of the chapter, right after the Next button; always possible to scroll fully clear of the bar.
-- **Selected-words strip (Highlight, Note, More, close)**: Unchanged beside the words; now keeps clear of both floating rows.
-- **Selected-words More drawer**: Unchanged; covers the tab bar while open.
+- **Selected-words strip** (2026-12-26): Highlight, Write in margin, More, beside the words and clear of both floating rows. A tap beside it closes it. A tap on a verse's number selects the verse and gives the same strip.
+- **Selected-words More drawer**: Close at the top right, then colours, Add to note, Compare, Copy, a hairline, the three pen marks, New note (`docs/margin-notes-spec.md` 3.2); covers the tab bar while open.
 - **Tapped highlight or pen mark**: Unchanged drawer; covers the tab bar while open.
 - **Tapped '2 notes'** (2026-12-26): a list drawer, 'Notes on John 3:16', a title and a line of text each (rows 56 or more). The text behind stays still. The note opened from it says '‹ 2 notes' where Close was; Back goes note, list, text; a swipe on the note goes straight to the text.
 - **Margin note**: One small drawer (`docs/margin-notes-spec.md` 3.5): a saved one opens to be read, a tap on its text or Edit gives the field. Opened from its text, its words or its bracket at the screen's edge. The tab bar is gone while the keyboard is up.
