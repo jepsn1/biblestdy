@@ -2,6 +2,7 @@ import type * as React from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { Hint } from "~/components/hint";
 import { Button } from "~/components/ui/button";
+import { useSwipeBack } from "~/lib/swipe-back";
 import { cn } from "~/lib/utils";
 
 /**
@@ -41,6 +42,7 @@ export function PanelHeader({
   actions?: React.ReactNode;
   className?: string;
 }) {
+  useSwipeBack(back);
   const close = (
     <Hint label={closeLabel} shortcut="Esc">
       {closeAs(
@@ -48,6 +50,7 @@ export function PanelHeader({
           <Button
             variant="ghost"
             aria-label={closeLabel}
+            data-swipe-back={back ? "" : undefined}
             onClick={onClose}
             className={cn(
               "shrink-0 gap-1 px-2.5 font-medium text-foreground",

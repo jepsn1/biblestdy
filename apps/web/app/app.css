@@ -2989,6 +2989,44 @@ main[data-kb] [data-notes-editor] > div {
 }
 
 /*
+ * Swipe back in the iPhone app (lib/swipe-back-page.ts): the page before lies
+ * under the one that follows the finger, a little to the left and in its shade.
+ * Both under the tabs (28–30), which stand still when both pages have them.
+ */
+@property --swipe-dim {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+.swipe-under {
+  position: fixed;
+  z-index: 26;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--surface-page);
+  pointer-events: none;
+}
+.swipe-under::after {
+  content: "";
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  --swipe-dim: inherit;
+  background-color: rgb(0 0 0 / calc(0.14 * var(--swipe-dim)));
+}
+[data-swiped] {
+  will-change: transform;
+}
+[data-swiped="page"] {
+  position: relative;
+  z-index: 27;
+}
+[data-swiped="page"],
+[data-swiped][role="dialog"] {
+  box-shadow: -1px 0 0 var(--hair), -12px 0 32px rgb(0 0 0 / 0.14);
+}
+
+/*
  * The top of Read on a phone (docs/phone-tabs-spec.md, reader/phone-top.tsx):
  * capsules that float 8 under the status bar, quieter than the tabs. The place
  * gives way first (its name ends in "…", never its number); the row stays one

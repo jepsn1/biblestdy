@@ -1,0 +1,255 @@
+/**
+ * The swipe itself (lib/swipe-back.ts says where). The page follows the finger;
+ * under it lies the one it goes back to, as it looked when it was left. Let go
+ * past the middle, or with a flick, and the back control is pressed.
+ */
+import { goesBack, heading, restMs } from "./swipe-back-rules";
+
+/** A touch this near the left edge may become a swipe. */
+const EDGE = 24;
+/** How far the page underneath starts to the left, of the screen's width. */
+const PARALLAX = 0.25;
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const KEPT = 4;
+
+// ---- Pages as they were left ----
+
+interface Picture {
+  href: string;
+  page: HTMLElement;
+  /** The tabs, where they stood. */
+  row: HTMLElement[];
+  scrolls: number[];
+  bars: { top: string; bottom: string };
+}
+const pictures: Picture[] = [];
+const SCROLLS = '[data-slot="scroll-area-viewport"]';
+const hrefNow = () => window.location.pathname + window.location.search;
+const shown = (el: Element) => el.getClientRects().length > 0;
+
+/** The page's outermost element, a child of <body>. */
+function pageOf(el: Element | null): HTMLElement | null {
+  let at = el;
+  while (at && at.parentElement !== document.body) at = at.parentElement;
+  return at instanceof HTMLElement ? at : null;
+}
+
+function take() {
+  const page = pageOf(document.querySelector("main"));
+  if (!page) return;
+  const root = getComputedStyle(document.documentElement);
+  const picture: Picture = {
+    href: hrefNow(),
+    page: page.cloneNode(true) as HTMLElement,
+    row: [...document.querySelectorAll(".tab-fade, .tab-row")].filter(shown).map((el) => el.cloneNode(true) as HTMLElement),
+    scrolls: [...page.querySelectorAll(SCROLLS)].map((el) => el.scrollTop),
+    bars: { top: root.getPropertyValue("--bar-top"), bottom: root.getPropertyValue("--bar-bottom") },
+  };
+  const old = pictures.findIndex((p) => p.href === picture.href);
+  if (old >= 0) pictures.splice(old, 1);
+  pictures.push(picture);
+  if (pictures.length > KEPT) pictures.shift();
+}
+
+let swiping = false;
+// The router changes the address before it draws: the old page still stands
+const push = window.history.pushState;
+window.history.pushState = function (state, title, url) {
+  if (!swiping && url && new URL(url, window.location.href).pathname + new URL(url, window.location.href).search !== hrefNow()) {
+    try {
+      take();
+    } catch (e) {
+      console.error("[swipe back]", e); // plain ground under the page, then
+    }
+  }
+  return push.call(this, state, title, url);
+};
+
+/** The layer under the page: its picture, or the plain ground. */
+function under(picture: Picture | undefined, withTabs: boolean): HTMLElement {
+  const layer = document.createElement("div");
+  layer.className = "swipe-under";
+  layer.inert = true;
+  layer.setAttribute("aria-hidden", "true");
+  if (!picture) return layer;
+  layer.style.setProperty("--bar-top", picture.bars.top);
+  layer.style.setProperty("--bar-bottom", picture.bars.bottom);
+  layer.append(picture.page.cloneNode(true), ...(withTabs ? picture.row.map((el) => el.cloneNode(true)) : []));
+  // These speak for the page on top (app.css: --bar-*), or are found by name
+  for (const name of ["data-bar-top", "data-bar-bottom", "data-swipe-back", "data-tab"])
+    layer.querySelectorAll(`[${name}]`).forEach((el) => el.removeAttribute(name));
+  for (const mask of layer.querySelectorAll("mask[id]")) {
+    const id = mask.id;
+    mask.id = `${id}-under`;
+    layer.querySelectorAll(`[mask="url(#${id})"]`).forEach((el) => el.setAttribute("mask", `url(#${id}-under)`));
+  }
+  return layer;
+}
+
+// ---- The gesture ----
+
+interface Target {
+  back: HTMLElement;
+  /** What moves. */
+  sheet: HTMLElement;
+  /** A page of its own; else something on the page, which itself lies under it. */
+  page: boolean;
+}
+
+function targetAt(at: EventTarget | null): Target | null {
+  if (!(at instanceof Element)) return null;
+  const dialog = at.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  const scope = dialog ?? pageOf(at);
+  // On the page while something modal is open: not this page's turn
+  if (!scope || (!dialog && (!scope.querySelector("main") && scope.tagName !== "MAIN"))) return null;
+  const back = [...scope.querySelectorAll<HTMLElement>("[data-swipe-back]")].filter((el) => shown(el) && (dialog || !el.closest('[role="dialog"]'))).at(-1);
+  if (!back) return null;
+  return { back, sheet: back.closest<HTMLElement>("[data-swipe-sheet]") ?? scope, page: !dialog };
+}
+
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+
+/** One swipe, from the moment it is clear that it is one. */
+function begin({ back, sheet, page }: Target) {
+  swiping = true;
+  if (document.activeElement instanceof HTMLElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+  const width = sheet.offsetWidth;
+  const to = back.closest("[data-swipe-to]")?.getAttribute("data-swipe-to") ?? back.getAttribute("href");
+  const picture = to === null ? pictures.at(-1) : pictures.find((p) => p.href === to);
+  const row = document.querySelector(".tab-row");
+  const layer = page ? under(picture, !row || !shown(row)) : null;
+  if (layer) {
+    document.body.append(layer);
+    layer.querySelectorAll(SCROLLS).forEach((el, i) => (el.scrollTop = picture?.scrolls[i] ?? 0));
+  }
+  sheet.setAttribute("data-swiped", page ? "page" : "part");
+
+  const put = (x: number, ms = 0) => {
+    const how = ms ? `transform ${ms}ms ${EASE}` : "none";
+    sheet.style.transition = how;
+    sheet.style.transform = `translateX(${x}px)`;
+    if (!layer) return;
+    layer.style.transition = ms ? `${how}, --swipe-dim ${ms}ms ${EASE}` : "none";
+    layer.style.transform = `translateX(${(x / width - 1) * PARALLAX * 100}%)`;
+    layer.style.setProperty("--swipe-dim", String(1 - x / width));
+  };
+  const clear = () => {
+    layer?.remove();
+    sheet.removeAttribute("data-swiped");
+    sheet.style.removeProperty("transform");
+    sheet.style.removeProperty("transition");
+    swiping = false;
+  };
+  const glide = async (x: number, ms: number) => {
+    if (still()) ms = 0;
+    put(x, ms);
+    if (ms) await new Promise((r) => setTimeout(r, ms + 20));
+  };
+
+  let x = 0;
+  put(0);
+  return {
+    move(dx: number) {
+      x = Math.min(width, Math.max(0, dx));
+      put(x);
+    },
+    async end(speed: number) {
+      const yes = goesBack(x, width, speed);
+      await glide(yes ? width : 0, restMs(yes ? width - x : x, speed));
+      if (!yes) return clear();
+      back.click();
+      // Until the page before stands there, its picture does
+      const late = performance.now() + 900;
+      while (back.isConnected && shown(back) && performance.now() < late) await frame();
+      if (back.isConnected && shown(back)) await glide(0, 200); // it stayed: a question, or no way back
+      else {
+        await frame();
+        await frame();
+      }
+      clear();
+    },
+    async cancel() {
+      await glide(0, 160);
+      clear();
+    },
+  };
+}
+
+let listeners = 0;
+let stop = () => {};
+
+/** Swipes are heard while at least one back control asks for it. */
+export function listen(): () => void {
+  if (listeners++ === 0) stop = hear();
+  let on = true;
+  return () => {
+    if (!on) return;
+    on = false;
+    if (--listeners === 0) stop();
+  };
+}
+
+function hear(): () => void {
+  let from: { id: number; x: number; y: number; target: Target } | null = null;
+  let run: ReturnType<typeof begin> | null = null;
+  let trail: { x: number; t: number }[] = [];
+
+  const onStart = (e: TouchEvent) => {
+    if (run) {
+      // A second finger: neither here nor there
+      if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+      return;
+    }
+    from = null;
+    const touch = e.touches[0];
+    if (swiping || !touch || e.touches.length > 1 || touch.clientX > EDGE || window.innerWidth >= 640) return;
+    const target = targetAt(e.target);
+    if (target) from = { id: touch.identifier, x: touch.clientX, y: touch.clientY, target };
+  };
+  const onMove = (e: TouchEvent) => {
+    const touch = from && [...e.changedTouches].find((t) => t.identifier === from!.id);
+    if (!from || !touch) return;
+    const dx = touch.clientX - from.x;
+    if (!run) {
+      const way = heading(dx, touch.clientY - from.y);
+      if (way === "other" || !e.cancelable || !from.target.back.isConnected) from = null;
+      if (way !== "back" || !from) return;
+      run = begin(from.target);
+      trail = [];
+    }
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    trail.push({ x: touch.clientX, t: e.timeStamp });
+    if (trail.length > 5) trail.shift();
+    run.move(dx);
+  };
+  const over = (e: TouchEvent) => {
+    if (!from || ![...e.changedTouches].some((t) => t.identifier === from!.id)) return;
+    const was = run;
+    from = run = null;
+    if (!was) return;
+    if (e.cancelable) e.preventDefault(); // no press where it ended
+    e.stopPropagation();
+    if (e.type === "touchcancel") return void was.cancel();
+    const [first, last] = [trail[0], trail.at(-1)];
+    // Held still before letting go: no flick
+    const speed = first && last && last.t > first.t && e.timeStamp - last.t < 80 ? (last.x - first.x) / (last.t - first.t) : 0;
+    void was.end(speed);
+  };
+
+  const hard = { capture: true, passive: false } as const;
+  document.addEventListener("touchstart", onStart, hard);
+  document.addEventListener("touchmove", onMove, hard);
+  document.addEventListener("touchend", over, hard);
+  document.addEventListener("touchcancel", over, hard);
+  return () => {
+    // Mid-swipe the back control may go: the swipe is finished by its end
+    document.removeEventListener("touchstart", onStart, hard);
+    document.removeEventListener("touchmove", onMove, hard);
+    document.removeEventListener("touchend", over, hard);
+    document.removeEventListener("touchcancel", over, hard);
+    if (run) void run.cancel();
+    from = run = null;
+  };
+}

@@ -3,13 +3,13 @@ import { ChevronLeft, CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { Chip } from "~/components/chip";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { placesToOffer, readRecent, START_PLACES } from "~/lib/recent-passages";
 import { referenceLabel } from "~/lib/reference-label";
+import { useSwipeBack } from "~/lib/swipe-back";
 import { cn } from "~/lib/utils";
 import { chapterHref } from "./chapter-nav";
 import { canonGroups, filterPlaces, placeLabel } from "./place-filter";
@@ -35,7 +35,7 @@ export function PlacePanel({
   book: string;
   chapter: number;
   scheme: Scheme;
-  /** Phones open on the chapters: Recent sits above them too (#142). */
+  /** Phones open on the chapters: where to start sits above them too (#142). */
   offerOnChapters: boolean;
   startStep: Step;
   focusFilter: boolean;
@@ -53,6 +53,7 @@ export function PlacePanel({
   // The option Enter picks (combobox active descendant)
   const [active, setActive] = useState<string | null>(null);
   const activeId = active && filter.books.includes(active) ? active : (filter.best ?? (query ? null : book || null));
+  useSwipeBack(step === "chapters");
   const inputRef = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLUListElement>(null);
@@ -261,11 +262,11 @@ export function PlacePanel({
           ) : (
             <>
             {offerOnChapters && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
-            <nav aria-label={t("reader.stripLabel", { book: nameOf(stepBook) })} className="px-[12px] pb-[20px] max-md:px-[20px]">
+            <nav aria-label={t("reader.stripLabel", { book: nameOf(stepBook) })} data-swipe-sheet="" className="px-[12px] pb-[20px] max-md:px-[20px]">
               {/* The grid's arrow keys (the links stay plain links in a list) */}
               <div role="presentation" onKeyDown={onGridKey}>
               <div className="mb-[4px] flex flex-wrap items-center gap-x-[8px]">
-                <Button variant="ghost" size="touch" className="-ml-[8px] gap-1 pr-[12px] pl-0 text-muted-foreground" onClick={backToBooks}>
+                <Button variant="ghost" size="touch" className="-ml-[8px] gap-1 pr-[12px] pl-0 text-muted-foreground" data-swipe-back="" onClick={backToBooks}>
                   <ChevronLeft aria-hidden />
                   {t("place.allBooks")}
                 </Button>
@@ -306,12 +307,9 @@ export function PlacePanel({
 }
 
 /**
- * Where you were and where to start (#142), on top of the chooser while the
- * filter is empty: "Continue: John 3, page 2" (the newest place that isn't
- * this one) and up to four more read lately, as one line of worded links;
- * for a newcomer (under 3 chapters read), four good places to start, each
- * with a plain line that quotes the text or names the kind of book. This
- * device only (its label says so). Links, in Tab order after the filter.
+ * For a newcomer (under 3 chapters read, #142): four good places to start on top
+ * of the chooser while the filter is empty, each with a plain line that quotes
+ * the text or names the kind of book. Places read lately are on the Search page.
  */
 function PlacesOffer({ book, chapter, onDone }: { book: string; chapter: number; onDone: () => void }) {
   const { t, i18n } = useTranslation();
@@ -319,50 +317,27 @@ function PlacesOffer({ book, chapter, onDone }: { book: string; chapter: number;
   const nameOf = useBookName();
   const id = useId();
   // Read once when the chooser opens (client only: it opens on a click)
-  const [offer] = useState(() => placesToOffer(readRecent(), book ? { book, chapter } : null));
+  const [newcomer] = useState(() => placesToOffer(readRecent(), null).start);
   const label = (r: { book: string; chapter: number }) => referenceLabel(r, nameOf, locale);
-  const recent = offer.continueAt ? [offer.continueAt, ...offer.recent] : [];
-  const starts = offer.start ? START_PLACES.filter((s) => s.book !== book || s.chapter !== chapter) : [];
-  if (recent.length === 0 && starts.length === 0) return null;
+  const starts = newcomer ? START_PLACES.filter((s) => s.book !== book || s.chapter !== chapter) : [];
+  if (starts.length === 0) return null;
   return (
     <div className="flex flex-col gap-[20px] px-[20px] pt-[4px] pb-[24px]">
-      {recent.length > 0 && (
-        <section aria-labelledby={`${id}-recent`}>
-          <h2 id={`${id}-recent`} className="label pb-[8px]">
-            {t("place.recent")}
-          </h2>
-          <ul className="flex flex-wrap gap-x-[8px] gap-y-[8px] pointer-coarse:gap-y-[16px]">
-            {recent.map((r, i) => (
-              <li key={`${r.book}/${r.chapter}`}>
-                <Chip kind="verse" to={chapterHref(r, r.page ?? 0)} onClick={onDone}>
-                  {i === 0
-                    ? r.page
-                      ? t("place.continueAtPage", { place: label(r), page: r.page + 1 })
-                      : t("place.continueAt", { place: label(r) })
-                    : label(r)}
-                </Chip>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {starts.length > 0 && (
-        <section aria-labelledby={`${id}-start`} >
-          <h2 id={`${id}-start`} className="label pb-[8px]">
-            {t("place.start")}
-          </h2>
-          <ul className="-mx-[12px] grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-[2px]">
-            {starts.map((s) => (
-              <li key={`${s.book}/${s.chapter}`}>
-                <Link to={chapterHref(s)} onClick={onDone} className="row-answers flex min-h-[56px] flex-col justify-center rounded-control px-[12px] py-[6px] font-serif text-phone font-medium">
-                  {label(s)}
-                  <span className="font-sans text-control font-normal text-muted-foreground">{t(`place.lines.${s.line}`)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-labelledby={`${id}-start`}>
+        <h2 id={`${id}-start`} className="label pb-[8px]">
+          {t("place.start")}
+        </h2>
+        <ul className="-mx-[12px] grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-[2px]">
+          {starts.map((s) => (
+            <li key={`${s.book}/${s.chapter}`}>
+              <Link to={chapterHref(s)} onClick={onDone} className="row-answers flex min-h-[56px] flex-col justify-center rounded-control px-[12px] py-[6px] font-serif text-phone font-medium">
+                {label(s)}
+                <span className="font-sans text-control font-normal text-muted-foreground">{t(`place.lines.${s.line}`)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
