@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import type {
   Annotation,
   AnnotationMark,
@@ -8,6 +8,12 @@ import type {
 } from '@biblestdy/shared';
 import { db } from '../db';
 import { annotation } from '../db/schema';
+import {
+  anchorHere,
+  candidateChapters,
+  idIsAbbr,
+  type AbbrOf,
+} from '../notes/chapter-scope';
 
 const MARKS = new Set<AnnotationMark>([
   'contour',
@@ -19,6 +25,8 @@ const MARKS = new Set<AnnotationMark>([
 /** Persistence for inline annotations. All queries are scoped to a single user. */
 @Injectable()
 export class AnnotationsService {
+  constructor(private readonly abbrOf: AbbrOf = idIsAbbr) {}
+
   async listForChapter(
     userId: string,
     translationId: string,
@@ -38,6 +46,38 @@ export class AnnotationsService {
         ),
       );
     return rows.map(toAnnotation);
+  }
+
+  /** The margin notes (those with text) written in other translations that
+   * land in this chapter, by the verse-number map (as notes do). They keep
+   * their own translation, numbers and words. */
+  async listElsewhere(
+    userId: string,
+    translationId: string,
+    book: string,
+    chapter: number,
+  ): Promise<Annotation[]> {
+    const abbr = (await this.abbrOf(translationId)) ?? '';
+    const rows = await db
+      .select()
+      .from(annotation)
+      .where(
+        and(
+          eq(annotation.userId, userId),
+          ne(annotation.translationId, translationId),
+          eq(annotation.book, book),
+          inArray(annotation.chapter, candidateChapters(abbr, book, chapter)),
+          isNotNull(annotation.text),
+          isNull(annotation.deletedAt),
+        ),
+      );
+    const abbrs = new Map<string, string>();
+    for (const id of new Set(rows.map((r) => r.translationId)))
+      abbrs.set(id, (await this.abbrOf(id)) ?? '');
+    const scope = { translationId, abbr, book, chapter, abbrs };
+    return rows
+      .filter((r) => r.text && anchorHere(r, scope) !== null)
+      .map(toAnnotation);
   }
 
   /** Every live annotation of the user's, most recently edited first. */

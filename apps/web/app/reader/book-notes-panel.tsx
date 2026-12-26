@@ -1,9 +1,8 @@
-import type { Annotation } from "@biblestdy/shared";
 import { groupForChapter, shelvesOf, spansIn, type NoteSection } from "@biblestdy/shared/note-place";
 import { ChevronRight, PenLine, Plus } from "lucide-react";
-import { useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Link } from "react-router";
 import { CardSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useBookName } from "~/lib/book-name";
@@ -13,7 +12,6 @@ import "../locales/notes-panel";
 import { chapterHeading } from "../notes/chapter-heading";
 import { notesHref } from "../notes/list-view";
 import { MarginRow } from "../notes/margin-row";
-import { openInBible } from "../notes/open-in-bible";
 import { NewNoteChoice } from "../notes/new-note-choice";
 import { NoteRow } from "../notes/note-row";
 import { PaperSlab } from "../notes/paper-slab";
@@ -62,19 +60,6 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   const count = useMemo(() => countWritten(items.filter((w) => shelvesOf(w).includes(book))), [items, book]);
   const about = aboutChapter(book, chapter, abbr);
 
-  const navigate = useNavigate();
-  const { revalidate } = useRevalidator();
-  /** To a margin note's verse. Within the open chapter a new verse in
-   * the address loads nothing: its translation is asked for first. */
-  function leave(e: MouseEvent, margin: Annotation) {
-    if (margin.translationId === translationId || margin.book !== book || margin.chapter !== chapter) return onLeave?.();
-    e.preventDefault();
-    void revalidate().then(() => {
-      onLeave?.();
-      void navigate(openInBible(margin).to);
-    });
-  }
-
   const creating = useRef(false);
   /** A blank note about this chapter, beside the text. */
   async function write() {
@@ -110,7 +95,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
           <MarginRow
             margin={item.margin}
             variant="panel"
-            onLeave={(e) => leave(e, item.margin)}
+            onLeave={onLeave}
             localizer={localizer}
             writtenIn={item.margin.translationId === translationId ? undefined : abbrOf(item.margin.translationId)}
           />

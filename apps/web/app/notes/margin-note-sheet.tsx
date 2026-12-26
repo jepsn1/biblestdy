@@ -10,7 +10,7 @@ import "../locales/notes-home";
 import { MarginPanel, useMarginText } from "../reader/margin-panel";
 import { useNoteList } from "./list-context";
 import { noteTitle } from "./note-list";
-import { openInBible } from "./open-in-bible";
+import { openMarginInBible } from "./open-in-bible";
 import { passageGroups } from "./passage-list";
 import { marginPlace, type Written } from "./written";
 
@@ -118,8 +118,8 @@ export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation
             read={{
               label: t("notesHome.read", { chapter: label }),
               onRead: () => {
-                const { to, onClick } = openInBible(shown);
-                onClick();
+                const { to, onClick } = openMarginInBible(shown, shelves.localizer);
+                onClick?.();
                 leave(to);
               },
             }}

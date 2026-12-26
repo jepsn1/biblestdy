@@ -1,6 +1,5 @@
 import type { Annotation } from "@biblestdy/shared";
 import { PenLine } from "lucide-react";
-import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { bookLocale, useBookName } from "~/lib/book-name";
@@ -10,7 +9,7 @@ import { cn, focusRing } from "~/lib/utils";
 import "../locales/notes-home";
 import type { Localizer } from "../reader/localizer";
 import { RowDate, RowDetails, rowLook, rowOpens } from "./note-row";
-import { openInBible } from "./open-in-bible";
+import { openMarginInBible } from "./open-in-bible";
 import { marginPlace } from "./written";
 
 /** One margin note in a list, beside `NoteRow`: its text in the pen's hand and
@@ -36,13 +35,13 @@ export function MarginRow({
   /** The verse is a link of its own. */
   linked?: boolean;
   /** What lies over the text gives way to it. */
-  onLeave?: (e: MouseEvent) => void;
+  onLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const list = variant === "list";
   const unsaved = useMarginDrafts().some((d) => d.id === margin.id && d.failed);
-  const { to, onClick } = openInBible(margin);
+  const { to, onClick } = openMarginInBible(margin, localizer);
   const look = cn(rowOpens, "line-clamp-3 italic text-(--note-ink-text)", list && "max-w-[40rem]");
   const place = referenceLabel(marginPlace(margin, localizer), nameOf, bookLocale(i18n.language));
   return (
@@ -54,9 +53,9 @@ export function MarginRow({
       ) : (
         <Link
           to={to}
-          onClick={(e) => {
-            onClick();
-            onLeave?.(e);
+          onClick={() => {
+            onClick?.();
+            onLeave?.();
           }}
           data-no-press=""
           className={look}

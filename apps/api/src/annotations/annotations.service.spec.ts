@@ -99,3 +99,50 @@ describe.runIf(devDb)('AnnotationsService.create, sent again', () => {
     ).rejects.toThrow(ConflictException);
   });
 });
+
+describe.runIf(devDb)('AnnotationsService.listElsewhere', () => {
+  const me = randomUUID();
+  const svc = new AnnotationsService();
+  const at = (
+    translationId: string,
+    book: string,
+    chapter: number,
+    verse: number,
+  ) => ({
+    ...words,
+    translationId,
+    book,
+    chapter,
+    startVerse: verse,
+    endVerse: verse,
+  });
+  const texts = async (t: string, b: string, c: number) =>
+    (await svc.listElsewhere(me, t, b, c)).map((a) => a.text).sort();
+
+  beforeAll(async () => {
+    await db
+      .insert(user)
+      .values({ id: me, name: 't', email: `${me}@test.invalid` });
+  });
+  afterAll(async () => {
+    await db.delete(user).where(eq(user.id, me));
+  });
+
+  it('has the text of other translations, not marks, nor its own', async () => {
+    await svc.create(me, { ...at('WEB', 'JHN', 3, 3), text: 'In WEB' });
+    await svc.create(me, { ...at('KJV', 'JHN', 3, 3), text: 'In KJV' });
+    await svc.create(me, { ...at('WEB', 'JHN', 3, 4), mark: 'underline' });
+    await svc.create(me, { ...at('WEB', 'JHN', 4, 3), text: 'Next chapter' });
+    expect(await texts('KJV', 'JHN', 3)).toEqual(['In WEB']);
+    expect(await texts('NIV', 'JHN', 3)).toEqual(['In KJV', 'In WEB']);
+    const [row] = await svc.listElsewhere(me, 'KJV', 'JHN', 3);
+    expect(row).toMatchObject({ translationId: 'WEB', startVerse: 3 });
+  });
+
+  it('finds the chapter by the verse-number map: Mal 4:5 is Danish 3,23', async () => {
+    await svc.create(me, { ...at('WEB', 'MAL', 4, 5), text: 'Elijah' });
+    expect(await texts('BPH', 'MAL', 3)).toEqual(['Elijah']);
+    expect(await texts('KJV', 'MAL', 3)).toEqual([]);
+    expect(await texts('KJV', 'MAL', 4)).toEqual(['Elijah']);
+  });
+});

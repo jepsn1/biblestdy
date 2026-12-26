@@ -26,10 +26,12 @@ export function useAllAnnotationsQuery(enabled: boolean) {
   return { annotations, loaded: isFetched, failed: isLoadingError, retry: refetch };
 }
 
-/** One chapter's annotations — shared with the neighbour prefetch. A failed
+/** One chapter's annotations, and the margin notes written in other
+ * translations on its verses (their own `translationId`: their words aren't
+ * these) — shared with the neighbour prefetch. A failed
  * load stays an error (never "no annotations"): the reader says so. */
 export function annotationsQuery(translationId: string, book: string, chapter: number) {
-  const params = new URLSearchParams({ translation: translationId, book, chapter: String(chapter) });
+  const params = new URLSearchParams({ translation: translationId, book, chapter: String(chapter), everywhere: "1" });
   return {
     queryKey: ["annotations", translationId, book, chapter],
     queryFn: () => api<Annotation[]>(`/api/annotations?${params}`),
@@ -51,9 +53,11 @@ export function useAnnotations(translationId: string, book: string, chapter: num
   useQuoteBackfill("annotations", saved, text, key);
   // What isn't saved yet stands where it was written
   const unsaved = useMarginDrafts();
-  const annotations = useMemo(() => withMarginDrafts(saved, unsaved, { translationId, book, chapter }), [saved, unsaved, translationId, book, chapter]);
+  const rows = useMemo(() => withMarginDrafts(saved, unsaved, { translationId, book, chapter }), [saved, unsaved, translationId, book, chapter]);
+  const annotations = useMemo(() => rows.filter((a) => a.translationId === translationId), [rows, translationId]);
+  const elsewhere = useMemo(() => rows.filter((a) => a.translationId !== translationId), [rows, translationId]);
 
-  const { put, save, ...writes } = annotationWrites(annotations, key);
+  const { put, save, ...writes } = annotationWrites(rows, key);
 
   /** body null = a plain pen mark in `mark` style. */
   async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark, id = newId()): Promise<void> {
@@ -66,7 +70,7 @@ export function useAnnotations(translationId: string, book: string, chapter: num
     }
   }
 
-  return { annotations, loaded: isFetched, failed: isError, retry: refetch, add, ...writes };
+  return { annotations, elsewhere, loaded: isFetched, failed: isError, retry: refetch, add, ...writes };
 }
 
 /** A new margin note's row. */

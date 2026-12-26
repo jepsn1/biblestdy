@@ -9,6 +9,7 @@ import { ChapterText } from "./chapter-text";
 import { HighlightMarks } from "./highlight-marks";
 import { SPOT_ELSEWHERE } from "./spotlight";
 import type { ReaderTool } from "./tool-palette";
+import { useMarginsElsewhere } from "./margins-elsewhere";
 import { useAnnotations } from "./use-annotations";
 import { useHighlights } from "./use-highlights";
 import { useLocalizer } from "./localizer";
@@ -108,6 +109,7 @@ export function ChapterSpill({
   const { translationId, book } = chapter;
   const highlightsApi = useHighlights(translationId, book, chapter.chapter, chapter);
   const annotationsApi = useAnnotations(translationId, book, chapter.chapter, chapter);
+  const elsewhere = useMarginsElsewhere(annotationsApi.elsewhere, chapter);
   const notesApi = useNotes(translationId, book, chapter.chapter);
   // Refs and other translations' anchors through the versification map
   // (#163), a lazy chunk: those marks wait for it
@@ -132,7 +134,7 @@ export function ChapterSpill({
     };
   }, []);
   const iconsKey = noteMarks.map((m) => `${m.startVerse}-${m.endVerse}`).join();
-  const inkSig = annotationsApi.annotations.map((a) => `${a.id}:${a.text?.length ?? 0}`).join();
+  const inkSig = [...annotationsApi.annotations, ...elsewhere].map((a) => `${a.id}:${a.text?.length ?? 0}`).join();
   const sig = `${translationId}/${book}.${chapter.chapter}|${lastPage}|${stride}|${layoutKey}|${inkSig}|${iconsKey}|${fontTick}`;
   const [fit, setFit] = useState<{ sig: string; n: number } | null>(null);
   const n = fit?.sig === sig ? fit.n : null;
@@ -207,6 +209,7 @@ export function ChapterSpill({
         bookName={bookName}
         highlights={highlightsApi.highlights}
         annotations={annotationsApi.annotations}
+        elsewhere={elsewhere}
         noteMarks={noteMarks}
         allNotes={allNotes}
         activeAnnotationId={activeAnnotationId}

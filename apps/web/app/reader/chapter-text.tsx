@@ -20,6 +20,7 @@ import { preloadWhenIdle } from "~/lib/lazy-module";
 import { cn, focusRing } from "~/lib/utils";
 import { MarginPanel, useMarginText } from "./margin-panel";
 import { marginSheet } from "./margin-sheet-loader";
+import type { MarginElsewhere } from "./margins-elsewhere";
 import { anchorReferenceLabel, canCopy, formatCopy } from "./copy-attribution";
 import { NOTE_INK, NOTE_INK_TEXT, NOTE_INK_TEXT_ACTIVE, NOTE_INK_WASH } from "./highlight-colors";
 import { inFlowInkKey, lineOf, menuTop, type Rect } from "./ink-geometry";
@@ -127,6 +128,7 @@ export function ChapterText({
   bookName,
   highlights,
   annotations,
+  elsewhere,
   noteMarks,
   allNotes,
   activeAnnotationId,
@@ -170,6 +172,9 @@ export function ChapterText({
   bookName: string;
   highlights: Highlight[];
   annotations: Annotation[];
+  /** Margin notes written in other translations: a line at the verse's end,
+   * never a mark on these words. */
+  elsewhere: MarginElsewhere[];
   noteMarks: NoteMark[];
   /** Every note of the user — the attach-an-existing-note picker. */
   allNotes: Note[];
@@ -243,9 +248,10 @@ export function ChapterText({
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const margin = menu?.kind === "margin" ? menu : null;
-  const marginRow = margin?.id ? annotations.find((a) => a.id === margin.id) : undefined;
+  const marginRow = margin?.id ? (annotations.find((a) => a.id === margin.id) ?? elsewhere.find((a) => a.id === margin.id)) : undefined;
+  const foreign = !!marginRow && marginRow.translationId !== chapter.translationId;
   const marginRef = margin ? t("margin.heading", { ref: anchorReferenceLabel(margin.anchor, locale) }) : "";
-  const anyMarks = annotations.length > 0;
+  const anyMarks = annotations.length + elsewhere.length > 0;
   useEffect(() => (anyMarks ? preloadWhenIdle(marginSheet) : undefined), [anyMarks]);
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const Section = headingLevel === 1 ? "h2" : "h3";
@@ -1066,7 +1072,7 @@ export function ChapterText({
     openCompose.current = null;
     if (!left) return;
     const text = left.text.trim() || null;
-    const was = annotations.find((a) => a.id === left.id)?.text ?? null;
+    const was = [...annotations, ...elsewhere].find((a) => a.id === left.id)?.text ?? null;
     if (text === was) return;
     if (left.id) onEditAnnotation(left.id, text);
     else onAddAnnotation(left.anchor, text);
@@ -1091,7 +1097,7 @@ export function ChapterText({
   function openMargin(a: Annotation, hit?: { at: WordPos; highlight: Highlight | null; notes: NoteAtWord[] }) {
     setTouchSel(null);
     const stroke = { startVerse: a.startVerse, startWord: a.startWord, endVerse: a.endVerse, endWord: a.endWord };
-    const lit = hit ? hit.highlight : highlights.find((h) => inAnchor(h, { verse: stroke.startVerse, word: stroke.startWord }) || inAnchor(a, { verse: h.startVerse, word: h.startWord }));
+    const lit = hit ? hit.highlight : a.translationId !== chapter.translationId ? undefined : highlights.find((h) => inAnchor(h, { verse: stroke.startVerse, word: stroke.startWord }) || inAnchor(a, { verse: h.startVerse, word: h.startWord }));
     setMenu({
       kind: "margin",
       anchor: a,
@@ -1168,10 +1174,11 @@ export function ChapterText({
   }
 
   // Inline ink (#63): annotation lines print after their END verse.
-  const linesByVerse = new Map<number, Annotation[]>();
+  const linesByVerse = new Map<number, (Annotation & Partial<MarginElsewhere>)[]>();
   if (inlineAnnotations)
     for (const a of [...annotations].filter((x) => x.text).sort((x, y) => x.startVerse - y.startVerse || x.startWord - y.startWord))
       linesByVerse.set(a.endVerse, [...(linesByVerse.get(a.endVerse) ?? []), a]);
+  for (const a of elsewhere) linesByVerse.set(a.endVerse, [...(linesByVerse.get(a.endVerse) ?? []), a]);
   /** Phones: a mark without a line of text here still has a button, for screen
    * readers and for its bracket's strip (margin-sheet BracketStrips). */
   const marksByVerse = new Map<number, Annotation[]>();
@@ -1463,7 +1470,7 @@ export function ChapterText({
                         data-ink-box
                         lang={i18n.language}
                         data-open-mark={a.id}
-                        aria-label={`${t("margin.heading", { ref: anchorReferenceLabel(a, locale) })}: ${a.text}`}
+                        aria-label={`${t("margin.heading", { ref: anchorReferenceLabel(a, locale) })}: ${a.text}${a.writtenIn ? `. ${t("connections.writtenIn", { abbr: a.writtenIn })}` : ""}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           openMargin(a);
@@ -1480,6 +1487,7 @@ export function ChapterText({
                         }}
                       >
                         {a.text}
+                        {a.writtenIn && <span className="font-sans text-[0.8em] whitespace-nowrap not-italic"> · {a.writtenIn}</span>}
                       </button>
                   ))}
                   {here && marksByVerse.get(v.verse)?.map(openMark)}
@@ -1706,8 +1714,8 @@ export function ChapterText({
               }}
               onRecolor={(color) => onRecolorHighlight(margin.highlightId!, color)}
               onRemoveHighlight={() => onRemoveHighlight(margin.highlightId!)}
-              onAddToNote={allNotes.length > 0 ? () => setMenu({ kind: "attach", anchor: anchorOf(marginRow) }) : undefined}
-              onMark={(mark) => onMarkAnnotation?.(marginRow.id, mark)}
+              onAddToNote={allNotes.length > 0 && !foreign ? () => setMenu({ kind: "attach", anchor: anchorOf(marginRow) }) : undefined}
+              onMark={foreign ? undefined : (mark) => onMarkAnnotation?.(marginRow.id, mark)}
               onDelete={() => {
                 closeMenu();
                 onRemoveAnnotation(marginRow.id);
