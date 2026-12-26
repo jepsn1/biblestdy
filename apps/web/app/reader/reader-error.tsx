@@ -112,7 +112,8 @@ export function ReaderError({ error, params }: { error: unknown; params: { book:
           <RotateCw aria-hidden className={cn(revalidator.state === "loading" && "animate-spin")} />
           {t("error.tryAgain")}
         </Button>
-        {backToReading}
+        {/* Too busy to say who this is: so is any other chapter */}
+        {kind !== "busy" && backToReading}
       </>
     );
   }
