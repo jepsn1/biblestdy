@@ -1,0 +1,21 @@
+# The note you are working in
+
+Owner, 2026-12-26: "You read your Bible, then you write your note, then you go back and forth, you find a reference, and you type that reference into the note. That's the feel I want: you have your note, you tap over to the text and read it, and then you can mark something and send it back to the note that's currently open."
+
+Wins over `margin-notes-spec.md` where they differ (pill order 3.1, "Add to note" 3.8, "Show in Bible" 3.4).
+
+## How it works
+
+1. **Opening or starting a note makes it the open note.** There is one at a time. It stays open across chapters, books, tabs and a restart of the app, until it is closed or another is opened.
+2. **Over to the text:** the Read tab, or a verse in the note. A slim bar over the tabs says which note is open: page icon, title, "Back to note", and a cross that closes it. Reading is otherwise as always. The bar "Show in Bible" gives today is this same bar.
+3. **Mark something:** with a note open the pill's first button is **Add to note / Føj til note**, and it goes straight into the open note. No list of notes, nothing covers the text. "Highlight", "Write in margin" and "More" follow. With no note open the pill is as in 3.1, and "Add to note…" in More asks which.
+4. **It lands where you stopped writing**, as a verse reference with room to write after it: at the caret's last place, else at the end. The bar answers "John 3:16 added · Undo". You stay in the text and can add more.
+5. **Back to note:** the note as you left it, the new reference in view, the caret after it, ready to type.
+6. **Desktop:** the same with the note beside the text; no bar is needed, the pill's button is the same.
+7. **Seeing it from the text:** a verse that a note cites carries a small reference marker (under trial: in the line or in the margin). A tap lists the notes. The verse number itself still selects the verse.
+
+## Must hold
+
+- Unsaved words in the open note are never lost by an insert, also when it is not on screen, or was changed on another device.
+- Marking three words adds the whole verse's reference. Quoting the marked words is not in the first version.
+- A closed note adds nothing silently: without the bar there is no "open note".
