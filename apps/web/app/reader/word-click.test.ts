@@ -55,14 +55,18 @@ describe("wordClick (C3)", () => {
       notes: [{ noteId: "n1" }],
     });
   });
-  it("a margin note with text focuses its box; linked too, it offers the choice", () => {
+  it("margin text always opens its own sheet, with the note and the highlight there", () => {
     expect(wordClick({ annotation: written, highlight: null, notes: [] })).toEqual({
-      kind: "focusAnnotation",
+      kind: "margin",
       annotation: written,
+      highlight: null,
+      notes: [],
     });
-    expect(wordClick({ annotation: written, highlight: null, notes: one })).toMatchObject({
-      kind: "notes",
+    expect(wordClick({ annotation: written, highlight: gold, notes: one }, { verseLinksOpen: false })).toEqual({
+      kind: "margin",
       annotation: written,
+      highlight: gold,
+      notes: [{ noteId: "n1", title: "Bronze serpent" }],
     });
   });
   it("two notes on bare words: a list to pick from", () => {

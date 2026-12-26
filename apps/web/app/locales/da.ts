@@ -123,7 +123,6 @@ const da: typeof en = {
     verseLabelNotes: "Vers {{n}}, note: {{notes}}, markér: {{text}}",
     notesOn: "Noter til {{ref}}",
     openNoteNamed: "Åbn note: {{title}}",
-    editAnnotation: "Redigér annotering: {{text}}",
     skipToText: "Spring til teksten",
     continued: "↩ forts.",
     annotationContinued: "Annotering, fortsat: {{text}}",
@@ -188,6 +187,23 @@ const da: typeof en = {
     remove: "Fjern pennestreg",
     text: "Med tekst",
   },
+  /** Margin sheet: a margin note's own drawer (phones) or panel */
+  margin: {
+    heading: "Annotering · {{ref}}",
+    edit: "Redigér",
+    open: "Åbn: {{title}}",
+    left_one: "{{count}} tegn tilbage",
+    left_other: "{{count}} tegn tilbage",
+    full: "En annotering kan højst være 500 tegn.",
+    cut_one: "Det sidste tegn kom ikke med.",
+    cut_other: "De sidste {{count}} tegn kom ikke med.",
+    asNote: "Fortsæt som note",
+    saved: "Gemt",
+    textRemoved: "Teksten er fjernet, stregen bliver",
+    deleted: "Annotering slettet. Den ligger under Senest slettet",
+    unsavedPhone: "Ikke gemt endnu. Ligger på denne telefon.",
+    unsaved: "Ikke gemt endnu. Ligger på denne enhed.",
+  },
   menu: {
     highlight: "Fremhæv ({{color}})",
     annotate: "Annotér",
@@ -196,8 +212,6 @@ const da: typeof en = {
     createNoteHint: "En længere note der åbner ved siden af teksten",
     noteLink: "Tilføj til en note…",
     noteLinkHint: "Knyt en eksisterende note til dette bibelvers",
-    /** A word several notes link (#212) */
-    showAnnotation: "Vis annoteringen",
     copy: "Kopiér",
     copyHint: "Kopierer teksten med henvisning (også ⌘C / Ctrl+C)",
     compare: "Sammenlign oversættelser",
@@ -225,7 +239,6 @@ const da: typeof en = {
     highlighted: "Fremhævet",
     selected: "Markeret: {{ref}}. Fremhæv, Note, Mere, Luk.",
     highlightLabel: "Handlinger for fremhævningen",
-    annotationLabel: "Ny annotering",
     cancel: "Annullér",
   },
   note: {
@@ -430,148 +443,9 @@ const da: typeof en = {
     deleteError: "Sletningen mislykkedes — prøv igen.",
     deleteCancel: "Behold min konto",
   },
+  /** The rest of the landing page's words load with it (locales/landing.ts). */
   landing: {
-    metaTitle: "Well-Worn Bible — et stille sted at studere Bibelen",
-    metaDescription:
-      "Læs Skriften, fremhæv det der taler til dig, og gem dine noter ved de tekster de hører til. Gratis, privat, på dansk og engelsk.",
     signIn: "Log ind",
-    eyebrow: "Til dig der læser Bibelen",
-    heroTitleA: "Skriften først.",
-    heroTitleB: "Dine noter ved siden af.",
-    heroBody:
-      "Well-Worn Bible er et stille sted at læse Bibelen, fremhæve det du lægger mærke til, og gemme dine tanker ved de tekster de hører til \u2014 så du kan finde dem igen.",
-    ctaStart: "Begynd at læse",
-    ctaHow: "Se hvordan det virker",
-    ctaNote: "Gratis. Du logger ind med din e-mail \u2014 vi sender dig en kode. Ingen reklamer, ingen sporing.",
-    whyVerse:
-      "\u00bbYou search the Scriptures, because you think that in them you have eternal life; and these are they which testify about me. Yet you will not come to me, that you may have life.\u00ab",
-    whyVerseRef: "Joh 5,39\u201340 \u00b7 WEB",
-    whyBody1:
-      "Målet er ikke at læse Bibelen for læsningens skyld, og heller ikke at samle noter. Skrifterne peger på Jesus Kristus \u2014 og i ham er livet.",
-    whyBody2:
-      "Derfor prøver Well-Worn Bible at holde sig i baggrunden. Teksten kommer først \u2014 med ro til at lytte, og et sted at gemme det du lærer.",
-    howEyebrow: "Sådan læser du",
-    howTitle: "Som med blyant og papir",
-    howBody:
-      "Vælg nogle ord, og bestem så hvor meget du vil skrive om dem — fra ingenting til en hel side.",
-    howHighlightTitle: "Fremhæv med farve",
-    howHighlightBody:
-      "Træk en farve hen over de ord der fik dig til at stoppe op \u2014 som med en overstregningspen. Seks farver, ingen tekst nødvendig.",
-    howMarginTitle: "Skriv i margenen",
-    howMarginBody:
-      "Sæt ring om et ord eller en streg ved et par vers, og skriv en kort tanke ved siden af \u2014 som en blyant i din Bibel.",
-    howNoteTitle: "Skriv en note",
-    howNoteBody:
-      "En hel note til det der kræver mere plads: en prædiken, et spørgsmål, et studie. Den ligger ved siden af teksten, ikke et andet sted.",
-    paperTitle: "Har du noter på papir?",
-    paperBody: "Tag et billede af en side du har skrevet i hånden, så bliver den til en note, ord for ord. Du kan søge i den og rette den, og billedet bliver ved noten.",
-    paperReader: "Claude fra Anthropic i USA læser din håndskrift. Vi spørger dig før det første billede.",
-    paperMore: "Sådan passer vi på dine billeder",
-    growEyebrow: "Det du lærer, bliver hos dig",
-    growTitle: "Intet du lærer, går tabt",
-    growBody:
-      "Tekster kaster lys over hinanden. Dine noter kan følge tråden på tværs af bøgerne \u2014 og finde dig igen når du vender tilbage.",
-    growLinkTitle: "Én note, mange tekster",
-    growLinkBody:
-      "Knyt en note til alle de tekster den handler om. Åbn en af dem, og noten er der.",
-    growTopicTitle: "Emner",
-    growTopicBody:
-      "Giv noter og tekster emner \u2014 nåde, bøn, tilgivelse \u2014 og se alt om et emne samlet ét sted.",
-    growReturnTitle: "Find det igen",
-    growReturnBody:
-      "Vend tilbage til et kapitel, og dine noter venter, sammen med hvor de ellers peger hen.",
-    readEyebrow: "Lavet til at læse i",
-    readTitle: "En side som i din Bibel",
-    readBody:
-      "Hele kapitlet sat op som en trykt Bibel så du læser teksten i sammenhæng i stedet for at bladre forbi enkelte vers.",
-    readPagesTitle: "Vend siden",
-    readPagesBody:
-      "Kapitlerne er sat som sider du vender. Versnumre og oversætternes overskrifter står hvor du forventer dem, adskilt fra selve teksten.",
-    readTranslationsTitle: "Oversættelser",
-    readTranslationsBody:
-      "På dansk: Bibelen på hverdagsdansk, en letlæst oversættelse i nutidigt sprog. På engelsk: NIV, NKJV og World English Bible. Dine noter bliver hvor du skrev dem \u2014 skifter du oversættelse, kan du stadig se de vers du har skrevet om.",
-    readLookTitle: "Papir eller Enkel, lys eller mørk",
-    readLookBody: "En varm trykt side eller en enkel moderne — om dagen eller om aftenen.",
-    readSizeTitle: "Så stor tekst du har brug for",
-    readSizeBody: "Skru tekststørrelsen op til 200 %; alt andet vokser med.",
-    readDevicesTitle: "Computer, iPad og telefon",
-    readDevicesBody:
-      "Studér ved skrivebordet, læs i lænestolen. Læg den på hjemmeskærmen, så åbner den som en app.",
-    readKeysTitle: "Tastatur hvis du vil",
-    readKeysBody:
-      "Skriv et bibelvers som »rom 8,28« og kom direkte derhen. Genveje til dem der studerer meget.",
-    promiseEyebrow: "Det holder vi fast i",
-    promiseTitle: "Et par løfter",
-    promiseInterpretTitle: "Skriften forbliver Skriften",
-    promiseInterpretBody:
-      "Bibelteksten vises uændret, med ophavsretsoplysning. Dine noter \u2014 og det vi tilføjer senere \u2014 står ved siden af teksten, aldrig blandet ind i den.",
-    promisePrivateTitle: "Dit, og privat",
-    promisePrivateBody:
-      "Dine noter er dine. Ingen sporing, ingen reklamer, og vi sælger aldrig dine data. Slet det hele når du vil.",
-    promiseFreeTitle: "Gratis",
-    promiseFreeBody:
-      "Læsning, fremhævninger, annoteringer, noter og emner er gratis, og det bliver de ved med at være. Ingen reklamer.",
-    faqTitle: "Spørgsmål",
-    madeBy: "Lavet af Marcus",
-    faq: {
-      who: {
-        q: "Hvem står bag Well-Worn Bible?",
-        a: "Hej, jeg hedder Marcus. Jeg bygger og driver Well-Worn Bible selv, som privatperson i Danmark \u2014 intet firma, ingen reklamer, intet til salg. Følg med på Instagram, eller skriv til marcus@jepsn.com.",
-      },
-      new: {
-        q: "Ny i Bibelen? Er det her for mig?",
-        a: "Ja. Du behøver ikke vide noget på forhånd \u2014 heller ikke hvis du ikke har læst i Bibelen siden konfirmationen. Mange begynder med Markusevangeliet \u2014 det er kort, og det fortæller om Jesus fra begyndelsen. Læs et kapitel ad gangen, og fremhæv det du lægger mærke til.",
-      },
-      free: {
-        q: "Koster det noget?",
-        a: "Nej. Læsning, fremhævninger, annoteringer, noter og emner er gratis, og det bliver de ved med at være. Ingen reklamer. Well-Worn Bible er bygget af én person i Danmark.",
-      },
-      translations: {
-        q: "Hvilke bibeloversættelser kan jeg læse?",
-        a: "På dansk: Bibelen på hverdagsdansk, en letlæst oversættelse i nutidigt sprog. På engelsk: NIV, NKJV og World English Bible. Den autoriserede oversættelse fra 1992 og Bibelen 2020 er ikke med endnu \u2014 det kræver en aftale med Bibelselskabet. Teksten kommer fra licenserede kilder og vises uændret, med ophavsretsoplysning.",
-      },
-      private: {
-        q: "Hvem kan se mine noter?",
-        a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Andre brugere kan ikke se det, og vi sælger aldrig dine data. Tager du et billede af en side, sendes billedet til Anthropic i USA, hvor Claude læser det. Vi spørger dig først.",
-      },
-      phone: {
-        q: "Virker det på min telefon eller iPad?",
-        a: "Ja, i browseren. Sådan lægger du den på hjemmeskærmen på iPhone eller iPad: åbn wellwornbible.com i Safari, tryk på Del-knappen (firkanten med en pil op), og vælg \u00bbFøj til hjemmeskærm\u00ab. Så ligger den sammen med dine andre apps og åbner i fuld skærm.",
-      },
-      group: {
-        q: "Kan vi bruge det i en bibelkreds?",
-        a: "Ja \u2014 indtil videre hver for sig. Alle læser den samme tekst med deres egne noter, og I deler det I har fundet når I mødes \u2014 ikke gennem appen.",
-      },
-      password: {
-        q: "Hvordan logger jeg ind?",
-        a: "Skriv din e-mail, så sender vi dig en kode. Der er ingen adgangskode at huske, medmindre du gerne vil have en.",
-      },
-      danish: {
-        q: "Er det på dansk?",
-        a: "Ja. Hele appen findes på dansk og engelsk \u2014 vælg frit uanset hvilken bibeloversættelse du læser.",
-      },
-    },
-    closeTitle: "Tag og læs.",
-    closeBody: "Åbn et kapitel, fremhæv det du lægger mærke til, og lad dit studie vokse i dit eget tempo.",
-    vis: {
-      tryColours: "Prøv en farve",
-      marginNote: "hver morgen, før nyhederne",
-      noteTitle: "Stille for Gud",
-      noteBody: "Læs ved siden af 1 Kong 19,12 \u2014 Gud var ikke i stormen, men i stilheden.",
-      diagramCaption: "Én note, tre tekster. Åbn en af dem, og noten er der.",
-      looksCaption: "Papir eller Enkel, lys eller mørk \u2014 det der er roligt for dine øjne.",
-      phoneCaption: "På telefonen: én spalte ad gangen, stor nok at læse.",
-    },
-    mock: {
-      margin: "begynder nu, ikke kun en dag \u2014 jf. v. 36",
-      noteLabel: "Din note",
-      noteTitle: "Gud giver først",
-      noteBody:
-        "Kærlighed er her ikke en følelse, men en gave: han gav sin Søn. Paulus siger det samme — mens vi endnu var syndere.",
-      topicsLabel: "Emner",
-      topic1: "kærlighed",
-      topic2: "nåde",
-    },
   },
   support: {
     coffee: "Køb mig en kaffe",

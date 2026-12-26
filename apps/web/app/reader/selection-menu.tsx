@@ -45,7 +45,7 @@ import { SELECTION_UI_ATTR } from "./selection-ui";
 export type VirtualAnchor = { getBoundingClientRect: () => DOMRect };
 
 type Ctx = { mobile: boolean; close: (keyboard?: boolean) => void };
-const MenuCtx = createContext<Ctx>({ mobile: false, close: () => {} });
+export const MenuCtx = createContext<Ctx>({ mobile: false, close: () => {} });
 
 /** Closed by keyboard (Esc, Enter on an item)? Then the caller moves focus
  * back to the text; pointer closes leave focus alone (no stray rings). */
@@ -344,7 +344,7 @@ export function AnchoredPanel({
       >
         <DrawerContent {...{ [SELECTION_UI_ATTR]: "" }} initialFocus={initialFocus} finalFocus={false}>
           <DrawerTitle className="sr-only">{label}</DrawerTitle>
-          <div className="flex flex-col gap-3 px-[20px] pt-2 pb-3">
+          <div className="flex min-h-0 flex-col gap-3 px-[20px] pt-2 pb-3">
             {children}
           </div>
         </DrawerContent>

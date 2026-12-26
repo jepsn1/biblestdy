@@ -46,10 +46,11 @@ export type WordClick<H, A> =
   | { kind: "markMenu"; annotation: A; notes: NoteAtWord[] }
   /** A highlight: its menu, note rows on top. */
   | { kind: "highlightMenu"; highlight: H; notes: NoteAtWord[] }
-  /** A margin note with text: its box takes focus (it has no menu). */
-  | { kind: "focusAnnotation"; annotation: A }
-  /** Several notes, or a margin note's words also linked: pick one. */
-  | { kind: "notes"; notes: NoteAtWord[]; annotation?: A }
+  /** A margin note with text: always its own sheet (on desktop its editor),
+   * whatever else is on the word: its notes and highlight are rows there. */
+  | { kind: "margin"; annotation: A; highlight: H | null; notes: NoteAtWord[] }
+  /** Several notes: pick one. */
+  | { kind: "notes"; notes: NoteAtWord[] }
   | { kind: "openNote"; noteId: string }
   /** Nothing here: plain text (desktop: close; phone: tap-select). */
   | { kind: "none" };
@@ -65,8 +66,7 @@ export function wordClick<H, A extends { text?: string | null }>(
 ): WordClick<H, A> {
   const rows = notes.map(({ noteId, title }) => ({ noteId, title }));
   if (annotation && !annotation.text) return { kind: "markMenu", annotation, notes: rows };
-  if (annotation)
-    return rows.length > 0 ? { kind: "notes", notes: rows, annotation } : { kind: "focusAnnotation", annotation };
+  if (annotation) return { kind: "margin", annotation, highlight, notes: rows };
   if (highlight) return { kind: "highlightMenu", highlight, notes: rows };
   const own = verseLinksOpen ? rows : notes.filter((n) => !n.verseLevel).map(({ noteId, title }) => ({ noteId, title }));
   if (own.length === 1) return { kind: "openNote", noteId: own[0].noteId };

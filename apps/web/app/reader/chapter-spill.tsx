@@ -56,6 +56,7 @@ export function ChapterSpill({
   activeAnnotationId,
   spotOn,
   onFocusAnnotation,
+  onContinueAsNote,
   onOpenNote,
   onRunOn,
   washHost,
@@ -89,6 +90,7 @@ export function ChapterSpill({
   /** A reference is spotlit (in the chapter above): all of this steps back. */
   spotOn: boolean;
   onFocusAnnotation: (id: string | null) => void;
+  onContinueAsNote: (anchor: Anchor, text: string) => Promise<boolean>;
   onOpenNote: (id: string) => void;
   /** What fits, once measured (null: nothing runs on). */
   onRunOn: (runOn: RunOn | null) => void;
@@ -215,6 +217,7 @@ export function ChapterSpill({
         onEditAnnotation={annotationsApi.edit}
         onMarkAnnotation={(id, mark) => void annotationsApi.place(id, { mark })}
         onRemoveAnnotation={annotationsApi.remove}
+        onContinueAsNote={onContinueAsNote}
         onSelectionChange={onSelectionChange}
         rovingVerse={rovingVerse}
         onRovingVerseChange={setRovingVerse}
@@ -260,6 +263,7 @@ export function ChapterSpill({
             onEdit={annotationsApi.edit}
             onRemove={annotationsApi.remove}
             onPlace={annotationsApi.place}
+            onContinueAsNote={onContinueAsNote}
             onOpenNote={onOpenNote}
           />,
           marginHost,

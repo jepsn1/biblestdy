@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock("./auth-client", () => ({ authClient: { getSession, $store: { atoms: {} } } }));
+vi.mock("./margin-drafts", () => ({ openMarginDrafts: vi.fn() }));
 vi.mock("./note-drafts", () => ({ pruneDrafts: vi.fn(), setDraftUser: vi.fn() }));
 
 import { requireAuth, sessionIfAny } from "./require-auth";

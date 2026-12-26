@@ -119,6 +119,9 @@ export type AnnotationMark = 'contour' | 'underline' | 'circle' | 'bracket'
 
 /** Create payload for an annotation. */
 export interface NewAnnotation extends Anchor {
+  /** The row's id (uuid), made by the app: sent again after a lost answer,
+   * the same one never saves twice. Absent: the server makes it. */
+  id?: string
   /** Absent/null = a plain pen mark. */
   text?: string | null
   mark?: AnnotationMark | null
