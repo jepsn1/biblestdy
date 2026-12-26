@@ -24,8 +24,6 @@ export type NotePanelProps = {
   /** Resolves when the server saved; rejects on failure (save state). */
   onEdit: (id: string, patch: NoteEdit, opts?: EditOptions) => Promise<Note>;
   onRemove: (id: string) => void;
-  /** Drops an abandoned blank note made in this visit (#261), silently. */
-  onDiscard?: (id: string) => void;
   /** Resolves to the updated note, or null when it failed. */
   onDetach: (id: string, anchorId: string) => Promise<unknown> | void;
   /** Puts a removed reader selection back (the overview's Undo). */

@@ -89,6 +89,12 @@ export const INSERT_REF = "biblestdy:insert-ref";
  * overview's ×); the removal notice (ref-removal.tsx) offers Undo. */
 export const REMOVE_REF = "biblestdy:remove-ref";
 export type RefEventDetail = { href: string; text: string; done: boolean };
+/** ADD_REF: a verse marked in the text, where the caret last stood, the focus
+ * left where it is. Answers with the text before and after. */
+export const ADD_REF = "biblestdy:add-ref";
+export type AddRefDetail = { href: string; text: string; result?: { before: string; after: string; undo: () => boolean } | "there" };
+/** The caret where the writer stopped, the focus with it. */
+export const TAKE_CARET = "biblestdy:take-caret";
 
 /** `]` / `[` with a note open (#213): the reader's key handler (lib/
  * shortcuts.ts rules) asks the note's references overview to spotlight

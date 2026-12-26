@@ -428,11 +428,6 @@ function NotesPage({ params }: Route.ComponentProps) {
             mobile={mobile}
             onEdit={actions.edit}
             onRemove={removeNote}
-            onDiscard={(id) => {
-              // Left blank for another tab: Notes comes back to the list
-              if (memory.href("notes")?.startsWith(`/notes/${id}`)) memory.visit("notes", notesHref(view));
-              actions.discard(id);
-            }}
             onDetach={actions.detach}
             onAttach={actions.attach}
             onShowAnchor={(a) => readAnchor(open, a)}

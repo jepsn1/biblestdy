@@ -126,30 +126,32 @@ export function NoticeLine({
           <span aria-hidden className={cn("min-w-0", oneLine && "truncate", error ? "text-destructive" : "text-muted-foreground")}>
             {notice.message}
           </span>
-          {notice.action && (
-            <>
-              <span aria-hidden className="text-muted-foreground">
-                {" ·"}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const run = notice.action!.run;
-                  gone(notice.id);
-                  void run();
-                }}
-                className={cn(
-                  "group inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-1 font-medium text-foreground pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:px-2",
-                  focusRing,
-                )}
-              >
-                <span className="underline underline-offset-4 group-hover:decoration-2">{notice.action.label}</span>
-                {/* Ctrl/Cmd+Z runs it too (panel D6) */}
-                {notice.kind === "undo" && (
-                  <span className="font-normal text-muted-foreground pointer-coarse:hidden">({modKey()}Z)</span>
-                )}
-              </button>
-            </>
+          {[notice.lead, notice.action].map(
+            (act) =>
+              act && (
+                <span key={act.label} className="contents">
+                  <span aria-hidden className="text-muted-foreground">
+                    {" ·"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      gone(notice.id);
+                      void act.run();
+                    }}
+                    className={cn(
+                      "group inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-1 font-medium text-foreground pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:px-2",
+                      focusRing,
+                    )}
+                  >
+                    <span className="underline underline-offset-4 group-hover:decoration-2">{act.label}</span>
+                    {/* Ctrl/Cmd+Z runs it too (panel D6) */}
+                    {notice.kind === "undo" && act === notice.action && (
+                      <span className="font-normal text-muted-foreground pointer-coarse:hidden">({modKey()}Z)</span>
+                    )}
+                  </button>
+                </span>
+              ),
           )}
           {(error || closable) && (
             <button

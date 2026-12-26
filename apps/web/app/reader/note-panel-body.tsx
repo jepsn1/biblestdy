@@ -28,7 +28,8 @@ import { InlineNotice } from "~/components/inline-notice";
 import { setOpenNote } from "~/lib/next-path";
 import { clearDraft, draftDecision, keepDraftThroughDelete, noteHasContent, type NoteDraft, readDraft, shouldKeepDraft, writeDraft } from "~/lib/note-drafts";
 import { NoteChanged, noteSync } from "./note-sync";
-import { freshNotes, type EditOptions, type NoteEdit } from "./use-notes";
+import { dropUntouched } from "./open-note";
+import { freshNotes, isUntouched, type EditOptions, type NoteEdit } from "./use-notes";
 import { useIsDark } from "~/lib/theme";
 import { useViewportFits } from "~/lib/text-size";
 import { PanelHeader } from "./panel-header";
@@ -251,7 +252,6 @@ export function NotePanelBody({
   note,
   onEdit,
   onRemove,
-  onDiscard,
   onDetach,
   onAttach,
   onShowAnchor,
@@ -515,23 +515,17 @@ export function NotePanelBody({
   }, [title, body]);
 
   // Closing (or switching notes) with a save still pending: flush it now.
-  // A note made in this visit and left blank is discarded instead (#261) —
+  // A note begun here and left untouched is discarded instead (#261) —
   // once it's really gone (a StrictMode re-mount comes straight back)
-  const discardRef = useRef(onDiscard);
-  useEffect(() => {
-    discardRef.current = onDiscard;
-  });
   useEffect(() => {
     const id = note.id;
     mounted.set(id, (mounted.get(id) ?? 0) + 1);
     return () => {
       mounted.set(id, (mounted.get(id) ?? 1) - 1);
       const l = latest.current;
-      const blank = l.id === id && !noteHasContent(l);
-      if (freshNotes.has(id) && blank && discardRef.current) {
-        const discard = discardRef.current;
+      if (freshNotes.has(id) && l.id === id && isUntouched(l)) {
         window.setTimeout(() => {
-          if (!mounted.get(id) && freshNotes.has(id)) discard(id);
+          if (!mounted.get(id)) dropUntouched(id);
         }, 0);
         return;
       }
@@ -962,6 +956,7 @@ export function NotePanelBody({
       {(() => {
         const editor = Editor && handedOver ? (
           <Editor.NoteEditor
+            noteId={note.id}
             key={`${note.id}:${editorKey}`}
             editorRef={editorRef}
             // The live buffer: whatever was typed in the stand-in comes along

@@ -2001,7 +2001,6 @@ export function PaginatedChapter({
               note={openNote}
               onEdit={notesApi.edit}
               onRemove={notesApi.remove}
-              onDiscard={notesApi.discard}
               onDetach={notesApi.detach}
               onAttach={notesApi.attach}
               onOpenInNotes={() => navigate(`/notes/${openNote.id}`)}
@@ -2093,7 +2092,6 @@ export function PaginatedChapter({
                   note={openNote}
                   onEdit={notesApi.edit}
                   onRemove={notesApi.remove}
-                  onDiscard={notesApi.discard}
                   onDetach={notesApi.detach}
                   onAttach={notesApi.attach}
                   onOpenInNotes={() => navigate(`/notes/${openNote.id}`)}
