@@ -1,4 +1,4 @@
-import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor } from "@biblestdy/shared";
+import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor, ScriptureRef } from "@biblestdy/shared";
 import { scriptureLinkMarkdown } from "@biblestdy/shared";
 import { BookOpen, Eraser, FileText, Link2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -114,10 +114,14 @@ export function MarginLimit({ text, rest = "", onAsNote }: { text: string; rest?
 }
 
 /** "Continue as a note": the verse as a chip, then the words as they stand. */
-export async function marginNoteBody(anchor: Anchor, label: string, translation: string, text: string): Promise<string> {
-  const { book, chapter, startVerse, endVerse } = anchor;
+export function marginNoteBody({ book, chapter, startVerse, endVerse }: Anchor, label: string, translation: string, text: string): Promise<string> {
+  return noteBodyAt({ book, chapter, verse: startVerse, ...(endVerse > startVerse && { endVerse }) }, label, translation, text);
+}
+
+/** A note that starts with a place in `translation`'s numbers, as a chip. */
+export async function noteBodyAt(place: ScriptureRef, label: string, translation: string, text: string): Promise<string> {
   const { canonicalRef } = await versification.load();
-  const ref = canonicalRef({ book, chapter, verse: startVerse, ...(endVerse > startVerse && { endVerse }) }, translation);
+  const ref = canonicalRef(place, translation);
   const chip = ref && scriptureLinkMarkdown(ref, label);
   // Shown as typed: "1. " or "- " at a line's start is no list either
   const words = text.trim().split(/\n+/).map((line) => plainMarkdown(line).replace(/^(\d*)([.)+-])/, "$1\\$2"));

@@ -12,7 +12,7 @@ import { AnchoredPanel, type VirtualAnchor } from "./selection-menu";
 
 /** A margin note's words while they are written. No letter past the limit; of
  * a paste (or dictation) the end is kept for "Continue as a note" (`cut`). */
-export function useMarginText(start = "") {
+export function useMarginText(start = "", max = MARGIN_MAX) {
   const [text, setText] = useState(start);
   const [cut, setCut] = useState("");
   return {
@@ -23,11 +23,11 @@ export function useMarginText(start = "") {
       setCut("");
     },
     write(next: string) {
-      if (next.length > MARGIN_MAX) {
+      if (next.length > max) {
         if (next.length - text.length < 2) return;
-        setCut(next.slice(MARGIN_MAX));
+        setCut(next.slice(max));
       }
-      setText(next.slice(0, MARGIN_MAX));
+      setText(next.slice(0, max));
     },
   };
 }

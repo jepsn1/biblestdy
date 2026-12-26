@@ -13,10 +13,11 @@ import { useIsMobile } from "~/hooks/use-mobile";
 import { APP_NAME } from "~/lib/app-info";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import i18next from "~/lib/i18n";
+import { announce } from "~/lib/announce";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
 import { useMarginDrafts } from "~/lib/margin-drafts";
 import { postNotice, undoMs } from "~/lib/notices";
-import { notifyError } from "~/lib/notify";
+import { notifyError, notifyInfo } from "~/lib/notify";
 import { api } from "~/lib/query";
 import { loadReaderStyle } from "~/lib/reader-style";
 import { chipLabel } from "~/lib/reference-label";
@@ -38,6 +39,7 @@ import { GhostLine } from "../notes/note-rows";
 import { verseHref } from "../notes/note-verses";
 import { BookIndex, EmptyWords, FEW_NOTES, FlatNotes, Topics } from "../notes/notes-home";
 import { findPlaces, type Found } from "../notes/passage-list";
+import { FROM_FIELD } from "../notes/passage-composer";
 import { PassageNotes, passageRef } from "../notes/passage-page";
 import { PendingReadings } from "../notes/pending-row";
 import { PaperDrawing } from "../notes/paper-drawing";
@@ -60,7 +62,7 @@ import { LoadError } from "../reader/marks-load-error";
 import { noteEditor } from "../reader/note-editor-loader";
 import { NotePanel, TOUR_KIT } from "../reader/note-panel";
 import { marginSheet } from "../reader/margin-sheet-loader";
-import { annotationWrites, useAllAnnotationsQuery } from "../reader/use-annotations";
+import { annotationWrites, marginRow, useAllAnnotationsQuery } from "../reader/use-annotations";
 import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
 import { isTabPhone, useTabAgain, useTabPhone } from "../tabs/bar-state";
@@ -290,6 +292,18 @@ function NotesPage({ params }: Route.ComponentProps) {
       },
       mark: (id, mark) => void writes.place(id, { mark }),
       remove: (id) => void writes.remove(id),
+      add: (anchor, words, chapter) => void writes.save(marginRow(anchor, words, chapter)),
+      addNote: async (place, label, words) => {
+        const body = await marginSheet
+          .load()
+          .then((m) => m.noteBodyAt(place, label, shelves.localizer.abbr, words))
+          .catch(() => null);
+        if (!body || !(await actions.create({ body }))) return false;
+        if (isTabPhone()) notifyInfo(t("margin.saved"));
+        else announce(t("margin.saved"));
+        return true;
+      },
+      failed: (retry) => void notifyError(new Error("not saved"), { retry }),
       asNote: async (margin, text) => {
         const abbr = shelves.abbrOf(margin.translationId);
         const body = await marginSheet
@@ -396,7 +410,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   function openFound(): boolean {
     const [first]: Found[] = findPlaces(typed.trim(), locale);
     if (!first || (!first.sure && hits?.length)) return false;
-    navigate(viewHref(first.kind === "book" ? { kind: "book", book: first.book } : passageView(first.ref)));
+    navigate(viewHref(first.kind === "book" ? { kind: "book", book: first.book } : passageView(first.ref)), { state: FROM_FIELD });
     return true;
   }
   const search = searchable && (

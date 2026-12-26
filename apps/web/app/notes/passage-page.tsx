@@ -23,6 +23,7 @@ import { ScriptureCredit } from "../reader/scripture-credit";
 import { useReadingTranslationId } from "./add-reference";
 import { useNoteList } from "./list-context";
 import type { PassageView } from "./list-view";
+import { PassageComposer } from "./passage-composer";
 import { NoteGroup, NoteRows } from "./note-rows";
 import { openInBible } from "./open-in-bible";
 import { markAnchor, marksOf, passageGroups, passageMarks, type Mark } from "./passage-list";
@@ -80,6 +81,9 @@ export function PassageNotes({
   return (
     <>
       {beyond ? quiet(t("notesHome.hasVerses", { chapter: chapterName, count: verses })) : verse !== undefined && <VerseWords key={`${book}${chapter}.${verse}`} place={ref} />}
+      {!beyond && (
+        <PassageComposer key={`${book}${chapter}.${verse}-${ref.endVerse}`} place={ref} fresh={verse === undefined ? nothing : !groups.on.length} />
+      )}
       {nothing && !beyond && !partial && quiet(t("notesHome.nothingHere"))}
       {!nothing && verse !== undefined && !beyond && !(partial && !groups.on.length) && (
         <NoteGroup title={t(ref.endVerse ? "notesHome.onVerses" : "notesHome.onVerse")}>
@@ -159,9 +163,11 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
   const { layout } = useNoteList();
   return (
     <section aria-labelledby={id} data-passage-marks="" className="flex flex-col gap-2.5">
-      <h2 id={id} className="-ml-[12px] self-start">
+      <h2 id={id} className="-ml-[12px] max-w-[calc(100%+12px)] self-start">
         <Button variant="ghost" size="touch" aria-expanded={open} onClick={() => setOpen(!open)} className="px-[12px] text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-wash">
-          {t("notesHome.highlights")} · {marks.length}
+          <span className="min-w-0 break-words hyphens-auto">
+            {t("notesHome.highlights")} · {marks.length}
+          </span>
           <ChevronDown aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
         </Button>
       </h2>

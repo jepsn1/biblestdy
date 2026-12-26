@@ -1,4 +1,4 @@
-import type { Annotation, AnnotationMark, Note } from "@biblestdy/shared";
+import type { Anchor, Annotation, AnnotationMark, Chapter, Note, ScriptureRef } from "@biblestdy/shared";
 import { createContext, useContext } from "react";
 import type { ListView } from "./list-view";
 import type { NoteVerse } from "./note-row";
@@ -25,8 +25,14 @@ export interface MarginActions {
   finish: (margin: Annotation, text: string) => void;
   mark: (id: string, mark: AnnotationMark) => void;
   remove: (id: string) => void;
+  /** A new one on these words of `chapter`. */
+  add: (anchor: Anchor, words: string, chapter: Chapter) => void;
+  /** A note that starts with a place as a chip (`label`). False: it couldn't. */
+  addNote: (place: ScriptureRef, label: string, words: string) => Promise<boolean>;
+  /** Says that it couldn't be saved. */
+  failed: (retry?: () => unknown) => void;
   /** "Continue as a note": the note's address once it is there. */
-  asNote: (margin: Annotation, text: string) => Promise<string | null>;
+  asNote: (margin: Anchor, text: string) => Promise<string | null>;
   go: (to: string) => void;
 }
 

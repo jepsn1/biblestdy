@@ -57,8 +57,8 @@ export function useAnnotations(translationId: string, book: string, chapter: num
 
   /** body null = a plain pen mark in `mark` style. */
   async function add(anchor: Anchor, body: string | null, mark?: AnnotationMark, id = newId()): Promise<void> {
+    if (body) return save(marginRow(anchor, body, text, mark, id));
     const row = { ...anchor, id, text: body, mark: mark ?? null, quote: (text && anchorQuote(text, anchor)) || "" };
-    if (body) return save({ ...row, offsetX: null, offsetY: null, width: null });
     try {
       put(await api<Annotation>("/api/annotations", { method: "POST", body: JSON.stringify(row) }));
     } catch (e) {
@@ -67,6 +67,11 @@ export function useAnnotations(translationId: string, book: string, chapter: num
   }
 
   return { annotations, loaded: isFetched, failed: isError, retry: refetch, add, ...writes };
+}
+
+/** A new margin note's row. */
+export function marginRow(anchor: Anchor, words: string, text: Chapter | undefined, mark?: AnnotationMark, id = newId()): Annotation {
+  return { ...anchor, id, text: words, mark: mark ?? null, quote: (text && anchorQuote(text, anchor)) || "", offsetX: null, offsetY: null, width: null };
 }
 
 /** What is done to rows already there, wherever they are listed: `rows` as

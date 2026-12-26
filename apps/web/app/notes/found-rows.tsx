@@ -7,6 +7,7 @@ import { referenceLabel } from "~/lib/reference-label";
 import "../locales/notes-home";
 import { useNoteList } from "./list-context";
 import { passageView } from "./list-view";
+import { FROM_FIELD } from "./passage-composer";
 import { passageGroups, type Found } from "./passage-list";
 import type { Written } from "./written";
 import { countWritten } from "./written";
@@ -37,6 +38,7 @@ export function FoundRows({ found, items }: { found: readonly Found[]; items: re
           <li key={i}>
             <IndexRow
               to={viewHref(view)}
+              state={FROM_FIELD}
               name={f.kind === "book" ? nameOf(f.book) : referenceLabel(f.ref, nameOf, bookLocale(i18n.language))}
               detail={partial ? undefined : typeof count === "number" ? t(count ? "notesHome.written" : "notesHome.notWritten", { n: count }) : <WrittenCount {...count} />}
             />
