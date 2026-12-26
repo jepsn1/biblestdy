@@ -375,7 +375,6 @@
   --wash-press: color-mix(in oklch, var(--wash-ink) 13%, transparent);
   --wash-down: color-mix(in oklch, var(--wash-ink) 18%, transparent);
   /* The tab you are on: a solid warm tone, a wash turns pink on near-white */
-  --tab-on: oklch(0.925 0.022 86);
   /* The groove of a segmented control: its chosen part is always lighter */
   --track: color-mix(in oklch, var(--wash-ink) 8%, transparent);
   --depth-rest:
@@ -410,7 +409,6 @@
   --surface-raised: oklch(1 0 0);
   --surface-door: oklch(1 0 0);
   --surface-over: oklch(0.955 0.002 286);
-  --tab-on: var(--wash-press);
   --wash: color-mix(in oklch, var(--foreground) 4.5%, transparent);
   --wash-ink: var(--foreground);
   --shade: 0.21 0.006 286;
@@ -427,7 +425,6 @@
   --surface-float: oklch(0.25 0.013 78);
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
-  --tab-on: var(--wash-down);
   --track: rgb(0 0 0 / 25%);
   --shade: 0 0 0;
   --hair: color-mix(in oklch, var(--foreground) 10%, transparent);
@@ -2471,32 +2468,60 @@ main[data-kb] {
   z-index: 28;
   inset: auto 0 0;
   height: calc(var(--bar-bottom) + 24px);
+  /* Eased, 94 long: a shorter one shows as a line */
   background-image: linear-gradient(
-    transparent,
-    color-mix(in oklch, var(--ground) 14%, transparent) 10px,
-    color-mix(in oklch, var(--ground) 50%, transparent) 24px,
-    color-mix(in oklch, var(--ground) 86%, transparent) 54px,
-    color-mix(in oklch, var(--ground) 96%, transparent) 84px
+    color-mix(in oklab, var(--ground) 0.0%, transparent) 6px,
+    color-mix(in oklab, var(--ground) 0.9%, transparent) 15px,
+    color-mix(in oklab, var(--ground) 5.8%, transparent) 25px,
+    color-mix(in oklab, var(--ground) 16.3%, transparent) 34px,
+    color-mix(in oklab, var(--ground) 31.7%, transparent) 44px,
+    color-mix(in oklab, var(--ground) 50.0%, transparent) 53px,
+    color-mix(in oklab, var(--ground) 68.3%, transparent) 62px,
+    color-mix(in oklab, var(--ground) 83.7%, transparent) 72px,
+    color-mix(in oklab, var(--ground) 94.2%, transparent) 81px,
+    color-mix(in oklab, var(--ground) 99.1%, transparent) 91px,
+    color-mix(in oklab, var(--ground) 100.0%, transparent) 100px
   );
   pointer-events: none;
 }
 .tab-fade[data-ground="read"] {
   --ground: var(--background);
 }
-/* The floating pieces' material: text runs beneath them, so none of it may
-   be readable through them. Solid; frosted on iPhones, where blur is cheap
-   (on Android it can stutter over scrolling text). */
+/* The floating pieces' material: frosted glass (owner's pick, 2026-12-26). The
+   text beneath is soft tone and colour, never letters. The blur stands plainly on
+   each piece: iPhone Safari doesn't know prefers-reduced-transparency, and drops
+   every rule inside a `not all and (…)` of it, so solid is the exception below. */
 :root {
-  --glass: var(--surface-float);
+  --glass: color-mix(in oklch, var(--surface-float) 42%, transparent);
+  --glass-edge:
+    inset 0 0 0 0.5px rgb(255 255 255 / 55%), 0 0 0 0.5px oklch(var(--shade) / 18%), 0 1px 2px oklch(var(--shade) / 6%),
+    0 6px 20px oklch(var(--shade) / 12%);
+  --glass-on: color-mix(in oklch, var(--paper-accent) 14%, transparent);
+  /* Quiet words and icons a step stronger: any colour may pass beneath */
+  --glass-quiet: color-mix(in oklch, var(--foreground) 62%, var(--muted-foreground));
 }
-@supports (-webkit-touch-callout: none) {
-  :root {
-    --glass: color-mix(in oklch, var(--surface-float) 84%, transparent);
+.dark {
+  --glass: color-mix(in oklch, var(--surface-float) 48%, transparent);
+  --glass-edge: inset 0 0 0 0.5px rgb(255 240 215 / 16%), 0 0 0 0.5px rgb(0 0 0 / 50%), 0 6px 20px rgb(0 0 0 / 35%);
+  --glass-on: color-mix(in oklch, var(--foreground) 13%, transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  .dark {
+    --glass: var(--surface-float);
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  :root {
+  :root,
+  .dark {
     --glass: var(--surface-float);
+  }
+  .tab-capsule,
+  .tab-search,
+  .reader-top > button,
+  .note-caps :is(button, a) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 .tab-capsule {
@@ -2510,14 +2535,10 @@ main[data-kb] {
 .tab-search {
   border-radius: 30px;
   background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
-    @media not all and (prefers-reduced-transparency: reduce) {
-      /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
-    }
-  }
-  box-shadow: var(--depth-float);
+  /* Written out: Safari before 18 ignores a variable here */
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: var(--glass-edge);
 }
 /* The inner piece is `::before`, 4 from the edge all round; a touch counts over
    the row's full height */
@@ -2532,7 +2553,7 @@ main[data-kb] {
   gap: 6px;
   min-width: 48px;
   height: 52px;
-  color: var(--muted-foreground);
+  color: var(--glass-quiet);
   outline: none;
   transition: color 120ms ease-out;
   -webkit-tap-highlight-color: transparent;
@@ -2580,7 +2601,7 @@ main[data-kb] {
   flex: 1 1 0;
 }
 .tab[aria-current] {
-  --tab-tint: var(--tab-on);
+  --tab-tint: var(--glass-on);
   color: var(--foreground);
 }
 .tab-capsule .tab[aria-current] {
@@ -2789,14 +2810,10 @@ main[data-kb] {
       border: 0;
       border-radius: 22px;
       background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
-    @media not all and (prefers-reduced-transparency: reduce) {
       /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
-    }
-  }
-      box-shadow: var(--depth-control);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      backdrop-filter: blur(14px) saturate(180%);
+      box-shadow: var(--glass-edge);
       font-size: min(1rem, 20px);
       color: var(--foreground);
       /* 44 to look at, 48 to hit */
@@ -2991,14 +3008,10 @@ main[data-kb] {
   border: 0;
   border-radius: 22px;
   background-color: var(--glass);
-  @supports (-webkit-touch-callout: none) {
-    @media not all and (prefers-reduced-transparency: reduce) {
-      /* Written out: Safari before 18 ignores a variable here */
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
-    }
-  }
-  box-shadow: var(--depth-control);
+  /* Written out: Safari before 18 ignores a variable here */
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: var(--glass-edge);
   white-space: nowrap;
   pointer-events: auto;
 }
@@ -3028,6 +3041,7 @@ main[data-kb] {
   height: min(1rem, 20px);
 }
 .reader-top > [data-nav-translation] {
+  color: var(--glass-quiet);
   font-size: min(0.875rem, 18px);
 }
 .reader-top > [data-nav-translation] svg {
@@ -3049,13 +3063,19 @@ main[data-kb] {
   position: fixed;
   z-index: 28;
   inset: 0 0 auto;
-  height: calc(var(--bar-top) + 16px);
+  height: calc(var(--safe-top) + 76px);
   background-image: linear-gradient(
-    var(--background) var(--safe-top),
-    color-mix(in oklch, var(--background) 86%, transparent) calc(var(--safe-top) + 24px),
-    color-mix(in oklch, var(--background) 46%, transparent) var(--bar-top),
-    color-mix(in oklch, var(--background) 14%, transparent) calc(var(--bar-top) + 8px),
-    transparent
+    color-mix(in oklab, var(--background) 100.0%, transparent) calc(var(--safe-top) - 14px),
+    color-mix(in oklab, var(--background) 99.1%, transparent) calc(var(--safe-top) - 5px),
+    color-mix(in oklab, var(--background) 94.2%, transparent) calc(var(--safe-top) + 4px),
+    color-mix(in oklab, var(--background) 83.7%, transparent) calc(var(--safe-top) + 12px),
+    color-mix(in oklab, var(--background) 68.3%, transparent) calc(var(--safe-top) + 21px),
+    color-mix(in oklab, var(--background) 50.0%, transparent) calc(var(--safe-top) + 30px),
+    color-mix(in oklab, var(--background) 31.7%, transparent) calc(var(--safe-top) + 39px),
+    color-mix(in oklab, var(--background) 16.3%, transparent) calc(var(--safe-top) + 48px),
+    color-mix(in oklab, var(--background) 5.8%, transparent) calc(var(--safe-top) + 56px),
+    color-mix(in oklab, var(--background) 0.9%, transparent) calc(var(--safe-top) + 65px),
+    color-mix(in oklab, var(--background) 0.0%, transparent) calc(var(--safe-top) + 74px)
   );
   pointer-events: none;
 }
