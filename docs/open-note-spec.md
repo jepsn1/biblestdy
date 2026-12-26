@@ -39,14 +39,27 @@ Owner: "if you go to that note, the back button should say back to the book and 
 - "Open in Notes" is not in the note's menu on a phone.
 - Beside the text (wide screens) nothing changed: "Close" closes it.
 
-## An annotation that has grown (2026-12-26)
+## An annotation in a note: torn out of the page (2026-12-26)
 
-An annotation is a short scribble at the words, a note is a document. This is the way from the first to the second. It moves; it isn't copied.
+The owner asked for this and picked the look ("torn out") from four. It took the place of "Move to note" (#325), which he had not asked for. Notes where something was moved keep what they got: a verse chip and words.
 
-- **Where:** a row in the annotation's sheet (reader, passage page) and a button in its editor on a desktop. With a note open "Move to note / Flyt til note", straight into it; else "Move to note… / Flyt til note…" and the list, "New note" first. It took the place of "Add to note…" there, which put in the verse alone.
-- **What:** the verse as a chip and then the words, where the writer stopped. In the same line if they are one line of 80 characters or less; else on lines of their own, and what stood after the caret follows them. Shown as typed: "1." is no list. The verse is named and numbered as in the translation it was written in.
-- **In this order** (`move-annotation.ts`): saved in the note, or kept on this device; then gone from the text. When the second fails: "It is in On love, but the annotation couldn't be removed. · Open · Retry". Moved again after that, it isn't put in twice.
-- **The mark:** one that came with the writing goes with it, to Recently deleted. One somebody chose (underline, circle, bracket) stays on the words, as when the text is emptied; the words are then in the note only, not in Recently deleted.
-- **Said:** "Moved to On love · Open · Undo". In the open note's bar and on the note itself without "Open". A new note opens, and says so there.
-- **Undo:** the annotation first, then the note. Written in since: "The note has changed since. The annotation is back." A new note that nobody wrote in goes again.
-- **No network:** an annotation never sent goes, with the note's text kept here. One the server has stays until "Retry".
+- **Where:** a row in the annotation's sheet (reader, passage page) and a button in its editor on a desktop. With a note open "Add to note / Føj til note", straight into it; else "Add to note… / Føj til note…" and the list, "New note" first.
+- **A copy.** The annotation stays in the Bible, mark and all, and isn't saved, closed or changed by this. The strip keeps the words and the mark as they were; what happens to the annotation later changes nothing in the note. Typed and not saved yet: what is typed goes in. *The owner chose the look and wasn't asked about the copy by itself: if it should go from the Bible instead, that is one step more in `add-clipping.ts`.*
+- **What it shows** (`clipping-view.tsx`): the verse in the translation it was written in, the pen's mark on the words (none chosen: a circle, over several verses a bracket), about a line of the verses around it faded, the annotation in the note's ink, "John 3:12 · WEB". Up to three verses whole; of more, the first and the last with "…". Nothing from another chapter.
+- **It goes** under the line, list or quote where the writer stopped, never inside it, with an empty line to go on. The very same strip isn't put in twice: "The annotation is already in On love".
+- **A press** shows the verse in the Bible: in the translation being read, or in the strip's own where that one lacks it. No keyboard comes.
+- **Keys:** Backspace under it, or Delete over it, selects; again removes, with Undo. The arrows go to it and past it. Enter opens it. Writing with it selected starts a line under it.
+- **Said:** "Annotation added to On love · Open · Undo". In the open note's bar and on the note itself without "Open". A new note opens, and says so there. Undo takes the strip out; written in since: "The note has changed since."
+- **No network:** the note's text is kept here and sent later. The verse shows if its chapter is on the device; else its room is kept, with one quiet line, and it comes with the network. A new note needs the network.
+
+**In the note's markdown** (`clipping.ts`) it is a quote of ordinary markdown, without a word of the Bible (`LICENSING.md`):
+
+```
+> [John 3:12](bible:JHN.3.12) · [WEB](/read/JHN/3?v=12#clip=<translation>,12.18-12.19,circle)
+>
+> Which ones does he mean?
+```
+
+- The first link is a reference like any other: the icon at the verse, Notes by book, search and previews need nothing new. No change to the API.
+- The second says where it was cut (translation, first and last word) and the mark. It is in the address, not in a title: an editor from before clippings drops titles it doesn't know, but keeps addresses. Such an editor shows the quote as it reads here and saves it unharmed (`clipping-older.test.ts`).
+- Anything that isn't exactly this (edited by hand, bold words in it, an address that makes no sense) stays the quote it is.
