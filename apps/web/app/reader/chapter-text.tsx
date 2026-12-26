@@ -19,6 +19,8 @@ import { singleKeyOff } from "~/lib/shortcuts";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { cn, focusRing } from "~/lib/utils";
 import { MarginPanel, useMarginText } from "./margin-panel";
+import { marginRow as newMarginRow } from "./use-annotations";
+import { newId, useKeepTyped } from "~/lib/margin-drafts";
 import { marginSheet } from "./margin-sheet-loader";
 import type { MarginElsewhere } from "./margins-elsewhere";
 import { anchorReferenceLabel, canCopy, formatCopy } from "./copy-attribution";
@@ -258,6 +260,8 @@ export function ChapterText({
   const { value: picker } = useLazyModule(notePicker, menu?.kind === "attach");
   const { highlight = null, annotation: pen = null } = menu?.kind === "ink" ? menu : {};
   const marginRow = margin?.id ? (annotations.find((a) => a.id === margin.id) ?? elsewhere.find((a) => a.id === margin.id)) : undefined;
+  const [newMarginId] = useState(newId);
+  useKeepTyped(margin?.writing ? (marginRow ?? newMarginRow(margin.anchor, "", chapter, undefined, newMarginId)) : null, draft.text, !marginRow);
   const foreign = !!marginRow && marginRow.translationId !== chapter.translationId;
   const marginRef = margin ? t("margin.heading", { ref: anchorReferenceLabel(margin.anchor, locale) }) : "";
   const anyMarks = annotations.length + elsewhere.length > 0;

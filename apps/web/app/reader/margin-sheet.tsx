@@ -1,10 +1,10 @@
-import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor, ScriptureRef } from "@biblestdy/shared";
+import type { Anchor, Annotation, AnnotationMark, Highlight, HighlightColor } from "@biblestdy/shared";
 import { BookOpen, Eraser, FileInput, FileText, Link2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, focusRing } from "~/lib/utils";
 import { plainMarkdown } from "../paper/insert-text";
 import { NOTE_INK_TEXT } from "./highlight-colors";
-import { placeChip } from "./verse-chip";
+import { verseChip } from "./verse-chip";
 import { MARGIN_MAX } from "./margin-sheet-loader";
 import { ActionMenuColors, ActionMenuItem, ActionMenuMarks, ActionMenuSeparator, MenuCtx } from "./selection-menu";
 import type { NoteAtWord } from "./word-click";
@@ -109,13 +109,8 @@ export function MarginLimit({ text, rest = "", onAsNote }: { text: string; rest?
 }
 
 /** "Continue as a note": the verse as a chip, then the words as they stand. */
-export function marginNoteBody({ book, chapter, startVerse, endVerse }: Anchor, label: string, translation: string, text: string): Promise<string> {
-  return noteBodyAt({ book, chapter, verse: startVerse, ...(endVerse > startVerse && { endVerse }) }, label, translation, text);
-}
-
-/** A note that starts with a place in `translation`'s numbers, as a chip. */
-export async function noteBodyAt(place: ScriptureRef, label: string, translation: string, text: string): Promise<string> {
-  const chip = await placeChip(place, label, translation);
+export async function marginNoteBody(anchor: Anchor, label: string, translation: string, text: string): Promise<string> {
+  const chip = await verseChip(anchor, label, translation);
   // Shown as typed: "1. " or "- " at a line's start is no list either
   const words = text.trim().split(/\n+/).map((line) => plainMarkdown(line).replace(/^(\d*)([.)+-])/, "$1\\$2"));
   return [chip?.markdown ?? plainMarkdown(label), ...words].join("\n\n");

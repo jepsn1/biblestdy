@@ -21,13 +21,13 @@ export function marksOf(highlights: readonly Highlight[], annotations: readonly 
 }
 export const markAnchor = (m: Mark) => (m.kind === "highlight" ? m.highlight : m.pen);
 
-export interface PassageGroups {
+export interface PassageGroups<T extends Written = Written> {
   /** On the verses asked for; empty for a chapter. */
-  on: Written[];
+  on: T[];
   /** On the chapter as a whole. A chapter's page only. */
-  whole: Written[];
+  whole: T[];
   /** Everything else in the chapter, the whole of it first. */
-  rest: Written[];
+  rest: T[];
 }
 
 type Placing = { place: Pick<Shelves["place"], "spansIn">; localizer: Pick<Shelves["localizer"], "abbr">; abbrOf: Shelves["abbrOf"] };
@@ -36,9 +36,9 @@ const inside = (span: VerseSpan, { verse, endVerse }: PassageView) => verse !== 
 
 /** Each once: on the verses if any part of it is, else in the rest. The same
  * verse: as given (last edited first). */
-export function passageGroups(items: readonly Written[], view: PassageView, { place, localizer, abbrOf }: Placing): PassageGroups {
+export function passageGroups<T extends Written>(items: readonly T[], view: PassageView, { place, localizer, abbrOf }: Placing): PassageGroups<T> {
   const at = { book: view.book, chapter: view.chapter, abbr: localizer.abbr };
-  const groups: PassageGroups = { on: [], whole: [], rest: [] };
+  const groups: PassageGroups<T> = { on: [], whole: [], rest: [] };
   for (const item of inVerseOrder(items, at, place, abbrOf)) {
     const spans = place.spansIn(item, at, abbrOf);
     if (!spans.length) continue;

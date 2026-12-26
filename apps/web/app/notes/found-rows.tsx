@@ -7,21 +7,20 @@ import { referenceLabel } from "~/lib/reference-label";
 import "../locales/notes-home";
 import { useNoteList } from "./list-context";
 import { passageView } from "./list-view";
-import { FROM_FIELD } from "./passage-composer";
 import { passageGroups, type Found } from "./passage-list";
-import { isNote, type Written } from "./written";
+import type { WrittenNote } from "./written";
 
 /** The places the typed words name, over what else was found: "Romans 8:28 ·
- * 2 written". Enter opens the first. */
-export function FoundRows({ found, items }: { found: readonly Found[]; items: readonly Written[] }) {
+ * 2 notes". Enter opens the first. */
+export function FoundRows({ found, items }: { found: readonly Found[]; items: readonly WrittenNote[] }) {
   const { t } = useTranslation();
   const nameOf = useBookName();
   const { i18n } = useTranslation();
-  const { shelves, viewHref, partial } = useNoteList();
+  const { shelves, viewHref } = useNoteList();
   const counted = useMemo(
     () =>
       found.map((f) => {
-        if (f.kind === "book") return items.filter((w) => isNote(w) && shelves.place.shelvesOf(w).includes(f.book)).length;
+        if (f.kind === "book") return items.filter((w) => shelves.place.shelvesOf(w).includes(f.book)).length;
         const { on, whole, rest } = passageGroups(items, passageView(f.ref), shelves);
         return f.ref.verse === undefined ? whole.length + rest.length : on.length;
       }),
@@ -36,9 +35,8 @@ export function FoundRows({ found, items }: { found: readonly Found[]; items: re
           <li key={i}>
             <IndexRow
               to={viewHref(view)}
-              state={FROM_FIELD}
               name={f.kind === "book" ? nameOf(f.book) : referenceLabel(f.ref, nameOf, bookLocale(i18n.language))}
-              detail={f.kind === "book" ? t("notesHome.count", { count }) : partial ? undefined : t(count ? "notesHome.written" : "notesHome.notWritten", { n: count })}
+              detail={count ? t("notesHome.count", { count }) : t("notesHome.noNotes")}
             />
           </li>
         );

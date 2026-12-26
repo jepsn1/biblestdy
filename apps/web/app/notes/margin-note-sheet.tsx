@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { leaveOpen } from "~/lib/back-closes";
 import { bookLocale, useBookName } from "~/lib/book-name";
+import { useKeepTyped } from "~/lib/margin-drafts";
 import { referenceLabel } from "~/lib/reference-label";
 import "../locales/notes-home";
 import { MarginPanel, useMarginText } from "../reader/margin-panel";
@@ -12,7 +13,7 @@ import { useNoteList } from "./list-context";
 import { noteTitle } from "./note-title";
 import { openMarginInBible } from "./open-in-bible";
 import { passageGroups } from "./passage-list";
-import { marginPlace, type Written } from "./written";
+import { marginPlace, type WrittenNote } from "./written";
 
 /**
  * The reader's margin sheet on Notes (phones): a margin note's row opens it.
@@ -20,13 +21,14 @@ import { marginPlace, type Written } from "./written";
  * Delete. What is being written is saved however it is left; only Cancel and
  * Esc throw it away.
  */
-export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation | undefined; items: readonly Written[]; onClose: () => void }) {
+export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation | undefined; items: readonly WrittenNote[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
   const navigate = useNavigate();
   const { shelves, margins, noteHref } = useNoteList();
   const [writing, setWriting] = useState(false);
   const draft = useMarginText();
+  useKeepTyped(writing ? margin : null, draft.text);
   const field = useRef<HTMLTextAreaElement>(null);
   /** The last one shown: it slides away with its words. */
   const [last, setLast] = useState(margin);
@@ -81,9 +83,7 @@ export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation
   const notes = useMemo(() => {
     if (!ref) return [];
     const { book, chapter, verse, endVerse } = ref;
-    return passageGroups(items, { kind: "passage", book, chapter, verse, endVerse }, shelves).on.flatMap((w) =>
-      w.kind === "note" ? [{ noteId: w.id, title: noteTitle(w.note, t("note.untitled")) }] : [],
-    );
+    return passageGroups(items, { kind: "passage", book, chapter, verse, endVerse }, shelves).on.map((w) => ({ noteId: w.id, title: noteTitle(w.note, t("note.untitled")) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ref` is made of `shown`
   }, [items, shown, shelves, t]);
   const own = shown && shelves.abbrOf(shown.translationId) === shelves.localizer.abbr;

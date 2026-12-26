@@ -1,4 +1,4 @@
-import type { Anchor, Annotation, AnnotationMark, Chapter, Note, ScriptureRef } from "@biblestdy/shared";
+import type { Anchor, Annotation, AnnotationMark, Note, ScriptureRef } from "@biblestdy/shared";
 import { createContext, useContext } from "react";
 import type { ListView } from "./list-view";
 import type { NoteVerse } from "./note-row";
@@ -17,7 +17,7 @@ export interface Ghost {
  * beside the open note. */
 export type ListLayout = "phone" | "wide" | "pane";
 
-/** What is done to a margin note from the lists. */
+/** What is done to a annotation on a passage's page. */
 export interface MarginActions {
   /** Phones: the margin sheet. */
   open: (id: string) => void;
@@ -25,14 +25,6 @@ export interface MarginActions {
   finish: (margin: Annotation, text: string) => void;
   mark: (id: string, mark: AnnotationMark) => void;
   remove: (id: string) => void;
-  /** A new one on these words of `chapter`. */
-  add: (anchor: Anchor, words: string, chapter: Chapter) => void;
-  /** A note that starts with a place as a chip (`label`): from now the one you
-   * are working in. `left`: the page was left with its words, so only if none
-   * is. False: it couldn't. */
-  addNote: (place: ScriptureRef, label: string, words: string, left: boolean) => Promise<boolean>;
-  /** Says that it couldn't be saved. */
-  failed: (retry?: () => unknown) => void;
   /** "Continue as a note": the note's address once it is there. */
   asNote: (margin: Anchor, text: string) => Promise<string | null>;
   go: (to: string) => void;
@@ -49,8 +41,8 @@ export interface NoteListValue {
   onVerse: (note: Note, verse: NoteVerse) => void;
   ghost: Ghost | null;
   margins: MarginActions;
-  /** The margin notes didn't load: nothing here says "nothing written". */
-  partial: boolean;
+  /** A new note that begins with a place (`label`) as a chip, opened. */
+  onWrite: (place: ScriptureRef, label: string) => void;
 }
 
 const Context = createContext<NoteListValue | null>(null);

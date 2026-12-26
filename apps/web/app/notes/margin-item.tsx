@@ -10,7 +10,7 @@ import { useNoteList } from "./list-context";
 import { MarginRow } from "./margin-row";
 import { marginPlace } from "./written";
 
-/** A margin note in the lists on Notes. A tap opens the margin sheet on a
+/** An annotation on a passage's page. A tap opens the margin sheet on a
  * phone; on a desktop it is edited where it stands. */
 export function MarginItem({ margin }: { margin: Annotation }) {
   const { t, i18n } = useTranslation();
@@ -63,7 +63,7 @@ export function MarginItem({ margin }: { margin: Annotation }) {
           </p>
           <sheet.AnnotationEditor
             className="w-full max-w-[36rem]"
-            text={margin.text ?? ""}
+            annotation={margin}
             onText={(text) => (pending.current = text)}
             mark={own ? (margin.mark ?? (margin.startVerse === margin.endVerse ? "circle" : "bracket")) : undefined}
             onMark={(mark) => margins.mark(margin.id, mark)}

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import type { AnnotationMark } from "@biblestdy/shared";
+import type { Annotation, AnnotationMark } from "@biblestdy/shared";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
+import { useKeepTyped } from "~/lib/margin-drafts";
 import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
 import { useMarginText } from "./margin-panel";
@@ -12,7 +13,7 @@ const MARK_STYLES: AnnotationMark[] = ["underline", "circle", "bracket"];
 
 /** Edit an annotation's text in place (the desktop margin box): ⌘/Ctrl+Enter saves, Esc cancels, Delete removes. */
 export function AnnotationEditor({
-  text,
+  annotation,
   onSave,
   onRemove,
   onCancel,
@@ -23,7 +24,7 @@ export function AnnotationEditor({
   onText,
   className,
 }: {
-  text: string;
+  annotation: Annotation;
   /** How the words are marked — shown as a choice when given (several words). */
   mark?: AnnotationMark;
   onMark?: (mark: AnnotationMark) => void;
@@ -38,7 +39,8 @@ export function AnnotationEditor({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const draft = useMarginText(text);
+  const draft = useMarginText(annotation.text ?? "");
+  useKeepTyped(annotation, draft.text);
   const ref = useRef<HTMLTextAreaElement>(null);
   // Opened on purpose (click / Enter on the annotation): focus the field
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);

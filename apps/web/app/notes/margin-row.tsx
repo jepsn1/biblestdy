@@ -1,5 +1,4 @@
 import type { Annotation } from "@biblestdy/shared";
-import { PenLine } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { bookLocale, useBookName } from "~/lib/book-name";
@@ -12,9 +11,8 @@ import { RowDate, RowDetails, rowLook, rowOpens } from "./note-row";
 import { openMarginInBible } from "./open-in-bible";
 import { marginPlace } from "./written";
 
-/** One margin note in a list, beside `NoteRow`: its text in the pen's hand and
- * ink, up to three lines, and the words "Margin note"; the caller renders the
- * `<li>`. The whole row opens it. */
+/** One annotation in a list: its text in the pen's hand and ink, up to three
+ * lines; the caller renders the `<li>`. The whole row opens it. */
 export function MarginRow({
   margin,
   localizer,
@@ -56,10 +54,6 @@ export function MarginRow({
           ) : (
             <span className="tabular-nums">{place}</span>
           ),
-          <span className="inline-flex items-center gap-1.5">
-            <PenLine aria-hidden className="size-4" />
-            {t("notesHome.marginNote")}
-          </span>,
           writtenIn && (
             <span>
               <span className="sr-only">{t("notesHome.writtenIn", { abbr: "" })}</span>

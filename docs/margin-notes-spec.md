@@ -8,7 +8,7 @@ Panel of 41 agents, 2026-12-26, on Marcus's 11 points. Nothing here has been tri
 
 - **Danish: "annotering", never "margennote".** Read every "Margennote/margennoter" below as "Annotering/annoteringer". The action may be called "Skriv i margenen".
 - **English: "annotation", never "margin note"** (2026-12-26, later the same day). Read every "margin note" below so.
-- **Annotations are not part of Notes** (same day): its lists, counts and search have notes only; annotations are found in the text and by the main search. Slice 7 is taken back so far; the passage page, its box and the unsaved row are being decided.
+- **Annotations are not part of Notes** (same day): its lists, counts and search have notes only; annotations are found in the text and by the main search. On a passage's page they have their own group, after the notes. The writing box on that page and the unsaved row on Notes are taken out; a button there writes a note that begins with the place. Slice 7 and "Box" below are out of date.
 - **Photo card:** a normal button once there are notes; the camera opens at once (done, #311).
 - **Where the text prints (row 7, 3.7): both choices were tried on a trial and turned down.** Margin notes stay as they are today. For notes, settled after a third trial: no chip and no bracket; a small page icon after the number of **every** verse a note cites, the whole chapter at the chapter number only. One note opens, several are listed at the icon (built; `reader/note-markers.ts`). It replaces rows 9 and 11 and everything about a note's chip or bracket below. A switch for what shows on the text is a later task.
 - **Margin note into a note (row 15): moves, with Undo**, unless the owner says otherwise (they were told, no answer yet).

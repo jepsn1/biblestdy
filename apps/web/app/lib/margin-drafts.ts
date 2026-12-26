@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Annotation } from "@biblestdy/shared";
 import i18n from "./i18n";
 import { draftUser } from "./note-drafts";
@@ -16,13 +16,14 @@ import { api, ApiError } from "./query";
  * Per user, 30 days, gone on sign-out: like note-drafts.
  */
 const PREFIX = "marginDraft:";
+const TYPED = "marginTyped:";
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type MarginDraft = Annotation & {
   at: number;
   /** The row is on the server already: its text is what's unsaved. */
   known?: boolean;
-  /** The last try to send it failed (this visit): Notes shows it on top. */
+  /** The last try to send it failed (this visit): its row says so. */
   failed?: boolean;
 };
 
@@ -78,7 +79,52 @@ export function openMarginDrafts() {
     // storage blocked, or not ours to read: nothing was kept
   }
   change(found);
+  takeTyped();
   sendAll();
+}
+
+/* What is being typed, before it is saved: with every letter, in this tab only
+ * (another one mustn't save half a sentence), so a reload or a page lost
+ * without a network keeps it. The app opens: it is saved like any other. */
+const typedKey = (id: string) => `${TYPED}${draftUser()}:${id}`;
+
+export function keepTyped(row: Annotation, text: string, isNew: boolean) {
+  const words = text.trim();
+  if (!words || words === row.text?.trim()) return dropTyped(row.id);
+  const unsaved = marginDraft(row.id);
+  try {
+    if (draftUser()) sessionStorage.setItem(typedKey(row.id), JSON.stringify({ ...row, text: words, known: unsaved ? unsaved.known : !isNew }));
+  } catch {
+    // storage blocked or full: kept in the field only
+  }
+}
+function dropTyped(id: string) {
+  try {
+    sessionStorage.removeItem(typedKey(id));
+  } catch {
+    // nothing was kept
+  }
+}
+function takeTyped() {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith(typedKey(""))) continue;
+      const { known, ...row } = JSON.parse(sessionStorage.getItem(key)!) as MarginDraft;
+      keepMarginDraft(row, known);
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // storage blocked, or not ours to read
+  }
+}
+/** Keeps what is typed in `row`'s field. Closed any way (saved, cancelled),
+ * the field's owner has decided about the words: nothing is kept here. */
+export function useKeepTyped(row: Annotation | null | undefined, text: string, isNew = false) {
+  const id = row?.id;
+  useEffect(() => {
+    if (row) keepTyped(row, text, isNew);
+  }, [row, text, isNew]);
+  useEffect(() => (id ? () => dropTyped(id) : undefined), [id]);
 }
 
 /** "Saved" takes the place of the "Not saved yet" that may still stand. */
