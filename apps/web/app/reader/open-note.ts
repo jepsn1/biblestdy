@@ -109,10 +109,18 @@ const places = new Map<string, number>();
 export const leftAt = (id: string, top: number) => void places.set(id, top);
 export const stoodAt = (id: string): number | null => places.get(id) ?? null;
 
-/* "Back to note", or a note just made: its caret is asked for, once */
-let asked: { id: string | null; keyboard: () => void } | null = null;
+/* A note just made: its caret is asked for, once. "Back to note": only to see
+ * where its writer stopped (`quiet`): no focus, so no keyboard over the note */
+type Asked = { id: string | null; keyboard: () => void; quiet?: true };
+let asked: Asked | null = null;
 
-/** On the way to a note to write on in it: its caret stands where it was left.
+/** On the way back to a note, to read it: where it was left comes into view. */
+export function askSight(id: string): void {
+  asked?.keyboard();
+  asked = { id, keyboard: () => {}, quiet: true };
+}
+
+/** On the way to a note to write in it: its caret stands where it was left.
  * Inside the tap: iOS keeps the keyboard up for a field focused later only if one
  * was focused in the gesture, so this holds it until the note's text is there.
  * Then say which note (null: none after all). */
@@ -131,23 +139,23 @@ export function askCaret(): (id: string | null) => void {
     document.body.append(field);
     field.focus({ preventScroll: true });
   }
-  const mine = (asked = { id: null as string | null, keyboard: letGo });
+  const mine: Asked = (asked = { id: null, keyboard: letGo });
   return (id) => {
     mine.id = id;
     if (!id) letGo();
   };
 }
-/** The note is there: whether its caret was asked for. Then focus it, and call
- * what is returned. */
-export function takeCaret(id: string): (() => void) | null {
+/** The note is there: whether its caret was asked for. Then focus it (`quiet`:
+ * only show its place), and call `keyboard`. */
+export function takeCaret(id: string): Asked | null {
   if (!asked || asked.id !== id) return null;
-  const { keyboard } = asked;
+  const mine = asked;
   asked = null;
-  return keyboard;
+  return mine;
 }
 
 /** Whether this note's caret was asked for, and is still to come. */
-export const caretAskedFor = (id: string) => asked?.id === id;
+export const caretAskedFor = (id: string) => asked?.id === id && !asked.quiet;
 
 /** The reader on screen lays the note over its text; false where it can't (its
  * list isn't here yet): then the note's own page is the way. */

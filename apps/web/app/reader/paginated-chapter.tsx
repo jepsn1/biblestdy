@@ -57,7 +57,7 @@ import { stepRef } from "./dialog-events";
 import { needsMap, noteMarksInChapter } from "./note-marks";
 import { noteTitle } from "../notes/note-title";
 import { readDraft } from "~/lib/note-drafts";
-import { askCaret, caretAskedFor, closeTheNote, liveNote, noteBar, openTheNote, peekOpenNote, showNote, showsNotes, useOpenNote } from "./open-note";
+import { askCaret, askSight, caretAskedFor, closeTheNote, liveNote, noteBar, openTheNote, peekOpenNote, showNote, showsNotes, useOpenNote } from "./open-note";
 import { useAllNotesQuery, useNotes } from "./use-notes";
 import { moreRefs, type RefLocator } from "./ref-location";
 import { noteMarkId, refSpot, resolveSpot, spotFromParam, spotParam, spotStartSelector, usePageHover, useSpotlightEnd } from "./spotlight";
@@ -2005,7 +2005,7 @@ export function PaginatedChapter({
         // The paged sheet keeps clear of the home indicator already
         <div className={scrollMode ? undefined : "[&>*]:pb-1!"}>
           <bar.NoteBar note={working} onBack={() => {
-              askCaret()(working.id);
+              askSight(working.id);
               if (!showNote(working.id)) navigate(`/notes/${working.id}`);
             }}
           />

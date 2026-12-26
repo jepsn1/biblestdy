@@ -15,16 +15,16 @@ import {
 } from "lexical";
 import { useContext, useEffect } from "react";
 import { scrollWithin } from "~/lib/scroll-within";
-import { ADD_REF, INSERT_REF, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
+import { ADD_REF, INSERT_REF, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail, type TakeCaretDetail } from "./dialog-events";
 import { focusEditor, mergeRegister } from "./lexical-util";
-import { keepPlace, readPlace } from "./note-place";
+import { keepPlace, readPlace, type NotePlace } from "./note-place";
 import { $isClippingNode, $removeClippings } from "./clipping-node";
 import { ScriptureRefContext } from "./ref-context";
 import { $removeChipTidy } from "./ref-tidy-lexical";
 import { $insertScriptureRef, $isScriptureRefNode, $restoreSelection, $selectChip } from "./scripture-ref-node";
 import { endsSpotlight } from "./spotlight";
 import { letGo, noteScroller } from "./note-scroll";
-import { $caretTo, $insertVerse, $placeOf } from "./verse-insert";
+import { $blockAt, $caretTo, $insertVerse, $placeOf } from "./verse-insert";
 
 const canonical = (href: string) => {
   const ref = parseScriptureHref(href);
@@ -183,9 +183,35 @@ export function RefBridge() {
       };
       detail.result = { before, after, undo };
     };
+    /** That place comes into view, with no caret in it. */
+    const sightOf = (place: NotePlace) => {
+      const root = editor.getRootElement();
+      const spot = editor.getEditorState().read(() => $blockAt(place));
+      const el = spot && editor.getElementByKey(spot.key);
+      if (!root || !el) return;
+      // Its line, not its paragraph: that can be taller than the page
+      const range = document.createRange();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let left = spot.at;
+      let words: Node | null = null;
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        words = n;
+        const { length } = n.textContent!;
+        if (left <= length) break;
+        left -= length;
+      }
+      if (words) {
+        range.setStart(words, Math.min(left, words.textContent!.length));
+        range.collapse(true);
+      }
+      letGo(noteScroller(root));
+      scrollWithin(el, "nearest", words && range.getClientRects().length ? range : el);
+    };
     const onTake = (e: Event) => {
-      (e as CustomEvent<{ done: boolean }>).detail.done = true;
+      const { detail } = e as CustomEvent<TakeCaretDetail>;
+      detail.done = true;
       const place = readPlace(noteId);
+      if (detail.quiet) return void requestAnimationFrame(() => place && sightOf(place));
       const $select = () => {
         // No place kept: the end, as ever; under the verse a note began with
         const [first, more] = $getRoot().getChildren();
