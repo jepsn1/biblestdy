@@ -6,7 +6,7 @@ import { useKeepTyped } from "~/lib/margin-drafts";
 import { cn, focusField } from "~/lib/utils";
 import { MarginLimit } from "./margin-sheet";
 import { useMarginText } from "./margin-panel";
-import { MoveToNote } from "./move-to-note";
+import { AddAnnotation } from "./add-annotation";
 
 /** Pen styles in the editor's order. */
 const MARK_STYLES: AnnotationMark[] = ["underline", "circle", "bracket"];
@@ -122,13 +122,13 @@ export function AnnotationEditor({
           </button>
         )}
         {words && (
-          <MoveToNote annotation={annotation} text={words} onMoved={() => leave.current()} onOpen={onOpenNote}>
+          <AddAnnotation annotation={annotation} text={words} onOpen={onOpenNote}>
             {(label, onSelect) => (
               <button type="button" className="row-answers shrink-0 whitespace-nowrap" onClick={onSelect}>
                 {label}
               </button>
             )}
-          </MoveToNote>
+          </AddAnnotation>
         )}
         {!mark && <span className="text-meta text-muted-foreground pointer-coarse:hidden">{t("note.escCancel")}</span>}
         <Button variant="paper" size="compact" className="grow" onClick={save}>

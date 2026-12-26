@@ -3,7 +3,6 @@ import { $getRoot, $getSelection, $isElementNode, $isTextNode, type LexicalNode 
 import { describe, expect, it } from "vitest";
 import { headlessNote, verseInto } from "./headless-note";
 import type { NotePlace } from "./note-place";
-import { withWords } from "./verse-chip";
 import { $caretTo, $placeOf } from "./verse-insert";
 
 const chip = { href: "bible:JHN.3.16", text: "John 3:16", markdown: "[John 3:16](bible:JHN.3.16)" };
@@ -61,28 +60,6 @@ describe("a verse goes in where the writer stopped", () => {
     const place = await stoppedAfter("Love gives.\n\nAnd then", "gives.");
     expect((await verseInto("New first line\n\nLove gives.\n\nAnd then", place, chip))?.body).toBe(`New first line\n\nLove gives. ${M}\n\nAnd then`);
     expect((await verseInto("All new", place, chip))?.body).toBe(`All new\n\n${M}`);
-  });
-  it("an annotation's words come with it: short ones in the line, long ones on their own", async () => {
-    const place = (body: string, words: string) => stoppedAfter(body, words);
-    const said = async (body: string, words: string, text: string) => (await verseInto(body, await place(body, words), withWords(chip, chip.text, text)))?.body;
-    expect(await said("Love gives. And then", "gives.", "so much")).toBe(`Love gives. ${M} so much And then`);
-    expect(await said("God loved us", "loved", "so much")).toBe(`God loved ${M} so much us`);
-    expect(await said("One", "One", "so *much* [x]")).toBe(`One ${M} so \\*much\\* \\[x]`);
-    expect(await said("Love gives. And then\n\nLast", "gives.", "one\n\n1. two\n")).toBe(`Love gives. ${M}\n\none\n\n1\\. two\n\nAnd then\n\nLast`);
-    expect(await said("* one\n* two", "one", "a\nb")).toBe(`* one ${M}\n* a\n* b\n* two`);
-    expect(await said("# On love\n\ntext", "On", "a\nb")).toBe(`# On ${M} love\n\na\n\nb\n\ntext`);
-    expect((await verseInto("", null, withWords(chip, chip.text, "a\nb")))?.body).toBe(`${M}\n\na\n\nb`);
-    const long = "word ".repeat(20).trim();
-    expect(await said("One", "One", long)).toBe(`One ${M}\n\n${long}`);
-  });
-  it("the very same verse again, with words, is not refused; a place without a verse is named", async () => {
-    const once = await verseInto("One", await stoppedAfter("One", "One"), chip);
-    expect((await verseInto(once!.body, once!.place, withWords(chip, chip.text, "mine")))?.body).toBe(`One ${M} ${M} mine`);
-    expect((await verseInto("One", await stoppedAfter("One", "One"), withWords(null, "Psalm 3 title", "mine")))?.body).toBe("One Psalm 3 title mine");
-  });
-  it("writing goes on after an annotation's words", async () => {
-    const first = await verseInto("One", await stoppedAfter("One", "One"), withWords(chip, chip.text, "a\nb"));
-    expect((await verseInto(first!.body, first!.place, romans))?.body).toBe(`One ${M}\n\na\n\nb ${OTHER}`);
   });
   it("a text the editor can't read keeps every letter", async () => {
     const odd = "a <b\n\n<foo bar";

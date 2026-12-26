@@ -10,22 +10,24 @@ import { AnchoredPanel } from "./selection-menu";
 import { useAllNotes } from "./use-notes";
 
 const notePicker = lazyModule(() => import("./note-picker"));
-const move = lazyModule(() => import("./move-annotation"));
+const adding = lazyModule(() => import("./add-clipping"));
 // Here before they are asked for: the network can be gone by then
 notePicker.preload();
-move.preload();
+adding.preload();
 
 /**
- * "Move to note": an annotation that has grown (move-annotation.ts). With a note
- * open it goes straight there; else the list of them comes up, "New note" first.
- * In the annotation's sheet and in its editor; `children` draws the control.
+ * "Add to note": the annotation goes into a note as a strip torn out of the page
+ * (add-clipping.ts), and stays in the Bible as it is. With a note open it goes
+ * straight there; else the list of them comes up, "New note" first. In the
+ * annotation's sheet and in its editor; `children` draws the control.
  */
-export function MoveToNote({ annotation, text, mobile = false, onMoved, onOpen, children }: {
+export function AddAnnotation({ annotation, text, mobile = false, onAdded, onOpen, children }: {
   annotation: Annotation;
+  /** What it says now: typed and not saved counts. */
   text: string;
   mobile?: boolean;
-  /** Chosen: what it was chosen in closes, and saves what was typed there. */
-  onMoved: () => void;
+  /** Chosen: a sheet over the text closes. */
+  onAdded?: () => void;
   onOpen?: (noteId: string) => void;
   children: (label: string, onSelect: () => void) => ReactNode;
 }) {
@@ -37,8 +39,8 @@ export function MoveToNote({ annotation, text, mobile = false, onMoved, onOpen, 
   const notes = useAllNotes(picking);
   const at = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => void move.load().then((m) => m.getReady(), () => undefined), []);
-  const failed = (e: unknown) => void notifyError(e, { message: t("addVerse.moveFailed") });
+  useEffect(() => void adding.load().then((m) => m.getReady(), () => undefined), []);
+  const failed = (e: unknown) => void notifyError(e, { message: t("addVerse.annotationFailed") });
   useEffect(() => {
     if (picking && error) failed(error);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each failure
@@ -46,28 +48,28 @@ export function MoveToNote({ annotation, text, mobile = false, onMoved, onOpen, 
 
   function to(noteId: string | null) {
     setPicking(false);
-    onMoved();
-    move
+    onAdded?.();
+    adding
       .load()
-      .then((m) => m.moveAnnotation({ id: annotation.id, text, to: noteId, onOpen: onOpen ?? ((id) => void (showNote(id) || navigate(`/notes/${id}`))) }))
+      .then((m) => m.addAnnotation({ annotation, text, to: noteId, onOpen: onOpen ?? ((id) => void (showNote(id) || navigate(`/notes/${id}`))) }))
       .catch(failed);
   }
 
   return (
     <>
       <span ref={at} className="contents">
-        {children(t(working ? "addVerse.move" : "addVerse.moveTo"), () => (working ? to(working.id) : setPicking(true)))}
+        {children(t(working ? "menu.addToOpen" : "menu.noteLink"), () => (working ? to(working.id) : setPicking(true)))}
       </span>
       <AnchoredPanel
         open={picking && !!picker}
         onOpenChange={(open) => !open && setPicking(false)}
         anchor={{ getBoundingClientRect: () => (at.current?.firstElementChild ?? document.body).getBoundingClientRect() }}
         mobile={mobile}
-        label={t("addVerse.pickMove")}
+        label={t("addVerse.pickAnnotation")}
       >
         {picker && (
           <div data-note-list="" className="contents">
-            <picker.NotePicker notes={notes} heading={t("addVerse.pickMove")} onPick={(note) => to(note.id)} onNew={() => to(null)} onClose={() => setPicking(false)} />
+            <picker.NotePicker notes={notes} heading={t("addVerse.pickAnnotation")} onPick={(note) => to(note.id)} onNew={() => to(null)} onClose={() => setPicking(false)} />
           </div>
         )}
       </AnchoredPanel>

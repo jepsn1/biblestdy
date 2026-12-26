@@ -18,6 +18,7 @@ import { scrollWithin } from "~/lib/scroll-within";
 import { ADD_REF, INSERT_REF, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
 import { focusEditor, mergeRegister } from "./lexical-util";
 import { keepPlace, readPlace } from "./note-place";
+import { $isClippingNode, $removeClippings } from "./clipping-node";
 import { ScriptureRefContext } from "./ref-context";
 import { $removeChipTidy } from "./ref-tidy-lexical";
 import { $insertScriptureRef, $isScriptureRefNode, $restoreSelection, $selectChip } from "./scripture-ref-node";
@@ -33,7 +34,7 @@ const canonical = (href: string) => {
 /** The first chip citing `href`, in text order. */
 function $firstChip(href: string): NodeKey | null {
   const walk = (node: LexicalNode): NodeKey | null => {
-    if ($isScriptureRefNode(node)) return canonical(node.getHref()) === href ? node.getKey() : null;
+    if ($isScriptureRefNode(node) || $isClippingNode(node)) return canonical(node.getHref()) === href ? node.getKey() : null;
     if (!$isElementNode(node)) return null;
     for (const c of node.getChildren()) {
       const hit = walk(c);
@@ -48,7 +49,7 @@ function $firstChip(href: string): NodeKey | null {
 function $chips(href: string): LexicalNode[] {
   const out: LexicalNode[] = [];
   const walk = (node: LexicalNode) => {
-    if ($isScriptureRefNode(node)) {
+    if ($isScriptureRefNode(node) || $isClippingNode(node)) {
       if (canonical(node.getHref()) === href) out.push(node);
     } else if ($isElementNode(node)) for (const c of node.getChildren()) walk(c);
   };
@@ -100,7 +101,7 @@ export function RefBridge() {
       detail.done = true;
       focusEditor(editor, () => {
         const node = $getNodeByKey(key);
-        if ($isScriptureRefNode(node)) $selectChip(node);
+        if ($isScriptureRefNode(node) || $isClippingNode(node)) $selectChip(node);
       });
       light(key);
     };
@@ -119,7 +120,10 @@ export function RefBridge() {
       // Its separators go with it (#226), in the same edit
       editor.update(
         () => {
-          for (const chip of $chips(detail.href)) $removeChipTidy(chip);
+          for (const chip of $chips(detail.href)) {
+            if ($isClippingNode(chip)) $removeClippings([chip], false);
+            else $removeChipTidy(chip);
+          }
         },
         { tag: HISTORY_PUSH_TAG },
       );

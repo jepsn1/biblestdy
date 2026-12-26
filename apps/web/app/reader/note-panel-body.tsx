@@ -542,9 +542,16 @@ export function NotePanelBody({
           if (detail.result) return detail.result;
           // The plain-text stand-in: at its caret, else the end
           const before = latest.current.body;
-          const at = lastInput.current && fallbackRef.current ? fallbackRef.current.selectionEnd : before.length;
+          let at = lastInput.current && fallbackRef.current ? fallbackRef.current.selectionEnd : before.length;
+          if (chip.clipping) {
+            // On lines of its own, under the one the caret is in
+            const end = before.indexOf("\n", at);
+            at = end < 0 ? before.length : end;
+          }
           const gap = at === before.length && !lastInput.current && before ? "\n\n" : /\S$/.test(before.slice(0, at)) ? " " : "";
-          const after = `${before.slice(0, at)}${gap}${chip.markdown}${/^\S/.test(before.slice(at)) ? " " : ""}${before.slice(at)}`;
+          const after = chip.clipping
+            ? [before.slice(0, at).trimEnd(), chip.markdown, before.slice(at).trimStart()].filter(Boolean).join("\n\n")
+            : `${before.slice(0, at)}${gap}${chip.markdown}${/^\S/.test(before.slice(at)) ? " " : ""}${before.slice(at)}`;
           setBody(after);
           latest.current = { ...latest.current, body: after, dirty: true };
           return { before, after, undo: () => false };

@@ -288,7 +288,7 @@ export function $restoreSelection(saved: BaseSelection | null): void {
 }
 
 /** Selects one chip (Backspace's first press, a click's target). */
-export function $selectChip(node: ScriptureRefNode): void {
+export function $selectChip(node: LexicalNode): void {
   const sel = $createNodeSelection();
   sel.add(node.getKey());
   $setSelection(sel);

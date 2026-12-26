@@ -1,4 +1,4 @@
-import { parseScriptureHref, type MarkLink } from "@biblestdy/shared";
+import { parseScriptureHref } from "@biblestdy/shared";
 import { rootEditor$, useCellValue } from "@mdxeditor/editor";
 import {
   $getNodeByKey,
@@ -16,23 +16,34 @@ import { useTranslation } from "react-i18next";
 import { dismissNotice, postNotice, undoMs } from "~/lib/notices";
 import { bookLocale } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
-import { $createScriptureRefNode, $isScriptureRefNode } from "./scripture-ref-node";
+import { $createClippingNode, $isClippingNode, type ClippingNode } from "./clipping-node";
+import { $createScriptureRefNode, $isScriptureRefNode, type ScriptureRefNode } from "./scripture-ref-node";
 
 /** Where a chip sat, to put it back. */
-type Place = { href: string; text: string; mark: MarkLink | null; prevKey: NodeKey | null; parentKey: NodeKey | null; index: number };
+type Place = { href: string; text: string; again: () => LexicalNode; prevKey: NodeKey | null; parentKey: NodeKey | null; index: number };
+
+/** The same one, made anew. */
+function $again(node: ScriptureRefNode | ClippingNode): () => LexicalNode {
+  if ($isClippingNode(node)) {
+    const clipping = node.getClipping();
+    return () => $createClippingNode(clipping);
+  }
+  const [href, text, mark, written] = [node.getHref(), node.getTextContent(), node.getMark(), node.isWritten()];
+  return () => $createScriptureRefNode(href, text, mark, written);
+}
 
 /** Every chip in a state, by href, with where its first one sits. */
 function chipsIn(state: EditorState): Map<string, Place> {
   const out = new Map<string, Place>();
   state.read(() => {
     const walk = (node: LexicalNode) => {
-      if ($isScriptureRefNode(node)) {
+      if ($isScriptureRefNode(node) || $isClippingNode(node)) {
         const href = node.getHref();
-        if (!out.has(href))
+        if (href && !out.has(href))
           out.set(href, {
             href,
             text: node.getTextContent(),
-            mark: node.getMark(),
+            again: $again(node),
             prevKey: node.getPreviousSibling()?.getKey() ?? null,
             parentKey: node.getParent()?.getKey() ?? null,
             index: node.getIndexWithinParent(),
@@ -46,14 +57,15 @@ function chipsIn(state: EditorState): Map<string, Place> {
 
 /** Puts a removed chip back where it was, as near as the text allows. */
 function $putBack(p: Place) {
-  const chip = $createScriptureRefNode(p.href, p.text, p.mark);
+  const chip = p.again();
   const prev = p.prevKey ? $getNodeByKey(p.prevKey) : null;
   const parent = p.parentKey ? $getNodeByKey(p.parentKey) : null;
   if (prev?.isAttached()) prev.insertAfter(chip);
   else if ($isElementNode(parent) && parent.isAttached()) parent.splice(Math.min(p.index, parent.getChildrenSize()), 0, [chip]);
   else {
     const last = $getRoot().getLastChild();
-    if ($isParagraphNode(last)) last.append(chip);
+    if ($isClippingNode(chip)) $getRoot().append(chip);
+    else if ($isParagraphNode(last)) last.append(chip);
     else return;
   }
   chip.selectNext(0, 0);

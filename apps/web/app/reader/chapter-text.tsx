@@ -1740,7 +1740,7 @@ export function ChapterText({
               }}
               onRecolor={(color) => onRecolorHighlight(margin.highlightId!, color)}
               onRemoveHighlight={() => onRemoveHighlight(margin.highlightId!)}
-              onMoved={closeMenu}
+              onAdded={closeMenu}
               onMark={foreign ? undefined : (mark) => onMarkAnnotation?.(marginRow.id, mark)}
               onDelete={() => {
                 closeMenu();

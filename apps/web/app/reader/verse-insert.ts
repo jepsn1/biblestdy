@@ -1,22 +1,21 @@
 import {
   $createParagraphNode,
   $createRangeSelection,
-  $createTextNode,
   $getNodeByKey,
   $getRoot,
-  $insertNodes,
   $isElementNode,
   $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
+  $isRootNode,
   $isTextNode,
   $setSelection,
   type BaseSelection,
   type ElementNode,
   type LexicalNode,
-  type TextNode,
 } from "lexical";
 import type { NotePlace } from "./note-place";
+import { $createClippingNode, $lineAfter } from "./clipping-node";
 import type { Chip } from "./verse-chip";
 import { $insertScriptureRef, $isScriptureRefNode } from "./scripture-ref-node";
 
@@ -145,60 +144,25 @@ function $chipBefore(selection: BaseSelection | null): string | null {
   return $isScriptureRefNode(node) ? node.getHref() : null;
 }
 
-/** The chip at the caret, an annotation's words after it: null where that very
- * verse was the last thing put there. The caret stands after them. */
-export function $insertVerse(selection: BaseSelection | null, chip: Pick<Chip, "href" | "text" | "words" | "apart">): LexicalNode | null {
-  if (!chip.words && $chipBefore(selection) === chip.href) return null;
+/** The chip at the caret: null where that very verse was the last thing put
+ * there. The caret stands after it. An annotation goes in as a strip of its own
+ * (clipping.ts), under the line the caret is in. */
+export function $insertVerse(selection: BaseSelection | null, chip: Pick<Chip, "href" | "text" | "clipping">): LexicalNode | null {
+  if (!chip.clipping && $chipBefore(selection) === chip.href) return null;
   if ($isRangeSelection(selection) && !selection.isCollapsed()) {
     // Marked words stay: it goes in after them
     const end = selection.isBackward() ? selection.anchor : selection.focus;
     selection.anchor.set(end.key, end.offset, end.type);
     selection.focus.set(end.key, end.offset, end.type);
   }
-  const node = chip.href ? $insertScriptureRef(chip.href, chip.text) : $insertName(chip.text);
-  if (chip.words) $insertWords(node, chip.words, !!chip.apart);
-  return node;
-}
-
-/** A place with no verse to link: its name. */
-function $insertName(name: string): LexicalNode {
-  const node = $createTextNode(name);
-  $insertNodes([node]);
-  const prev = node.getPreviousSibling();
-  if (prev && /\S$/.test(prev.getTextContent())) node.insertBefore($createTextNode(" "));
-  return node;
-}
-
-/** The words after `chip`: in its line, or on lines of their own, where what
- * came after it follows them. The caret at their end. */
-function $insertWords(chip: LexicalNode, words: string[], apart: boolean): void {
-  const line = chip.getParentOrThrow();
-  let last: TextNode;
-  if (!apart) {
-    const next = chip.getNextSibling();
-    last = $createTextNode(` ${words.join(" ")}`);
-    chip.insertAfter(last);
-    if (next && !/^[\s.,;:!?)]/.test(next.getTextContent())) last.insertAfter($createTextNode(" "));
-    return void last.select();
-  }
-  const point = line.getType() === "listitem";
-  const $lineAfter = (at: ElementNode, ...nodes: LexicalNode[]) => {
-    const next = (point && at.insertNewAfter(null as never, false)) || at.insertAfter($createParagraphNode());
-    return (next as ElementNode).append(...nodes);
-  };
-  // Only a paragraph or a list's point is parted; a heading stays whole
-  const rest = $isParagraphNode(line) || point ? chip.getNextSiblings() : [];
-  const first = rest[0];
-  if ($isTextNode(first)) {
-    const text = first.getTextContent().trimStart();
-    if (text) first.setTextContent(text);
-    else {
-      first.remove();
-      rest.shift();
-    }
-  }
-  let at = line;
-  for (const text of words) at = $lineAfter(at, (last = $createTextNode(text)));
-  if (rest.length) $lineAfter(at, ...rest);
-  last!.select();
+  if (!chip.clipping) return $insertScriptureRef(chip.href, chip.text);
+  const strip = $createClippingNode(chip.clipping);
+  const { anchor } = $isRangeSelection(selection) ? selection : $getRoot().selectEnd();
+  const at = anchor.getNode();
+  const line = $isRootNode(at) ? at.getChildAtIndex(anchor.offset - 1) : at.getTopLevelElement();
+  if ($isBlank(line)) line!.replace(strip);
+  else if (line) line.insertAfter(strip);
+  else $getRoot().splice(0, 0, [strip]);
+  $lineAfter(strip);
+  return strip;
 }
