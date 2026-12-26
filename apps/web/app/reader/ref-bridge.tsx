@@ -145,6 +145,12 @@ export function RefBridge() {
     const onAdd = (e: Event) => {
       const detail = (e as CustomEvent<AddRefDetail>).detail;
       const before = textNow();
+      // A verse number takes the focus but leaves the browser's own caret in the
+      // note (words being marked move it). The insert would shift that one to the
+      // line's start, and the next verse went in there
+      const root = editor.getRootElement();
+      const caret = window.getSelection();
+      if (root && !root.contains(document.activeElement) && root.contains(caret?.anchorNode ?? null)) caret?.removeAllRanges();
       let added = false;
       let chip: NodeKey | null = null;
       editor.update(
