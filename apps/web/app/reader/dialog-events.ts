@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Chip } from "./verse-chip";
 
 /**
  * How the reader's dialogs are asked open from anywhere (settings, palette,
@@ -92,7 +93,7 @@ export type RefEventDetail = { href: string; text: string; done: boolean };
 /** ADD_REF: a verse marked in the text, where the caret last stood, the focus
  * left where it is. Answers with the text before and after. */
 export const ADD_REF = "biblestdy:add-ref";
-export type AddRefDetail = { href: string; text: string; words?: string[]; apart?: boolean; result?: { before: string; after: string; undo: () => boolean } | "there" };
+export type AddRefDetail = Pick<Chip, "href" | "text" | "clipping"> & { result?: { before: string; after: string; undo: () => boolean } | "there" };
 /** The caret where the writer stopped, the focus with it. */
 export const TAKE_CARET = "biblestdy:take-caret";
 

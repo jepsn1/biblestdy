@@ -5,8 +5,10 @@ import {
   $isElementNode,
   $isNodeSelection,
   $isRangeSelection,
+  $isRootNode,
   $isTextNode,
   COMMAND_PRIORITY_HIGH,
+  DELETE_CHARACTER_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_ENTER_COMMAND,
@@ -15,6 +17,8 @@ import {
 } from "lexical";
 import { useContext, useEffect } from "react";
 import { $isScriptureRefNode, $selectChip } from "./scripture-ref-node";
+import { $isClippingNode, $lineAfter, $removeClippings, type ClippingNode } from "./clipping-node";
+import { requestOpenClipping } from "./clipping-view";
 import { requestOpenChip } from "./scripture-chip";
 import { mergeRegister } from "./lexical-util";
 import { ScriptureRefContext } from "./ref-context";
@@ -29,6 +33,22 @@ function $besideCaret(sel: RangeSelection, back: boolean): LexicalNode | null {
     if (!back && anchor.offset === node.getTextContentSize()) return node.getNextSibling();
   }
   return null;
+}
+
+/** The clipping right above the start of the caret's block, or below its end. */
+function $clippingBeside(sel: RangeSelection, back: boolean): ClippingNode | null {
+  const { anchor } = sel;
+  let node: LexicalNode = anchor.getNode();
+  if ($isRootNode(node)) {
+    const beside = node.getChildAtIndex(back ? anchor.offset - 1 : anchor.offset);
+    return $isClippingNode(beside) ? beside : null;
+  }
+  const size = $isTextNode(node) ? node.getTextContentSize() : $isElementNode(node) ? node.getChildrenSize() : 0;
+  if (anchor.offset !== (back ? 0 : size)) return null;
+  for (const top = node.getTopLevelElement(); top && !node.is(top); node = node.getParentOrThrow()) if (back ? node.getPreviousSibling() : node.getNextSibling()) return null;
+  // A point of a list leaves the list first, as ever
+  const beside = back ? (node.getType() === "list" ? null : node.getPreviousSibling()) : node.getNextSibling();
+  return $isClippingNode(beside) ? beside : null;
 }
 
 /** Keys a selected chip handles itself (or Lexical does, arrows). */
@@ -49,6 +69,12 @@ export function ScriptureRefKeys() {
     const remove = (back: boolean) => (event: KeyboardEvent | null) => {
       const sel = $getSelection();
       if ($isNodeSelection(sel)) {
+        const strips = sel.getNodes().filter($isClippingNode);
+        if (strips.length > 0 && strips.length === sel.getNodes().length) {
+          event?.preventDefault();
+          $removeClippings(strips);
+          return true;
+        }
         const chips = sel.getNodes().filter($isScriptureRefNode);
         if (chips.length === 0 || chips.length !== sel.getNodes().length) return false;
         event?.preventDefault();
@@ -76,11 +102,22 @@ export function ScriptureRefKeys() {
         const sel = $getSelection();
         if (!$isNodeSelection(sel)) return null;
         const nodes = sel.getNodes();
-        return nodes.length > 0 && nodes.every($isScriptureRefNode) ? nodes[nodes.length - 1].getKey() : null;
+        const last = nodes[nodes.length - 1];
+        // The arrows go past a clipping by themselves
+        if ($isClippingNode(last)) return e.key.startsWith("Arrow") ? null : last.getKey();
+        return nodes.length > 0 && nodes.every($isScriptureRefNode) ? last.getKey() : null;
       });
       if (!chip) return;
       // Synchronously, before the browser acts on the key
-      editor.update(() => $getNodeByKey(chip)?.selectNext(0, 0), { discrete: true });
+      editor.update(
+        () => {
+          const node = $getNodeByKey(chip);
+          // Typed over a clipping: on a line of its own under it
+          if ($isClippingNode(node) && e.key.length === 1) $lineAfter(node);
+          else node?.selectNext(0, 0);
+        },
+        { discrete: true },
+      );
     };
     return mergeRegister(
       editor.registerRootListener((root, prev) => {
@@ -89,12 +126,28 @@ export function ScriptureRefKeys() {
       }),
       editor.registerCommand(KEY_BACKSPACE_COMMAND, remove(true), COMMAND_PRIORITY_HIGH),
       editor.registerCommand(KEY_DELETE_COMMAND, remove(false), COMMAND_PRIORITY_HIGH),
+      // Beside a clipping: the first press selects it (Android sends no key)
+      editor.registerCommand(
+        DELETE_CHARACTER_COMMAND,
+        (back) => {
+          const sel = $getSelection();
+          const strip = $isRangeSelection(sel) && sel.isCollapsed() ? $clippingBeside(sel, back) : null;
+          if (strip) $selectChip(strip);
+          return !!strip;
+        },
+        COMMAND_PRIORITY_HIGH,
+      ),
       editor.registerCommand(
         KEY_ENTER_COMMAND,
         (event) => {
           const sel = $getSelection();
           if (!$isNodeSelection(sel)) return false;
           const nodes = sel.getNodes();
+          if (nodes.length === 1 && $isClippingNode(nodes[0])) {
+            event?.preventDefault();
+            requestOpenClipping(nodes[0].getKey());
+            return true;
+          }
           if (nodes.length !== 1 || !$isScriptureRefNode(nodes[0])) return false;
           event?.preventDefault();
           // Alt+Enter (#213): straight to the Bible, no preview

@@ -400,6 +400,13 @@
   --depth-accent-lift:
     inset 0 1px 0 rgb(255 255 255 / 14%), 0 0 0 1px color-mix(in oklch, var(--paper-accent), black 12%), 0 1px 3px oklch(var(--shade) / 24%),
     0 12px 26px -6px color-mix(in oklch, var(--paper-accent) 40%, transparent);
+  /* A strip torn out of the Bible page (a clipping in a note): its paper, the
+     line around it, the torn edges, and the words around the verse */
+  --strip-paper: var(--surface-raised);
+  --strip-edge: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --strip-tear: color-mix(in oklch, var(--foreground) 15%, transparent);
+  --strip-around: color-mix(in oklch, var(--foreground) 42%, var(--strip-paper));
+  --strip-shade: drop-shadow(0 1px 1px oklch(var(--shade) / 16%)) drop-shadow(0 5px 11px oklch(var(--shade) / 15%));
 }
 .style-clean,
 .dark .force-light.style-clean {
@@ -423,6 +430,11 @@
   --surface-button: oklch(0.285 0.014 78);
   --surface-over: oklch(0.285 0.032 80);
   --surface-float: oklch(0.25 0.013 78);
+  /* Paper on a dark table: lighter than a card or a sheet, its torn fibres lighter still */
+  --strip-paper: oklch(0.285 0.013 78);
+  --strip-edge: color-mix(in oklch, var(--foreground) 13%, transparent);
+  --strip-tear: color-mix(in oklch, var(--foreground) 32%, transparent);
+  --strip-shade: drop-shadow(0 1px 1px rgb(0 0 0 / 45%)) drop-shadow(0 6px 12px rgb(0 0 0 / 40%));
   --wash-ink: oklch(0.92 0.03 88);
   --wash: color-mix(in oklch, var(--wash-ink) 5%, transparent);
   --track: rgb(0 0 0 / 25%);
@@ -458,6 +470,7 @@
   --surface-button: oklch(0.275 0.006 286);
   --surface-over: oklch(0.255 0.006 286);
   --surface-float: oklch(0.245 0.006 286);
+  --strip-paper: oklch(0.28 0.006 286);
   --wash-ink: var(--foreground);
 }
 
@@ -1826,6 +1839,126 @@
   .chip-flash {
     animation: none;
   }
+}
+
+/* An annotation in a note, torn out of the Bible page (reader/clipping-view):
+   the paper is drawn, so its edge and shadow follow the tear */
+.clipping {
+  position: relative;
+  max-width: 34rem;
+  margin-block: 14px 18px;
+  padding: 22px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  break-inside: avoid;
+  & p {
+    margin: 0;
+    font-style: normal;
+  }
+  & sup {
+    margin-right: 0.3em;
+    font: 500 0.62em/1 var(--font-sans);
+    vertical-align: 0.45em;
+    color: var(--muted-foreground);
+  }
+  &[data-hover] .clipping-paper path {
+    stroke: var(--note-ink);
+  }
+  &[data-selected] {
+    box-shadow:
+      0 0 0 1px var(--background),
+      0 0 0 3px var(--ring);
+  }
+}
+@media print {
+  .clipping {
+    --strip-paper: white;
+    --strip-edge: rgb(0 0 0 / 25%);
+    --strip-tear: rgb(0 0 0 / 45%);
+    --strip-around: rgb(0 0 0 / 55%);
+    --muted-foreground: rgb(0 0 0 / 65%);
+    --note-ink: oklch(0.38 0.2 264);
+    --note-ink-text: oklch(0.38 0.18 264);
+    color: black;
+  }
+}
+.clipping-paper,
+.clipping-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.clipping-paper {
+  fill: var(--strip-paper);
+  stroke: var(--strip-edge);
+  filter: var(--strip-shade);
+  & path {
+    transition: fill 150ms ease-out;
+  }
+  & path + path {
+    fill: none;
+    stroke: var(--strip-tear);
+  }
+  .clipping:hover & path:first-child {
+    @media (hover: hover) {
+      fill: color-mix(in oklch, var(--strip-paper), var(--wash-ink) 3%);
+    }
+  }
+  .clipping:active & path:first-child {
+    fill: color-mix(in oklch, var(--strip-paper), var(--wash-ink) 8%);
+  }
+  .chip-flash & path:first-child {
+    fill: color-mix(in oklch, var(--strip-paper), var(--selection-handle) 18%);
+  }
+  @media (forced-colors: active) {
+    stroke: CanvasText;
+    fill: Canvas;
+  }
+  @media print {
+    filter: none;
+  }
+}
+.clipping-ink {
+  fill: none;
+  stroke: var(--note-ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clipping-paper + div {
+  position: relative;
+}
+.clipping-verse {
+  position: relative;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.clipping-around {
+  color: var(--strip-around);
+  & sup {
+    color: inherit;
+  }
+}
+.clipping .clipping-words {
+  margin-top: 12px;
+  font-size: 0.95em;
+  font-style: italic;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  color: var(--note-ink-text);
+  & + p {
+    margin-top: 12px;
+  }
+}
+[data-clipping-block].chip-flash {
+  background: none;
 }
 
 /*

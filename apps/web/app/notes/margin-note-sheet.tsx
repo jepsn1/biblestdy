@@ -125,7 +125,7 @@ export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation
               },
             }}
             onOpenNote={(id) => leave(noteHref(id))}
-            onMoved={onClose}
+            onAdded={onClose}
             onOpen={(id) => leave(noteHref(id))}
             onMark={own ? (mark) => margins.mark(shown.id, mark) : undefined}
             onDelete={() => {

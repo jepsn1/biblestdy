@@ -287,6 +287,16 @@ At most one per screen, for the job the screen exists for.
 - **Desktop, `PaperBand`:** `bg-door shadow-rest rounded-card`, at least 216 high, left inset 40 (24 when narrow), serif title 24, two `xl` buttons. With a file over it: `bg-over shadow-lift ring-2 ring-paper-accent`. Never dashed.
 - **Phone, `PaperSlab`:** the card *is* the button: `paper`, `rounded-card`, at least 136 high (180 on a wide touch screen), padding 20, icon 28, words in sans 20/600 and 16.
 
+### Clipping: `reader/clipping-view.tsx`
+
+An annotation in a note, torn out of the Bible page (owner's pick, 2026-12-26). The only thing in the app that looks like a scrap of paper; don't use the tear for anything else.
+
+- Paper `--strip-paper`, a hairline `--strip-edge`, and the torn edges in `--strip-tear`. In the dark the paper is lighter than a card or a sheet and the tear lighter still, or it sinks into the page. `--strip-shade` falls from the paper's own shape, never from a box.
+- Torn above and below, cut at the sides, a few px askew. The same tear each time for the same clipping.
+- The verse in full strength at the note's size, line-height 1.7. The words around it in `--strip-around`: they are only there to show that it was torn out, so they may be faint. The pen is `scribble.ts` in `--note-ink`, the annotation italic in `--note-ink-text`, where it is from `text-meta` muted.
+- Padding 22/20, at most 34rem wide. It answers the pointer with a little tint, not by lifting: it lies on the page.
+- No room for the verse yet (no network): the paper keeps its size with one quiet line. In print: black on white, no shadow.
+
 ### Floating rows on a phone (below 640): `tabs/`, `reader/phone-top.tsx`
 
 Spec with every measure: `docs/phone-tabs-spec.md`. From 640 up none of this exists.

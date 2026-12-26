@@ -11,6 +11,7 @@ import {
   thematicBreakPlugin,
 } from "@mdxeditor/editor";
 import { LinkDialog } from "./link-dialog";
+import { clippingPlugin } from "./clipping-node";
 import { scriptureRefPlugin } from "./scripture-ref-node";
 
 /** What a note's text can hold: every plugin that reads or writes markdown.
@@ -20,6 +21,7 @@ export function notePlugins() {
     headingsPlugin(),
     listsPlugin(),
     quotePlugin(),
+    clippingPlugin(),
     // Before linkPlugin: `bible:` links become chips, not blanked links
     scriptureRefPlugin(),
     linkPlugin(),

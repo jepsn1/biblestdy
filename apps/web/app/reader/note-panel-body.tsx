@@ -35,6 +35,10 @@ import { freshNotes, isUntouched, type EditOptions, type NoteEdit } from "./use-
 import { useIsDark } from "~/lib/theme";
 import { useViewportFits } from "~/lib/text-size";
 import { PanelHeader } from "./panel-header";
+import { chapterQuery, retryWhenLimited } from "./chapter-cache";
+import { lineRuns } from "./ink-geometry";
+import { wordRects } from "./word-rects";
+import { showVerses } from "~/lib/print-limit";
 import { ADD_REF, INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
@@ -96,7 +100,7 @@ const WRITES = '[data-tour="note-editor"], .note-dock, [data-dock-panel], [data-
 const roomyFits = (heightRem: number) => heightRem >= 40;
 
 /** What the editor chunk borrows from here (ref-context.ts: EditorKit). */
-const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer };
+const EDITOR_KIT: EditorKit = { Button, TextField, Popover, PopoverContent, Hint, modKey, VersePicker, ScrollArea, spotlightsChip, Drawer, DrawerContent, DrawerTitle, preloadDrawer, bible: { chapterQuery, retryWhenLimited, showVerses, wordRects, lineRuns } };
 /**
  * A newer text than the one in the editor: one row above it, until chosen —
  * "Use newer" puts it in the editor, "Keep current" drops it. An unsaved
@@ -542,9 +546,16 @@ export function NotePanelBody({
           if (detail.result) return detail.result;
           // The plain-text stand-in: at its caret, else the end
           const before = latest.current.body;
-          const at = lastInput.current && fallbackRef.current ? fallbackRef.current.selectionEnd : before.length;
+          let at = lastInput.current && fallbackRef.current ? fallbackRef.current.selectionEnd : before.length;
+          if (chip.clipping) {
+            // On lines of its own, under the one the caret is in
+            const end = before.indexOf("\n", at);
+            at = end < 0 ? before.length : end;
+          }
           const gap = at === before.length && !lastInput.current && before ? "\n\n" : /\S$/.test(before.slice(0, at)) ? " " : "";
-          const after = `${before.slice(0, at)}${gap}${chip.markdown}${/^\S/.test(before.slice(at)) ? " " : ""}${before.slice(at)}`;
+          const after = chip.clipping
+            ? [before.slice(0, at).trimEnd(), chip.markdown, before.slice(at).trimStart()].filter(Boolean).join("\n\n")
+            : `${before.slice(0, at)}${gap}${chip.markdown}${/^\S/.test(before.slice(at)) ? " " : ""}${before.slice(at)}`;
           setBody(after);
           latest.current = { ...latest.current, body: after, dirty: true };
           return { before, after, undo: () => false };

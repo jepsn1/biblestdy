@@ -4,6 +4,8 @@ import "../locales/add-verse";
 import { clearDraft, draftDecision, readDraft, writeDraft, type NoteDraft } from "~/lib/note-drafts";
 import { postNotice, undoMs, type Place } from "~/lib/notices";
 import { api, ApiError, queryClient } from "~/lib/query";
+import { holdsText } from "../paper/insert-text";
+import { clipAddress, type Clipping } from "./clipping";
 import { noteEditor } from "./note-editor-loader";
 import { keepPlace, readPlace, type NotePlace } from "./note-place";
 import { NoteChanged, type NoteText } from "./note-sync";
@@ -141,8 +143,6 @@ export type Placed = {
   /** As it was. */
   note: Note;
   kept: boolean;
-  /** Its text is still the one that was left. */
-  still: () => Promise<boolean>;
   back: () => Promise<TakenBack>;
 };
 
@@ -151,9 +151,9 @@ const textNow = async (id: string) => {
   return liveNote(id)?.text().body ?? (note && textOf(note).text.body);
 };
 
-/** An annotation's verse and words into a note, where its writer stopped. Done
- * when they are safe; null: that note is gone. */
-export function intoNote(id: string, chip: Chip, anchor: Anchor): Promise<Placed | null> {
+/** An annotation into a note, where its writer stopped. Done when it is safe;
+ * `there`: that note has it, word for word; null: that note is gone. */
+export function intoNote(id: string, chip: Chip & { clipping: Clipping }, anchor: Anchor): Promise<Placed | { there: Note } | null> {
   return inTurn(id, async () => {
     const live = liveNote(id);
     const note = await noteOf(id);
@@ -161,6 +161,8 @@ export function intoNote(id: string, chip: Chip, anchor: Anchor): Promise<Placed
       closeTheNote(id);
       return null;
     }
+    const has = (live ? live.text() : textOf(note).text).body;
+    if (has.includes(clipAddress(chip.clipping)) && holdsText(has, chip.markdown)) return { there: note };
     const from = readPlace(id);
     const put = (w: Pick<Written, "before" | "after">, kept: boolean, undo?: () => boolean): Placed => {
       freshNotes.delete(id);
@@ -169,7 +171,6 @@ export function intoNote(id: string, chip: Chip, anchor: Anchor): Promise<Placed
         id,
         note,
         kept,
-        still: async () => (await textNow(id)) === w.after,
         back: async () => (undo && liveNote(id) === live && undo() ? "done" : takeBack(id, w, from)),
       };
     };
@@ -212,16 +213,14 @@ export async function newNoteWith(body: string): Promise<Placed> {
   const { id } = note;
   if (queryClient.getQueryState(ALL_NOTES)?.status === "success") queryClient.setQueryData<Note[]>(ALL_NOTES, (list = []) => putNote(list, { ...note, tags: note.tags ?? [] }, "first"));
   relist();
-  const still = async () => (await textNow(id)) === note.body;
   return {
     id,
     note,
     kept: false,
-    still,
     async back() {
       const now = find(id);
       if (!now) return "gone";
-      if (now.title || !(await still())) return "changed";
+      if (now.title || (await textNow(id)) !== note.body) return "changed";
       closeTheNote(id);
       freshNotes.set(id, note.body); // as one closed untouched
       await discardNote(queryClient, id, note.body);

@@ -169,6 +169,10 @@ describe.each(Object.entries(LOOKS))("contrast in %s", (_, path) => {
     }
     expect(tooWeak(path, "--paper-accent", SURFACES, [null], 3)).toEqual([]);
   });
+  it("a clipping's strip: the verse, the annotation, where it is from, the pen", () => {
+    for (const text of ["--foreground", "--note-ink-text", "--muted-foreground"]) expect(tooWeak(path, text, ["--strip-paper"], [null])).toEqual([]);
+    expect(tooWeak(path, "--note-ink", ["--strip-paper"], [null], 3)).toEqual([]);
+  });
   it("one main colour: the button's is the switch's and the tick's", () => {
     expect(tokensOf(path).get("--paper-accent")).toBe(tokensOf(path).get("--primary"));
   });

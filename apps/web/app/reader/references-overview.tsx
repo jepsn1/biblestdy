@@ -212,9 +212,11 @@ export function ReferencesOverview({
   const marked = rows.filter((r) => r.kind === "marked");
   const both = text.length > 0 && marked.length > 0;
   // The credit names what is quoted: the reading translation for text refs,
-  // each selection's own
+  // each selection's own. Strips torn out of the Bible (clipping.ts) stand in
+  // the note itself, so theirs is there with the list closed too
+  const strips = [...new Set([...body.matchAll(/#clip=([\w-]+),/g)].map((m) => abbrOf(m[1])))].filter(Boolean);
   const quoted = [
-    ...new Set([...(text.length ? [readingAbbr] : []), ...marked.map((r) => abbrOf(r.anchor.translationId))]),
+    ...new Set([...(open && text.length ? [readingAbbr] : []), ...(open ? marked.map((r) => abbrOf(r.anchor.translationId)) : []), ...strips]),
   ].filter(Boolean);
 
   // Focus after a removal: the next row, else the previous, else "Insert verse"
@@ -596,14 +598,12 @@ export function ReferencesOverview({
                 {t("noteEditor.showAll", { n: rows.length })}
               </button>
             )}
-            {/* The rows quote Bible text: its copyright link (ToS §7.2), naming
-                what's quoted */}
-            <div className="px-[12px] pt-[8px]">
-              <ScriptureCredit quoted={quoted} />
-            </div>
           </>
         )}
       </div>
+      {/* The rows, and strips in the text, quote Bible text: its copyright
+          link (ToS §7.2), naming what's quoted */}
+      {((open && !empty) || strips.length > 0) && <ScriptureCredit quoted={quoted} className="pt-[8px]" />}
       <span role="status" className="sr-only">
         {said}
       </span>

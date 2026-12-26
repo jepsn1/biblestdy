@@ -3,9 +3,10 @@ import { BookOpen, Eraser, FileInput, FileText, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, focusRing } from "~/lib/utils";
 import { NOTE_INK_TEXT } from "./highlight-colors";
-import { verseChip, withWords } from "./verse-chip";
+import { plainMarkdown } from "../paper/insert-text";
+import { verseChip } from "./verse-chip";
 import { MARGIN_MAX } from "./margin-sheet-loader";
-import { MoveToNote } from "./move-to-note";
+import { AddAnnotation } from "./add-annotation";
 import { ActionMenuColors, ActionMenuItem, ActionMenuMarks, ActionMenuSeparator, MenuCtx } from "./selection-menu";
 import type { NoteAtWord } from "./word-click";
 
@@ -27,7 +28,7 @@ export function MarginRows({
   onOpenNote,
   onRecolor,
   onRemoveHighlight,
-  onMoved,
+  onAdded,
   onOpen,
   onMark,
   onDelete,
@@ -42,8 +43,8 @@ export function MarginRows({
   onOpenNote: (noteId: string) => void;
   onRecolor?: (color: HighlightColor) => void;
   onRemoveHighlight?: () => void;
-  /** It is on its way into a note: the sheet closes. */
-  onMoved: () => void;
+  /** On its way into a note: the sheet closes. */
+  onAdded: () => void;
   /** Away from the text: how a note is opened there. */
   onOpen?: (noteId: string) => void;
   /** Absent: written in another translation, whose words its mark is on. */
@@ -73,13 +74,13 @@ export function MarginRows({
           <ActionMenuSeparator />
         </>
       )}
-      <MoveToNote mobile={mobile} annotation={annotation} text={annotation.text ?? ""} onMoved={onMoved} onOpen={onOpen}>
+      <AddAnnotation mobile={mobile} annotation={annotation} text={annotation.text ?? ""} onAdded={onAdded} onOpen={onOpen}>
         {(label, onSelect) => (
           <ActionMenuItem icon={<FileInput aria-hidden />} onSelect={onSelect}>
             {label}
           </ActionMenuItem>
         )}
-      </MoveToNote>
+      </AddAnnotation>
       {onMark && <ActionMenuMarks value={mark} onPick={onMark} />}
       <ActionMenuSeparator line />
       <ActionMenuItem destructive icon={<Trash2 aria-hidden />} onSelect={onDelete}>
@@ -109,7 +110,10 @@ export function MarginLimit({ text, rest = "", onAsNote }: { text: string; rest?
 
 /** "Continue as a note": the verse as a chip, then the words as they stand. */
 export async function marginNoteBody(anchor: Anchor, label: string, translation: string, text: string): Promise<string> {
-  return withWords(await verseChip(anchor, label, translation), label, text, true).markdown;
+  const chip = await verseChip(anchor, label, translation);
+  // Shown as typed: "1. " or "- " at a line's start is no list either
+  const words = text.trim().split(/\n+/).map((line) => plainMarkdown(line).replace(/^(\d*)([.)+-])/, "$1\\$2"));
+  return [chip?.markdown ?? plainMarkdown(label), ...words].join("\n\n");
 }
 
 /** Phones: a mark's bracket takes a tap in the strip between the screen's
