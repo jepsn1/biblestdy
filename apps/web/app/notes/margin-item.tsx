@@ -15,7 +15,7 @@ import { marginPlace } from "./written";
 export function MarginItem({ margin }: { margin: Annotation }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
-  const { layout, shelves, margins } = useNoteList();
+  const { layout, shelves, margins, noteHref } = useNoteList();
   const [editing, setEditing] = useState(false);
   const sheet = useLazyModule(marginSheet, editing).value;
   useEffect(() => preloadWhenIdle(marginSheet), []);
@@ -58,6 +58,7 @@ export function MarginItem({ margin }: { margin: Annotation }) {
               margins.remove(margin.id);
             }}
             onCancel={done}
+            onOpenNote={(id) => margins.go(noteHref(id))}
             onAsNote={(text) =>
               margins.asNote(margin, text).then((to) => {
                 if (to) margins.go(to);

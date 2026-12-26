@@ -25,3 +25,7 @@ export function changeAnnotation(id: string, patch: Partial<Annotation>) {
 export function dropAnnotation(id: string) {
   inEach((list) => list.filter((x) => x.id !== id));
 }
+
+/** The lists it stands in now: for Undo, to put it back in each. */
+export const listsWith = (id: string): QueryKey[] =>
+  queryClient.getQueriesData<Annotation[]>({ queryKey: ["annotations"] }).flatMap(([key, list]) => (list?.some((x) => x.id === id) ? [key] : []));

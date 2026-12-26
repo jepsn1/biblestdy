@@ -404,10 +404,11 @@ export function PaginatedChapter({
   // Beside the text it is there as long as it is open; put away, it is closed
   const working = useOpenNote();
   const { value: bar } = useLazyModule(noteBar, !!working && sideInDrawer);
-  // "Back to note": its drawer, over the text
+  // "Back to note": its drawer, over the text; a wide screen has it beside
   const show = (id: string) => {
-    if (!sideInDrawer || !allNotes.some((n) => n.id === id)) return false;
+    if (!allNotes.some((n) => n.id === id)) return false;
     setOpenNoteId(id);
+    if (!sideInDrawer) return true;
     openedAt.current = ".open-note-back";
     liveNote(id)?.takeCaret(); // still on its way down
     return true;

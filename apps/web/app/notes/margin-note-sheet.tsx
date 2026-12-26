@@ -113,6 +113,7 @@ export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation
       rows={({ MarginRows }) =>
         shown && (
           <MarginRows
+            mobile
             annotation={shown}
             notes={notes}
             read={{
@@ -124,6 +125,8 @@ export function MarginNoteSheet({ margin, items, onClose }: { margin: Annotation
               },
             }}
             onOpenNote={(id) => leave(noteHref(id))}
+            onMoved={onClose}
+            onOpen={(id) => leave(noteHref(id))}
             onMark={own ? (mark) => margins.mark(shown.id, mark) : undefined}
             onDelete={() => {
               onClose();

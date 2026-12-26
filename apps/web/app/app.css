@@ -939,7 +939,7 @@
   & > div > .label {
     @apply w-full px-[6px] pb-[2px];
   }
-  & > div > button:not([data-slot]) {
+  & > div button:not([data-slot]) {
     @apply rounded-chip px-[6px];
     min-height: 32px;
     @media (pointer: coarse) {

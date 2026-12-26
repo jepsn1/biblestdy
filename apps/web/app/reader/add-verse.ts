@@ -9,7 +9,7 @@ import { keepPlace, readPlace, type NotePlace } from "./note-place";
 import { NoteChanged, type NoteText } from "./note-sync";
 import { closeTheNote, liveNote } from "./open-note";
 import { verseChip, type Chip } from "./verse-chip";
-import { ALL_NOTES, freshNotes, heardNote, putNote, sendEdit } from "./use-notes";
+import { ALL_NOTES, discardNote, freshNotes, heardNote, putNote, sendEdit } from "./use-notes";
 
 /**
  * A verse marked in the text into a note (docs/open-note-spec.md 3–4). The note
@@ -112,6 +112,124 @@ function inTurn<T>(id: string, job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Whether a note was written in since, or is gone. */
+export type TakenBack = "done" | "changed" | "gone";
+
+/** The text as it was, if nothing was written since. */
+function takeBack(noteId: string, { before, after }: Pick<Written, "before" | "after">, from: NotePlace | null): Promise<TakenBack> {
+  return inTurn(noteId, async () => {
+    const live = liveNote(noteId);
+    if (live) {
+      if (live.text().body !== after) return "changed";
+      live.put(before);
+      return "done";
+    }
+    const note = await noteOf(noteId);
+    if (!note) return "gone";
+    const written = await writeInto(note, async (body) => (body === after ? before : null), { send });
+    if (!written) return "changed";
+    keepPlace(noteId, from);
+    relist();
+    if (written.kept) whenBack(noteId);
+    return "done";
+  });
+}
+
+/** What was put in a note, and is saved there or kept on this device. */
+export type Placed = {
+  id: string;
+  /** As it was. */
+  note: Note;
+  kept: boolean;
+  /** Its text is still the one that was left. */
+  still: () => Promise<boolean>;
+  back: () => Promise<TakenBack>;
+};
+
+const textNow = async (id: string) => {
+  const note = liveNote(id) ? null : await noteOf(id);
+  return liveNote(id)?.text().body ?? (note && textOf(note).text.body);
+};
+
+/** An annotation's verse and words into a note, where its writer stopped. Done
+ * when they are safe; null: that note is gone. */
+export function intoNote(id: string, chip: Chip, anchor: Anchor): Promise<Placed | null> {
+  return inTurn(id, async () => {
+    const live = liveNote(id);
+    const note = await noteOf(id);
+    if (!note) {
+      closeTheNote(id);
+      return null;
+    }
+    const from = readPlace(id);
+    const put = (w: Pick<Written, "before" | "after">, kept: boolean, undo?: () => boolean): Placed => {
+      freshNotes.delete(id);
+      if (chip.href) showIcon(find(id) ?? note, chip, anchor);
+      return {
+        id,
+        note,
+        kept,
+        still: async () => (await textNow(id)) === w.after,
+        back: async () => (undo && liveNote(id) === live && undo() ? "done" : takeBack(id, w, from)),
+      };
+    };
+    if (live) {
+      const added = live.add(chip);
+      if (added === "there") throw new Error("not added");
+      const now = () => live.text().body;
+      // Its editor keeps what it holds on the device, then saves it
+      for (let i = 0; now() === added.before || (readDraft(id)?.body !== now() && find(id)?.body !== now()); i++) {
+        if (i === 200) throw new Error("not kept");
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return put(added, false, added.undo);
+    }
+    let to: NotePlace | null = null;
+    const { verseInto } = await noteEditor.load();
+    const written = await writeInto(
+      note,
+      async (body) => {
+        const done = (await verseInto(body, from, chip))!;
+        to = done.place;
+        return done.body;
+      },
+      { send },
+    ).catch((e: unknown) => {
+      relist();
+      if (e instanceof ApiError && e.status === 404) return closeTheNote(id);
+      throw e;
+    });
+    if (!written) return null;
+    keepPlace(id, to);
+    if (written.kept) whenBack(id);
+    return put(written, written.kept);
+  });
+}
+
+/** A new note that says just this. */
+export async function newNoteWith(body: string): Promise<Placed> {
+  const note = await api<Note>("/api/notes", { method: "POST", body: JSON.stringify({ body }) });
+  const { id } = note;
+  if (queryClient.getQueryState(ALL_NOTES)?.status === "success") queryClient.setQueryData<Note[]>(ALL_NOTES, (list = []) => putNote(list, { ...note, tags: note.tags ?? [] }, "first"));
+  relist();
+  const still = async () => (await textNow(id)) === note.body;
+  return {
+    id,
+    note,
+    kept: false,
+    still,
+    async back() {
+      const now = find(id);
+      if (!now) return "gone";
+      if (now.title || !(await still())) return "changed";
+      closeTheNote(id);
+      freshNotes.set(id, note.body); // as one closed untouched
+      await discardNote(queryClient, id, note.body);
+      return "done";
+    },
+  };
+}
+
 /** What was kept here is sent: the connection is back, or the app was opened. */
 export function sendKept(id: string): Promise<unknown> {
   return inTurn(id, async () => {
@@ -121,7 +239,7 @@ export function sendKept(id: string): Promise<unknown> {
     if (written?.kept) whenBack(id);
   }).catch((e: unknown) => console.error("[note]", e));
 }
-const whenBack = (id: string) => window.addEventListener("online", () => void sendKept(id), { once: true });
+const whenBack = (id: string) => globalThis.addEventListener?.("online", () => void sendKept(id), { once: true });
 
 const canonical = (href: string) => {
   const ref = parseScriptureHref(href);
@@ -166,7 +284,7 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
       freshNotes.delete(noteId);
       const known = find(noteId);
       if (known) showIcon(known, chip, anchor);
-      const undo = () => added.undo() || takeBack(added, null);
+      const undo = () => (liveNote(noteId) === live && added.undo()) || undoIt(added, null);
       return void say(picked ? "addedTo" : "added", "undo", undo);
     }
     const note = await noteOf(noteId);
@@ -193,7 +311,7 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
       freshNotes.delete(noteId);
       showIcon(find(noteId) ?? note!, chip!, anchor);
       keepPlace(noteId, to);
-      say(key, "undo", () => takeBack(w, from));
+      say(key, "undo", () => undoIt(w, from));
     }
   }).catch((e: unknown) => {
     relist(); // no icon for what isn't there
@@ -207,18 +325,9 @@ export function addVerse({ noteId, anchor, label: ref, translation, title, onOpe
     postNotice("page", { kind: "info", message: i18n.t("addVerse.gone"), ms: undoMs() });
   }
 
-  /** The text as it was, if nothing was written since. */
-  function takeBack({ before, after }: Pick<Written, "before" | "after">, from: NotePlace | null) {
-    return inTurn(noteId, async () => {
-      const live = liveNote(noteId);
-      if (live) return live.text().body === after ? live.put(before) : changed();
-      const note = await noteOf(noteId);
-      if (!note) return gone();
-      const written = await writeInto(note, async (body) => (body === after ? before : null), { send });
-      if (!written) return changed();
-      keepPlace(noteId, from);
-      relist();
-      if (written.kept) whenBack(noteId);
-    });
+  async function undoIt(w: Pick<Written, "before" | "after">, from: NotePlace | null) {
+    const back = await takeBack(noteId, w, from);
+    if (back === "changed") changed();
+    else if (back === "gone") gone();
   }
 }

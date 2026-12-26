@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { lazyModule } from "~/lib/lazy-module";
 import type { Note } from "@biblestdy/shared";
 import type { NoteText } from "./note-sync";
+import type { Chip } from "./verse-chip";
 import { draftUser, onDraftUser, readDraft } from "~/lib/note-drafts";
 import { queryClient } from "~/lib/query";
 import { memory } from "../tabs/use-tab-spot";
@@ -167,7 +168,7 @@ export interface LiveNote {
   /** The verse where the caret last stood, without taking the focus: the text
    * before and after, and a way back while nothing else was written. "there":
    * that verse was the last thing put in. */
-  add(chip: { href: string; text: string; markdown: string }): { before: string; after: string; undo: () => boolean } | "there";
+  add(chip: Chip): { before: string; after: string; undo: () => boolean } | "there";
   put(body: string): void;
   /** Its caret was asked for while it was on screen already. */
   takeCaret(): void;

@@ -38,3 +38,15 @@ Owner: "if you go to that note, the back button should say back to the book and 
 - **The Notes tab goes where Notes was left**, not to the open note. A note's page there says where it leads: "‹ Notes", "‹ Romans", "‹ Romans 8:28".
 - "Open in Notes" is not in the note's menu on a phone.
 - Beside the text (wide screens) nothing changed: "Close" closes it.
+
+## An annotation that has grown (2026-12-26)
+
+An annotation is a short scribble at the words, a note is a document. This is the way from the first to the second. It moves; it isn't copied.
+
+- **Where:** a row in the annotation's sheet (reader, passage page) and a button in its editor on a desktop. With a note open "Move to note / Flyt til note", straight into it; else "Move to note… / Flyt til note…" and the list, "New note" first. It took the place of "Add to note…" there, which put in the verse alone.
+- **What:** the verse as a chip and then the words, where the writer stopped. In the same line if they are one line of 80 characters or less; else on lines of their own, and what stood after the caret follows them. Shown as typed: "1." is no list. The verse is named and numbered as in the translation it was written in.
+- **In this order** (`move-annotation.ts`): saved in the note, or kept on this device; then gone from the text. When the second fails: "It is in On love, but the annotation couldn't be removed. · Open · Retry". Moved again after that, it isn't put in twice.
+- **The mark:** one that came with the writing goes with it, to Recently deleted. One somebody chose (underline, circle, bracket) stays on the words, as when the text is emptied; the words are then in the note only, not in Recently deleted.
+- **Said:** "Moved to On love · Open · Undo". In the open note's bar and on the note itself without "Open". A new note opens, and says so there.
+- **Undo:** the annotation first, then the note. Written in since: "The note has changed since. The annotation is back." A new note that nobody wrote in goes again.
+- **No network:** an annotation never sent goes, with the note's text kept here. One the server has stays until "Retry".
