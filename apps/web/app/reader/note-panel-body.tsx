@@ -39,7 +39,7 @@ import { chapterQuery, retryWhenLimited } from "./chapter-cache";
 import { lineRuns } from "./ink-geometry";
 import { wordRects } from "./word-rects";
 import { showVerses } from "~/lib/print-limit";
-import { ADD_REF, INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail } from "./dialog-events";
+import { ADD_REF, INSERT_REF, INSERT_VERSE, REMOVE_REF, SHOW_REF, TAKE_CARET, type AddRefDetail, type RefEventDetail, type TakeCaretDetail } from "./dialog-events";
 import type { ReferencesOverviewProps } from "./references-overview";
 import type { RefLocator } from "./ref-location";
 import { caretToEndOf, holdPlace, noteScroller } from "./note-scroll";
@@ -347,12 +347,12 @@ export function NotePanelBody({
   }, [Editor, handedOver]);
   /** The caret was asked for (open-note's askCaret): given once the text is
    * here, where its writer stopped, and the phone's keyboard with it. */
-  const caretAsked = useRef<(() => void) | null>(null);
+  const caretAsked = useRef<ReturnType<typeof takeCaret>>(null);
   function giveCaret(tries = 20) {
-    const detail = { done: false };
+    const detail: TakeCaretDetail = { done: false, quiet: caretAsked.current?.quiet };
     asideRef.current?.dispatchEvent(new CustomEvent(TAKE_CARET, { detail }));
     if (!detail.done && tries) return void requestAnimationFrame(() => giveCaret(tries - 1));
-    caretAsked.current?.();
+    caretAsked.current?.keyboard();
     caretAsked.current = null;
   }
   const askedAgain = () => {

@@ -94,8 +94,10 @@ export type RefEventDetail = { href: string; text: string; done: boolean };
  * left where it is. Answers with the text before and after. */
 export const ADD_REF = "biblestdy:add-ref";
 export type AddRefDetail = Pick<Chip, "href" | "text" | "clipping"> & { result?: { before: string; after: string; undo: () => boolean } | "there" };
-/** The caret where the writer stopped, the focus with it. */
+/** The caret where the writer stopped, the focus with it. `quiet`: that place
+ * comes into view, nothing more. */
 export const TAKE_CARET = "biblestdy:take-caret";
+export type TakeCaretDetail = { done: boolean; quiet?: true };
 
 /** `]` / `[` with a note open (#213): the reader's key handler (lib/
  * shortcuts.ts rules) asks the note's references overview to spotlight
