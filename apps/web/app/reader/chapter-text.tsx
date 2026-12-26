@@ -1425,6 +1425,8 @@ export function ChapterText({
                           className={cn(
                             "mr-1 cursor-pointer rounded-sm align-[0.5em] font-sans text-[0.58em] leading-[0] font-medium text-muted-foreground tabular-nums select-none hover:text-foreground",
                             markers.has(v.verse) && "note-marked",
+                            // One digit: a little more room to hit it
+                            markers.has(v.verse) && `${v.label ?? v.verse}`.length < 2 && "mr-1.5 [--note-gap:0.375rem]",
                             focusRing,
                           )}
                         >
@@ -1560,9 +1562,9 @@ export function ChapterText({
           sections={markerSections(lastMarker.current)}
           notes={allNotes}
           onOpenNote={(id) => openFromMarker(id, lastMarker.current!)}
-          onClose={(keyboard) => {
+          onClose={(toIcon) => {
             setNotesAt(null);
-            if (keyboard) markerEl(lastMarker.current!)?.focus({ preventScroll: true });
+            if (toIcon) markerEl(lastMarker.current!)?.focus({ preventScroll: true });
           }}
         />
       )}

@@ -900,19 +900,20 @@
   }
 }
 /* The page icon after the number of a verse a note cites (note-marker.tsx).
-   A press has the room from the number to the first word, as high as the line;
-   the number the room before it. */
+   A press has the room up to the first word, as high as the line; the number
+   the room before it and most of the gap between them (measured with a finger
+   5px off: icon 93%, number 90%). */
 @utility note-marker {
-  padding-inline: 1.3em 0.4em;
+  padding-inline: 1.4em 0.4em;
   & > svg {
-    @apply absolute top-1/2 left-0 size-[1.25em] -translate-y-1/2;
+    @apply absolute top-1/2 left-[0.1em] size-[1.25em] -translate-y-1/2;
   }
   &::after {
-    @apply absolute top-1/2 right-0 -left-1 h-[2.7em] -translate-y-1/2 content-[''];
+    @apply absolute top-1/2 right-0 left-[-0.05em] h-[2.7em] -translate-y-1/2 content-[''];
   }
 }
 @utility note-marked {
-  @apply relative after:absolute after:top-1/2 after:right-0 after:-left-[0.6em] after:h-[2.7em] after:-translate-y-1/2 after:content-[''];
+  @apply relative after:absolute after:top-1/2 after:right-[calc(0.05em-var(--note-gap,0.25rem))] after:left-[-0.6em] after:h-[2.7em] after:-translate-y-1/2 after:content-[''];
 }
 /* A row of the colour key */
 @utility key-row {

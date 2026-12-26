@@ -63,11 +63,11 @@ export function MarkerPopover({
   sections: readonly MarkerSection[];
   notes: readonly Note[];
   onOpenNote: (noteId: string) => void;
-  /** `keyboard`: closed by a key, so the icon gets the focus back. */
-  onClose: (keyboard: boolean) => void;
+  /** `toIcon`: by Esc or Back, so the icon gets the focus. */
+  onClose: (toIcon: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
-  useBackCloses(open, () => onClose(false));
+  useBackCloses(open, () => onClose(true));
   return (
     <Popover open={open} onOpenChange={(next, { reason }) => !next && onClose(reason === "escape-key")}>
       <PopoverContent anchor={anchor} finalFocus={false} lang={i18n.language} data-marker-notes className="w-[min(20rem,calc(100vw-2rem))] gap-0 p-2">
