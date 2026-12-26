@@ -3,7 +3,7 @@ import * as place from "@biblestdy/shared/note-place";
 import * as vz from "@biblestdy/shared/versification";
 import { describe, expect, it, vi } from "vitest";
 import { makeLocalizer } from "../reader/localizer";
-import { byRecent, countWritten, inVerseOrder, keepOrder, searchWritten, written, writtenMargin, writtenNote } from "./written";
+import { byRecent, inVerseOrder, isNote, keepOrder, searchNotes, written, writtenMargin, writtenNote } from "./written";
 
 const T = "2026-11-01T00:00:00.000Z";
 const anchor = (book: string, chapter: number, startVerse: number, endVerse = startVerse) => ({
@@ -32,7 +32,7 @@ describe("written", () => {
       [margin("m1", anchor("ROM", 8, 28), { updatedAt: "2026-02-01" }), margin("m2", anchor("ROM", 8, 1), { text: "  " }), margin("m3", anchor("ROM", 8, 1), { text: null })],
     );
     expect(list.map((w) => w.id)).toEqual(["n2", "m1", "n1"]);
-    expect(countWritten(list)).toEqual({ notes: 2, margins: 1 });
+    expect(list.filter(isNote).map((w) => w.id)).toEqual(["n2", "n1"]);
   });
   it("a margin note stands under its book and is counted there", () => {
     expect(place.shelvesOf(writtenMargin(margin("m", anchor("ROM", 8, 28))))).toEqual(["ROM"]);
@@ -61,14 +61,14 @@ describe("byRecent", () => {
   });
 });
 
-describe("searchWritten", () => {
+describe("searchNotes", () => {
   const notes = [
     note("a", { title: "Sermon: God so loved", anchors: [anchor("JHN", 3, 16), anchor("ROM", 5, 8)], tags: [{ id: "t1", name: "nåde" }] }),
     note("b", { title: "In the beginning", body: "John 1 echoes this", anchors: [anchor("GEN", 1, 1)] }),
     note("c", { title: "Draft", body: "no passages yet", about: { book: "LEV", chapter: 14, scheme: "org" } }),
     note("d", { title: "Elijah", body: "See [Mal 4:5](bible:MAL.4.5)" }),
   ];
-  const find = (query: string) => searchWritten(notes.map(writtenNote), query, { bookName: da, locale: "da", localizer: bph }).map((n) => n.id);
+  const find = (query: string) => searchNotes(notes.map(writtenNote), query, { bookName: da, locale: "da", localizer: bph }).map((n) => n.id);
 
   it("keeps the given order, all of them with nothing typed", () => {
     expect(find("  ")).toEqual(["a", "b", "c", "d"]);
@@ -84,13 +84,13 @@ describe("searchWritten", () => {
   it("reads a note once for all the letters of a search, again when it or the numbering changes", () => {
     const text = vi.fn(() => "See [Mal 4:5](bible:MAL.4.5)");
     const read = Object.defineProperty(note("e", {}), "body", { get: text, enumerable: true });
-    const search = (query: string, localizer: typeof bph | null = bph) => searchWritten([writtenNote(read)], query, { bookName: da, locale: "da", localizer }).length;
+    const search = (query: string, localizer: typeof bph | null = bph) => searchNotes([writtenNote(read)], query, { bookName: da, locale: "da", localizer }).length;
     expect(search("mal")).toBe(1);
     const once = text.mock.calls.length;
     expect([search("mala"), search("malak"), search("malak 3"), search("xx")]).toEqual([1, 1, 1, 0]);
     expect(text).toHaveBeenCalledTimes(once);
     expect(search("malak 3", null)).toBe(0);
-    expect(searchWritten([writtenNote({ ...read, title: "Ny titel" })], "ny titel", { bookName: da, locale: "da", localizer: bph })).toHaveLength(1);
+    expect(searchNotes([writtenNote({ ...read, title: "Ny titel" })], "ny titel", { bookName: da, locale: "da", localizer: bph })).toHaveLength(1);
   });
   it("finds a note by the book and chapter it is about", () => {
     expect(find("3 mosebog")).toEqual(["c"]);
@@ -109,19 +109,5 @@ describe("keepOrder", () => {
   });
   it("a note new since the view was entered comes first; deleted ones drop out", () => {
     expect(keepOrder([n("new"), n("a"), n("c")], ["a", "b", "c"]).map((x) => x.id)).toEqual(["new", "a", "c"]);
-  });
-});
-
-describe("searchWritten, margin notes", () => {
-  const items = [
-    writtenMargin(margin("m1", anchor("MAL", 4, 5), { text: "Elias igen", quote: "I will send you Elijah" })),
-    writtenNote(note("n1", { title: "Elias på bjerget" })),
-  ];
-  const find = (q: string) => searchWritten(items, q, { bookName: da, locale: "da", localizer: bph }).map((w) => w.id);
-  it("by its text, the words it stands at, and its verse in either numbering", () => {
-    expect(find("elias")).toEqual(["m1", "n1"]);
-    expect(find("elijah")).toEqual(["m1"]);
-    expect(find("malakias 4,5")).toEqual(["m1"]);
-    expect(find("malakias 3,23")).toEqual(["m1"]);
   });
 });

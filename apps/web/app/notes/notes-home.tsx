@@ -10,10 +10,9 @@ import "../locales/notes-home";
 import { bookShelves, type BookShelf } from "./book-shelves";
 import { useNoteList } from "./list-context";
 import { GhostLine, NoteGroup, NoteRows, useShelfName } from "./note-rows";
-import { countWritten, type Counts, type Written } from "./written";
-import { WrittenCount } from "./written-count";
+import type { WrittenNote } from "./written";
 
-/** With less written than this the notes themselves are shown, no index. */
+/** With fewer than this the notes themselves are shown, no index. */
 export const FEW_NOTES = 6;
 
 /** Topics shown before "Show all". */
@@ -26,9 +25,8 @@ const CARD = {
   wide: "@min-[60rem]:surface-card @min-[60rem]:p-[8px]",
 };
 
-/** The books on the Notes page: every note, then a line per book with something
- * written. */
-export function BookIndex({ items }: { /** Without one just deleted. */ items: readonly Written[] }) {
+/** The books on the Notes page: every note, then a line per book with notes. */
+export function BookIndex({ items }: { /** Without one just deleted. */ items: readonly WrittenNote[] }) {
   const { t } = useTranslation();
   const nameOf = useBookName();
   const { layout, shelves, viewHref, ghost } = useNoteList();
@@ -42,22 +40,20 @@ export function BookIndex({ items }: { /** Without one just deleted. */ items: r
   // beside an open note the list lies flat
   const flat = layout === "pane";
   const alone = !flat && CARD.wide;
-  // Where some have both, the counts stand under the names on a phone, all alike
-  const under = index.old.concat(index.new).some((b) => b.notes && b.margins);
-  const count = (n: Counts) => <WrittenCount {...n} />;
+  const detail = (count: number) => t("notesHome.count", { count });
 
   return (
     <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-[12px]" : CARD.narrow)}>
       {ghost && <GhostLine ghost={ghost} />}
       <div className={cn("@min-[60rem]:mb-7.5", alone)}>
-        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(countWritten(items))} data-shelf="all" under={under} />
+        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={detail(items.length)} data-shelf="all" />
       </div>
       <div className={cn("grid grid-cols-1 items-start gap-x-8 gap-y-0.5", testaments.length > 1 && "@min-[60rem]:grid-cols-2")}>
         {testaments.map(({ title, books }) => (
           <Testament key={title} title={title} flat={flat}>
-            {books.map(({ book, ...n }) => (
+            {books.map(({ book, count }) => (
               <li key={book}>
-                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={count(n)} data-shelf={book} under={under} />
+                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={detail(count)} data-shelf={book} />
               </li>
             ))}
           </Testament>
@@ -65,7 +61,7 @@ export function BookIndex({ items }: { /** Without one just deleted. */ items: r
       </div>
       {index.none > 0 && (
         <div className={cn("@min-[60rem]:mt-7.5", alone)}>
-          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count({ notes: index.none, margins: 0 })} data-shelf="none" under={under} />
+          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={detail(index.none)} data-shelf="none" />
         </div>
       )}
     </div>
@@ -86,7 +82,7 @@ function Testament({ title, flat, children }: { title: string; flat: boolean; ch
 }
 
 /** A few notes, or what a search found: the rows, each naming its book. */
-export function FlatNotes({ items, title }: { items: readonly Written[]; /** The list's name, read out only. */ title: string }) {
+export function FlatNotes({ items, title }: { items: readonly WrittenNote[]; /** The list's name, read out only. */ title: string }) {
   const id = useId();
   const shelfName = useShelfName();
   return (

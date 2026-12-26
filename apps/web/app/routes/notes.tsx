@@ -15,6 +15,7 @@ import { bookLocale, useBookName } from "~/lib/book-name";
 import i18next from "~/lib/i18n";
 import { useKeyboardFit } from "~/lib/keyboard-fit";
 import { postNotice, undoMs } from "~/lib/notices";
+import { notifyError } from "~/lib/notify";
 import { api } from "~/lib/query";
 import { loadReaderStyle } from "~/lib/reader-style";
 import { chipLabel } from "~/lib/reference-label";
@@ -29,6 +30,7 @@ import { NoteListProvider, type Ghost, type ListLayout, type NoteListValue } fro
 import { ChoosePassage } from "../notes/choose-passage";
 import { FoundRows } from "../notes/found-rows";
 import { DoorBar, Doors, NewNoteButton } from "../notes/list-parts";
+import { MarginNoteSheet } from "../notes/margin-note-sheet";
 import { listQuery, notesHref, parseListView, passageView, type ListView } from "../notes/list-view";
 import { noteTitle } from "../notes/note-title";
 import { referenceLabel } from "../notes/note-list";
@@ -49,16 +51,17 @@ import { toTop, useListPlace } from "../notes/use-list-place";
 import { preloadShelves, useShelves } from "../notes/use-shelves";
 import { useStartPaper } from "../notes/use-start-paper";
 import { readHref } from "../notes/read-href";
-import { countWritten, keepOrder, searchWritten, written, writtenNote, type Written } from "../notes/written";
-import { WrittenCount } from "../notes/written-count";
+import { isNote, keepOrder, marginPlace, searchNotes, written, writtenNote, type WrittenNote } from "../notes/written";
 import { openPaper, usePaperOffered } from "../paper/open-paper";
 import { readingHref, readingPlace } from "../reader/chapter-nav";
 import { LoadError } from "../reader/marks-load-error";
 import { noteEditor } from "../reader/note-editor-loader";
 import { NotePanel, TOUR_KIT } from "../reader/note-panel";
-import { useAllAnnotationsQuery } from "../reader/use-annotations";
+import { marginSheet } from "../reader/margin-sheet-loader";
+import { annotationWrites, useAllAnnotationsQuery } from "../reader/use-annotations";
 import { useAllHighlightsQuery } from "../reader/use-highlights";
 import { useAllNotesQuery, useNoteActions } from "../reader/use-notes";
+import { askCaret } from "../reader/open-note";
 import { isTabPhone, useTabAgain, useTabPhone } from "../tabs/bar-state";
 import { goUp } from "../tabs/tab-history";
 import { isOpenNote } from "../tabs/tabs";
@@ -96,8 +99,8 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 }
 
 /**
- * The Notes page: every note and margin note, under the book of the Bible it
- * stands under, what is written on a chapter or a verse, and the way in for
+ * The Notes page: every note, under the book of the Bible it stands
+ * under, what is written on a chapter or a verse, and the way in for
  * notes on paper. What the list shows is in the URL
  * (notes/list-view); `/notes/:id` opens a note over it on a phone, beside it
  * on a desktop. The same editor sits beside the text in the reader; here it
@@ -136,10 +139,11 @@ function NotesPage({ params }: Route.ComponentProps) {
   const deferred = useDeferredValue(typed.trim());
   const query = searchable ? deferred : "";
 
-  const { notes, loaded: notesLoaded, fetching, failed: notesFailed, retry: retryNotes } = useAllNotesQuery(true);
+  const { notes, loaded, fetching, failed: notesFailed, retry: retryNotes } = useAllNotesQuery(true);
   const { annotations, loaded: marginsLoaded, failed: marginsFailed, retry: retryMargins } = useAllAnnotationsQuery(true);
+  /** The margin note in the sheet (phones). */
+  const [marginId, setMarginId] = useState<string | null>(null);
   const marked = useAllHighlightsQuery(view.kind === "passage");
-  const loaded = notesLoaded && marginsLoaded;
   const { shelves, failed: shelvesFailed, retry: retryShelves } = useShelves();
   const actions = useNoteActions();
   const { data: tags = [] } = useQuery({ queryKey: ["tags"], queryFn: () => api<Tag[]>("/api/tags") });
@@ -154,13 +158,13 @@ function NotesPage({ params }: Route.ComponentProps) {
   // Beside an open note the list turns its pages, the note stays
   const viewHref = (next: ListView) => notesHref(next, layout === "pane" ? params.id : undefined);
 
-  // With a note open the order stands still: a save makes it the last edited,
-  // but its row must not jump while you type. Another note or page re-sorts.
+  // The order stands still: a save makes a note or margin note the last edited,
+  // but its row must not jump. Another note or page re-sorts.
   const recent = useMemo(() => written(notes, annotations), [notes, annotations]);
-  const orderKey = `${params.id ?? ""}|${viewKey}|${loaded}`;
+  const orderKey = `${params.id ?? ""}|${viewKey}|${loaded}|${marginsLoaded}`;
   const [frozen, setFrozen] = useState(() => ({ key: orderKey, ids: recent.map((n) => n.id) }));
   if (frozen.key !== orderKey) setFrozen({ key: orderKey, ids: recent.map((n) => n.id) });
-  const ordered = params.id && frozen.key === orderKey ? keepOrder(recent, frozen.ids) : recent;
+  const ordered = frozen.key === orderKey ? keepOrder(recent, frozen.ids) : recent;
 
   /** The open note, once it was in the list. */
   const [seenId, setSeenId] = useState<string | null>(null);
@@ -171,6 +175,8 @@ function NotesPage({ params }: Route.ComponentProps) {
   const withRemoved = showsRemoved
     ? [...ordered.slice(0, showsRemoved.at), writtenNote(showsRemoved.note), ...ordered.slice(showsRemoved.at)]
     : ordered;
+  /** Annotations aren't notes: only a passage's page has both. */
+  const noteItems = withRemoved.filter(isNote);
   const ghost: Ghost | null = showsRemoved && {
     note: showsRemoved.note,
     focus: showsRemoved.focus,
@@ -244,7 +250,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   // The note open here was deleted (its Undo is in its row): back to the list.
   // One that was never here (an old link, another account) says so instead.
   if (open && seenId !== open.id) setSeenId(open.id);
-  const gone = Boolean(params.id && notesLoaded && !notesFailed && !open);
+  const gone = Boolean(params.id && loaded && !notesFailed && !open);
   useEffect(() => {
     if (gone && seenId === params.id) navigate(notesHref(view), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,6 +273,7 @@ function NotesPage({ params }: Route.ComponentProps) {
   const doors = useRef<HTMLDivElement>(null);
   const doorsAway = useOutOfView(doors, viewport, layout === "phone" && !params.id, `${viewKey}|${query}|${loaded}`);
 
+  const writes = annotationWrites(annotations);
   const list: NoteListValue | null = shelves && {
     layout,
     shelves,
@@ -275,30 +282,55 @@ function NotesPage({ params }: Route.ComponentProps) {
     viewHref,
     onVerse: (note, verse) => navigate(verseHref(note.id, verse, shelves.localizer)),
     ghost,
-    partial: marginsFailed,
+    margins: {
+      open: setMarginId,
+      finish: (margin, words) => {
+        const text = words.trim() || null;
+        if (text !== (margin.text?.trim() || null)) void writes.edit(margin.id, text);
+      },
+      mark: (id, mark) => void writes.place(id, { mark }),
+      remove: (id) => void writes.remove(id),
+      asNote: async (margin, text) => {
+        const abbr = shelves.abbrOf(margin.translationId);
+        const body = await marginSheet
+          .load()
+          .then((m) => m.marginNoteBody(margin, referenceLabel(marginPlace(margin, null), nameOf, locale), abbr, text))
+          .catch((e: unknown) => void notifyError(e));
+        const created = body && (await actions.create({ body }));
+        return created ? noteHref(created.id) : null;
+      },
+      go: (to) => void navigate(to),
+    },
+    onWrite: async (place, label) => {
+      const give = askCaret();
+      const chip = await import("../reader/verse-chip").then((m) => m.placeChip(place, label, shelves.localizer.abbr)).catch(() => null);
+      const created = await actions.create(chip ? { body: chip.markdown } : { about: { book: place.book } });
+      give(created?.id ?? null);
+      if (created) navigate(noteHref(created.id));
+    },
   };
 
   const home = view.kind === "home";
-  const empty = home && loaded && !failed && !marginsFailed && recent.length === 0 && !ghost;
+  const empty = home && loaded && !failed && noteItems.length === 0;
   const found = useMemo(() => (query ? findPlaces(query, locale) : []), [query, locale]);
-  const hits = shelves && query ? searchWritten(withRemoved, query, { bookName: nameOf, locale, localizer: shelves.localizer }) : null;
-  const inTopic = view.kind === "topic" ? withRemoved.filter((w) => w.kind === "note" && w.note.tags?.some((tag) => tag.name === view.topic)) : [];
-  const noBook = shelves && view.kind === "none" ? withRemoved.filter((n) => shelves.place.shelvesOf(n).length === 0) : [];
-  const real = (items: readonly Written[]) => items.filter((n) => n.id !== ghost?.note.id);
-  const count = (items: readonly Written[]) => <WrittenCount {...countWritten(real(items))} />;
+  const hits = shelves && query ? searchNotes(noteItems, query, { bookName: nameOf, locale, localizer: shelves.localizer }) : null;
+  const inTopic = view.kind === "topic" ? noteItems.filter((w) => w.note.tags?.some((tag) => tag.name === view.topic)) : [];
+  const noBook = shelves && view.kind === "none" ? noteItems.filter((n) => shelves.place.shelvesOf(n).length === 0) : [];
+  const real = (items: readonly WrittenNote[]) => items.filter((n) => n.id !== ghost?.note.id);
+  const count = (items: readonly WrittenNote[]) => t("notesHome.count", { count: real(items).length });
 
   const heading: { title: string; count?: ReactNode } =
     view.kind === "home"
       ? { title: t("notes.title") }
       : view.kind === "all"
-        ? { title: t("notesHome.all"), count: loaded && count(ordered) }
+        ? { title: t("notesHome.all"), count: loaded && count(noteItems) }
         : view.kind === "none"
           ? { title: t("notesHome.noBook"), count: shelves && loaded && count(noBook) }
           : view.kind === "topic"
-            ? { title: view.topic, count: loaded && `${t("notesHome.topic")} · ${t("notesHome.count", { count: real(inTopic).length })}` }
+            ? { title: view.topic, count: loaded && `${t("notesHome.topic")} · ${count(inTopic)}` }
             : view.kind === "passage"
               ? { title: referenceLabel(passageRef(view, shelves), nameOf, locale) }
-              : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} items={ordered} /> };
+              : { title: nameOf(view.book), count: shelves && loaded && <BookCount shelves={shelves} book={view.book} items={real(noteItems)} /> };
 
   let body: ReactNode;
   if (failed)
@@ -321,18 +353,25 @@ function NotesPage({ params }: Route.ComponentProps) {
   else if (hits)
     body = (
       <>
-        {found.length > 0 && <FoundRows found={found} items={ordered} />}
+        {found.length > 0 && <FoundRows found={found} items={noteItems} />}
         {hits.length > 0 ? (
           <FlatNotes items={hits} title={t("notesHome.listLabel")} />
         ) : (
-          !found.length && !marginsFailed && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
+          !found.length && <p className="font-serif text-reading break-words text-muted-foreground">{t("notesHome.noMatches", { query })}</p>
         )}
       </>
     );
-  else if (view.kind === "book") body = <BookNotes book={view.book} items={withRemoved} />;
+  else if (view.kind === "book") body = <BookNotes book={view.book} items={noteItems} />;
   else if (view.kind === "passage")
     body = (
-      <PassageNotes view={view} items={withRemoved} annotations={annotations} highlights={marked.highlights} highlightsFailed={marked.failed} onRetryHighlights={marked.retry} />
+      <PassageNotes
+        view={view}
+        notes={noteItems}
+        margins={ordered.filter((w) => !isNote(w))}
+        annotations={annotations}
+        marginsFailed={marginsFailed}
+        onRetryMargins={retryMargins}
+        highlights={marked.highlights} highlightsFailed={marked.failed} onRetryHighlights={marked.retry} />
     );
   else if (view.kind === "topic") body = <TopicNotes topic={view.topic} items={inTopic} />;
   else if (view.kind === "none")
@@ -346,17 +385,17 @@ function NotesPage({ params }: Route.ComponentProps) {
         )}
       </>
     );
-  else if (view.kind === "all" || withRemoved.length < FEW_NOTES)
+  else if (view.kind === "all" || noteItems.length < FEW_NOTES)
     body = (
       <>
-        {withRemoved.length > 0 && <FlatNotes items={withRemoved} title={t("notesHome.listLabel")} />}
+        {noteItems.length > 0 && <FlatNotes items={noteItems} title={t("notesHome.listLabel")} />}
         {home && <Topics tags={tags} />}
       </>
     );
   else
     body = (
       <>
-        <BookIndex items={ordered} />
+        <BookIndex items={real(noteItems)} />
         <Topics tags={tags} />
       </>
     );
@@ -446,7 +485,6 @@ function NotesPage({ params }: Route.ComponentProps) {
           <div className="flex flex-col gap-3 empty:hidden">
             {!home && search}
             <div>
-              <LoadError failed={!failed && marginsFailed} message={t("notesHome.marginsFailed")} onRetry={retryMargins} className="pb-3" />
               {(!empty || query) && <div className="flex flex-col gap-8">{list ? <NoteListProvider value={list}>{body}</NoteListProvider> : body}</div>}
             </div>
           </div>
@@ -551,6 +589,11 @@ function NotesPage({ params }: Route.ComponentProps) {
         {listPane}
         {editorPane}
       </div>
+      {list && layout === "phone" && (
+        <NoteListProvider value={list}>
+          <MarginNoteSheet margin={annotations.find((a) => a.id === marginId && a.text)} items={noteItems} onClose={() => setMarginId(null)} />
+        </NoteListProvider>
+      )}
       {/* First visit (#162), while no note is open */}
       <NotesTourHost root={tourRoot} enabled={loaded && !!shelves && !params.id} kit={TOUR_KIT} />
     </main>

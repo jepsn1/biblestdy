@@ -68,14 +68,14 @@ export function useRefMarkState(page: PagePlace | undefined, saved: readonly Not
   return useCallback(
     (ref: ScriptureRef, mark: MarkLink): RefMarkState => {
       const list: readonly (Highlight | Annotation)[] | undefined = mark.kind === "highlight" ? highlights : annotations;
-      const live = list?.find((m) => m.id === mark.id);
+      const live = list?.find((m) => m.id === mark.id && m.translationId === tid);
       // The ref's chapter here, in the page's own numbering
       const at = abbr ? (localRef(ref, abbr)?.ref ?? null) : ref;
       const onPage = !!page && !!list && !!at && at.book === book && at.chapter === ch;
       const server = saved?.find((r) => r.mark?.id === mark.id)?.mark;
       return refMarkState(mark, { live, onPage, server, readingId: readingId ?? page?.translationId });
     },
-    [highlights, annotations, abbr, page, book, ch, saved, readingId],
+    [highlights, annotations, abbr, page, tid, book, ch, saved, readingId],
   );
 }
 

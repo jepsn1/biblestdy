@@ -1,4 +1,4 @@
-import type { Note } from "@biblestdy/shared";
+import type { Anchor, Annotation, AnnotationMark, Note, ScriptureRef } from "@biblestdy/shared";
 import { createContext, useContext } from "react";
 import type { ListView } from "./list-view";
 import type { NoteVerse } from "./note-row";
@@ -17,6 +17,19 @@ export interface Ghost {
  * beside the open note. */
 export type ListLayout = "phone" | "wide" | "pane";
 
+/** What is done to a annotation on a passage's page. */
+export interface MarginActions {
+  /** Phones: the margin sheet. */
+  open: (id: string) => void;
+  /** Written: saved if it changed; emptied, the mark stays. */
+  finish: (margin: Annotation, text: string) => void;
+  mark: (id: string, mark: AnnotationMark) => void;
+  remove: (id: string) => void;
+  /** "Continue as a note": the note's address once it is there. */
+  asNote: (margin: Anchor, text: string) => Promise<string | null>;
+  go: (to: string) => void;
+}
+
 /** What every page of the Notes list needs, from the route. */
 export interface NoteListValue {
   layout: ListLayout;
@@ -27,8 +40,9 @@ export interface NoteListValue {
   viewHref: (view: ListView) => string;
   onVerse: (note: Note, verse: NoteVerse) => void;
   ghost: Ghost | null;
-  /** The margin notes didn't load: nothing here says "nothing written". */
-  partial: boolean;
+  margins: MarginActions;
+  /** A new note that begins with a place (`label`) as a chip, opened. */
+  onWrite: (place: ScriptureRef, label: string) => void;
 }
 
 const Context = createContext<NoteListValue | null>(null);

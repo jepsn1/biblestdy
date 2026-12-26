@@ -9,7 +9,7 @@ const KIND = {
   topic: "inline-flex min-h-12 min-w-12 max-w-full items-center justify-center rounded-full px-4.5 text-phone break-words",
   /** A verse: 32px to the eye, 48px to the finger. */
   verse:
-    "relative inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip px-2.5 text-control tabular-nums after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-['']",
+    "relative inline-flex min-h-8 max-w-full min-w-12 items-center justify-center rounded-chip px-2.5 break-words text-control tabular-nums after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-['']",
 };
 
 type ChipProps = { kind?: keyof typeof KIND } & (

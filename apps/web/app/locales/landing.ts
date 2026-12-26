@@ -84,7 +84,7 @@ const en = {
     "Your notes are yours. No tracking, no ads, and we never sell your data. Delete everything whenever you want.",
   promiseFreeTitle: "Free",
   promiseFreeBody:
-    "Reading, highlights, margin notes, notes and topics are free, and will stay free. No ads.",
+    "Reading, highlights, annotations, notes and topics are free, and will stay free. No ads.",
   faqTitle: "Questions",
   madeBy: "Made by Marcus",
   faq: {
@@ -98,7 +98,7 @@ const en = {
     },
     free: {
       q: "Does it cost anything?",
-      a: "No. Reading, highlights, margin notes, notes and topics are free, and will stay free. No ads. Well-Worn Bible is built by one person in Denmark.",
+      a: "No. Reading, highlights, annotations, notes and topics are free, and will stay free. No ads. Well-Worn Bible is built by one person in Denmark.",
     },
     translations: {
       q: "Which Bible translations can I read?",

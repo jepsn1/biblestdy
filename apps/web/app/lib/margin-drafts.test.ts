@@ -2,7 +2,7 @@ import type { Annotation } from "@biblestdy/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearAllDrafts, setDraftUser } from "./note-drafts";
 import { ApiError, queryClient } from "./query";
-import { dropMarginDraft, keepMarginDraft, marginDraft, newId, openMarginDrafts, sendMarginDraft, withMarginDrafts } from "./margin-drafts";
+import { dropMarginDraft, keepMarginDraft, marginDraft, newId, openMarginDrafts, sendMarginDraft, keepTyped, withMarginDrafts } from "./margin-drafts";
 
 type Sent = { method: string; url: string; body: Record<string, unknown> | null };
 let sent: Sent[] = [];
@@ -27,6 +27,7 @@ const storage = new Proxy({} as Storage, {
     ({ getItem: (x: string) => store.get(x) ?? null, setItem: (x: string, v: string) => store.set(x, v), removeItem: (x: string) => store.delete(x) })[k as "getItem"],
 });
 vi.stubGlobal("localStorage", storage);
+vi.stubGlobal("sessionStorage", storage);
 
 const row = (id: string, text: string | null = "Hello"): Annotation => ({
   id, text, translationId: "WEB", book: "JHN", chapter: 3, startVerse: 2, startWord: 0, endVerse: 3, endWord: 5, mark: null, quote: "He came",
@@ -54,8 +55,10 @@ describe("margin notes not saved yet", () => {
     keepMarginDraft(row("a"));
     expect(store.size).toBe(1);
     await expect(sendMarginDraft("a")).rejects.toThrow();
-    expect(marginDraft("a")?.text).toBe("Hello");
+    expect(marginDraft("a")).toMatchObject({ text: "Hello", failed: true });
     expect(store.size).toBe(1);
+    keepMarginDraft(row("a")); // being tried again: not failed until it does
+    expect(marginDraft("a")?.failed).toBeUndefined();
     answers = [saves];
     await sendMarginDraft("a");
     expect(marginDraft("a")).toBeUndefined();
@@ -155,6 +158,10 @@ describe("margin notes not saved yet", () => {
     const shown = withMarginDrafts(rows, [{ ...row("a", "Edited"), at, known: true }, { ...row("b", "New"), at }, { ...row("x"), chapter: 4, at }], place);
     expect(shown.map((r) => [r.id, r.text])).toEqual([["a", "Edited"], ["c", "Hello"], ["b", "New"]]);
     expect(withMarginDrafts(rows, [], place)).toBe(rows);
+    // In the list of all: from every chapter, with when it was written
+    const all = withMarginDrafts(rows, [{ ...row("x"), chapter: 4, at }]);
+    expect(all.map((r) => r.id)).toEqual(["a", "c", "x"]);
+    expect(all[2].updatedAt).toBe(new Date(at).toISOString());
   });
 });
 
@@ -162,4 +169,47 @@ it("newId is a uuid (v4), each its own", () => {
   const ids = Array.from({ length: 50 }, newId);
   for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(new Set(ids).size).toBe(50);
+});
+
+describe("words being typed", () => {
+  /** The page is loaded again: another user's visit between makes it read anew. */
+  const reload = () => {
+    const me = `u${user}`;
+    setDraftUser("someone else");
+    openMarginDrafts();
+    setDraftUser(me);
+    openMarginDrafts();
+  };
+
+  it("a new annotation's come back after a reload, and are sent", async () => {
+    keepTyped(row("a", null), "Half a tho", true);
+    expect(marginDraft("a")).toBeUndefined(); // still only in the field
+    reload();
+    expect(marginDraft("a")).toMatchObject({ text: "Half a tho", book: "JHN" });
+    expect(sent).toMatchObject([{ method: "POST", body: { id: "a", text: "Half a tho" } }]);
+    expect([...store.keys()]).toEqual([`marginDraft:u${user}:a`]);
+  });
+
+  it("in a saved one: the row is changed, not made again", async () => {
+    keepTyped(row("a"), "Hello there", false);
+    reload();
+    expect(sent).toMatchObject([{ method: "PATCH", url: "/api/annotations/a", body: { text: "Hello there" } }]);
+  });
+
+  it("the saved words again, or none: nothing is kept", () => {
+    keepTyped(row("a"), "Hello there", false);
+    keepTyped(row("a"), "Hello ", false);
+    expect(store.size).toBe(0);
+    keepTyped(row("a"), " ", false);
+    expect(store.size).toBe(0);
+  });
+
+  it("nobody else gets them, and signing out throws them away", () => {
+    keepTyped(row("a", null), "Mine", true);
+    setDraftUser("you");
+    openMarginDrafts();
+    expect(marginDraft("a")).toBeUndefined();
+    clearAllDrafts();
+    expect(store.size).toBe(0);
+  });
 });

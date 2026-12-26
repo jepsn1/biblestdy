@@ -1,6 +1,6 @@
 import { chapterCount, resolveInChapter, type Annotation, type Highlight, type Reference } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ChevronDown } from "lucide-react";
+import { BookOpen, ChevronDown, PenLine } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -12,6 +12,7 @@ import { useColorName } from "~/lib/highlight-labels";
 import { showVerses } from "~/lib/print-limit";
 import { referenceLabel } from "~/lib/reference-label";
 import { cn } from "~/lib/utils";
+import "../locales/compare"; // PassageText's "verse 28", read out
 import "../locales/notes-home";
 import { chapterQuery, retryWhenLimited } from "../reader/chapter-cache";
 import { passageLines } from "../reader/chapter-layout";
@@ -24,11 +25,11 @@ import { useReadingTranslationId } from "./add-reference";
 import { useNoteList } from "./list-context";
 import type { PassageView } from "./list-view";
 import { NoteGroup, NoteRows } from "./note-rows";
-import { openMargin } from "./open-margin";
+import { openInBible } from "./open-in-bible";
 import { markAnchor, marksOf, passageGroups, passageMarks, type Mark } from "./passage-list";
 import type { Shelves } from "./use-shelves";
 import { readHref } from "./read-href";
-import { marginPlace, type Written } from "./written";
+import { marginPlace, type Written, type WrittenNote } from "./written";
 
 /** More verses than this, and they are folded: what is written comes first. */
 const MOST_VERSES = 3;
@@ -42,60 +43,100 @@ export function passageRef(view: PassageView, shelves: Shelves | null): Referenc
 }
 
 /**
- * Everything written on a chapter, or on verses in it: what a reader of a
- * printed Bible looks up. The verses, then what is on them, then the rest of
- * the chapter; what is only marked stands last, folded.
+ * What you wrote on a chapter, or on verses in it: what a reader of a printed
+ * Bible looks up. The verses, the notes on them and the way to a new one, the
+ * notes on the rest of the chapter. Annotations are no notes: they have a group
+ * of their own after them; what is only marked stands last, folded.
  */
 export function PassageNotes({
   view,
-  items,
+  notes,
+  margins,
   annotations,
+  marginsFailed,
+  onRetryMargins,
   highlights,
   highlightsFailed,
   onRetryHighlights,
 }: {
   view: PassageView;
-  items: readonly Written[];
+  notes: readonly WrittenNote[];
+  /** Annotations with words. */
+  margins: readonly Written[];
+  /** All of them, pen marks too. */
   annotations: readonly Annotation[];
+  marginsFailed: boolean;
+  onRetryMargins: () => Promise<unknown>;
   highlights: readonly Highlight[];
   highlightsFailed: boolean;
   onRetryHighlights: () => Promise<unknown>;
 }) {
   const { t, i18n } = useTranslation();
   const nameOf = useBookName();
-  const { shelves, partial } = useNoteList();
+  const { shelves, onWrite } = useNoteList();
   const { book, chapter, verse } = view;
-  const groups = useMemo(() => passageGroups(items, view, shelves), [items, view, shelves]);
+  const { on, whole, rest } = useMemo(() => passageGroups(notes, view, shelves), [notes, view, shelves]);
+  const written = useMemo(() => {
+    const at = passageGroups(margins, view, shelves);
+    return [...at.on, ...at.whole, ...at.rest];
+  }, [margins, view, shelves]);
   const marks = useMemo(() => passageMarks(marksOf(highlights, annotations), view, shelves), [highlights, annotations, view, shelves]);
   const chapterName = referenceLabel({ book, chapter }, nameOf, bookLocale(i18n.language));
   const verses = shelves.verses(book, chapter);
   const within = { book, chapter };
-  const nothing = groups.on.length + groups.whole.length + groups.rest.length === 0;
   const quiet = (words: string) => <p className="font-serif text-reading text-muted-foreground">{words}</p>;
 
   if (verses === 0) return quiet(t("notesHome.hasChapters", { book: nameOf(book), count: chapterCount(book, shelves.scheme) }));
   const beyond = verse !== undefined && verse > verses;
   const ref = passageRef(view, shelves);
-
+  const label = referenceLabel(ref, nameOf, bookLocale(i18n.language));
+  const write = (
+    <Button variant="raised" size="xl" data-write-here="" className="self-stretch sm:self-start" onClick={() => onWrite({ ...ref, chapter }, label)}>
+      <PenLine aria-hidden />
+      <span className="min-w-0 break-words hyphens-auto">{t("notesHome.writeOn", { place: label })}</span>
+    </Button>
+  );
+  /** The notes on the place itself, or that there are none, and the way to one. */
+  const here = (items: readonly WrittenNote[], none: string) => (id: string) => (
+    <div className="flex min-w-0 flex-col gap-4">
+      {items.length ? <NoteRows items={items} labelledBy={id} within={within} /> : <div className="@min-[60rem]:pt-5">{quiet(none)}</div>}
+      {write}
+    </div>
+  );
   return (
     <>
-      {beyond ? quiet(t("notesHome.hasVerses", { chapter: chapterName, count: verses })) : verse !== undefined && <VerseWords key={`${book}${chapter}.${verse}`} place={ref} />}
-      {nothing && !beyond && !partial && quiet(t("notesHome.nothingHere"))}
-      {!nothing && verse !== undefined && !beyond && !(partial && !groups.on.length) && (
-        <NoteGroup title={t(ref.endVerse ? "notesHome.onVerses" : "notesHome.onVerse")}>
-          {(id) => (groups.on.length ? <NoteRows items={groups.on} labelledBy={id} within={within} /> : <div className="@min-[60rem]:pt-5">{quiet(t("notesHome.nothingHere"))}</div>)}
-        </NoteGroup>
-      )}
-      {groups.whole.length > 0 && (
-        <NoteGroup title={t("notesHome.wholeChapter")}>{(id) => <NoteRows items={groups.whole} labelledBy={id} within={within} />}</NoteGroup>
+      {beyond ? (
+        quiet(t("notesHome.hasVerses", { chapter: chapterName, count: verses }))
+      ) : verse !== undefined ? (
+        <>
+          <VerseWords key={`${book}${chapter}.${verse}`} place={ref} />
+          <NoteGroup title={t(ref.endVerse ? "notesHome.onVerses" : "notesHome.onVerse")}>{here(on, t(ref.endVerse ? "notesHome.noneOnVerses" : "notesHome.noneOnVerse"))}</NoteGroup>
+        </>
+      ) : whole.length ? (
+        <NoteGroup title={t("notesHome.wholeChapter")}>{here(whole, "")}</NoteGroup>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {!rest.length && quiet(t("notesHome.noneOnChapter"))}
+          {write}
+        </div>
       )}
       {/* A chapter with nothing on the whole of it is one list, under the title */}
-      {groups.rest.length > 0 && (
-        <NoteGroup title={t("notesHome.restOf", { chapter: chapterName.replace(/ /g, "\u00a0") })} bare={verse === undefined && !groups.whole.length}>
-          {(id) => <NoteRows items={groups.rest} labelledBy={id} within={within} />}
+      {rest.length > 0 && (
+        <NoteGroup title={t("notesHome.restOf", { chapter: chapterName.replace(/ /g, "\u00a0") })} bare={verse === undefined && !whole.length}>
+          {(id) => <NoteRows items={rest} labelledBy={id} within={within} />}
         </NoteGroup>
       )}
-      <div className="empty:hidden not-has-[section,p]:-mt-8">
+      {(marginsFailed || written.length > 0) && (
+        <NoteGroup title={[t("notesHome.annotations"), !marginsFailed && written.length].filter(Boolean).join("\u00a0· ")}>
+          {(id) => (
+            <div data-passage-annotations="" className="min-w-0">
+              <LoadError failed={marginsFailed} message={t("notesHome.marginsFailed")} onRetry={onRetryMargins} className={written.length ? "pb-3" : undefined} />
+              {written.length > 0 && <NoteRows items={written} labelledBy={id} />}
+            </div>
+          )}
+        </NoteGroup>
+      )}
+      <div className="empty:hidden">
         <LoadError failed={highlightsFailed} message={t("notesHome.highlightsFailed")} onRetry={onRetryHighlights} />
         {marks.length > 0 && <Marks marks={marks} />}
       </div>
@@ -159,9 +200,11 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
   const { layout } = useNoteList();
   return (
     <section aria-labelledby={id} data-passage-marks="" className="flex flex-col gap-2.5">
-      <h2 id={id} className="-ml-[12px] self-start">
+      <h2 id={id} className="-ml-[12px] max-w-[calc(100%+12px)] self-start">
         <Button variant="ghost" size="touch" aria-expanded={open} onClick={() => setOpen(!open)} className="px-[12px] text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-wash">
-          {t("notesHome.highlights")} · {marks.length}
+          <span className="min-w-0 break-words hyphens-auto">
+            {t("notesHome.highlights")} · {marks.length}
+          </span>
           <ChevronDown aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} />
         </Button>
       </h2>
@@ -187,7 +230,7 @@ function MarkLine({ mark }: { mark: Mark }): ReactNode {
   const label = referenceLabel(marginPlace(at, shelves.localizer), nameOf, bookLocale(i18n.language));
   const abbr = shelves.abbrOf(at.translationId);
   return (
-    <Link {...openMargin(at)} className="row-answers flex min-h-14 items-start gap-[12px] rounded-control p-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+    <Link {...openInBible(at)} className="row-answers flex min-h-14 items-start gap-[12px] rounded-control p-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
       <MarkGlyph kind={mark.kind === "highlight" ? { type: "highlight", color: mark.highlight.color } : { type: "pen", mark: mark.pen.mark ?? null, text: false }} className="mt-[0.4em] size-3.5" />
       <span className="flex min-w-0 flex-col gap-1">
         {at.quote && <span className="line-clamp-2 max-w-[40rem] font-serif text-phone break-words">{at.quote}</span>}

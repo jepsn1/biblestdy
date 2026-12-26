@@ -12,7 +12,7 @@ import i18n from "~/lib/i18n";
  */
 const en = {
   storeBody:
-    "Your email address, how you sign in (see below), and the study you create: notes, photos of your paper notes, highlights, margin notes and topics, each tied to your account so it follows you across devices.",
+    "Your email address, how you sign in (see below), and the study you create: notes, photos of your paper notes, highlights, annotations and topics, each tied to your account so it follows you across devices.",
   trackBody:
     "No tracking, no analytics, no advertising, no cookies beyond those that sign you in and keep you signed in. Your data is never sold. Three things are passed on: your email address to Resend, which delivers our sign-in emails; photos of paper notes you ask us to read; and anonymous reading counts. The last two are explained below.",
   paper: {

@@ -23,13 +23,16 @@ export class AnnotationsController {
   constructor(private readonly annotations: AnnotationsService) {}
 
   /** No query params: ALL the user's annotations (palette search). With
-   * translation+book+chapter: that chapter's annotations. */
+   * translation+book+chapter: that chapter's annotations; `everywhere=1`
+   * adds the margin notes written in other translations (asked for only by an
+   * app that keeps them off the words: theirs are other words). */
   @Get()
   async list(
     @Req() req: AuthedRequest,
     @Query('translation') translationId?: string,
     @Query('book') book?: string,
     @Query('chapter') chapter?: string,
+    @Query('everywhere') everywhere?: string,
   ): Promise<Annotation[]> {
     if (!translationId && !book && !chapter) {
       return this.annotations.listAll(req.user.id);
@@ -40,12 +43,10 @@ export class AnnotationsController {
         'translation, book and chapter are required',
       );
     }
-    return this.annotations.listForChapter(
-      req.user.id,
-      translationId,
-      book,
-      chapterNum,
-    );
+    const at = [req.user.id, translationId, book, chapterNum] as const;
+    const own = this.annotations.listForChapter(...at);
+    if (everywhere !== '1') return own;
+    return [...(await own), ...(await this.annotations.listElsewhere(...at))];
   }
 
   @Post()

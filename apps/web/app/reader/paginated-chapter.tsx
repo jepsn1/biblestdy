@@ -70,6 +70,7 @@ import { revealColor, setHighlightFilter, useHighlightFilter } from "~/lib/highl
 import { notifyError } from "~/lib/notify";
 import { anchorReferenceLabel } from "./copy-attribution";
 import { marginSheet } from "./margin-sheet-loader";
+import { useMarginsElsewhere } from "./margins-elsewhere";
 import { useAnnotations } from "./use-annotations";
 import { barSpace, useHideTabBar, useTabPhone } from "../tabs/bar-state";
 import { useTabSpot } from "../tabs/use-tab-spot";
@@ -297,6 +298,7 @@ export function PaginatedChapter({
     return recolorHighlight(id, color);
   };
   const annotationsApi = useAnnotations(chapter.translationId, chapter.book, chapter.chapter, chapter);
+  const elsewhere = useMarginsElsewhere(annotationsApi.elsewhere, chapter);
   const notesApi = useNotes(chapter.translationId, chapter.book, chapter.chapter);
   const { notes: allNotes, loaded: allNotesLoaded, failed: allNotesFailed, fetching: allNotesFetching } = useAllNotesQuery(true);
   // A failed load is said (MarksLoadError), never shown as "no marks here"
@@ -666,13 +668,14 @@ export function PaginatedChapter({
     !scrollMode && hasAnnotations && boxesFitLane(sheetLayout(paneRem, LANE), pane.rem);
   const layout = sheetLayout(paneRem, marginBoxes ? LANE : 0);
   const inlineAnnotations = scrollMode ? annotationBoxesOpen : !marginBoxes;
+  const linesElsewhere = scrollMode && !annotationBoxesOpen ? [] : elsewhere;
 
   // First-use hint: until dismissed, or until the reader has anything
   const [hintDone, setHintDone] = useState(true);
   useEffect(() => setHintDone(readHintDone()), []);
   const loaded = highlightsLoaded && annotationsApi.loaded && allNotesLoaded;
   const hasStudy =
-    highlights.length > 0 || annotationsApi.annotations.length > 0 || allNotes.length > 0;
+    highlights.length > 0 || annotationsApi.annotations.length + annotationsApi.elsewhere.length > 0 || allNotes.length > 0;
   function dismissHint() {
     setHintDone(true);
     try {
@@ -1554,7 +1557,7 @@ export function PaginatedChapter({
   useLayoutEffect(() => {
     const content = contentRef.current;
     if (!content || scrollMode || stride === 0 || resolvedKey !== chapterKey) return;
-    const sig = `${chapterKey}|${stride}|${pageCount}|${layout.columns}|${textSize}|${inlineAnnotations}|${annotationsApi.annotations.length}|${iconsKey}`;
+    const sig = `${chapterKey}|${stride}|${pageCount}|${layout.columns}|${textSize}|${inlineAnnotations}|${annotationsApi.annotations.length}|${linesElsewhere.length}|${iconsKey}`;
     const reflow = layoutSig.current.startsWith(`${chapterKey}|`) && sig !== layoutSig.current;
     layoutSig.current = sig;
     const focusedVerse = document.activeElement?.closest?.(`[${VERSE_FOCUS}]`);
@@ -1600,7 +1603,7 @@ export function PaginatedChapter({
     placePage.current = page;
     restoring.current = false;
     if (placeRef) placeRef.current = readingPlace.current?.verse ?? null;
-  }, [scrollMode, stride, resolvedKey, chapterKey, pageCount, layout.columns, textSize, inlineAnnotations, annotationsApi.annotations.length, iconsKey, page, placeRef, fontTick]);
+  }, [scrollMode, stride, resolvedKey, chapterKey, pageCount, layout.columns, textSize, inlineAnnotations, annotationsApi.annotations.length, linesElsewhere.length, iconsKey, page, placeRef, fontTick]);
 
   // Off-page controls are inert (no Tab stop on a hidden page); the verse
   // cursor stays on this page, and follows a page turn if it had focus.
@@ -1666,6 +1669,7 @@ export function PaginatedChapter({
       bookName={nameOf(chapter.book)}
       highlights={highlights}
       annotations={annotationsApi.annotations}
+      elsewhere={linesElsewhere}
       noteMarks={noteMarks}
       allNotes={allNotes}
       activeAnnotationId={activeAnnotationId}
