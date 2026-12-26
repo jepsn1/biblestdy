@@ -721,6 +721,9 @@ export function NotePanelBody({
   /** The photo (phone), or a question about the text (little room), is over
    * it: the rest steps aside. */
   const checkingText = mobile ? compare.open || asking : tight && asking;
+  /** The Notes page on a phone: the text runs up under the floating buttons, as
+   * under the tabs. Not while a row that must stay in sight stands below them. */
+  const capsFloat = !!page && mobile && !peek && !checkingText && !confirming && !offer && !theirs;
   const besidePhoto = !mobile && compare.open;
   // Straight from paper: the header asks to have it read, for a while
   const { fresh } = compare;
@@ -784,7 +787,8 @@ export function NotePanelBody({
     ro.observe(over);
     // Its line shows once it has stuck: the text then runs under it
     const root = vp;
-    const seen = () => setStuck(over.getBoundingClientRect().top <= root.getBoundingClientRect().top + 0.5 && root.scrollTop > 0);
+    const seen = () =>
+      setStuck(over.getBoundingClientRect().top <= root.getBoundingClientRect().top + (parseFloat(getComputedStyle(over).top) || 0) + 0.5 && root.scrollTop > 0);
     seen();
     root.addEventListener("scroll", seen, { passive: true });
     return () => {
@@ -854,7 +858,7 @@ export function NotePanelBody({
 
   return (
     // relative: the `@` menu is placed in here (ref-typeahead)
-    <aside ref={asideRef} data-note-sheet="" data-kb={shrunk ? "" : undefined} className="@container relative flex h-full w-full flex-col bg-background">
+    <aside ref={asideRef} data-note-sheet="" data-caps-float={capsFloat ? "" : undefined} data-kb={shrunk ? "" : undefined} className="@container relative flex h-full w-full flex-col bg-background">
       {/* Panel heading (h2; its sections are h3) — the visible title is the
           field. Focusable from code: a note just made from paper opens on it,
           the phone's keyboard down */}
@@ -1116,7 +1120,7 @@ export function NotePanelBody({
         // The photo and its copy together: side by side where the panel is
         // wide enough for both, else the photo above
         return (
-          <div className={cn("flex min-h-0 flex-1 flex-col", !mobile && "@min-[42rem]:flex-row")}>
+          <div className={cn("note-body flex min-h-0 flex-1 flex-col", !mobile && "@min-[42rem]:flex-row")}>
             {compare.open && !peek && (
               <div
                 className={cn(

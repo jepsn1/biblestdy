@@ -84,11 +84,16 @@ function lift(px: number) {
   else body.removeProperty("transform");
 }
 
-/** The focused field shows above the keyboard: sheets that fit themselves
- * to it (`data-kb`, lib/keyboard-fit) and fields already in sight stay put. */
+/** Sheets that fit themselves to the keyboard (`data-kb`, lib/keyboard-fit) or
+ * stand on it (app.css, `--kb-h`). Lifting the page too would leave a gap under
+ * a sheet still on its way up. */
+const FITTED = '[data-kb], [data-slot="drawer-popup"][data-swipe-direction="down"]:not([data-snap-points])';
+
+/** The focused field shows above the keyboard; in a sheet that sees to it
+ * itself, or already in sight, the page stays put. */
 function reveal() {
   const el = document.activeElement;
-  if (!keyboard || !field(el) || el.closest("[data-kb]")) return lift(0);
+  if (!keyboard || !field(el) || el.closest(FITTED)) return lift(0);
   const r = el.getBoundingClientRect();
   lift(panFor({ top: r.top + lifted, bottom: r.bottom + lifted }, root.clientHeight - keyboard));
 }

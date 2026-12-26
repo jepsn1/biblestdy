@@ -2369,7 +2369,7 @@ main[data-kb] {
 /* The page: what is stuck to its top is never scrolled over (note-panel-body.tsx);
    its end stands clear of the tabs, or of the screen's edge */
 .note-page > [data-slot="scroll-area-viewport"] {
-  scroll-padding: var(--note-over, 0px) 0 16px;
+  scroll-padding: calc(var(--caps-over, 0px) + var(--note-over, 0px)) 0 16px;
 }
 .note-rest {
   min-height: 24px;
@@ -2858,8 +2858,42 @@ main[data-kb] {
       scroll-padding-bottom: calc(var(--bar-bottom) + 16px);
     }
     & > [data-slot="scroll-area-scrollbar"] {
-      height: calc(100% - var(--bar-bottom));
+      height: calc(100% - var(--bar-bottom) - var(--caps-over, 0px));
+      margin-top: var(--caps-over, 0px);
       margin-bottom: var(--bar-bottom);
+    }
+  }
+  /* …and up under "‹ Notes" and "…", to the screen's top (note-panel-body.tsx says
+     when). A message under them has its own row: the text then starts below it */
+  [data-notes-editor] [data-caps-float]:not(:has(> [data-inline-notice] > p)) {
+    --caps-over: calc(var(--safe-top) + max(66px, 3rem)); /* the row, taller with large text */
+    & > .note-caps {
+      position: relative;
+      z-index: 20;
+      pointer-events: none;
+      & > :is(button, a) {
+        pointer-events: auto;
+      }
+    }
+    & > .note-body {
+      margin-top: calc(-1 * var(--caps-over));
+    }
+    /* Its fade is the reader's (reader-status) */
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: 15;
+      inset: calc(-1 * var(--safe-top)) 0 auto;
+      height: calc(var(--safe-top) + 76px);
+    }
+    & .note-line {
+      display: none;
+    }
+    & .note-page > [data-slot="scroll-area-viewport"] > * {
+      padding-top: var(--caps-over);
+    }
+    & .mdxeditor [role="toolbar"] {
+      top: var(--caps-over);
     }
   }
   /* The tools: a capsule 8 over the keyboard, in a row of its own (the text ends
@@ -3063,6 +3097,9 @@ main[data-kb] {
   position: fixed;
   z-index: 28;
   inset: 0 0 auto;
+}
+.reader-status,
+[data-notes-editor] [data-caps-float]:not(:has(> [data-inline-notice] > p))::before {
   height: calc(var(--safe-top) + 76px);
   background-image: linear-gradient(
     color-mix(in oklab, var(--background) 100.0%, transparent) calc(var(--safe-top) - 14px),
@@ -3103,7 +3140,8 @@ main[data-kb] {
     background-color: Canvas;
   }
   /* Gradients are dropped here */
-  .reader-status {
+  .reader-status,
+  [data-notes-editor] [data-caps-float]::before {
     height: var(--safe-top);
     background: Canvas;
   }
