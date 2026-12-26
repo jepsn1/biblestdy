@@ -16,7 +16,7 @@ import { verseOptions } from "./verse-resolver";
 /**
  * The reader's marks on the open chapter as `@` suggestions (#191): what's
  * already scribbled on the page — highlights and pen marks — comes first in
- * a note's `@` menu and the "+ Verse" dialog. Pure; page-marks.test.ts.
+ * a note's `@` menu and the "Insert verse" dialog. Pure; page-marks.test.ts.
  */
 
 /** How a passage is marked (said in words, never by colour alone). */

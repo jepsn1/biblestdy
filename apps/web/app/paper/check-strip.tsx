@@ -150,7 +150,7 @@ export function CheckQuestion({
   );
 }
 
-/** The verse picker of the note's own "+ Verse". */
+/** The verse picker of the note's own "Insert verse". */
 function VerseDialog({ open, mobile, onGive }: { open: boolean; mobile: boolean; onGive: Checks["giveVerse"] }) {
   useBackCloses(open && mobile, () => onGive());
   const { value } = useLazyModule(versePicker, open);

@@ -253,11 +253,11 @@ export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof us
       opensDialog: true,
       run: () => window.dispatchEvent(new Event(OPEN_SHORTCUTS)),
     }]),
-    // While a note is open (#160): its "+ Verse" picker, the caret kept
+    // While a note is open (#160): its "Insert verse" picker, the caret kept
     ...(noteOpen ? [{
       id: "insert-verse",
       label: t("palette.insertVerse"),
-      keywords: [...both("palette.insertVerse"), ...both("note.verseButton"), "skriftsted reference passage"],
+      keywords: [...both("palette.insertVerse"), "bibelvers skriftsted reference passage"],
       shortcut: `${modKey()}Shift+E`,
       common: true,
       opensDialog: true,

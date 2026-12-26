@@ -8,9 +8,8 @@ import i18n from "~/lib/i18n";
 const en = {
   note: {
     body: "Write here – the note saves itself.",
-    about: "The note stands under the book it is about. Haven't chosen one? Then it stands under every book it cites.",
-    verse: "+ Verse brings a verse into the text (or type @).",
-    refs: "Every verse in the note is listed here – select one to read it.",
+    verse: "“Insert verse” brings a verse into the text (or type @).",
+    refs: "The verses in the note gather here. Open the line to read them.",
   },
   notes: {
     paper: "Got notes on paper? Photograph a page, and it becomes a note you can search and edit.",
@@ -34,9 +33,8 @@ const en = {
 const da: typeof en = {
   note: {
     body: "Skriv her – noten gemmer sig selv.",
-    about: "Noten står under den bog, den handler om. Har du ikke valgt en, står den under alle de bøger, den nævner.",
-    verse: "+ Bibelvers henter et vers ind i teksten (eller skriv @).",
-    refs: "Her ser du alle bibelvers i noten – tryk for at læse.",
+    verse: "»Indsæt vers« henter et vers ind i teksten (eller skriv @).",
+    refs: "Her samles notens vers. Åbn linjen for at læse dem.",
   },
   notes: {
     paper: "Har du noter på papir? Tag et billede af en side, så bliver den til en note, du kan søge i og rette.",

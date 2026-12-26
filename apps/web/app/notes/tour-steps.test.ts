@@ -8,8 +8,8 @@ const notes = TOUR_STEPS.notes;
 const on = (...ids: string[]) => (s: TourStep) => ids.includes(s.id);
 
 describe("the tours' steps", () => {
-  it("note: write here → about → + Verse → the overview, ≤ 4 steps", () => {
-    expect(note.map((s) => s.id)).toEqual(["body", "about", "verse", "refs"]);
+  it("note: write here → Insert verse → the overview", () => {
+    expect(note.map((s) => s.id)).toEqual(["body", "verse", "refs"]);
   });
 
   it("Notes: paper → write → books or verses → search, never more than 4 on screen", () => {
@@ -24,26 +24,26 @@ describe("the tours' steps", () => {
     for (const lng of ["en", "da"]) for (const s of [...note, ...notes]) expect(i18n.exists(s.text, { lng, fallbackLng: [] }), `${lng} ${s.text}`).toBe(true);
   });
 
-  it("only the + Verse step moves on when a reference goes in", () => {
+  it("only the Insert verse step moves on when a reference goes in", () => {
     expect(note.filter((s) => s.advancesOnInsert).map((s) => s.id)).toEqual(["verse"]);
   });
 });
 
 describe("nextPlace", () => {
-  it("everything on screen: 1 of 4 … 4 of 4, then done", () => {
+  it("everything on screen: 1 of 3 … 3 of 3, then done", () => {
     const all = () => true;
-    expect(nextPlace(note, 0, 0, all)).toEqual({ index: 0, n: 1, total: 4 });
-    expect(nextPlace(note, 1, 1, all)).toEqual({ index: 1, n: 2, total: 4 });
-    expect(nextPlace(note, 3, 3, all)).toEqual({ index: 3, n: 4, total: 4 });
-    expect(nextPlace(note, 4, 4, all)).toBeNull();
+    expect(nextPlace(note, 0, 0, all)).toEqual({ index: 0, n: 1, total: 3 });
+    expect(nextPlace(note, 1, 1, all)).toEqual({ index: 1, n: 2, total: 3 });
+    expect(nextPlace(note, 2, 2, all)).toEqual({ index: 2, n: 3, total: 3 });
+    expect(nextPlace(note, 3, 3, all)).toBeNull();
   });
 
   it("a target off screen is skipped, and the count says so", () => {
     // No notes yet, and no reader: only a way to write
     expect(nextPlace(notes, 0, 0, on("new"))).toEqual({ index: 1, n: 1, total: 1 });
-    // The editor's still loading: no + Verse button
+    // The editor's still loading: no Insert verse button
     expect(nextPlace(note, 0, 0, on("body", "refs"))).toEqual({ index: 0, n: 1, total: 2 });
-    expect(nextPlace(note, 1, 1, on("body", "refs"))).toEqual({ index: 3, n: 2, total: 2 });
+    expect(nextPlace(note, 1, 1, on("body", "refs"))).toEqual({ index: 2, n: 2, total: 2 });
   });
 
   it("nothing on screen: nothing to show", () => {
@@ -53,7 +53,7 @@ describe("nextPlace", () => {
 
 describe("insertedSince", () => {
   const verse = note.find((s) => s.id === "verse");
-  it("a new reference on the + Verse step moves it on", () => expect(insertedSince(verse, 0, 1)).toBe(true));
+  it("a new reference on the Insert verse step moves it on", () => expect(insertedSince(verse, 0, 1)).toBe(true));
   it("no new one: it stays (Next moves on)", () => expect(insertedSince(verse, 2, 2)).toBe(false));
   it("a removed one isn't an insert", () => expect(insertedSince(verse, 2, 1)).toBe(false));
   it("other steps ignore inserts", () => expect(insertedSince(note[0], 0, 1)).toBe(false));

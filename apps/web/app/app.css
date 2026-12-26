@@ -1157,19 +1157,6 @@
 [data-tour-active="inset"] {
   outline-offset: -2px;
 }
-/* (words in a row as high as a finger: 8 clear at the sides, no higher) */
-[data-tour-active="bare"] {
-  position: relative;
-  outline: none;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0 -8px;
-    border: 2px solid var(--ring);
-    border-radius: 18px;
-    pointer-events: none;
-  }
-}
 /* One without corners of its own gets some, for the ring and the hole */
 @layer base {
   [data-tour-active] {
@@ -1306,7 +1293,7 @@
     min-height: 44px;
   }
 }
-/* A tool with a word ("+ Verse", "From paper"), and those on a link */
+/* A tool with a word ("Insert verse", "From paper"), and those on a link */
 .note-tool {
   display: inline-flex;
   flex-shrink: 0;
@@ -1540,7 +1527,7 @@
   flex: 1 1 0;
   min-height: 52px;
 }
-/* "+ Verse" with the keyboard up (#277 V-A): the bar becomes a verse
+/* "Insert verse" with the keyboard up (#277 V-A): the bar becomes a verse
    search — field, Insert, Cancel — and what it resolves to is listed just
    above, over the bottom of the note (which stays in sight) */
 .verse-row {
@@ -1701,17 +1688,6 @@
 }
 .mdxeditor [class*="_selectTrigger_"][data-placeholder] > span:first-child {
   color: var(--muted-foreground);
-}
-/* "+ Add topic" keeps its small chip, with a 44px-tall hit area on touch (#262) */
-@media (pointer: coarse) {
-  [data-tag-add] {
-    position: relative;
-  }
-  [data-tag-add]::after {
-    content: "";
-    position: absolute;
-    inset: -11px -4px;
-  }
 }
 /* Popups (block-type select, link dialog) portal outside the panel's stacking
    context — without a z-index they end up behind the editor content */
@@ -2361,10 +2337,6 @@ main[data-kb] {
 /* In a drawer the sheet is the drawer's own: lighter than the page behind */
 [data-slot="drawer-popup"] [data-note-sheet] {
   --background: var(--surface-float);
-}
-/* Its verses lie a tone over it: in the dark `raised` is darker than the drawer */
-[data-slot="drawer-popup"] .note-verses {
-  background-color: var(--surface-button);
 }
 /* The page: what is stuck to its top is never scrolled over (note-panel-body.tsx);
    its end stands clear of the tabs, or of the screen's edge */

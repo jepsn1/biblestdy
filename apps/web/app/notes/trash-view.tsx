@@ -71,7 +71,6 @@ export function TrashView() {
     // Every view of it catches up (the list here keeps the row, restored)
     void qc.invalidateQueries({ queryKey: [kind] });
     if (kind !== "notes") void qc.invalidateQueries({ queryKey: ["notes"] });
-    void qc.invalidateQueries({ queryKey: ["connections"] });
   }
 
   const sections: { kind: Kind; title: string; items: Item[] }[] = data

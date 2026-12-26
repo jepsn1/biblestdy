@@ -165,7 +165,7 @@ export interface Note {
   /** Translation-agnostic references (#158), derived by the server from the
    * body's `[…](bible:…)` links on every save, in text order. */
   refs: NoteRef[]
-  /** The book (and chapter) the note is about; null = not chosen. */
+  /** The book the note was put under (note-about); null = none. */
   about: NoteAbout | null
   /** Last edit (ISO time): the Notes page sorts by it. */
   updatedAt: string

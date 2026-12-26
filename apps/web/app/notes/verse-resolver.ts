@@ -12,7 +12,7 @@ import { findPassages } from "../palette/passage-query";
 
 /**
  * The one resolver behind a note's inline references (#160): the `@`
- * typeahead and the "+ Verse" dialog both turn typed text into these
+ * typeahead and the "Insert verse" dialog both turn typed text into these
  * options. Pure — tested in verse-resolver.test.ts.
  */
 

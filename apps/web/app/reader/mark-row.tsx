@@ -9,7 +9,7 @@ import { HIGHLIGHT_SWATCH, NOTE_INK } from "./highlight-colors";
  * (a swatch or the pen's stroke, beside its name in words), the chip it
  * becomes — "Joh 3,16 · Fremhævning (guld)" under "I dette kapitel"
  * (#214), a reference tagged with this mark (#216: a live link) — and the
- * marked words. The `@` menu's option and the "+ Verse" dialog's button.
+ * marked words. The `@` menu's option and the "Insert verse" dialog's button.
  */
 export function MarkRow({ mark, locale, kind, active = false }: { mark: PageMark; locale: BookLocale; kind: string; active?: boolean }) {
   const first = mark.kinds[0];

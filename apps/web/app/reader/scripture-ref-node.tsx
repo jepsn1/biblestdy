@@ -238,7 +238,8 @@ export function $insertScriptureRef(href: string, text: string, mark: MarkLink |
   // Right after a word or a full stop ("believing.|"): a space before it
   // too, so it reads as its own word (#277, Elias F2)
   const prev = chip.getPreviousSibling();
-  if ($isTextNode(prev) && /\S$/u.test(prev.getTextContent())) chip.insertBefore($createTextNode(" "));
+  // Nor stuck to another chip
+  if ($isScriptureRefNode(prev) || ($isTextNode(prev) && /\S$/u.test(prev.getTextContent()))) chip.insertBefore($createTextNode(" "));
   // Not at a line's end: a trailing space would be saved as "&#x20;"
   const next = chip.getNextSibling();
   if ($isTextNode(next) && WORDISH.test(next.getTextContent())) {

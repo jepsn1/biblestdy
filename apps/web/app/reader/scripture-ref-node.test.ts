@@ -228,6 +228,19 @@ describe("inserting a chip at a saved selection", () => {
     expect(markdown().trim()).toBe("Believing. [Rom 8,28](bible:ROM.8.28)");
   });
 
+  it("one after another, a space between them", async () => {
+    const { editor, markdown } = editorWith("See");
+    await settle();
+    for (const n of [7, 8]) {
+      editor.update(() => {
+        if (n === 7) $restoreSelection(null);
+        $insertScriptureRef(`bible:ROM.1.${n}`, `Rom 1,${n}`);
+      });
+      await settle();
+    }
+    expect(markdown().trim()).toBe("See [Rom 1,7](bible:ROM.1.7) [Rom 1,8](bible:ROM.1.8)");
+  });
+
   it("after a space, no second one", async () => {
     const { editor, markdown } = editorWith("See it");
     await settle();

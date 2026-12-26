@@ -7,13 +7,12 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { useIsMobile } from "~/hooks/use-mobile";
 import { useBookName } from "~/lib/book-name";
-import { aboutLabel } from "./about-label";
 import { useStartPaper } from "./use-start-paper";
 
 export interface NewNoteChoiceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What the note will be about, named above the two doors; null = nothing. */
+  /** The book it will stand under, named above the two doors; null = none. */
   about: NoteAbout | null;
   /** "Write a note": the caller creates it with `about` and opens it. "From
    * paper" opens the paper sheet itself. */
@@ -32,7 +31,7 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
 
   const doors = (
     <div className="flex flex-col gap-3">
-      <p className="mb-3 text-phone text-pretty text-muted-foreground">{about ? aboutLabel(t, about, nameOf) : t("notesHome.chooseHow")}</p>
+      <p className="mb-3 text-phone text-pretty text-muted-foreground">{about ? t("notesHome.under", { book: nameOf(about.book) }) : t("notesHome.chooseHow")}</p>
       <Button
         variant="paper"
         size="door"

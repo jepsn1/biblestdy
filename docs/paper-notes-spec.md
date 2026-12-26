@@ -3,7 +3,7 @@
 From a first test of Sonnet 5.5 on three of the owner's real pages (low and medium effort, 2026-12-25): 4–5 s and under $0.01 per page, layout and hidden text handled well, facing page ignored when asked. But it never marked a word as doubtful, not even one misreading that changed the meaning, and it missed an underline. Medium effort made different mistakes, not fewer. So:
 
 - **A1. The photo is the check, not the model's doubt.** Compare view is in scope for R2 (section 15 listed "photo pane beside the text" as later). Desktop: "Se siden" opens the photo in a pane beside the editor, and it is open by default when a new paper note first opens. Phone: "Se siden" is a worded 48px button right under the title that opens the photo above the text (about 45% of the height, pinch and Større/Mindre), text still scrollable and editable below. The check strip stays for the doubts there are.
-- **A2. Ask the book.** Real pages often carry no reference at all. When a paper note ends with About null, the first question in the check strip is "Hvilken bog handler siden om?" / "Which book is this page about?" with the starting place or first linked book as one-tap answers, plus "En anden bog…" and "Ingen bestemt bog". Never set from a guess by the model.
+- **A2. Ask the book.** (Since 2026-12-26 only for a page that has no verse on it, no heading that names a book, and was not started from a book: such a note would stand nowhere.) Real pages often carry no reference at all. When a paper note ends with About null, the first question in the check strip is "Hvilken bog handler siden om?" / "Which book is this page about?" with the starting place or first linked book as one-tap answers, plus "En anden bog…" and "Ingen bestemt bog". Never set from a guess by the model.
 - **A3. Prompt additions.** Read only the main page and ignore a facing page that is partly visible. Text hidden by a hand, shadow or the photo's edge is `⟦?⟧`, never guessed. Keep underlines. Keep misspellings.
 - **A4. Metadata.** iPhone photos carry GPS: stripping on the client AND the server is a must-pass test.
 - **A5. No personal test data.** The owner's photos and their text never enter the repo, fixtures, screenshots or logs. Fixtures are invented.
@@ -21,7 +21,7 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
 - **A9. No save over newer text (2026-12-25).** `PATCH /api/notes/:id` takes an optional `baseUpdatedAt` with title or body, and answers 409 `{ reason: 'changed', note }` when the note was saved since. An open note with nothing unsaved loads the newer text; with unsaved words the person chooses in a row above the text, and until then nothing is saved and no page goes in (`reader/note-sync.ts`).
 - **A10. Doubtful references.** "Dan 3 gange", "I Joh": a name and a number that may be plain words are linked only when the reader marked them as a reference too. What the reader disputes becomes a check without a suggested answer.
 - **A11. After the interface review (2026-12-25; wins over A8 and sections 5–6 where they differ).**
-  - *Large text* (a window under 40rem high, phone or desktop): title at most two lines and fading where it is cut; the photo's row has no thumbnail and short words ("Se siden", "Tjek 3", its full name for screen readers) and wraps, never scrolls sideways; its remarks wait for the questions. On a desktop also one row of tools, scrolled sideways, and About, verses and topics behind the one row under the text.
+  - *Large text* (a window under 40rem high, phone or desktop): title at most two lines and fading where it is cut; the photo's row has no thumbnail and short words ("Se siden", "Tjek 3", its full name for screen readers) and wraps, never scrolls sideways; its remarks wait for the questions. On a desktop also one row of tools, scrolled sideways, and verses and topics after the text as everywhere.
   - *Questions:* where there is little room, a doubtful or unreadable word is asked about with the photo, its line shown and the word typed there. Nothing moves on by itself.
   - *About* from a heading: its first reference that is no look elsewhere ("jf.", brackets); several chapters, or a book's name and nothing else = the whole book; else the starting place. A book the heading only mentions is offered first. A book of one chapter never has a chapter in About.
   - *Taken again:* a hard page photographed again becomes a new note; the first stays until the person deletes it there (with Undo). "Behold den" puts the offer away.
@@ -44,7 +44,7 @@ Checked against the worktree at `59bda7f` by reading code, plus runs of the shar
 
 Notes opens with one big invitation: **Photograph a page**. You take page after page, watch your own photo while it is read, and land in an ordinary saved note. It has your words and layout, and its Bible references open the verse. The photo stays with the note. Notes stand under their Bible **book**, on the Notes page and beside the reader. The app copies and links; it never corrects, completes or explains.
 
-The rule users learn: **"A note stands under the book it is about. If you haven't chosen one, it stands under every book it cites."**
+The rule users learn: **"A note stands under every book whose verses are in it. You can put it under one more."** (2026-12-26, `docs/margin-notes-spec.md` 3.9; before, a chosen book replaced the cited ones.)
 
 Delight comes from the person's own photo, clear motion and page edges. No sparkles, glass, confetti, paper textures or "AI" on buttons.
 
@@ -91,7 +91,7 @@ export interface NoteAbout { book: string; chapter?: number; scheme?: Scheme } /
 ```
 `scheme` keeps Danish Joel 3 or Malachi 3 from shifting. About draws no mark in the text.
 
-Users see "Handler om 3 Mosebog, kapitel 14", "Handler om 3 Mosebog" or, when null, "Hvad handler noten om?". Choosing "Ingen bestemt bog" in the picker sets null.
+*Changed 2026-12-26.* In the UI About is only "Læg under en bog…" / "Put under a book…" in the note's ⋯ menu, or "Under 3 Mosebog · Skift" once chosen. The picker has books and "Uden bog" (= null), never chapters; picking the same book again keeps a chapter the note already has. A note never asks what it is about.
 
 **Defaults for a new note**
 
@@ -101,30 +101,28 @@ Users see "Handler om 3 Mosebog, kapitel 14", "Handler om 3 Mosebog" or, when nu
 | Selected words | same, plus the anchor as today |
 | Book page on Notes | that book |
 | Notes home | null |
-| Photo | reference in the page's own heading → starting place → null |
+| Photo | reference in the page's own heading (may have a chapter) → the book it was started from → null |
 
-If a photo leaves About null, the About row offers the first linked book as one tap: "3 Mosebog?". It is never set automatically. Adding a photo to an existing note does not change title or About. Exception: a completely blank note takes the page's title.
+A cited book is never stored as About: the note stands there anyway. Adding a photo to an existing note does not change title or About. Exception: a completely blank note takes the page's title.
 
 ### Placement (`note-place.ts`, pure)
 `shelvesOf(note)`:
-- About set → `[book]`
-- null → every book in its anchors and refs; if there are none, "Uden bog"
+- every book in its anchors and refs, plus About's book; if there are none, "Uden bog"
 
 `sectionFor(note, {book, chapter, abbr}, abbrOf)`: first match wins, each note once.
-1. `chapter`: About, a ref or an anchor lands in this chapter. If its About is another book, the row says "fra Hebræerbrevet".
-2. `book`: About is this book without a chapter
+1. `chapter`: About, a ref or an anchor lands in this chapter
+2. `book`: About is this book without a chapter, and the note cites nothing in it
 3. `rest`: other chapters of this book, ordered by first chapter then verse
-4. `mentioned`: about another book, but cites this one
 
 Chapter tests go through `refTouchesChapterIn`, never raw numbers. An About chapter is compared using its own scheme.
 
-The `mentioned` group is **shown open**. Counts are honest: "7 noter · 3 flere nævner bogen". The first number is notes on this book's shelf, the same as the home row. The second is notes about another book that cite this one, whichever section they appear in.
+One count, "7 noter": the notes on this book's shelf, the same number as on the home row (`countUnder`).
 
-On a home book page there is no current chapter: "Hele bogen", then one heading per chapter (`homeChapter()` = About's chapter, else earliest cited), then "Nævnt i andre noter". Numbering is the reading translation's.
+On a home book page there is no current chapter: "Hele bogen", then one heading per chapter (`homeChapter()` = About's chapter, else earliest cited in this book). Numbering is the reading translation's.
 
 The list source is the already loaded `["notes","all"]` query, so page turns regroup without fetching. The per-chapter marks query is untouched.
 
-**Topics in the panel:** take the tags of the notes in the `chapter` section from the all-notes list, plus the chapter's own old tags from `/api/connections` (`onPassage`). `/api/connections` alone would miss notes that are only *about* the chapter.
+**Topics in the panel:** none since 2026-12-26; a topic is in search and on its own page. `/api/connections` stays for installed apps.
 
 ---
 
@@ -230,7 +228,7 @@ Bibelvers i noten                           existing pane, 48px rows
 Emner
 ```
 - Body, caret handling, dock bar, references pane and the phone drawer's peek keep today's structure. Only what sits above the body changes.
-- The title moves out of the button header into its own row: max 3 lines, collapsing to one line while the body is being written in. About, thumbnails and the check strip fold away while writing, through the existing `folded` / `data-kb-hide` mechanism.
+- The title moves out of the button header into its own row: max 3 lines, collapsing to one line while the body is being written in. Thumbnails and the check strip fold away while writing, through the existing `folded` / `data-kb-hide` mechanism.
 - Desktop toolbar holds a worded "Fra papir". The phone-web toolbar has no room, so phones use the button below the text and the "Mere" menu. The app's dock bar gets a 44px camera glyph named "Fra papir: tag billede".
 - Opening an existing note doesn't raise the keyboard on phones. Existing desktop focus behaviour stays.
 - "Gemt / Saved" appears after the first save of a visit and stays; errors keep today's notice with Retry.
@@ -271,12 +269,8 @@ New strings live in `locales/paper.ts` and `locales/notes-home.ts` (en+da togeth
 | emptyBody | Tag et billede, så skriver vi siden af, ord for ord. | Take a photo and we'll copy it, word for word. |
 | dropTitle / dropBody | Læg din side her / Træk et billede hertil, eller indsæt med Ctrl+V | Lay your page here / Drag a photo here, or paste with Ctrl+V |
 | all / noBook | Alle noter / Uden bog | All notes / No book |
-| about / aboutBook | Handler om {{book}}, kapitel {{n}} / Handler om {{book}} | About {{book}}, chapter {{n}} / About {{book}} |
-| aboutAsk / change | Hvad handler noten om? / Skift | What is this note about? / Change |
-| pickers | Hele {{book}} · Kapitel {{n}} · En anden bog… · Ingen bestemt bog | All of {{book}} · Chapter {{n}} · Another book… · No particular book |
-| sections | Kapitel {{n}} · Hele bogen · Andre kapitler · Nævnt i andre noter | Chapter {{n}} · Whole book · Other chapters · Mentioned in other notes |
-| mentions | {{n}} flere nævner bogen | {{n}} more mention it |
-| from | fra {{book}} | from {{book}} |
+| putUnder / under / change | Læg under en bog… / Under {{book}} / Skift | Put under a book… / Under {{book}} / Change |
+| sections | Kapitel {{n}} · Hele bogen · Andre kapitler | Chapter {{n}} · Whole book · Other chapters |
 
 Salmerne uses "salme {{n}}" / "psalm {{n}}" for chapter.
 

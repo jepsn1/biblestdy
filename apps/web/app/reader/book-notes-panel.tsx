@@ -1,17 +1,16 @@
 import type { Note } from "@biblestdy/shared";
-import { bookCounts, groupForChapter, type NoteSection } from "@biblestdy/shared/note-place";
+import { countUnder, groupForChapter, type NoteSection } from "@biblestdy/shared/note-place";
 import { ChevronRight, PenLine, Plus } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Chip } from "~/components/chip";
 import { CardSkeleton } from "~/components/list-skeleton";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useBookName } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 // The panel's own words, with its chunk
 import "../locales/notes-panel";
-import { chapterHeading } from "../notes/about-label";
+import { chapterHeading } from "../notes/chapter-heading";
 import { NewNoteChoice } from "../notes/new-note-choice";
 import { NoteRow } from "../notes/note-row";
 import { PaperSlab } from "../notes/paper-slab";
@@ -20,15 +19,13 @@ import type { BookNotesProps } from "./book-notes";
 import { useLocalizer } from "./localizer";
 import { LoadError } from "./marks-load-error";
 import { aboutChapter, writtenElsewhere } from "./note-marks";
-import { chapterTopics, useConnections } from "./use-connections";
 import { useAllNotesQuery, useNoteActions } from "./use-notes";
 
-const SECTIONS: NoteSection[] = ["chapter", "book", "rest", "mentioned"];
+const SECTIONS: NoteSection[] = ["chapter", "book", "rest"];
 
 /**
  * What the Notes panel lists (book-notes has its frame): the notes on this
- * chapter, on the whole book, on its other chapters, and those about another
- * book that cite this one — each once (note-place). Grouped from the loaded
+ * chapter, on the whole book and on its other chapters, each once (note-place). Grouped from the loaded
  * all-notes list, so turning to the next chapter regroups without a request.
  */
 export function BookNotesPanel({ translationId, translations, book, chapter, onOpenNote }: BookNotesProps) {
@@ -36,7 +33,6 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   const id = useId();
   const nameOf = useBookName();
   const { notes, loaded, failed, retry } = useAllNotesQuery(true);
-  const connections = useConnections(translationId, book, chapter, true);
   const localizer = useLocalizer(translationId);
   const offered = usePaperOffered();
   const { create } = useNoteActions();
@@ -49,8 +45,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
   }, [translations]);
   const abbr = abbrOf(translationId);
   const groups = useMemo(() => groupForChapter(notes, { book, chapter, abbr }, abbrOf), [notes, book, chapter, abbr, abbrOf]);
-  const { onShelf, mentioned } = useMemo(() => bookCounts(notes, book), [notes, book]);
-  const topics = chapterTopics(groups.chapter, connections);
+  const count = useMemo(() => countUnder(notes, book), [notes, book]);
   const about = aboutChapter(book, chapter, abbr);
 
   const creating = useRef(false);
@@ -80,7 +75,6 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
     chapter: chapterHeading(t, book, chapter),
     book: t("notesHome.wholeBook"),
     rest: t(book === "PSA" ? "notesHome.otherPsalms" : "notesHome.otherChapters"),
-    mentioned: t("notesHome.mentioned"),
   };
   const row = (n: Note, section: NoteSection) => {
     const within = section === "chapter" ? { book, chapter } : { book };
@@ -91,14 +85,13 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
           variant="panel"
           localizer={localizer}
           within={within}
-          bookLabel={n.about && n.about.book !== book ? t("notesHome.from", { book: nameOf(n.about.book) }) : undefined}
           writtenIn={writtenElsewhere(n, translationId, within, localizer).map(abbrOf).filter(Boolean)}
           onOpen={() => onOpenNote(n.id)}
         />
       </li>
     );
   };
-  const nothing = onShelf === 0 && mentioned === 0;
+  const nothing = count === 0;
 
   return (
     <div className="flex flex-col gap-8 px-[20px] pb-8 font-sans">
@@ -116,12 +109,7 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
       ) : (
         <div className="flex flex-col items-start gap-5">
           <p className="text-phone text-muted-foreground">
-            {[
-              onShelf > 0 && t("notesHome.count", { count: onShelf }),
-              mentioned > 0 && t(onShelf > 0 ? "notesHome.mentions" : "notesPanel.mentionedOnly", { count: mentioned }),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {t("notesHome.count", { count })}
           </p>
           <Button variant="soft" size="touch" onClick={() => (offered ? setChoosing(true) : void write())}>
             <Plus aria-hidden />
@@ -147,20 +135,6 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
             </section>
           );
         })}
-
-      {topics.length > 0 && (
-        <section aria-labelledby={`${id}-topics`}>
-          <Heading id={`${id}-topics`}>{t("notesHome.topics")}</Heading>
-          {/* Links to the Notes page filtered by each */}
-          <ul className="flex flex-wrap gap-2 pt-2.5">
-            {topics.map((topic) => (
-              <li key={topic.id}>
-                <Chip to={`/notes?topic=${encodeURIComponent(topic.name)}`}>{topic.name}</Chip>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <Link to="/notes" className={cn(buttonVariants({ variant: "ghost", size: "touch" }), "-ml-[12px] self-start px-[12px]")}>
         {t("notesHome.all")}

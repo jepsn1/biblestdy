@@ -8,17 +8,12 @@ import "./notes-home";
  * module adds them to i18next.
  */
 const en = {
-  /** No note stands under the book itself */
-  mentionedOnly_one: "{{count}} note mentions it",
-  mentionedOnly_other: "{{count}} notes mention it",
   emptyChapter: "No notes on chapter {{n}} yet",
   emptyPsalm: "No notes on psalm {{n}} yet",
   emptyBookPaper: "No notes on {{book}} yet. Got some on paper?",
 };
 
 const da: typeof en = {
-  mentionedOnly_one: "{{count}} note nævner bogen",
-  mentionedOnly_other: "{{count}} noter nævner bogen",
   emptyChapter: "Ingen noter til kapitel {{n}} endnu",
   emptyPsalm: "Ingen noter til salme {{n}} endnu",
   emptyBookPaper: "Ingen noter til {{book}} endnu. Har du nogle på papir?",
