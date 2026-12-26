@@ -13,6 +13,7 @@ import {
 import { referenceLabel } from "~/lib/reference-label";
 import { placesToOffer, START_PLACES } from "~/lib/recent-passages";
 import { chapterHref, referenceHref } from "../reader/chapter-nav";
+import { notesHref, passageView } from "../notes/list-view";
 import { noteMarkId } from "../reader/spotlight";
 import { bookQuery, compareQuery, findPassages, reversedBook, typoBooks, type PassageHit } from "./passage-query";
 
@@ -139,6 +140,8 @@ export type PaletteContext = {
     startLine: (line: string) => string;
     /** "Compare John 3:16" under a typed passage (#167); absent = not offered. */
     compareRef?: (ref: string) => string;
+    /** "What you wrote on John 3:16": its page in Notes. */
+    writtenOn: (ref: string) => string;
   };
 };
 
@@ -393,13 +396,15 @@ function typedResults(raw: string, ctx: PaletteContext, opened: ReadonlySet<Grou
       match: passageMatch(q),
     };
   };
-  // Compare {ref}: under the go-to row (on top with the compare prefix)
+  // Compare {ref}: after those two (on top with the compare prefix)
   const compareItem: PaletteItem | null =
     ref && ref.chapter !== undefined && ctx.labels.compareRef
       ? { id: "compare", group: "passage", label: ctx.labels.compareRef(refLabel(ctx, ref)), compare: { ...ref, chapter: ref.chapter } }
       : null;
   add("passage", hits, passageItem);
-  if (compareItem) out.splice(compareText !== null ? 0 : 1, 0, compareItem);
+  // Under the go-to row: its page in Notes, everything on it in one place
+  if (ref) out.splice(1, 0, { id: "written", group: "passage", label: ctx.labels.writtenOn(refLabel(ctx, ref)), href: notesHref(passageView(ref)) });
+  if (compareItem) out.splice(compareText !== null ? 0 : 2, 0, compareItem);
 
   // 2. Books (word-start, both languages, "first john" too, a misspelt name
   // last); Enter = chapter 1, Tab completes. "3 john" also offers John 3.

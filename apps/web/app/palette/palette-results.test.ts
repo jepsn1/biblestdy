@@ -87,6 +87,7 @@ function ctx(over: Partial<PaletteContext> = {}): PaletteContext {
       mark: "Mark",
       continueAt: (place, page) => `Continue: ${place}${page ? `, page ${page + 1}` : ""}`,
       startLine: (line) => `(${line})`,
+      writtenOn: (ref) => `What you wrote on ${ref}`,
     },
     ...over,
   };
@@ -106,6 +107,13 @@ describe("palette results", () => {
   it("a typed reference is the first row and links to the verse", () => {
     const [first] = buildResults("rom 8:28", ctx());
     expect(first).toMatchObject({ group: "passage", label: "Romans 8:28", href: "/read/ROM/8?v=28", complete: "Romans 8:28" });
+  });
+
+  it("under it: what you wrote there, its page in Notes; not for a guess", () => {
+    expect(buildResults("rom 8:28", ctx())[1]).toMatchObject({ id: "written", group: "passage", label: "What you wrote on Romans 8:28", href: "/notes?book=ROM&chapter=8&verse=28" });
+    expect(buildResults("rom 8:28-9:5", ctx())[1].href).toBe("/notes?book=ROM&chapter=8&verse=28-end");
+    expect(buildResults("rom 8", ctx())[1].href).toBe("/notes?book=ROM&chapter=8");
+    expect(ids("jonh 3:16")).not.toContain("written");
   });
 
   it("Danish: 'Joh 3,16' parses and is labelled in Danish", () => {
@@ -130,8 +138,8 @@ describe("palette results", () => {
   });
 
   it("a reference also lists your notes on that passage", () => {
-    expect(ids("rom 8:28")).toEqual(["passage", "note:n3"]);
-    expect(ids("rom 8")).toEqual(["passage", "note:n1", "note:n3"]);
+    expect(ids("rom 8:28")).toEqual(["passage", "written", "note:n3"]);
+    expect(ids("rom 8")).toEqual(["passage", "written", "note:n1", "note:n3"]);
   });
 
   it("a book name offers books (Tab completes, Enter = chapter 1)", () => {
@@ -247,7 +255,7 @@ describe("palette results", () => {
 });
 
 describe("palette results: passages", () => {
-  const passages = (input: string, c = ctx()) => buildResults(input, c).filter((r) => r.group === "passage").map((r) => r.label);
+  const passages = (input: string, c = ctx()) => buildResults(input, c).filter((r) => r.group === "passage" && r.id !== "written").map((r) => r.label);
 
   it("'j3': several J books' chapter 3, John first; notes on John 3 follow", () => {
     const rows = passages("j3");
@@ -321,9 +329,9 @@ describe("palette results: margin notes", () => {
   });
 
   it("a typed passage lists the margin notes on it, after notes", () => {
-    expect(ids("john 3")).toEqual(["passage", "note:n2", "annotation:x1", "annotation:x3"]);
-    expect(ids("john 3:5")).toEqual(["passage", "annotation:x1"]);
-    expect(ids("john 3:6-8")).toEqual(["passage", "annotation:x3"]);
+    expect(ids("john 3")).toEqual(["passage", "written", "note:n2", "annotation:x1", "annotation:x3"]);
+    expect(ids("john 3:5")).toEqual(["passage", "written", "annotation:x1"]);
+    expect(ids("john 3:6-8")).toEqual(["passage", "written", "annotation:x3"]);
   });
 
   it("on a passage, this version's come first", () => {
@@ -375,9 +383,10 @@ describe("palette results: marked words", () => {
   });
 
   it("highlights come after margin notes; a typed passage lists the ones on it", () => {
-    expect(ids("john 3:16", ctx({ highlights }))).toEqual(["passage", "highlight:h1"]);
+    expect(ids("john 3:16", ctx({ highlights }))).toEqual(["passage", "written", "highlight:h1"]);
     expect(ids("john 3", ctx({ highlights }))).toEqual([
       "passage",
+      "written",
       "note:n2",
       "annotation:x1",
       "annotation:x3",
@@ -569,7 +578,7 @@ describe("Compare {ref} (#167)", () => {
     return { ...base, labels: { ...base.labels, compareRef: (ref: string) => `Compare ${ref}` } };
   };
   it("a typed passage offers Compare under the go-to row", () => {
-    const [go, cmp] = buildResults("rom 8:28", c());
+    const [go, , cmp] = buildResults("rom 8:28", c());
     expect(go).toMatchObject({ group: "passage", href: "/read/ROM/8?v=28" });
     expect(cmp).toMatchObject({ id: "compare", group: "passage", label: "Compare Romans 8:28", compare: { book: "ROM", chapter: 8, verse: 28 } });
     expect(cmp.href).toBeUndefined();

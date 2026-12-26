@@ -1,4 +1,4 @@
-import type { Note, Tag } from "@biblestdy/shared";
+import type { Tag } from "@biblestdy/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -11,22 +11,23 @@ import { useNoteList } from "./list-context";
 import { referenceLabel } from "./note-list";
 import { GhostLine } from "./note-rows";
 import { FlatNotes } from "./notes-home";
+import type { Written } from "./written";
 
 type Passage = { translationId: string; book: string; chapter: number };
 
 /** The notes with a topic, newest first, under the chapters that carry it. */
-export function TopicNotes({ topic, notes }: { topic: string; notes: readonly Note[] }) {
+export function TopicNotes({ topic, items }: { topic: string; items: readonly Written[] }) {
   const { t } = useTranslation();
   const { ghost } = useNoteList();
-  const stray = ghost && !notes.some((n) => n.id === ghost.note.id);
+  const stray = ghost && !items.some((n) => n.id === ghost.note.id);
   return (
     <>
       <TopicChapters name={topic} />
       {stray && <GhostLine ghost={ghost} />}
-      {notes.length === 0 ? (
+      {items.length === 0 ? (
         <p className="font-serif text-reading text-muted-foreground">{t("notesHome.topicEmpty")}</p>
       ) : (
-        <FlatNotes notes={notes} title={t("notesHome.listLabel")} />
+        <FlatNotes items={items} title={t("notesHome.listLabel")} />
       )}
     </>
   );

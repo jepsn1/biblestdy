@@ -1,4 +1,5 @@
 import type { AbbrOf } from "@biblestdy/shared/note-place";
+import type { Scheme } from "@biblestdy/shared";
 import { useMemo } from "react";
 import { lazyModule, useLazyModule } from "~/lib/lazy-module";
 import { makeLocalizer, useTranslations, versification, type Localizer } from "../reader/localizer";
@@ -15,6 +16,10 @@ export interface Shelves {
   /** The reading translation's numbers. */
   localizer: Localizer;
   abbrOf: AbbrOf;
+  /** How the reading translation counts chapters. */
+  scheme: Scheme;
+  /** How many verses a chapter has in it. */
+  verses: (book: string, chapter: number) => number;
 }
 
 /** Starts both downloads (the route's loader). */
@@ -34,9 +39,13 @@ export function useShelves(): { shelves: Shelves | null; failed: boolean; retry:
   const { id: readingId, failed: unknown } = useReadingTranslation();
   const shelves = useMemo((): Shelves | null => {
     if (!place.value || !vz.value || !translations || (!readingId && !unknown)) return null;
+    const { numberingOf, verseCount } = vz.value;
+    const localizer = makeLocalizer(vz.value, translations, readingId ?? "");
     return {
       place: place.value,
-      localizer: makeLocalizer(vz.value, translations, readingId ?? ""),
+      localizer,
+      scheme: numberingOf(localizer.abbr).scheme,
+      verses: (book, chapter) => verseCount(book, chapter, localizer.abbr),
       abbrOf: (id) => translations.find((t) => t.id === id)?.abbreviation ?? "",
     };
   }, [place.value, vz.value, translations, readingId, unknown]);

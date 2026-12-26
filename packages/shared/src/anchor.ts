@@ -112,6 +112,8 @@ export interface Annotation extends Anchor {
   width?: number | null
   /** Pen style; null/absent = auto (one line circled, several bracketed). */
   mark?: AnnotationMark | null
+  /** ISO time of the last edit; absent from an older API. */
+  updatedAt?: string
 }
 
 /** Pen styles: box following the words, underline, circle, side bracket. */

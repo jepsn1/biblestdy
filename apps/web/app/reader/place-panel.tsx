@@ -1,4 +1,4 @@
-import { chapterCount, type Scheme } from "@biblestdy/shared";
+import { chapterCount, type Reference, type Scheme } from "@biblestdy/shared";
 import { ChevronLeft, CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,7 @@ import { placesToOffer, readRecent, START_PLACES } from "~/lib/recent-passages";
 import { referenceLabel } from "~/lib/reference-label";
 import { useSwipeBack } from "~/lib/swipe-back";
 import { cn } from "~/lib/utils";
-import { chapterHref } from "./chapter-nav";
+import { chapterHref, referenceHref } from "./chapter-nav";
 import { canonGroups, filterPlaces, placeLabel } from "./place-filter";
 
 /**
@@ -30,6 +30,7 @@ export function PlacePanel({
   offerOnChapters,
   startStep,
   focusFilter,
+  hrefOf,
   onDone,
 }: {
   book: string;
@@ -39,6 +40,8 @@ export function PlacePanel({
   offerOnChapters: boolean;
   startStep: Step;
   focusFilter: boolean;
+  /** Where a picked place leads; the reader without it. */
+  hrefOf?: (place: Reference) => string;
   onDone: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -46,6 +49,7 @@ export function PlacePanel({
   const nameOf = useBookName();
   const navigate = useNavigate();
   const ids = useId();
+  const to = hrefOf ?? referenceHref;
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step>(startStep);
   const [stepBook, setStepBook] = useState(book || "GEN");
@@ -88,7 +92,7 @@ export function PlacePanel({
   function pickBook(id: string) {
     if (chapterCount(id, scheme) <= 1) {
       onDone();
-      void navigate(`/read/${id}/1`);
+      void navigate(to({ book: id, chapter: 1 }));
       return;
     }
     setStepBook(id);
@@ -127,7 +131,7 @@ export function PlacePanel({
       e.preventDefault();
       if (filter.passage && (!active || active === filter.passage.book)) {
         onDone();
-        void navigate(filter.passage.href);
+        void navigate(hrefOf ? hrefOf(filter.passage) : filter.passage.href);
       } else if (activeId) pickBook(activeId);
     }
   }
@@ -221,7 +225,7 @@ export function PlacePanel({
         <ScrollArea className="min-h-0 flex-1" viewportClassName="max-h-[min(80dvh,52rem)] max-sm:max-h-[60dvh]">
           {step === "books" ? (
             <>
-            {!query && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
+            {!query && !hrefOf && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
             <div id={`${ids}-books`} role="listbox" tabIndex={-1} aria-label={t("place.books")} className="flex flex-col gap-[24px] px-[8px] pt-[4px] pb-[20px] outline-none">
               {filter.books.length === 0 && (
                 <p role="presentation" className="px-[12px] font-serif text-reading text-muted-foreground">
@@ -261,7 +265,7 @@ export function PlacePanel({
             </>
           ) : (
             <>
-            {offerOnChapters && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
+            {offerOnChapters && !hrefOf && <PlacesOffer book={book} chapter={chapter} onDone={onDone} />}
             <nav aria-label={t("reader.stripLabel", { book: nameOf(stepBook) })} data-swipe-sheet="" className="px-[12px] pb-[20px] max-md:px-[20px]">
               {/* The grid's arrow keys (the links stay plain links in a list) */}
               <div role="presentation" onKeyDown={onGridKey}>
@@ -283,7 +287,7 @@ export function PlacePanel({
                   return (
                     <li key={n}>
                       <Link
-                        to={`/read/${stepBook}/${n}`}
+                        to={to({ book: stepBook, chapter: n })}
                         onClick={onDone}
                         tabIndex={stop ? 0 : -1}
                         aria-current={current ? "page" : undefined}

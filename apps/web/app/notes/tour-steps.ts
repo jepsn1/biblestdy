@@ -44,13 +44,13 @@ export const TOUR_STEPS: Record<TourId, TourStep[]> = {
   ],
   // Started by the first visit to the Notes page
   notes: [
+    { id: "search", text: "tour.notes.search", target: '[data-tour="notes-search"]', side: "bottom", align: "start" },
     // No slab where pages can't be read, or while no answer says they can
     { id: "paper", text: "tour.notes.paper", target: '[data-tour="notes-paper"]', side: "bottom", align: "start" },
     { id: "new", text: "tour.notes.new", target: '[data-tour="notes-new"]', side: "bottom", align: "start" },
     // The index of books, or with few notes the rows themselves: never both
     { id: "books", text: "tour.notes.books", target: '[data-tour="notes-books"]', side: "top", align: "start", inset: true },
     { id: "verses", text: "tour.notes.verses", target: '[data-tour="notes-verses"]', side: "bottom", align: "start" },
-    { id: "search", text: "tour.notes.search", target: '[data-tour="notes-search"]', side: "bottom", align: "start" },
   ],
 };
 

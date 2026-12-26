@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteAnchor, NoteRef } from './anchor.js'
 import type { NoteAbout } from './note-about.js'
-import { countUnder, groupForBook, groupForChapter, homeChapter, sectionFor, shelvesOf, type PlacedNote } from './note-place.js'
+import { countUnder, groupForBook, groupForChapter, homeChapter, sectionFor, shelvesOf, spansIn, type PlacedNote } from './note-place.js'
 import { parseScriptureHref } from './scripture-href.js'
 
 const abbrOf = (id: string) => id.toUpperCase()
@@ -39,6 +39,32 @@ describe('shelvesOf', () => {
     expect(shelvesOf(note('n', null, ['HEB.9.7', 'LEV.14.5', 'LEV.16'], ['web GEN 1 1']))).toEqual(['GEN', 'LEV', 'HEB'])
   })
   it('none', () => expect(shelvesOf(note('n', null))).toEqual([]))
+})
+
+describe('spansIn', () => {
+  const spans = (n: PlacedNote, place: ReturnType<typeof at>) => spansIn(n, place, abbrOf).map((x) => [x.start, x.end])
+  const ALL = [0, 0]
+  it('the verses it cites in the chapter, first first', () => {
+    expect(spans(note('n', null, ['ROM.8.28', 'ROM.8.1-4', 'ROM.5.8']), at('ROM', 8))).toEqual([[1, 4], [28, 28]])
+    expect(spans(note('n', null, ['ROM.5.8']), at('ROM', 8))).toEqual([])
+  })
+  it('the whole chapter: cited as one, or stored with the note', () => {
+    expect(spans(note('n', null, ['ROM.8', 'ROM.8.3']), at('ROM', 8))).toEqual([ALL, [3, 3]])
+    expect(spans(note('n', eng('ROM', 8)), at('ROM', 8))).toEqual([ALL])
+    expect(spans(note('n', { book: 'ROM' }), at('ROM', 8))).toEqual([])
+  })
+  it('a passage across chapters has its part in each', () => {
+    const n = note('n', null, ['ROM.8.28-9.5'])
+    expect(spans(n, at('ROM', 8))).toEqual([[28, Infinity]])
+    expect(spans(n, at('ROM', 9))).toEqual([[1, 5]])
+  })
+  it("in the reading translation's numbers: English Mal 4:5 is Danish 3,23, and back", () => {
+    expect(spans(note('n', null, ['MAL.4.5']), at('MAL', 3, 'BPH'))).toEqual([[23, 23]])
+    expect(spans(note('n', null, [], ['bph MAL 3 23']), at('MAL', 4, 'WEB'))).toEqual([[5, 5]])
+  })
+  it('put under a book of one chapter: on that chapter', () => {
+    expect(spans(note('n', { book: 'JUD' }), at('JUD', 1))).toEqual([ALL])
+  })
 })
 
 describe('sectionFor', () => {

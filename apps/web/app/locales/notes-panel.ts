@@ -8,15 +8,15 @@ import "./notes-home";
  * module adds them to i18next.
  */
 const en = {
-  emptyChapter: "No notes on chapter {{n}} yet",
-  emptyPsalm: "No notes on psalm {{n}} yet",
-  emptyBookPaper: "No notes on {{book}} yet. Got some on paper?",
+  emptyChapter: "Nothing written on chapter {{n}} yet",
+  emptyPsalm: "Nothing written on psalm {{n}} yet",
+  emptyBookPaper: "Nothing written on {{book}} yet. Got notes on paper?",
 };
 
 const da: typeof en = {
-  emptyChapter: "Ingen noter til kapitel {{n}} endnu",
-  emptyPsalm: "Ingen noter til salme {{n}} endnu",
-  emptyBookPaper: "Ingen noter til {{book}} endnu. Har du nogle på papir?",
+  emptyChapter: "Du har ikke skrevet noget til kapitel {{n}} endnu",
+  emptyPsalm: "Du har ikke skrevet noget til salme {{n}} endnu",
+  emptyBookPaper: "Du har ikke skrevet noget til {{book}} endnu. Har du noter på papir?",
 };
 
 i18n.addResourceBundle("en", "translation", { notesPanel: en }, true, false);

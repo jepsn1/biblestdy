@@ -1,4 +1,4 @@
-import type { Note, Tag } from "@biblestdy/shared";
+import type { Tag } from "@biblestdy/shared";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Chip } from "~/components/chip";
@@ -10,8 +10,10 @@ import "../locales/notes-home";
 import { bookShelves, type BookShelf } from "./book-shelves";
 import { useNoteList } from "./list-context";
 import { GhostLine, NoteGroup, NoteRows, useShelfName } from "./note-rows";
+import { countWritten, type Counts, type Written } from "./written";
+import { WrittenCount } from "./written-count";
 
-/** With fewer notes than this the notes themselves are shown, no index. */
+/** With less written than this the notes themselves are shown, no index. */
 export const FEW_NOTES = 6;
 
 /** Topics shown before "Show all". */
@@ -24,12 +26,13 @@ const CARD = {
   wide: "@min-[60rem]:surface-card @min-[60rem]:p-[8px]",
 };
 
-/** The books on the Notes page: every note, then a line per book with notes. */
-export function BookIndex({ notes }: { /** Without one just deleted. */ notes: readonly Note[] }) {
+/** The books on the Notes page: every note, then a line per book with something
+ * written. */
+export function BookIndex({ items }: { /** Without one just deleted. */ items: readonly Written[] }) {
   const { t } = useTranslation();
   const nameOf = useBookName();
   const { layout, shelves, viewHref, ghost } = useNoteList();
-  const index = useMemo(() => bookShelves(notes, shelves.place.shelvesOf), [notes, shelves]);
+  const index = useMemo(() => bookShelves(items, shelves.place.shelvesOf), [items, shelves]);
   const testaments: { title: string; books: BookShelf[] }[] = [
     { title: t("notesHome.oldTestament"), books: index.old },
     { title: t("notesHome.newTestament"), books: index.new },
@@ -39,20 +42,23 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
   // beside an open note the list lies flat
   const flat = layout === "pane";
   const alone = !flat && CARD.wide;
-  const count = (n: number) => t("notesHome.count", { count: n });
+  // Where some have both, the counts stand under the names on a phone, all alike
+  const long = index.old.concat(index.new).some((b) => b.notes && b.margins);
+  const row = { className: long ? "@max-[30rem]:[&>span]:flex-col" : undefined };
+  const count = (n: Counts) => <WrittenCount {...n} />;
 
   return (
     <div data-tour="notes-books" className={cn("flex flex-col gap-0.5 rounded-card", flat ? "-mx-[12px]" : CARD.narrow)}>
       {ghost && <GhostLine ghost={ghost} />}
       <div className={cn("@min-[60rem]:mb-7.5", alone)}>
-        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(notes.length)} data-shelf="all" />
+        <IndexRow to={viewHref({ kind: "all" })} name={t("notesHome.all")} detail={count(countWritten(items))} data-shelf="all" {...row} />
       </div>
       <div className={cn("grid grid-cols-1 items-start gap-x-8 gap-y-0.5", testaments.length > 1 && "@min-[60rem]:grid-cols-2")}>
         {testaments.map(({ title, books }) => (
           <Testament key={title} title={title} flat={flat}>
-            {books.map(({ book, count: n }) => (
+            {books.map(({ book, ...n }) => (
               <li key={book}>
-                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={count(n)} data-shelf={book} />
+                <IndexRow to={viewHref({ kind: "book", book })} name={nameOf(book)} detail={count(n)} data-shelf={book} {...row} />
               </li>
             ))}
           </Testament>
@@ -60,7 +66,7 @@ export function BookIndex({ notes }: { /** Without one just deleted. */ notes: r
       </div>
       {index.none > 0 && (
         <div className={cn("@min-[60rem]:mt-7.5", alone)}>
-          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count(index.none)} data-shelf="none" />
+          <IndexRow to={viewHref({ kind: "none" })} name={t("notesHome.noBook")} detail={count({ notes: index.none, margins: 0 })} data-shelf="none" {...row} />
         </div>
       )}
     </div>
@@ -81,7 +87,7 @@ function Testament({ title, flat, children }: { title: string; flat: boolean; ch
 }
 
 /** A few notes, or what a search found: the rows, each naming its book. */
-export function FlatNotes({ notes, title }: { notes: readonly Note[]; /** The list's name, read out only. */ title: string }) {
+export function FlatNotes({ items, title }: { items: readonly Written[]; /** The list's name, read out only. */ title: string }) {
   const id = useId();
   const shelfName = useShelfName();
   return (
@@ -89,7 +95,7 @@ export function FlatNotes({ notes, title }: { notes: readonly Note[]; /** The li
       <h2 id={id} className="sr-only">
         {title}
       </h2>
-      <NoteRows notes={notes} labelledBy={id} bookLabel={shelfName} />
+      <NoteRows items={items} labelledBy={id} bookLabel={shelfName} />
     </div>
   );
 }
