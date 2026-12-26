@@ -4,15 +4,13 @@ import { cn, focusTitle } from "~/lib/utils";
 
 /**
  * A note's title: a row of its own that grows with the words, to three lines
- * (`lines`, until it is being written), and is one line while the text is
- * being written. What doesn't fit fades out (app.css). Enter goes on to the text.
+ * (`lines`, until it is being written). What doesn't fit fades out (app.css). Enter goes on to the text.
  */
 export function TitleField({
   ref,
   value,
   onChange,
   onEnter,
-  oneLine,
   lines = 3,
   className,
 }: {
@@ -20,7 +18,6 @@ export function TitleField({
   value: string;
   onChange: (value: string) => void;
   onEnter: () => void;
-  oneLine: boolean;
   lines?: 2 | 3;
   /** Its text size (and, where that is large, hyphens). */
   className?: string;
@@ -52,7 +49,7 @@ export function TitleField({
       here = false;
       ro.disconnect();
     };
-  }, [ref, value, oneLine, lines]);
+  }, [ref, value, lines]);
   return (
     <textarea
       ref={ref as Ref<HTMLTextAreaElement>}
@@ -78,7 +75,8 @@ export function TitleField({
       className={cn(
         // Its lines are lower than g and p reach: room under the last one
         "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-medium break-words placeholder:text-muted-foreground",
-        oneLine ? "max-h-[calc(1lh+0.15em)] overflow-hidden" : cn("max-h-[calc(3lh+0.15em)]", lines === 2 && "not-focus:max-h-[calc(2lh+0.15em)]"),
+        "max-h-[calc(3lh+0.15em)]",
+        lines === 2 && "not-focus:max-h-[calc(2lh+0.15em)]",
         className,
         focusTitle,
       )}

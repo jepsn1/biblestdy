@@ -68,7 +68,7 @@ export function TagChips({
   }
 
   return (
-    <div ref={rootRef} className="flex flex-wrap items-center gap-1.5">
+    <div ref={rootRef} className="flex min-w-0 flex-wrap items-center gap-2">
       {shown.map((item, i) => {
         const tg = item.tag;
         if (item.kind === "gone")

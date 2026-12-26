@@ -1,11 +1,13 @@
 import type { Note } from "@biblestdy/shared";
-import { Camera, Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import "../locales/note-editor";
 import "../locales/notes-home";
 import { overviewRows } from "../notes/note-list";
+import { LoadError } from "./marks-load-error";
+import { TagChips } from "./tag-chips";
 import { useNoteTags } from "./use-tags";
 
 /**
@@ -35,65 +37,25 @@ export function SavedMark({ look, brief }: { look: boolean; brief: boolean }) {
 }
 
 /**
- * The one row under the text: "5 verses · 2 topics", which opens them, and
- * the way to photograph a page; open, "+ Verse" has that place.
+ * The end of an open note, in its own scroll: its verses, then its topics
+ * (panel, December 2026). Nothing yet: two chips, side by side.
  */
-export function NoteFoot({
-  note,
-  body,
-  open,
-  controls,
-  onToggle,
-  onAddVerse,
-  onFromPaper,
-}: {
-  note: Pick<Note, "id" | "anchors">;
-  /** The live body (ahead of the save). */
-  body: string;
-  open: boolean;
-  /** The id of what it opens. */
-  controls: string;
-  onToggle: () => void;
-  onAddVerse: () => void;
-  onFromPaper?: () => void;
-}) {
+export function NoteEnd({ note, body, peek, children }: { note: Pick<Note, "id" | "anchors">; body: string; peek: boolean; /** The verses (references-overview.tsx). */ children: ReactNode }) {
   const { t } = useTranslation();
-  const { tags } = useNoteTags(note.id);
-  const verses = overviewRows(body, note.anchors).length;
-  const Chevron = open ? ChevronDown : ChevronUp;
+  const { tags, failed, retry, add, remove } = useNoteTags(note.id);
+  const bare = !tags.length && !failed && overviewRows(body, note.anchors).length === 0;
   return (
-    <div data-note-foot="" className="flex flex-wrap items-center justify-between gap-x-2 px-[calc(var(--note-edge)-13px)]">
-      <Button
-        variant="ghost"
-        size="touch"
-        aria-expanded={open}
-        aria-controls={controls}
-        // Keeps the editor's focus (and the phone keyboard) while it opens
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onToggle}
-        className="px-[12px] text-left font-normal text-muted-foreground aria-expanded:bg-transparent"
-      >
-        <span className="tabular-nums">
-          {verses ? t("noteEditor.verses", { count: verses }) : t("noteEditor.verses")}
-          <span aria-hidden> · </span>
-          <span className="sr-only">, </span>
-          {tags.length ? t("noteEditor.topics", { count: tags.length }) : t("noteEditor.topics")}
-        </span>
-        <Chevron aria-hidden />
-      </Button>
-      {open ? (
-        <Button variant="ghost" size="touch" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="px-[12px]">
-          <Plus aria-hidden />
-          {t("note.verseButton")}
-        </Button>
-      ) : (
-        onFromPaper && (
-          <Button variant="ghost" size="touch" aria-label={t("noteEditor.photograph")} onClick={onFromPaper} className="px-[12px]">
-            <Camera aria-hidden />
-            {t("notesHome.fromPaper")}
-          </Button>
-        )
-      )}
+    // One shape whatever is there: the list and a topic being typed keep their state
+    <div data-tour="note-refs" className={cn("note-edge flex flex-wrap items-start gap-x-2", bare ? "gap-y-2" : "gap-y-[32px]", peek && "gap-y-0 px-[calc(var(--note-edge)-12px)]")}>
+      {children}
+      <section aria-label={t("noteEditor.topics")} className={cn("min-w-0", !bare && "w-full", peek && "hidden")}>
+        <h3 tabIndex={-1} data-note-end-heading="" className={cn("label font-sans outline-none", tags.length ? "pb-[10px]" : "sr-only")}>
+          {t("noteEditor.topics")}
+        </h3>
+        <TagChips tags={tags} onAdd={(name) => void add(name)} onRemove={remove} />
+        {/* A failed load isn't "no topics" */}
+        <LoadError failed={failed} message={t("note.topicsLoadFailed")} onRetry={retry} className="mt-1" />
+      </section>
     </div>
   );
 }

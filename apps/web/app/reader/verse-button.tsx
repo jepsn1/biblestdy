@@ -9,6 +9,7 @@ import { bookLocale } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
 import { INSERT_VERSE, noteEditorMounted } from "./dialog-events";
 import { focusEditor } from "./lexical-util";
+import { caretLine, noteScroller } from "./note-scroll";
 import { ScriptureRefContext } from "./ref-context";
 import { $insertScriptureRef, $restoreSelection, saveSelection } from "./scripture-ref-node";
 import { useMarkKind, usePageMarks } from "./use-page-marks";
@@ -63,16 +64,15 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
     const host = button.current?.closest<HTMLElement>(".note-docked");
     if (!host) return;
     onDockOpen?.();
-    const box = host.querySelector<HTMLElement>('[contenteditable="true"]');
-    const caret = box && caretInBox(box);
+    const text = editor?.getRootElement();
+    const page = noteScroller(text);
+    const line = text && caretLine(text);
+    const caret = page && line && line.bottom - page.getBoundingClientRect().top + page.scrollTop;
     flushSync(() => setRow(host));
     field.current?.focus({ preventScroll: true });
     // The list above the field takes room from the note: its caret's line
     // stays in sight (Elias F1)
-    if (box && caret) {
-      const bottom = caret.bottom - box.scrollTop;
-      if (bottom > box.clientHeight - 8) box.scrollTop += bottom - box.clientHeight + 8;
-    }
+    if (page && caret) page.scrollTop = Math.max(page.scrollTop, caret - page.clientHeight + 24);
   }
 
   /** Back in the text in the same tap, the chip (if any) at the caret. */
@@ -189,17 +189,4 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
       <VersePicker open={open} mobile={mobile} onClose={close} marks={marks} describe={markKind} />
     </>
   );
-}
-
-/** The caret's line in the editable's own coordinates (its scroll). */
-function caretInBox(box: HTMLElement): { top: number; bottom: number } | null {
-  const sel = window.getSelection();
-  if (!sel?.rangeCount || !box.contains(sel.anchorNode)) return null;
-  const rects = sel.getRangeAt(0).getClientRects();
-  const node = sel.anchorNode;
-  const line = node instanceof Element ? node : node?.parentElement;
-  const r = rects.length ? rects[rects.length - 1] : line && line !== box ? line.getBoundingClientRect() : null;
-  if (!r) return null;
-  const top = box.getBoundingClientRect().top;
-  return { top: r.top - top + box.scrollTop, bottom: r.bottom - top + box.scrollTop };
 }

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { UndoInPlace } from "~/components/undo-in-place";
 import { Button } from "~/components/ui/button";
 import type { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { Chip } from "~/components/chip";
 import { bookLocale, useBookName } from "~/lib/book-name";
 import { noteView } from "~/lib/fums";
 import { ApiError, api } from "~/lib/query";
@@ -33,6 +33,7 @@ import { useMarkStateWords, useRefMarkState } from "./ref-mark";
 import { ScriptureCredit } from "./scripture-credit";
 import { refTag, stepIndex, type RefLocator } from "./ref-location";
 import { STEP_REF, type StepRefDetail } from "./dialog-events";
+import { noteScroller } from "./note-scroll";
 import { hoverRef, noteMarkId, refSpot, useRefHover } from "./spotlight";
 
 /** A note's reader selection as a chip label ("Joh 3,14–15"). */
@@ -56,6 +57,9 @@ const SNIPPET_MAX = 90;
 /** Below this pane width (rem: 150–200% text on a phone, a slim pane at
  * 200%), a row's words take two lines and its actions one "…" (#235). */
 const TIGHT_REM = 22;
+/** A longer list shows its first few until asked (panel Q8). */
+const LONG = 10;
+const FIRST = 8;
 /** What the words leave for a row's actions, while those show. */
 const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
 
@@ -76,6 +80,9 @@ const ROOM = "group-focus-within:pr-38 group-hover:pr-38";
  * them (#163), a bridge or renumbering said: "Joh 3,16 … = BPH 3,15–16".
  * Beside the reader each row says where it is: "denne side", "s. 3",
  * "Rom 8" (ref-location.ts).
+ *
+ * It ends the note, in the note's own scroll (note-end.tsx): one card under its
+ * heading; nothing in it, only the way to add a verse.
  */
 /** The app's menu, handed over by the note's panel: this lazy chunk importing
  * it re-splits the reader's first paint (+2 KB gz measured). */
@@ -101,8 +108,7 @@ export function ReferencesOverview({
   onInsertInText,
   onRemoveRef,
   locator,
-  bare = false,
-  onNaturalHeight,
+  peek = false,
   mobile = false,
   page,
   menuKit: { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger },
@@ -129,12 +135,8 @@ export function ReferencesOverview({
   onRemoveRef?: (ref: ScriptureRef) => void;
   /** The reader beside it: the rows' location tags. */
   locator?: RefLocator;
-  /** Under the note's foot row, which counts them and has "+ Verse": no
-   * heading of its own. */
-  bare?: boolean;
-  /** The content's natural height in px (heading + rows + credit, or the
-   * empty line), for the pane to hug. */
-  onNaturalHeight?: (px: number) => void;
+  /** The phone drawer's low height: the verses alone. */
+  peek?: boolean;
   mobile?: boolean;
   /** The chapter open beside it: a tagged ref's mark is looked up there (#216). */
   page?: PagePlace;
@@ -167,7 +169,31 @@ export function ReferencesOverview({
 
   const rows = useMemo(() => overviewRows(body, note.anchors), [body, note.anchors]);
   const [asked, setAsked] = useState<ReadonlySet<string>>(() => new Set());
-  const chapters = snippetChapters(rows, readingId, { asked, localize });
+  // A long list: its first rows, all of them once asked for. A verse lit from
+  // the page or by `]` is never one that doesn't show
+  const [all, setAll] = useState(false);
+  const spotOf = (r: OverviewRow) => (r.kind === "text" ? refSpot(note.id, r.ref) : noteMarkId({ noteId: note.id, id: r.anchor.id }));
+  const long = rows.length > LONG && !all;
+  if (long && spot !== null && rows.slice(FIRST).some((r) => spotOf(r) === spot)) setAll(true);
+  const listed = long ? rows.slice(0, FIRST) : rows;
+  // The Bible's words are fetched when the list is near, and count as read when
+  // it is seen: a note may be long, and never scrolled to its end
+  const sectionRef = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+  const [viewed, setViewed] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const root = noteScroller(el);
+    const watch = (rootMargin: string, then: (on: true) => void) => {
+      const io = new IntersectionObserver(([e]) => e?.isIntersecting && (then(true), io.disconnect()), { root, rootMargin });
+      io.observe(el);
+      return io;
+    };
+    const both = [watch("400px 0px", setNear), watch("0px", setViewed)];
+    return () => both.forEach((io) => io.disconnect());
+  }, []);
+  const chapters = near ? snippetChapters(listed, readingId, { asked, localize }) : [];
   const results = useQueries({
     queries: chapters.map((c) => ({
       queryKey: ["chapter", c.translationId, c.book, c.chapter],
@@ -180,8 +206,8 @@ export function ReferencesOverview({
   // The snippets show their words: each chapter shown counts as a view (FUMS)
   const tokens = results.map((r) => r.data?.fumsToken ?? "").join(" ");
   useEffect(() => {
-    for (const token of tokens.split(" ")) if (token) noteView(token);
-  }, [tokens]);
+    if (viewed) for (const token of tokens.split(" ")) if (token) noteView(token);
+  }, [tokens, viewed]);
 
   const text = rows.filter((r) => r.kind === "text");
   const marked = rows.filter((r) => r.kind === "marked");
@@ -193,7 +219,6 @@ export function ReferencesOverview({
   ].filter(Boolean);
 
   // Focus after a removal: the next row, else the previous, else "+ Verse"
-  const sectionRef = useRef<HTMLElement>(null);
   // (after the list has re-rendered without the row)
   const [focusNext, setFocusNext] = useState<{ key: string | null } | null>(null);
   useEffect(() => {
@@ -202,7 +227,7 @@ export function ReferencesOverview({
     const el =
       (focusNext.key && root?.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusNext.key)}"]`)) ||
       root?.querySelector<HTMLElement>("[data-add-verse]");
-    el?.focus({ preventScroll: true });
+    el?.focus();
     setFocusNext(null);
   }, [focusNext, rows]);
   const focusAfter = (key: string | null) => setFocusNext({ key });
@@ -253,46 +278,27 @@ export function ReferencesOverview({
     </li>
   );
 
-  // The natural height: the section's padding + heading + the body's own
-  // height (inside the scroll viewport it isn't squeezed)
-  const onHeight = useRef(onNaturalHeight);
-  useEffect(() => {
-    onHeight.current = onNaturalHeight;
-  });
   const empty = rows.length === 0 && gone.length === 0;
-  useLayoutEffect(() => {
-    const section = sectionRef.current;
-    if (!section || !onHeight.current) return;
-    const parts = () => [...section.querySelectorAll<HTMLElement>("[data-measure]")];
-    const measure = () => {
-      const style = getComputedStyle(section);
-      const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      onHeight.current?.(Math.ceil(pad + parts().reduce((h, el) => h + el.offsetHeight, 0)));
-    };
-    const ro = new ResizeObserver(measure);
-    for (const el of parts()) ro.observe(el);
-    measure();
-    return () => ro.disconnect();
-  }, [bare, empty]);
 
   // A pane too narrow for one line per row (large text, a slim panel):
   // the phone's two lines. Narrower still (150–200% text, #235): the
   // actions step under the words. Width in rem, so 200% text gets there too
+  const cardRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [tight, setTight] = useState(false);
   useLayoutEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const card = cardRef.current;
+    if (!card) return;
     const ro = new ResizeObserver(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const style = getComputedStyle(section);
-      const w = (section.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
+      const style = getComputedStyle(card);
+      const w = (card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
       setNarrow(w < 36);
       setTight(w < TIGHT_REM);
     });
-    ro.observe(section);
+    ro.observe(card);
     return () => ro.disconnect();
-  }, []);
+  }, [empty]);
   const stacked = mobile || narrow;
   // A finger has no hover: one "…" in the row
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -304,49 +310,17 @@ export function ReferencesOverview({
   // Said to a screen reader when "Show in text" has moved focus to a chip
   const [said, setSaid] = useState("");
 
-  const heading = (
-    <h3 className="label min-w-0 font-sans whitespace-nowrap">
-      {t("note.references")}
-      {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
-    </h3>
-  );
-  const addVerse = (inline: boolean) =>
-    inline ? (
-      <button
-        type="button"
-        data-add-verse=""
-        aria-label={t("note.insertVerseTitle")}
-        onClick={onAddVerse}
-        className={cn(
-          "inline-flex items-center rounded-chip align-baseline text-foreground underline decoration-foreground/30 underline-offset-4 answers hover:decoration-foreground",
-          mobile ? "min-h-[48px]" : "pointer-coarse:min-h-[48px]",
-          focusRing,
-        )}
-      >
-        {t("note.verseButton")}
-      </button>
-    ) : (
-      <Button
-        variant="ghost"
-        size="compact"
-        data-add-verse=""
-        aria-label={t("note.insertVerseTitle")}
-        title={tight ? t("note.insertVerseTitle") : undefined}
-        onClick={onAddVerse}
-        // Phones: the note's foot has "+ Verse" (same dialog): once is enough (#262, Freja)
-        className={cn("shrink-0 pointer-coarse:min-h-[48px]", mobile && "max-md:hidden", tight && "min-w-12")}
-      >
-        <Plus aria-hidden />
-        {!tight && t("note.verseButton")}
-      </Button>
-    );
+  /** All of a long list: on to the first row that wasn't there. */
+  function showAll() {
+    setAll(true);
+    setFocusNext({ key: rows[FIRST]?.key ?? null });
+  }
 
   // `]` / `[` beside the reader (#213): the next / previous reference in
   // the list's order, spotlit (another chapter: there). Text references
   // this translation lacks are skipped — they'd switch translation
   const step = (dir: 1 | -1): boolean => {
     const stops = rows.filter((r) => r.kind === "marked" || !loc || loc.local(r.ref) !== null);
-    const spotOf = (r: OverviewRow) => (r.kind === "text" ? refSpot(note.id, r.ref) : noteMarkId({ noteId: note.id, id: r.anchor.id }));
     const at = stops.findIndex((r) => spot !== null && spotOf(r) === spot);
     const next = stops[stepIndex(stops.length, at, dir)];
     if (!next) return false;
@@ -380,7 +354,7 @@ export function ReferencesOverview({
     const c = snippetChapterOf(row, readingId, localize);
     const key = c && chapterKey(c);
     const result = key ? fetched.get(key) : undefined;
-    const capped = !!key && !result;
+    const capped = near && !!key && !result;
     const missing = result?.error instanceof ApiError && result.error.status === 404;
     const chapter = missing ? null : result?.data;
     let label: string;
@@ -658,7 +632,8 @@ export function ReferencesOverview({
   };
 
   const group = (title: string, items: OverviewRow[], ghosts: typeof gone = []) => {
-    const out: React.ReactNode[] = items.map(renderRow);
+    const out: React.ReactNode[] = items.filter((r) => listed.includes(r)).map(renderRow);
+    if (!out.length && !ghosts.length) return null;
     for (const g of [...ghosts].sort((a, b) => a.at - b.at)) out.splice(Math.min(g.at, out.length), 0, ghostRow(g));
     const list = (
       <ul aria-label={both ? undefined : t("note.references")} className={cn(!stacked && "col-span-full grid grid-cols-subgrid", stacked && "flex flex-col")}>
@@ -681,46 +656,48 @@ export function ReferencesOverview({
   };
 
   return (
-    <section ref={sectionRef} className="flex h-full min-h-0 flex-col px-[calc(var(--note-edge)-12px)] pt-1 pb-1.5">
-      <div className="flex min-h-0 flex-1 flex-col">
-        {bare ? (
-          <h3 className="sr-only">{t("note.references")}</h3>
-        ) : (
-          <div data-measure="head" className="flex min-h-12 shrink-0 items-center justify-between gap-2 pl-[12px]">
-            {heading}
-            {rows.length > 0 && addVerse(false)}
+    <section ref={sectionRef} data-note-verses="" aria-label={t("note.references")} className={empty ? "contents" : "flex w-full min-w-0 flex-col"}>
+      {empty || peek ? (
+        <h3 className="sr-only">{t("note.references")}</h3>
+      ) : (
+        // The words on the line the rows' start at, the button's on the one they end at
+        <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-x-2 pr-[10px] pb-[4px] pl-[20px] pointer-coarse:pr-[4px] pointer-coarse:pb-0">
+          <h3 tabIndex={-1} data-note-end-heading="" className="label min-w-0 rounded-chip font-sans outline-none">
+            {t("note.references")}
+            {rows.length > 0 && <span className="tabular-nums"> · {rows.length}</span>}
+          </h3>
+          <Button variant="ghost" size={touch || mobile ? "touch" : "compact"} data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="shrink-0 pointer-coarse:px-[16px]">
+            <Plus aria-hidden />
+            {t("note.verseButton")}
+          </Button>
+        </div>
+      )}
+      {empty ? (
+        !peek && (
+          <Chip data-add-verse="" aria-label={t("note.insertVerseTitle")} onClick={onAddVerse} className="min-h-[32px] min-w-0 px-3 text-control pointer-coarse:min-h-[48px] pointer-coarse:px-4">
+            + {t("note.verseButton")}
+          </Chip>
+        )
+      ) : (
+        <div ref={cardRef} className={peek ? undefined : "note-verses surface-card p-[8px]"}>
+          <div className={stacked ? "flex flex-col" : "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3"}>
+            {text.length > 0 && group(t("note.groupText"), text)}
+            {(marked.length > 0 || gone.length > 0) && group(t("note.groupMarked"), marked, gone)}
           </div>
-        )}
-        {empty ? (
-          <p data-measure="body" className="px-[12px] pb-2 font-serif text-phone text-muted-foreground">
-            {t("note.emptyBefore")} {addVerse(true)}
-            {t("note.emptyAfter")}
-          </p>
-        ) : (
-          // The scrollbar's lane, never wider than the edge it stands in; at
-          // large text the bar grows, and the rows end before it
-          <ScrollArea className="mr-[max(-8px,calc(12px-var(--note-edge)))] min-h-0 flex-1" viewportClassName={mobile ? "max-h-[inherit]" : undefined}>
-            <div data-measure="body" className="pr-[max(min(8px,var(--note-edge)-12px),0.625rem-2px)]">
-              <div
-                className={cn(
-                  !stacked && "grid grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] gap-x-3",
-                  stacked && "flex flex-col",
-                )}
-              >
-                {text.length > 0 && group(t("note.groupText"), text)}
-                {(marked.length > 0 || gone.length > 0) && group(t("note.groupMarked"), marked, gone)}
-              </div>
-            </div>
-          </ScrollArea>
-        )}
-        {/* The snippets quote Bible text: its copyright link (ToS §7.2),
-            naming what's quoted. Under the scroller, never cut by it */}
-        {!empty && (
-          <div data-measure="credit" className="shrink-0 px-[12px] pt-2">
-            <ScriptureCredit quoted={quoted} />
-          </div>
-        )}
-      </div>
+          {long && (
+            <button type="button" onClick={showAll} className="row-answers flex min-h-[48px] w-full items-center rounded-control px-[12px] text-left text-control font-medium text-muted-foreground">
+              {t("noteEditor.showAll", { n: rows.length })}
+            </button>
+          )}
+        </div>
+      )}
+      {/* The snippets quote Bible text: its copyright link (ToS §7.2), naming
+          what's quoted */}
+      {!empty && (
+        <div className={cn("pt-[8px]", peek ? "px-[12px]" : "px-[20px]")}>
+          <ScriptureCredit quoted={quoted} />
+        </div>
+      )}
       <span role="status" className="sr-only">
         {said}
       </span>

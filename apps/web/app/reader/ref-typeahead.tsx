@@ -30,6 +30,7 @@ import { atQuery, firstWords, verseOptions, type VerseOption } from "../notes/ve
 import { isTabPhone } from "../tabs/bar-state";
 import { mergeRegister } from "./lexical-util";
 import { MarkRow } from "./mark-row";
+import { clearArea, noteScroller } from "./note-scroll";
 import { ScriptureRefContext } from "./ref-context";
 import { $insertScriptureRef } from "./scripture-ref-node";
 import { useMarkKind, usePageMarks } from "./use-page-marks";
@@ -242,20 +243,21 @@ export function RefTypeahead() {
     }
     const root = editor.getRootElement();
     const box = root?.closest<HTMLElement>(".mdxeditor");
+    const page = noteScroller(root);
     // The panel (positioned); the editor's box where there is none
     const host = box?.closest<HTMLElement>("aside") ?? box;
     const textEl = editor.getElementByKey(match.nodeKey);
     const textNode = textEl?.firstChild;
-    if (!box || !host || !textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+    if (!page || !box || !host || !textNode || textNode.nodeType !== Node.TEXT_NODE) return;
     const range = document.createRange();
     const len = textNode.textContent?.length ?? 0;
     range.setStart(textNode, Math.min(match.start, len));
     range.setEnd(textNode, Math.min(match.start + 1, len));
     const at = range.getBoundingClientRect();
     const frame = host.getBoundingClientRect();
-    const edBox = box.getBoundingClientRect();
-    // The `@` scrolled out of the editor's sight: no menu till it's back
-    if (at.bottom <= edBox.top || at.top >= edBox.bottom) {
+    const seen = clearArea(page);
+    // The `@` scrolled out of sight, or under the tools: no menu till it's back
+    if (at.bottom <= seen.top || at.top >= seen.bottom) {
       setPos(null);
       return;
     }
@@ -263,9 +265,9 @@ export function RefTypeahead() {
     const vv = window.visualViewport;
     // …on a phone to the tools standing on it, and as far in as they stand
     const side = isTabPhone() ? 12 : 4;
-    const tools = isTabPhone() ? [...box.querySelectorAll(".note-dock, [data-dock-panel]")].map((el) => el.getBoundingClientRect()).filter((r) => r.height) : [];
+    const tools = isTabPhone() ? [...host.querySelectorAll(".note-dock, [data-dock-panel]")].map((el) => el.getBoundingClientRect()).filter((r) => r.height) : [];
     const floor = Math.min(frame.bottom, vv ? vv.offsetTop + vv.height : frame.bottom, ...tools.map((r) => r.top - 4));
-    const ceiling = Math.max(edBox.top, frame.top);
+    const ceiling = Math.max(seen.top, frame.top);
     const menu = menuRef.current;
     const w = menu?.offsetWidth ?? 288;
     const h = menu?.offsetHeight ?? 0;
@@ -283,20 +285,19 @@ export function RefTypeahead() {
   // The editor scrolls (or the keyboard comes) under an open menu: follow
   const open = match !== null;
   useEffect(() => {
-    const box = editor?.getRootElement()?.closest<HTMLElement>(".mdxeditor");
-    if (!open || !box) return;
+    const page = noteScroller(editor?.getRootElement());
+    if (!open || !page) return;
     const again = () => setScrolled((n) => n + 1);
     const vv = window.visualViewport;
-    // Capture: in the app the writing area inside it is the scroller (#273)
-    box.addEventListener("scroll", again, { passive: true, capture: true });
+    page.addEventListener("scroll", again, { passive: true });
     window.addEventListener("resize", again);
     vv?.addEventListener("resize", again);
     // The tools open or close over the keyboard
     const ro = new ResizeObserver(again);
-    if (isTabPhone()) ro.observe(editor!.getRootElement()!);
+    if (isTabPhone()) ro.observe(page);
     return () => {
       ro.disconnect();
-      box.removeEventListener("scroll", again, { capture: true });
+      page.removeEventListener("scroll", again);
       window.removeEventListener("resize", again);
       vv?.removeEventListener("resize", again);
     };
