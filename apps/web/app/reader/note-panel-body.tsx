@@ -41,7 +41,8 @@ import { LoadError } from "./marks-load-error";
 import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { NoteTourHost } from "../notes/tour-host";
 import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
-import { openPaper, usePaperOffered, usePaperStatus } from "../paper/open-paper";
+import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
+import { usePhotograph } from "../paper/photograph";
 import { usePaperCompare } from "../paper/use-paper-compare";
 import type { PaperTextHandle } from "./paper-bridge";
 import { NOTE_OPENER, TOUR_KIT, type NotePanelProps, useWayOut } from "./note-panel";
@@ -742,7 +743,8 @@ export function NotePanelBody({
       setLook(false);
     };
   }, [fresh, note.id]);
-  const fromPaper = useCallback(() => openPaper({ target: "insert", noteId: note.id }), [note.id]);
+  const photograph = usePhotograph();
+  const fromPaper = useCallback(() => photograph({ target: "insert", noteId: note.id }), [photograph, note.id]);
   const [paperText, setPaperText] = useState<PaperTextHandle | null>(null);
   const bridge = usePaperBridge(paperText, !!editorError && !editorLive, {
     title: () => latest.current.title,

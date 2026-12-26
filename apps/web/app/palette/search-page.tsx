@@ -186,7 +186,7 @@ export function SearchPage() {
           {list}
         </div>
         {/* Marked words quote Bible text: its copyright link (ToS §7.2) */}
-        {quotesShown && <ScriptureCredit className="px-[20px] pt-[20px]" />}
+        {quotesShown && <ScriptureCredit className="pt-[20px]" />}
         {(empty || count === 0) && (
           <div className="surface-card mt-[28px] p-[8px]">
             <button
