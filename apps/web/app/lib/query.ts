@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
+import { forgetKnownUser } from "./known-user";
 import { currentPath, signinHref } from "./next-path";
 import { apiFetch } from "./session-transport";
 
@@ -63,6 +64,7 @@ export function bouncingInLoop(now = Date.now()): boolean {
  * Once: a page's parallel calls all 401 together. */
 export function sessionExpired() {
   if (leaving || typeof window === "undefined") return;
+  forgetKnownUser(); // sign-in mustn't send them straight back
   if (window.location.pathname === "/signin") return;
   if (bouncingInLoop()) return;
   leaving = true;

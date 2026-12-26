@@ -20,6 +20,7 @@ import { TEXT_SIZE_PREPAINT } from "~/lib/text-size-prepaint";
 import { THEME_PREPAINT } from "~/lib/theme-prepaint";
 import { watchSystemTheme } from "~/lib/theme";
 import { describeRouteError } from "~/lib/route-error";
+import { useRetryWhenFree } from "~/lib/session-busy";
 import { cn } from "~/lib/utils";
 import { ErrorScreen } from "~/components/error-page";
 import { Button, buttonVariants } from "~/components/ui/button";
@@ -120,6 +121,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // Public pages zoom, app routes stay locked (#128) — on the error page too
   useViewportZoom();
   const revalidator = useRevalidator();
+  useRetryWhenFree(error);
   const online = typeof navigator === "undefined" || navigator.onLine;
   const { kind, detail } = describeRouteError(error, online);
   const stack = import.meta.env.DEV && error instanceof Error ? error.stack : undefined;
@@ -149,9 +151,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     );
   }
 
-  const title = { offline: t("error.offlineTitle"), unreachable: t("error.unreachableTitle"), limit: t("readingLimit.title"), unexpected: t("error.title") }[kind];
+  const title = { offline: t("error.offlineTitle"), unreachable: t("error.unreachableTitle"), limit: t("readingLimit.title"), busy: t("busy.title"), unexpected: t("error.title") }[kind];
   const message =
-    kind === "offline" ? t("error.offlineBody") : kind === "unreachable" ? t("error.unreachableBody") : (detail ?? t("error.unexpected"));
+    kind === "offline" ? t("error.offlineBody") : kind === "unreachable" ? t("error.unreachableBody") : kind === "busy" ? t("busy.body") : (detail ?? t("error.unexpected"));
   // Offline, a reload would trade this page for the browser's own error;
   // re-running the loaders keeps it and recovers once the network is back
   const retry = () => (navigator.onLine ? window.location.reload() : void revalidator.revalidate());
