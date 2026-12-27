@@ -22,6 +22,10 @@ describe("heldReadings", () => {
   });
 });
 
+it("pages for a computer that asked are no row", () => {
+  expect(heldReadings([{ ...page("a", { ...insert, asked: true }), at: 1 }])).toEqual([]);
+});
+
 describe("continueHeld", () => {
   const make = async (api: Partial<PaperApi>) => {
     const held = heldPages(memoryStore());

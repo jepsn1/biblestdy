@@ -119,7 +119,7 @@ describe("paperSession", () => {
     await vi.waitFor(async () => expect(await deps.held.of("anna")).toHaveLength(2));
     expect(await sendHeldPages(deps)).toBe(false);
     server.net.down = false;
-    expect(await sendHeldPages(deps, "id0")).toBe(false);
+    expect(await sendHeldPages(deps, (id) => id === "id0")).toBe(false);
     expect(await sendHeldPages(deps)).toBe(true);
     expect(server.readings.get("id0")!.pages.size).toBe(2);
     expect(await deps.held.of("anna")).toEqual([]);
@@ -139,6 +139,16 @@ describe("paperSession", () => {
     expect(server.readings.get("r2")!.pages.size).toBe(1);
     // Kept, for Notes to offer; never thrown away for being refused
     expect((await deps.held.of("anna")).map((p) => p.id)).toEqual(["r1-page"]);
+  });
+
+  it("a computer that no longer waits: its pages are let go of, not kept for a note of their own", async () => {
+    const reading = { id: "r1", target: "insert" as const, noteId: "n1", translationId: "WEB", locale: "da" as const, asked: true as const };
+    await deps.held.hold({ id: "p1", userId: "anna", reading, position: 0, width: 3, height: 4, jpeg: new ArrayBuffer(2) });
+    server.api.create = async () => {
+      throw new ApiError(404, null, "gone");
+    };
+    await sendHeldPages(deps);
+    expect(await deps.held.of("anna")).toEqual([]);
   });
 
   it("lets go of a photo the server has, when it was read before we heard", async () => {

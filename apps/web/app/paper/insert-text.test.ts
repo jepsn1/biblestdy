@@ -21,6 +21,11 @@ describe("insertion", () => {
     expect(insertion(result, { title: "", body: "x" })).toEqual({ markdown: result.markdown });
     expect(insertion(result, { title: "Min", body: "" })).toEqual({ markdown: result.markdown });
   });
+  it("keeps a heading with a verse in it, for its link", () => {
+    const linked = { title: "Joh 3", markdown: "## [Joh 3](bible:JHN.3)\n\nTo fugle." };
+    expect(insertion(linked, { title: "", body: "" })).toEqual({ title: "Joh 3", markdown: linked.markdown });
+    expect(holdsPage({ title: "Joh 3", body: linked.markdown }, linked)).toBe(true);
+  });
   it("keeps a first heading that says something else", () => {
     expect(insertion({ ...result, title: "3 Mos 14" }, { title: "", body: "" }).markdown).toBe(result.markdown);
   });

@@ -1,3 +1,5 @@
+import { askedById } from "./asked";
+
 /**
  * What the paper sheet tells the note it leads to. Small and without data, so
  * the note panel can ask without loading the paper parts.
@@ -57,12 +59,19 @@ function keepReplaces(list: [string, string][]) {
   } catch {
     // storage blocked: both notes stay, and nothing asks about them
   }
+  replaced.forEach((l) => l());
+}
+const replaced = new Set<() => void>();
+/** Told when a note has taken another's place, or that was answered. */
+export function onReplaced(told: () => void): () => void {
+  replaced.add(told);
+  return () => void replaced.delete(told);
 }
 
-/** A page is taken again into a note of its own (the reading's id becomes
- * the note's); its first note stays until the person has seen the new one. */
-export function takesPlaceOf(readingId: string, noteId: string) {
-  keepReplaces([...replaces().filter(([id]) => id !== readingId), [readingId, noteId]]);
+/** A page is scanned again into a note of its own (from a phone's camera the
+ * reading's id becomes the note's); its first note stays until the person has seen the new one. */
+export function takesPlaceOf(newId: string, noteId: string) {
+  keepReplaces([...replaces().filter(([id]) => id !== newId), [newId, noteId]]);
 }
 /** The note this one was made to replace, until that is answered. */
 export function replacedBy(noteId: string): string | null {
@@ -114,6 +123,8 @@ export function expectInsert(readingId: string, noteId: string) {
   if (open.has(noteId)) expected.set(readingId, noteId);
 }
 
+/** …or this tab asked a phone for it: then also after a reload, and when its
+ * note was closed meanwhile. */
 export function insertExpected(readingId: string): boolean {
-  return expected.has(readingId);
+  return expected.has(readingId) || askedById(readingId) !== undefined;
 }

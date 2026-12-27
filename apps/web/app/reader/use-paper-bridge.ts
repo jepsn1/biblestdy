@@ -7,14 +7,18 @@ import type { PaperTextHandle } from "./paper-bridge";
  * at the end, where it can split nothing. */
 function plainText(body: () => string): PaperTextHandle {
   let last: { from: string; to: string } | null = null;
+  const insert = (markdown: string) => {
+    if (!markdown.trim()) return null;
+    const from = body();
+    const to = from.trim() ? `${from.trimEnd()}\n\n${markdown.trim()}` : markdown.trim();
+    last = { from, to };
+    return to;
+  };
   return {
-    insert(markdown) {
-      if (!markdown.trim()) return null;
-      const from = body();
-      const to = from.trim() ? `${from.trimEnd()}\n\n${markdown.trim()}` : markdown.trim();
-      last = { from, to };
-      return to;
-    },
+    insert,
+    insertAt: insert,
+    mark: (_told, at = null) => at,
+    inserted: () => (last && body() === last.to ? "whole" : "edited"),
     undoInsert() {
       const undone = last && body() === last.to ? last.from : null;
       last = null;
@@ -23,6 +27,14 @@ function plainText(body: () => string): PaperTextHandle {
     select: () => false,
     replace: () => null,
   };
+}
+
+/** The stand-in is a field React fills again: its caret would go to the end. */
+function keepCaret() {
+  const field = document.activeElement;
+  if (!(field instanceof HTMLTextAreaElement)) return;
+  const { selectionStart, selectionEnd } = field;
+  requestAnimationFrame(() => document.activeElement === field && field.setSelectionRange(selectionStart, selectionEnd));
 }
 
 /** What the bridge needs of the note panel; read when called, never stale. */
@@ -55,10 +67,11 @@ export function usePaperBridge(text: PaperTextHandle | null, plain: boolean, hos
       return body;
     };
     return {
-      insert(markdown, title) {
+      insert(markdown, title, how) {
         // A page of nothing but a heading: the title is all there is
         const words = !!markdown.trim();
-        const body = words ? hands.insert(markdown) : now.current.body();
+        if (how && !text) keepCaret();
+        const body = words ? (how ? hands.insertAt(markdown, how.at) : hands.insert(markdown)) : now.current.body();
         if (body !== null) named = title === undefined ? null : { title, words };
         return put(body, title);
       },
@@ -69,6 +82,8 @@ export function usePaperBridge(text: PaperTextHandle | null, plain: boolean, hos
         // The title goes too, unless it was changed since
         return put(body, given && now.current.title() === given.title ? "" : undefined) !== null;
       },
+      mark: hands.mark,
+      inserted: hands.inserted,
       select: hands.select,
       replace: (check, markdown) => put(hands.replace(check, markdown)) !== null,
       text: () => ({ title: now.current.title(), body: now.current.body() }),

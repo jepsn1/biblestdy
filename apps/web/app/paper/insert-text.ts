@@ -17,12 +17,13 @@ export function holdsText(body: string, page: string): boolean {
 }
 
 /** What goes into the note. A blank note takes the page's heading as its
- * title, so the heading isn't said twice. */
+ * title, so the heading isn't said twice; one with a verse in it stays, or
+ * the link would be gone. */
 export function insertion(result: PaperResult, note: { title: string; body: string }): { markdown: string; title?: string } {
   const blank = !note.title.trim() && !note.body.trim();
   if (!blank || !result.title) return { markdown: result.markdown };
   const [first, ...rest] = result.markdown.split("\n");
-  const repeated = /^#{1,6} /.test(first!) && wordsOf(first!) === wordsOf(result.title);
+  const repeated = /^#{1,6} /.test(first!) && !first!.includes("](") && wordsOf(first!) === wordsOf(result.title);
   return { markdown: repeated ? rest.join("\n").replace(/^\n+/, "") : result.markdown, title: result.title };
 }
 

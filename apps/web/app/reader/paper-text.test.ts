@@ -1,5 +1,5 @@
 import type { PaperCheck } from "@biblestdy/shared";
-import { $getRoot, type LexicalEditor } from "lexical";
+import { $createParagraphNode, $createTextNode, $getRoot, $getSelection, $isElementNode, $isRangeSelection, type LexicalEditor } from "lexical";
 import { describe, expect, it } from "vitest";
 import { headlessNote } from "./headless-note";
 import { locateQuote, paperText } from "./paper-text";
@@ -88,6 +88,161 @@ describe("putting a page into a note", () => {
     editor.update(() => $getRoot().getAllTextNodes()[0].setTextContent("Edited."), { discrete: true });
     expect(text.undoInsert()).toBeNull();
     expect(markdown()).toBe("Edited.\n\nCopied.");
+  });
+});
+
+/** The nth block, by hand. */
+function edit(editor: LexicalEditor, fn: () => void) {
+  editor.update(fn, { discrete: true });
+}
+const blocks = (editor: LexicalEditor) => editor.getEditorState().read(() => $getRoot().getChildren().map((n) => n.getTextContent()));
+/** An empty line after the nth block, with the caret in it. */
+function newLine(editor: LexicalEditor, after: number) {
+  edit(editor, () => {
+    const line = $createParagraphNode();
+    $getRoot().getChildAtIndex(after)!.insertAfter(line);
+    line.select();
+  });
+  return editor.getEditorState()._selection!.clone();
+}
+/** What someone goes on typing, at the caret. */
+const type = (editor: LexicalEditor, words: string) =>
+  edit(editor, () => {
+    const s = $getSelection();
+    if ($isRangeSelection(s)) s.insertText(words);
+  });
+const caretAt = (editor: LexicalEditor) =>
+  editor.getEditorState().read(() => {
+    const s = $getSelection();
+    return $isRangeSelection(s) ? { in: s.anchor.getNode().getTopLevelElement()?.getTextContent(), at: s.anchor.offset } : null;
+  });
+
+describe("a page that arrives while someone writes", () => {
+  it("goes after the paragraph it was asked from, not where the caret is by now", async () => {
+    const { text, editor } = await note("One.\n\nTwo.\n\nThree.");
+    text.remember(caretIn(editor, 0, 2));
+    const place = text.mark(() => {});
+    text.remember(caretIn(editor, 2, 3));
+    expect(text.insertAt("Copied.", place)?.markdown).toBe("One.\n\nCopied.\n\nTwo.\n\nThree.");
+    expect(caretAt(editor)).toEqual({ in: "Three.", at: 3 });
+    type(editor, "!");
+    expect(blocks(editor)).toEqual(["One.", "Copied.", "Two.", "Thr!ee."]);
+  });
+
+  it("the same when that paragraph was written on, moved down or made a heading", async () => {
+    const { text, editor } = await note("One.\n\nTwo.");
+    const places: unknown[] = [];
+    text.remember(caretIn(editor, 0, 4));
+    const place = text.mark((p) => places.push(p));
+    type(editor, " And more.");
+    edit(editor, () => {
+      const p = $createParagraphNode().append($createTextNode("Zero."));
+      $getRoot().getFirstChild()!.insertBefore(p);
+    });
+    expect(places).toHaveLength(2);
+    expect(places[1]).toMatchObject({ index: 1 });
+    expect(text.insertAt("Copied.", place)?.markdown).toBe("Zero.\n\nOne. And more.\n\nCopied.\n\nTwo.");
+  });
+
+  it("that paragraph deleted: at the end; brought back: after it", async () => {
+    const { text, editor } = await note("One.\n\nTwo.");
+    text.remember(caretIn(editor, 0, 1));
+    const place = text.mark(() => {});
+    const before = editor.getEditorState();
+    edit(editor, () => $getRoot().getFirstChild()!.remove());
+    expect(text.insertAt("Copied.", place)?.markdown).toBe("Two.\n\nCopied.");
+    editor.setEditorState(before);
+    expect(text.insertAt("Copied.", place)?.markdown).toBe("One.\n\nCopied.\n\nTwo.");
+  });
+
+  it("after a reload it is known by its words, the nearest of several", async () => {
+    const first = await note("Same.\n\nTwo.\n\nSame.\n\nFour.");
+    first.text.remember(caretIn(first.editor, 2, 1));
+    const place = first.text.mark(() => {});
+    expect(JSON.stringify(place)).not.toContain("Same");
+    const again = await note("Same.\n\nTwo.\n\nSame.\n\nFour.");
+    expect(again.text.mark(() => {}, place)).toEqual(place);
+    expect(again.text.insertAt("Copied.", place)?.markdown).toBe("Same.\n\nTwo.\n\nSame.\n\nCopied.\n\nFour.");
+  });
+
+  it("found again after a remount, it is followed from there", async () => {
+    const first = await note("One.\n\nTwo.");
+    first.text.remember(caretIn(first.editor, 0, 1));
+    const place = first.text.mark(() => {});
+    const again = await note("One.\n\nTwo.");
+    const told: unknown[] = [];
+    again.text.mark((p) => told.push(p), place);
+    caretIn(again.editor, 0, 4);
+    type(again.editor, " More.");
+    expect(told).toHaveLength(1);
+    expect(again.text.insertAt("Copied.", null)?.markdown).toBe("One. More.\n\nCopied.\n\nTwo.");
+  });
+
+  it("no place at all, or one nobody knows: at the end", async () => {
+    const { text } = await note("One.\n\nTwo.");
+    expect(text.insertAt("Copied.", { hash: "x", index: 0 })?.markdown).toBe("One.\n\nTwo.\n\nCopied.");
+  });
+
+  it("an empty line with the caret in it stays, under the page", async () => {
+    const { text, editor } = await note("One.\n\nTwo.");
+    text.remember(newLine(editor, 0));
+    const place = text.mark(() => {});
+    text.insertAt("Copied.", place);
+    expect(blocks(editor)).toEqual(["One.", "Copied.", "", "Two."]);
+    type(editor, "On.");
+    expect(blocks(editor)).toEqual(["One.", "Copied.", "On.", "Two."]);
+  });
+
+  it("an empty line left behind is used up", async () => {
+    const { text, editor } = await note("One.\n\nTwo.");
+    text.remember(newLine(editor, 0));
+    const place = text.mark(() => {});
+    caretIn(editor, 1, 2);
+    text.insertAt("Copied.", place);
+    expect(blocks(editor)).toEqual(["One.", "Copied.", "Two."]);
+    expect(caretAt(editor)).toEqual({ in: "Two.", at: 2 });
+  });
+
+  it("an empty line is known after a reload by what it followed", async () => {
+    const first = await note("One.\n\nTwo.");
+    first.text.remember(newLine(first.editor, 0));
+    const place = first.text.mark(() => {});
+    const again = await note("One.\n\nTwo.");
+    expect(again.text.insertAt("Copied.", place)?.markdown).toBe("One.\n\nCopied.\n\nTwo.");
+  });
+
+  it("a blank note: the page, and the line to write on", async () => {
+    const { text, editor } = await note("");
+    edit(editor, () => {
+      const line = $getRoot().getFirstChild();
+      if ($isElementNode(line)) line.select();
+    });
+    expect(text.insertAt("Copied.", null)?.markdown).toBe("Copied.");
+    type(editor, "Mine.");
+    expect(blocks(editor)).toEqual(["Copied.", "Mine."]);
+  });
+
+  it("can be taken out after writing elsewhere, and only it goes", async () => {
+    const { text, editor, markdown } = await note("One.\n\nTwo.");
+    text.remember(caretIn(editor, 0, 4));
+    text.insertAt("## Page\n\nCopied.", text.mark(() => {}));
+    type(editor, " More.");
+    expect(text.inserted()).toBe("whole");
+    expect(text.undoInsert()).toBe("One. More.\n\nTwo.");
+    expect(caretAt(editor)).toEqual({ in: "One. More.", at: 10 });
+    expect(text.inserted()).toBe("gone");
+    expect(text.undoInsert()).toBeNull();
+    expect(markdown()).toBe("One. More.\n\nTwo.");
+  });
+
+  it("written in, it stays", async () => {
+    const { text, editor, markdown } = await note("One.");
+    text.insertAt("Copied.", null);
+    caretIn(editor, 1, 6);
+    type(editor, " Mine");
+    expect(text.inserted()).toBe("edited");
+    expect(text.undoInsert()).toBeNull();
+    expect(markdown()).toContain("Mine");
   });
 });
 

@@ -7,6 +7,7 @@ import type {
   PaperDetails,
   PaperReading,
   PaperStatus,
+  ScanRequest,
 } from '@biblestdy/shared';
 import { SessionGuard, type AuthedRequest } from '../auth/session.guard';
 import { NotesModule } from '../notes/notes.module';
@@ -61,7 +62,12 @@ async function make(limits: Partial<PaperLimits> = {}) {
         switchToHttp(): { getRequest(): AuthedRequest };
       }) => {
         const req = context.switchToHttp().getRequest();
-        req.user = { id: 'u1', email: 'a@b.test', name: '' };
+        req.user = {
+          id: 'u1',
+          email: 'a@b.test',
+          name: '',
+          sessionId: 's1',
+        };
         return true;
       },
     })
@@ -91,7 +97,7 @@ async function make(limits: Partial<PaperLimits> = {}) {
         locale: 'da',
       }),
     );
-  return { call, json, open, worker };
+  return { call, json, open, worker, store };
 }
 
 const form = (bytes: Buffer = jpegOf(), more: Record<string, string> = {}) => {
@@ -116,6 +122,7 @@ describe('PaperController', () => {
       consentVersion: 1,
       consented: false,
       pagesLeft: 30,
+      notifies: false,
     });
     expect(
       await t.json<PaperStatus>(t.call('PUT', 'consent', { version: 1 })),
@@ -259,6 +266,39 @@ describe('PaperController', () => {
     expect(
       await status({ place: { book: 'LEV', chapter: 14, scheme: 'org' } }),
     ).toBe(201);
+  });
+
+  it('asks the phone, follows it and is called off', async () => {
+    const t = await make();
+    await t.call('PUT', 'consent', { version: 1 });
+    const [id, noteId] = [randomUUID(), randomUUID()];
+    t.store.addNote(noteId, 'u1');
+    const good = { id, noteId, translationId: 'WEB', locale: 'da' };
+    const asked = await t.call('POST', 'requests', good);
+    expect(asked.status).toBe(201);
+    const request = (await asked.json()) as ScanRequest;
+    expect(request).toMatchObject({ ...good, notified: 0, reading: null });
+    expect(await t.json(t.call('GET', 'requests'))).toEqual([request]);
+    expect(await t.json(t.call('GET', `requests/${id}`))).toEqual(request);
+    const phone = `requests/${id}/phone`;
+    expect(await t.json(t.call('PUT', phone, { state: 'open' }))).toMatchObject(
+      { phoneOpen: true },
+    );
+    const reading = { ...good, target: 'insert' };
+    const post = async (path: string, body: object) =>
+      (await t.call('POST', path, body)).status;
+    expect(await post('readings', { ...reading, asked: false })).toBe(400);
+    expect(await post('readings', { ...reading, asked: true })).toBe(201);
+    expect(await t.json(t.call('DELETE', `requests/${id}`))).toEqual({
+      ok: true,
+    });
+    expect((await t.call('GET', `requests/${id}`)).status).toBe(404);
+    expect((await t.call('GET', `readings/${id}`)).status).toBe(404);
+
+    expect((await t.call('PUT', phone, { state: 'asleep' })).status).toBe(400);
+    for (const bad of [{ id: 'x' }, { noteId: 'x' }, { locale: 'fr' }]) {
+      expect(await post('requests', { ...good, ...bad })).toBe(400);
+    }
   });
 });
 

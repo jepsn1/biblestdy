@@ -11,6 +11,7 @@ import { QuietErrorsFilter } from './http/quiet-errors.filter';
 import { NotesModule } from './notes/notes.module';
 import { PaperModule } from './paper/paper.module';
 import { PreferencesModule } from './preferences/preferences.module';
+import { PushModule } from './push/push.module';
 import { ScriptureModule } from './scripture/scripture.module';
 import { TagsModule } from './tags/tags.module';
 import { TrashModule } from './trash/trash.module';
@@ -24,6 +25,7 @@ import { TrashModule } from './trash/trash.module';
     AnnotationsModule,
     NotesModule,
     PaperModule,
+    PushModule,
     ConnectionsModule,
     TagsModule,
     PreferencesModule,

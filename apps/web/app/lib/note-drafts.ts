@@ -128,7 +128,8 @@ function draftKeys(prefixes = [PREFIX]): string[] {
 }
 
 /** Sign-out: the next person on this device mustn't find any, nor margin
- * notes not saved yet or being typed (margin-drafts), nor which note was open
+ * notes not saved yet or being typed (margin-drafts), nor pages a phone was
+ * asked for (paper/asked), nor which note was open
  * and where the writer was in it (open-note, note-place). */
 export function clearAllDrafts() {
   for (const key of draftKeys([PREFIX, "marginDraft:", "openNote:", "notePlace:"])) {
@@ -139,7 +140,7 @@ export function clearAllDrafts() {
     }
   }
   try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith("marginTyped:")) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) if (/^(marginTyped:|paper\.asked)/.test(key)) sessionStorage.removeItem(key);
   } catch {
     // storage blocked: nothing was kept
   }

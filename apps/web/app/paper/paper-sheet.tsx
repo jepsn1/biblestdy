@@ -19,6 +19,7 @@ import { canScan, PAPER_STATUS_KEY, usePaperStatus, type PaperRequest } from "./
 import { PageTray } from "./page-tray";
 import { giveConsent } from "./paper-api";
 import type { PaperSession } from "./paper-session";
+import { wentOnAfterYes } from "./scan";
 import { ReadingView, TroubleView } from "./reading-view";
 import { Ask, NOTICE } from "./sheet-parts";
 import { hasUnread, screenOf, writeInstead } from "./sheet-state";
@@ -110,12 +111,18 @@ export function PaperSheet({
   }, [request, session, consented]);
 
   async function agree() {
+    // Asked on the way to something else, and no photo here: on with that
+    const go = waiting.current.length || state.pages.length ? undefined : wentOnAfterYes(request);
     // The camera opens in this very tap (iOS opens none later); what it takes
     // waits for the yes. Closed again: back to where this was asked for
-    if (!waiting.current.length && !state.pages.length && canTake) void choosePhotos().then((files) => latestAfterYes.current(files));
+    if (!go && !waiting.current.length && !state.pages.length && canTake) void choosePhotos().then((files) => latestAfterYes.current(files));
     await giveConsent(PAPER_CONSENT_WORDING);
     qc.setQueriesData({ queryKey: PAPER_STATUS_KEY }, (s: typeof status) => s && { ...s, consented: true });
     void qc.invalidateQueries({ queryKey: PAPER_STATUS_KEY });
+    if (go && !waiting.current.length) {
+      onClose();
+      return go();
+    }
     agreed.current = true;
     session.resend();
     if (waiting.current.length) session.add(waiting.current.splice(0));

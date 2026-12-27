@@ -136,7 +136,7 @@ export function readingNow(s: Pick<SheetState, "pages">): { page: SheetPage | nu
 
 /** Going on without a page leaves something to read: another page is read,
  * or may still be. */
-export function canSkip(s: Pick<SheetState, "pages">, id: string): boolean {
+export function canSkip(s: { pages: readonly Pick<SheetPage, "id" | "state">[] }, id: string): boolean {
   return s.pages.some((p) => p.id !== id && p.state !== "skipped");
 }
 
@@ -148,6 +148,19 @@ export function writeInstead(s: Pick<SheetState, "pages">, id: string): "skip" |
   if (others.some((p) => p.state === "read")) return "skip";
   return others.length ? "keep" : "discard";
 }
+
+/** What is said about a page that couldn't be read (`paper.trouble`). */
+export const TROUBLE = {
+  unreadable: "unreadable",
+  blank: "unreadable",
+  too_long: "too_long",
+  refused: "refused",
+  not_notes: "not_notes",
+  service: "service",
+  interrupted: "service",
+  unavailable: "wait",
+  budget: "wait",
+} as const satisfies Record<PaperErrorCode, string>;
 
 /** Pages the next reading takes: all but those read already or left out. */
 export function toRead(s: Pick<SheetState, "pages">): number {

@@ -24,6 +24,9 @@ export const RESERVE_MICROS = 180_000;
 
 /** Unfinished readings, and the photos in them, are kept this long. */
 export const UNFINISHED_MS = 7 * 86_400_000;
+/** A request for pages that ran out is kept this long: a phone that was
+ * offline can still send what it scanned. */
+export const ENDED_REQUEST_MS = 86_400_000;
 /** Usage rows are kept this long (the longest limit is a month). */
 export const USAGE_MS = 90 * 86_400_000;
 

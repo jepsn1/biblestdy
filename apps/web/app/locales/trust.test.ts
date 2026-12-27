@@ -14,6 +14,11 @@ describe("the words about personal data", () => {
     expect(t[lng]("trust.deleteBody")).toContain("14");
   });
 
+  it.each(["en", "da"] as const)("%s: says what Apple gets for a notification, and how long we keep the number", (lng) => {
+    expect(t[lng]("trust.trackBody")).toMatch(/^.*(Four things|Fire ting).*iPhone.*Apple/);
+    expect(t[lng]("trust.storeBody")).toMatch(/Apple.*(sign-in expires|login udløber)\.$/);
+  });
+
   it("makes no promise about how long Anthropic keeps a photo", () => {
     for (const lng of ["en", "da"] as const)
       for (const k of ["note", "trash", "unread", "device", "backup", "count"])

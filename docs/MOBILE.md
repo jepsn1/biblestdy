@@ -98,6 +98,52 @@ further updates over the air until the new build is installed.
 5. Don't `make ota-promote` to `stable` before the App Store has this build:
    people with the older one would be left without updates.
 
+## Notifications
+
+"Your computer waits for a page" (`docs/phone-scan-spec.md`, section 8). iPhone
+only, from 1.3.0. Everything else works without them: opening the app finds the
+request.
+
+- **App:** `ios/App/App/PhonePush.swift`, a plugin of our own in the app target.
+  Not a package and nothing in `capacitor.config.ts`, so the native fingerprint
+  is unchanged and 1.2.0 keeps getting updates. The price: the fingerprint says
+  nothing about this plugin, so web code reaches builds without it. **Never call
+  it without asking `hasPush()`** (`apps/web/app/lib/phone-push.ts`).
+- **Cold start:** `SceneDelegate` hands on the tapped notification that started
+  the app; the `tap` event waits until the page listens.
+- **Entitlement:** `aps-environment` = `development` in the project. The App
+  Store export makes it `production`; CI fails if the signed app says otherwise.
+- **Server:** `apps/api/src/push`, straight to `api.push.apple.com`. A row in
+  `push_device` per signed-in phone, gone when that sign-in ends. It is off, with
+  one line in the log at start, until its env is set:
+
+  | Name | Value |
+  |---|---|
+  | `APNS_KEY_ID` | the key's 10 characters |
+  | `APNS_PRIVATE_KEY` | the `.p8`'s text on one line, `\n` for each line break: `awk 'ORS="\\n"' AuthKey_XXXXXXXXXX.p8` prints it |
+  | `APPLE_TEAM_ID` | shared with Sign in with Apple |
+  | `APPLE_BUNDLE_ID` | default `com.biblestdy.app` |
+
+- **Text on the lock screen:** fixed, never the note's title. The privacy page
+  says so (`apps/web/app/locales/trust.ts`).
+
+### Once, by the owner
+
+1. developer.apple.com → Identifiers → `com.biblestdy.app` → tick **Push
+   Notifications** → Save. Skip the certificates.
+2. Keys → **+** → "Well-Worn Bible push" → tick **Apple Push Notifications
+   service** → Configure: Production. Download the `.p8` (possible **once**).
+   A key of its own: neither the sign-in key nor the App Store Connect one.
+3. Put the two names above in the server's root `.env`; redeploy. The log line
+   "Notifications are off" is gone.
+4. Actions → **iOS**: `signing: none` first, then `appstore`, `upload: true`,
+   `version: 1.3.0`; install it from TestFlight.
+5. Open the app, tap **Turn on**, allow. Then click Scan paper note on the
+   computer.
+
+Try on the iPhone: a tap with the app closed, in the background and open; a
+request older than 2 minutes; with an update waiting; in a Focus; denied.
+
 ## The keyboard and writing (#273, #256)
 
 - `@capacitor/keyboard`, resize mode **none** (`capacitor.config.ts`): the
@@ -142,8 +188,9 @@ membership.
 1. **Register the bundle id.** Go to developer.apple.com → Account →
    Certificates, IDs & Profiles → Identifiers → **+** → App IDs → App.
    Description `biblestdy`, Bundle ID **Explicit** `com.biblestdy.app`. Tick
-   **Sign in with Apple** and **Associated Domains** (see
-   [Native sign-in](#native-sign-in)). Click Register.
+   **Sign in with Apple**, **Associated Domains** (see
+   [Native sign-in](#native-sign-in)) and **Push Notifications** (see
+   [Notifications](#notifications)). Click Register.
 2. **Create the app.** Go to appstoreconnect.apple.com → Apps → **+** → New App.
    Platform iOS, name `biblestdy` (if that name is taken, pick another; you can
    change it later), primary language English, bundle ID `com.biblestdy.app`,
@@ -178,9 +225,9 @@ membership.
 ## Make a TestFlight build
 
 1. Actions → **iOS** → Run workflow on `main`, with `signing: appstore`,
-   `upload: true`, `version: 1.1.0` and `channel: dev` (see
+   `upload: true`, `version: 1.3.0` and `channel: dev` (see
    [Over-the-air updates](#over-the-air-updates-19)). Later builds of the
-   same version can keep `1.1.0`. **Never go below 1.1.0**: that is the first
+   same version can keep `1.3.0`. **Never go below 1.1.0**: that is the first
    build with the camera permission text, and the web code opens the camera
    only from that version up (iOS kills an app that opens it without the
    text). Older builds still get every OTA update, without the camera. Once a version is live in the App Store,
@@ -233,7 +280,8 @@ after you open the app, or the next time you return to it.
   one; the app then remembers that version as failed and never takes it
   again (a new deploy has a new version).
 - **Native compatibility guard.** Each build carries a *native fingerprint*:
-  a hash of every native plugin at its installed version, the shell config
+  a hash of every packaged native plugin at its installed version (not of
+  `PhonePush`, see [Notifications](#notifications)), the shell config
   (`capacitor.config.ts`) and the OTA public key
   (`node apps/mobile/scripts/native-fingerprint.mjs` prints it). The app only
   takes a bundle whose fingerprint equals its own. So after adding or

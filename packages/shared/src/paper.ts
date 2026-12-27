@@ -44,6 +44,8 @@ export interface PaperStatus {
   consented: boolean
   /** Pages the user may still read today. */
   pagesLeft: number
+  /** The server can send notifications to phones. Absent: an older API. */
+  notifies?: boolean
 }
 
 /** Why a page could not be read (`PaperPage.errorCode`). */
@@ -131,6 +133,8 @@ export interface PaperReading {
   updatedAt: string
   /** When an unfinished reading and its photos are deleted (ISO time). */
   expiresAt: string
+  /** Its pages come from a phone a computer asked (ScanRequest). */
+  asked?: boolean
 }
 
 /** POST /api/paper/readings. Ids are made by the client; repeating is safe. */
@@ -142,7 +146,37 @@ export interface NewPaperReading {
   place?: NoteAbout
   translationId: string
   locale: BookLocale
+  /** For the scan request with this id: that request's note, translation and
+   * locale win over these. */
+  asked?: true
 }
+
+/** How long a computer's request for pages waits, from the last sign of life. */
+export const SCAN_REQUEST_MS = 30 * 60_000
+
+/** POST /api/paper/requests: a computer asks the user's phone for pages for
+ * the note open there. The id is the client's, and becomes its reading's.
+ * The same id again asks again. */
+export interface NewScanRequest {
+  id: string
+  noteId: string
+  translationId: string
+  locale: BookLocale
+}
+
+export interface ScanRequest extends NewScanRequest {
+  askedAt: string
+  expiresAt: string
+  /** The phone has its scan view open now. */
+  phoneOpen: boolean
+  /** Devices the notification was accepted for. */
+  notified: number
+  /** Made with the phone's first page. */
+  reading: PaperReading | null
+}
+
+/** PUT /api/paper/requests/:id/phone */
+export type PhoneScanState = 'open' | 'camera' | 'closed'
 
 /** A note's photo; its bytes are at /api/paper/photos/:id, a small copy at
  * /api/paper/photos/:id/thumb. */

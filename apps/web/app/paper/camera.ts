@@ -11,6 +11,11 @@ export function stopChoosing(): void {
   giveUp?.();
 }
 
+/** The camera, or the files, are open now. */
+export function isChoosing(): boolean {
+  return giveUp !== null;
+}
+
 /**
  * Photos through the browser's own file input: the camera at once on a phone
  * or tablet, the files elsewhere. Must be called in the tap itself. Resolves to none when the person changed

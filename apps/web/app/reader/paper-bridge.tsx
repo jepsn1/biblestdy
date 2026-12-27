@@ -3,15 +3,22 @@ import { rootEditor$, useCellValue, useRealm } from "@mdxeditor/editor";
 import { $getSelection, $isRangeSelection, type LexicalEditor, type NodeKey } from "lexical";
 import { useContext, useEffect } from "react";
 import { scrollWithin } from "~/lib/scroll-within";
+import type { MarkedPlace, PaperBridge } from "../paper/contracts";
 import { mergeRegister } from "./lexical-util";
 import "./paper-bridge.css";
 import { paperText, type TextSpot } from "./paper-text";
+import { noteScroller } from "./note-scroll";
 import { ScriptureRefContext } from "./ref-context";
+import { stillView } from "./still-view";
 
 /** Paper's hands in the open text (the panel makes the PaperBridge of them):
  * markdown out, null = nothing was done. */
 export interface PaperTextHandle {
   insert(markdown: string): string | null;
+  /** …under someone who is writing: their line and caret stay. */
+  insertAt(markdown: string, at: MarkedPlace | null): string | null;
+  mark: PaperBridge["mark"];
+  inserted: PaperBridge["inserted"];
   undoInsert(): string | null;
   select(check: PaperCheck): boolean;
   replace(check: PaperCheck, markdown: string): string | null;
@@ -57,15 +64,34 @@ export function PaperTextBridge() {
       unpaint?.();
       unpaint = null;
     };
+    const still = <T,>(change: () => T): T => {
+      const root = editor.getRootElement();
+      const vp = noteScroller(root);
+      const settle = root && vp ? stillView(vp, root) : null;
+      const done = change();
+      settle?.();
+      return done;
+    };
+    /** The last page went in under someone writing: so it goes out. */
+    let quiet = false;
     onPaperText({
       insert(markdown) {
         clear();
+        quiet = false;
         const done = text.insert(markdown);
         if (done) requestAnimationFrame(() => scrollWithin(editor.getElementByKey(done.firstKey), "center"));
         return done && bodyOf(done.markdown);
       },
+      insertAt(markdown, at) {
+        clear();
+        quiet = true;
+        const done = still(() => text.insertAt(markdown, at));
+        return done && bodyOf(done.markdown);
+      },
+      mark: text.mark,
+      inserted: text.inserted,
       undoInsert() {
-        const undone = text.undoInsert();
+        const undone = quiet ? still(text.undoInsert) : text.undoInsert();
         return undone === null ? null : bodyOf(undone);
       },
       select(check) {

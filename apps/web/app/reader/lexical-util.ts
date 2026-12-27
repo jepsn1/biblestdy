@@ -14,3 +14,7 @@ export function focusEditor(editor: LexicalEditor, select?: () => void): void {
   if (select) editor.update(select);
   editor.focus();
 }
+
+/** Update tag: a page from paper is taken out again, its verses with it, by
+ * the person who just had it put in. */
+export const PAGE_TAKEN_BACK = "page-taken-back";

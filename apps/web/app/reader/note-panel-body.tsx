@@ -50,6 +50,7 @@ import { lazyModule, preloadWhenIdle, useLazyModule } from "~/lib/lazy-module";
 import { NoteTourHost } from "../notes/tour-host";
 import { underBook } from "../notes/under-book";
 import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
+import { hasHandCamera } from "../paper/camera";
 import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import { useScan } from "../paper/scan";
 import { usePaperCompare } from "../paper/use-paper-compare";
@@ -786,7 +787,9 @@ export function NotePanelBody({
   // Paper: pages into this note, its photos and checks (paper/)
   const paperOffered = usePaperOffered() === true;
   const hasPhotos = !!note.paper?.photos.length;
-  const paperHere = usePaperStatus()?.available === true || hasPhotos;
+  const paperStatus = usePaperStatus();
+  const mayRead = paperStatus?.consented === true;
+  const paperHere = paperStatus?.available === true || hasPhotos;
   const compare = usePaperCompare(note, mobile);
   const [asking, setAsking] = useState(false);
   /** The photo (phone), or a question about the text (little room), is over
@@ -847,6 +850,7 @@ export function NotePanelBody({
   // The page that scrolls, and what is stuck to its top (the tools, a question
   // about the text): its scroll padding, so nothing is brought in under them
   const [vp, setVp] = useState<HTMLDivElement | null>(null);
+  const [pillAt, setPillAt] = useState<HTMLElement | null>(null);
   // As it was left for the text: at the same line
   useLayoutEffect(() => {
     if (!vp) return;
@@ -892,7 +896,7 @@ export function NotePanelBody({
   const [addingTopic, setAddingTopic] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   /** What the note's menu leads to: the focus goes there, not back to "…". */
-  const leads = useRef<"topic" | "book" | null>(null);
+  const leads = useRef<"topic" | "book" | "text" | null>(null);
 
   // A browser that shrinks the page for its keyboard, instead of laying it over
   // (lib/keyboard-fit sees only that): the tools come and the rest steps aside
@@ -924,7 +928,11 @@ export function NotePanelBody({
               setMoreOpen(open);
             }}
             // A dialog opens once the menu has let go of the focus
-            onOpenChangeComplete={(open) => !open && leads.current === "book" && setPickingAbout(true)}
+            onOpenChangeComplete={(open) => {
+              if (open) return;
+              if (leads.current === "book") setPickingAbout(true);
+              if (leads.current === "text") giveCaret();
+            }}
           >
             <DropdownMenuTrigger
               render={<Button variant="ghost" aria-label={t("note.moreLabel")} className="tab-label h-12 shrink-0 gap-1 px-2.5 font-medium text-foreground md:h-10" />}
@@ -932,9 +940,15 @@ export function NotePanelBody({
               <Ellipsis aria-hidden className="size-[1.125rem]" />
               <span>{t("note.more")}</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" finalFocus={() => leads.current !== "topic"}>
+            <DropdownMenuContent align="end" finalFocus={() => leads.current !== "topic" && leads.current !== "text"}>
               {(mobile || besidePhoto || tight) && paperOffered && extras && (
-                <DropdownMenuItem onClick={fromPaper}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    // A computer asks the phone, and you write on
+                    if (mayRead && !hasHandCamera()) leads.current = "text";
+                    fromPaper();
+                  }}
+                >
                   <ScanText aria-hidden />
                   {t("notesHome.slab")}
                 </DropdownMenuItem>
@@ -1101,7 +1115,7 @@ export function NotePanelBody({
                 )}
               >
                 <div className="min-w-0 @min-[42rem]:contents">
-                  <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} onAsking={setAsking} />
+                  <NotePaper note={note} bridge={bridge} mobile={mobile} tight={tight} compare={compare} undecided={!!offer || !!theirs || owner !== note.id} pillAt={pillAt} onAsking={setAsking} />
                 </div>
               </div>
             )}
@@ -1173,6 +1187,8 @@ export function NotePanelBody({
                 <div data-note-rest-of-page="" className="note-rest grow cursor-text" onClick={writeOn} />
               </ScrollContent>
             </ScrollArea>
+            {/* The phone at work for this note (paper/phone-pill.tsx) */}
+            {paperHere && <div ref={setPillAt} data-note-pill="" />}
           </div>
         );
         // The photo and its copy together: side by side where the panel is

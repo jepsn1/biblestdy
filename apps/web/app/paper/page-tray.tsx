@@ -100,8 +100,8 @@ function Pages({ state, pagesLeft, canTake, halved, onPick, onRetake, onTurn, on
               </Button>
               {canTake && (
                 <Button variant="soft" size="touch" className="px-2 whitespace-nowrap" aria-disabled={working} onClick={() => !working && onRetake(page.id)}>
-                  <ScanText aria-hidden />
-                  {t("paper.tray.retake")}
+                  {hasHandCamera() ? <ScanText aria-hidden /> : <ImagePlus aria-hidden />}
+                  {t(hasHandCamera() ? "paper.tray.retake" : "paper.tray.choose")}
                 </Button>
               )}
               <Button variant="soft" size="touch" className="px-2 whitespace-nowrap" aria-disabled={busy} onClick={() => !busy && setRemoving(page.id)}>

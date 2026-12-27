@@ -1,6 +1,6 @@
 import type { Note, PaperCheck, PaperReading } from "@biblestdy/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleQuestionMark } from "lucide-react";
 import { Button } from "~/components/ui/button";
@@ -10,7 +10,7 @@ import { lightTap } from "~/lib/native-touch";
 import { cn, focusRing } from "~/lib/utils";
 import "../locales/paper";
 import { useAllNotes, useNoteActions } from "../reader/use-notes";
-import { isLanding, landed, noteOnScreen, replaceAnswered, replacedBy } from "./arrivals";
+import { isLanding, landed, noteOnScreen, onReplaced, replaceAnswered, replacedBy } from "./arrivals";
 import { CheckQuestion } from "./check-strip";
 import { asksThePhoto, firstOpen, hardToRead, remarksPlace } from "./checks";
 import type { NotePaperProps } from "./contracts";
@@ -18,10 +18,12 @@ import { detailsKey } from "./note-cache";
 import { resumePaper, useOpenReadings, usePaperOffered } from "./open-paper";
 import { useScan } from "./scan";
 import { noteDetails } from "./paper-api";
+import { AddedPill, PhonePill } from "./phone-pill";
 import { PhotoViewer } from "./photo-viewer";
 import { Ask } from "./sheet-parts";
 import { useChecks } from "./use-checks";
 import { useInsert } from "./use-insert";
+import { useScanRequest } from "./use-scan-request";
 import { useThumb } from "./use-photo";
 import "./paper.css";
 
@@ -29,7 +31,7 @@ const NO_PHOTOS: NonNullable<Note["paper"]>["photos"] = [];
 
 /** Under the note's About row: its photos, "See the page" and the checks, and
  * a page on its way into it. Renders nothing for a note without paper. */
-export function NotePaper({ note, bridge, mobile, tight = false, compare, undecided, onAsking }: NotePaperProps) {
+export function NotePaper({ note, bridge, mobile, tight = false, compare, undecided, pillAt, onAsking }: NotePaperProps) {
   const { t } = useTranslation();
   const scan = useScan();
   const photos = note.paper?.photos ?? NO_PHOTOS;
@@ -116,9 +118,10 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
   const [kept, setKept] = useState(false);
   const hard = !!details && fresh && !kept && offered && hardToRead(details, note.body);
   const first = useReplaced(note.id);
-  const pending = readings.find((r) => r.target === "insert" && r.noteId === note.id && r.status !== "ready" && r.status !== "done" && r.pages.length > 0);
+  const phone = useScanRequest(note.id, readings);
+  const pending = readings.find((r) => r.id !== phone?.ask.id && r.target === "insert" && r.noteId === note.id && r.status !== "ready" && r.status !== "done" && r.pages.length > 0);
 
-  const strips = checks.open || openChecks > 0 || remarks.length > 0 || hard || first.note || pending || insert.offered || insert.inserted;
+  const strips = checks.open || openChecks > 0 || remarks.length > 0 || hard || first.note || pending || insert.offered || (insert.inserted && !insert.inserted.phone);
 
   // A phone's photo takes this row's place: the focus comes back with it
   const see = useRef<HTMLButtonElement>(null);
@@ -199,7 +202,9 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
 
       {pending && <PendingPage reading={pending} />}
       {insert.offered && <InsertOffer failed={insert.offered.failed} ready={bridge !== null} onInsert={insert.insert} onDiscard={insert.discard} />}
-      {insert.inserted && (
+      {pillAt && phone && <PhonePill at={pillAt} ask={phone.ask} pill={phone.pill} />}
+      {pillAt && !phone && insert.inserted?.phone && <AddedPill at={pillAt} undo={insert.inserted.undo} onUndo={insert.undo} onClose={insert.dismiss} />}
+      {insert.inserted && !insert.inserted.phone && (
         <Strip text={t("paper.note.inserted")}>
           {insert.inserted.undo && (
             <Button variant="soft" size="touch" onClick={insert.undo}>
@@ -306,13 +311,10 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
 /** The note whose page this one is a better photo of, while it still exists
  * and nobody has said what becomes of it. */
 function useReplaced(noteId: string) {
-  const [first, setFirst] = useState(() => replacedBy(noteId));
+  const first = useSyncExternalStore(onReplaced, () => replacedBy(noteId), () => null);
   const note = useAllNotes(first !== null).find((n) => n.id === first);
   const actions = useNoteActions();
-  const answer = () => {
-    replaceAnswered(noteId);
-    setFirst(null);
-  };
+  const answer = () => replaceAnswered(noteId);
   return {
     note,
     keep: answer,
