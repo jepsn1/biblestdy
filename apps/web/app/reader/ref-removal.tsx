@@ -17,6 +17,7 @@ import { dismissNotice, postNotice, undoMs } from "~/lib/notices";
 import { bookLocale } from "~/lib/book-name";
 import { chipLabel } from "~/lib/reference-label";
 import { $createClippingNode, $isClippingNode, type ClippingNode } from "./clipping-node";
+import { PAGE_TAKEN_BACK } from "./lexical-util";
 import { $createScriptureRefNode, $isScriptureRefNode, type ScriptureRefNode } from "./scripture-ref-node";
 
 /** Where a chip sat, to put it back. */
@@ -91,7 +92,7 @@ export function RefRemovalNotice() {
       edits++;
       const before = chipsIn(prevEditorState);
       const after = chipsIn(editorState);
-      if (tags.has(HISTORIC_TAG)) {
+      if (tags.has(HISTORIC_TAG) || tags.has(PAGE_TAKEN_BACK)) {
         // Ctrl+Z brought it back: the notice has said its piece
         for (const href of after.keys()) {
           const id = shown.get(href);

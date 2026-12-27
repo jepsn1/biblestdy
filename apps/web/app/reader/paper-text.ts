@@ -33,6 +33,7 @@ import {
   type NodeKey,
 } from "lexical";
 import type { MarkedPlace } from "../paper/contracts";
+import { PAGE_TAKEN_BACK } from "./lexical-util";
 import { $isScriptureRefNode } from "./scripture-ref-node";
 
 /**
@@ -222,7 +223,7 @@ export function paperText(realm: Realm, editor: LexicalEditor): PaperText {
   let marked: { key: NodeKey | null; place: MarkedPlace | null; stop: () => void } | null = null;
   const now = () => realm.getValue(markdown$);
   /** One undo step, at once; the DOM selection (so the keyboard) is left. */
-  const step = (fn: () => void) => editor.update(fn, { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] });
+  const step = (fn: () => void, ...tags: string[]) => editor.update(fn, { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG, ...tags] });
 
   const $marked = (): LexicalNode | null => {
     const node = marked?.key ? $getNodeByKey(marked.key) : null;
@@ -311,7 +312,7 @@ export function paperText(realm: Realm, editor: LexicalEditor): PaperText {
         step(() => {
           for (const { key } of last.blocks) $getNodeByKey(key)?.remove();
           if ($getRoot().isEmpty()) $getRoot().append($createParagraphNode());
-        });
+        }, PAGE_TAKEN_BACK);
         return now();
       }
       if (now() !== last.to) return null;
