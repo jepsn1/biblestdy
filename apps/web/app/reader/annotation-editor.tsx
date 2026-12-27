@@ -87,6 +87,7 @@ export function AnnotationEditor({
       className={cn("annotation-editor surface-float rounded-field", className)}
     >
       <textarea
+        spellCheck={false}
         ref={ref}
         value={draft.text}
         onChange={(e) => draft.write(e.target.value)}
