@@ -63,7 +63,7 @@ export function ReadingView({
   );
 }
 
-const TROUBLE = {
+export const TROUBLE = {
   unreadable: "unreadable",
   blank: "unreadable",
   too_long: "too_long",

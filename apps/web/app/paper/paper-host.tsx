@@ -1,6 +1,6 @@
 import type { PaperReading } from "@biblestdy/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { useIsMobile } from "~/hooks/use-mobile";
@@ -9,13 +9,15 @@ import { bookLocale } from "~/lib/book-name";
 import i18n from "~/lib/i18n";
 import { postNotice } from "~/lib/notices";
 import { holdUpdates } from "~/lib/ota-hold";
+import { onShellVersion } from "~/lib/shell-version";
 import { useSignedInUser } from "~/lib/signed-in";
 import { freshNotes } from "../reader/use-notes";
 import { expectInsert, expectNote, insertExpected, isOnScreen, landOn, takesPlaceOf } from "./arrivals";
-import { stopChoosing } from "./camera";
+import { hasHandCamera, stopChoosing } from "./camera";
 import { deviceHeldPages } from "./held-pages";
 import "../locales/paper";
 import {
+  canScan,
   closePaper,
   heldReading,
   PAPER_HELD_KEY,
@@ -30,6 +32,7 @@ import {
 import { paperApi, problemOf } from "./paper-api";
 import { PaperSheet } from "./paper-sheet";
 import { paperSession, sendHeldPages, type PaperSession } from "./paper-session";
+import { isPhoneScanOpen, PhoneScanHost } from "./phone-scan-host";
 import { prepareImage, type PreparedImage } from "./prepare-image";
 import { finishedBetween } from "./sheet-state";
 
@@ -209,6 +212,9 @@ function Host({ userId }: { userId: string }) {
       void tell(id, was, now);
     }
     async function tell(id: string, was: PaperReading, now: "done" | "ready" | "attention") {
+      // Pages a computer asked a phone for: told only there, and only when
+      // its note isn't open to say it itself
+      if (was.asked && (!insertExpected(id) || (was.noteId && isOnScreen(was.noteId)))) return;
       let noteId = was.noteId;
       if (now === "done") {
         const last = await paperApi.reading(id).catch(() => null); // cancelled: gone
@@ -217,7 +223,7 @@ function Host({ userId }: { userId: string }) {
       }
       await refreshNotes();
       // The Notes list has a row that says it; an open note takes its text
-      if (onList.current || (now === "ready" && insertExpected(id))) return;
+      if (onList.current || (now === "ready" && !was.asked && insertExpected(id))) return;
       if (now === "attention") {
         const reading = await paperApi.reading(id).catch(() => null);
         if (reading?.status === "attention")
@@ -245,7 +251,7 @@ function Host({ userId }: { userId: string }) {
   }, [onListNow]);
   useEffect(() => {
     const send = () =>
-      void sendHeldPages({ api: paperApi, held: deviceHeldPages, userId }, live.current?.session.getState().readingId).then(
+      void sendHeldPages({ api: paperApi, held: deviceHeldPages, userId }, (id) => id === live.current?.session.getState().readingId || isPhoneScanOpen(id)).then(
         (sent) => {
           if (sent) void qc.invalidateQueries({ queryKey: PAPER_READINGS_KEY });
           void qc.invalidateQueries({ queryKey: PAPER_HELD_KEY });
@@ -257,36 +263,43 @@ function Host({ userId }: { userId: string }) {
     return () => window.removeEventListener("online", send);
   }, [userId, qc]);
 
-  if (!sheet) return null;
-  const { readingId, noteId } = sheet.session.getState();
+  /** A computer may ask this device for pages. */
+  const phone = useSyncExternalStore(onShellVersion, canScan, () => false) && hasHandCamera();
+  const forComputer = phone && <PhoneScanHost userId={userId} readings={readings} onReading={put} />;
+  const own = sheet?.session.getState();
   return (
-    <PaperSheet
-      open={request === sheet.request}
-      request={sheet.request}
-      session={sheet.session}
-      place={(sheet.request.target === "new" && sheet.request.place) || null}
-      onClose={close}
-      onClosed={() => {
-        leaving.current = false;
-        setSheet((s) => (s === sheet ? null : s));
-      }}
-      onStart={() => {
-        if (sheet.request.target === "new") expectNote(readingId);
-        else if (noteId) expectInsert(readingId, noteId);
-      }}
-      onGone={() => {
-        qc.setQueryData<PaperReading[]>(listKey, (list) => list?.filter((r) => r.id !== readingId));
-      }}
-      onRestart={(photos) => {
-        // The same sheet goes on; its files and camera were used already
-        const session = open(sheet.request, photos);
-        sessions.current.set(sheet.request, session);
-        live.current = { request: sheet.request, session };
-        setSheet(live.current);
-      }}
-      onOpenNote={landAt}
-      onOthers={toOthers}
-      keepsFocus={() => leaving.current}
-    />
+    <>
+      {forComputer}
+      {sheet && own && (
+        <PaperSheet
+          open={request === sheet.request}
+          request={sheet.request}
+          session={sheet.session}
+          place={(sheet.request.target === "new" && sheet.request.place) || null}
+          onClose={close}
+          onClosed={() => {
+            leaving.current = false;
+            setSheet((s) => (s === sheet ? null : s));
+          }}
+          onStart={() => {
+            if (sheet.request.target === "new") expectNote(own.readingId);
+            else if (own.noteId) expectInsert(own.readingId, own.noteId);
+          }}
+          onGone={() => {
+            qc.setQueryData<PaperReading[]>(listKey, (list) => list?.filter((r) => r.id !== own.readingId));
+          }}
+          onRestart={(photos) => {
+            // The same sheet goes on; its files and camera were used already
+            const session = open(sheet.request, photos);
+            sessions.current.set(sheet.request, session);
+            live.current = { request: sheet.request, session };
+            setSheet(live.current);
+          }}
+          onOpenNote={landAt}
+          onOthers={toOthers}
+          keepsFocus={() => leaving.current}
+        />
+      )}
+    </>
   );
 }
