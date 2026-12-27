@@ -11,7 +11,8 @@ import { INSERT_VERSE, noteEditorMounted } from "./dialog-events";
 import { focusEditor } from "./lexical-util";
 import { caretLine, noteScroller } from "./note-scroll";
 import { ScriptureRefContext } from "./ref-context";
-import { $insertScriptureRef, $restoreSelection, saveSelection } from "./scripture-ref-node";
+import { useLinkable } from "./link-pill";
+import { $insertScriptureRef, $linkWords, $restoreSelection, $wordsToLink, saveSelection } from "./scripture-ref-node";
 import { useMarkKind, usePageMarks } from "./use-page-marks";
 import { VerseRow } from "./verse-row";
 
@@ -30,6 +31,7 @@ export function isVerseShortcut(e: Pick<KeyboardEvent, "code" | "ctrlKey" | "met
  * keeping the editor's selection across the trip (iOS drops focus on a
  * toolbar tap): the chip lands where the caret was, else at the end. Also
  * opened by Mod+Shift+E in the editor and the palette's "Insert verse".
+ * With words selected it links them to the verse instead of replacing them.
  */
 export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDockOpen?: () => void } = {}) {
   const editor = useCellValue(rootEditor$);
@@ -42,15 +44,21 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
   const marks = usePageMarks();
   const markKind = useMarkKind();
   const saved = useRef<BaseSelection | null>(null);
+  const linkable = useLinkable(editor);
+  /** The words being linked, while the verse is chosen. */
+  const [words, setWords] = useState<string>();
   // Docked (the app, keyboard up): the bar's own verse search, in the
   // note's column (#277 V-A)
   const [row, setRow] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
-  const start = () => {
+  /** `pressed`: the button, which kept the selection before it took the focus. */
+  const start = (pressed = false) => {
     if (!editor) return;
-    saved.current = saveSelection(editor);
+    if (!pressed || !saved.current) saved.current = saveSelection(editor);
+    const sel = saved.current;
+    setWords(editor.getEditorState().read(() => $wordsToLink(sel)?.words));
     // The bar is there only with the keyboard: else asked for from the note's
     // foot, in the drawer
     if (dock && button.current?.getClientRects().length) openRow();
@@ -75,14 +83,22 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
     if (page && caret) page.scrollTop = Math.max(page.scrollTop, caret - page.clientHeight + 24);
   }
 
+  /** The verse at the caret, or on the selected words. */
+  function $put(ref: ScriptureRef, mark?: MarkLink) {
+    const href = formatScriptureHref(ref);
+    if (!href) return;
+    if (words) $linkWords(href);
+    else $insertScriptureRef(href, chipLabel(ref, locale).replace(/\u00a0/g, " "), mark ?? null);
+  }
+
   /** Back in the text in the same tap, the chip (if any) at the caret. */
   function closeRow(ref?: ScriptureRef, mark?: MarkLink) {
     if (editor) {
       const sel = saved.current;
+      saved.current = null;
       focusEditor(editor, () => {
         $restoreSelection(sel);
-        const href = ref && formatScriptureHref(ref);
-        if (ref && href) $insertScriptureRef(href, chipLabel(ref, locale).replace(/\u00a0/g, " "), mark ?? null);
+        if (ref) $put(ref, mark);
       });
     }
     setRow(null);
@@ -128,12 +144,12 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
     setOpen(false);
     if (!editor) return;
     const sel = saved.current;
+    saved.current = null;
     // After the dialog has let go of focus
     requestAnimationFrame(() =>
       focusEditor(editor, () => {
         $restoreSelection(sel);
-        const href = ref && formatScriptureHref(ref);
-        if (ref && href) $insertScriptureRef(href, chipLabel(ref, locale).replace(/\u00a0/g, " "), mark ?? null);
+        if (ref) $put(ref, mark);
       }),
     );
   }
@@ -146,22 +162,18 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
           type="button"
           data-tour="note-verse"
           className="dock-button"
-          aria-label={t("note.insertVerseTitle")}
+          aria-label={linkable ? t("noteLinks.toVerse") : t("note.insertVerseTitle")}
           onPointerDown={() => editor && (saved.current = saveSelection(editor))}
-          onClick={() => {
-            const keep = saved.current;
-            start();
-            if (keep) saved.current = keep;
-          }}
+          onClick={() => start(true)}
         >
           <BookPlus aria-hidden className="dock-glyph" />
         </button>
         {row &&
           createPortal(
-            <VerseRow inputRef={field} marks={marks} describe={markKind} onPick={closeRow} onCancel={() => closeRow()} />,
+            <VerseRow linking={!!words} inputRef={field} marks={marks} describe={markKind} onPick={closeRow} onCancel={() => closeRow()} />,
             row,
           )}
-        <VersePicker open={open} mobile={mobile} onClose={close} marks={marks} describe={markKind} />
+        <VersePicker open={open} mobile={mobile} onClose={close} words={words} marks={marks} describe={markKind} />
       </>
     );
 
@@ -175,18 +187,18 @@ export function VerseButton({ dock = false, onDockOpen }: { dock?: boolean; onDo
           data-tour="note-verse"
           // Before the click moves focus: the caret as it stood
           onPointerDown={() => editor && (saved.current = saveSelection(editor))}
-          onClick={() => {
-            const keep = saved.current;
-            start();
-            if (keep) saved.current = keep;
-          }}
+          onClick={() => start(true)}
           className="note-tool row-answers"
         >
           <BookPlus aria-hidden />
-          {t("note.insertVerseTitle")}
+          {/* As wide either way: the tools beside it stay where they are */}
+          <span className="grid text-start *:[grid-area:1/1]">
+            <span className={linkable ? "invisible" : undefined}>{t("note.insertVerseTitle")}</span>
+            <span className={linkable ? undefined : "invisible"}>{t("noteLinks.toVerse")}</span>
+          </span>
         </button>
       </Hint>
-      <VersePicker open={open} mobile={mobile} onClose={close} marks={marks} describe={markKind} />
+      <VersePicker open={open} mobile={mobile} onClose={close} words={words} marks={marks} describe={markKind} />
     </>
   );
 }

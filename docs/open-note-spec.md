@@ -82,3 +82,8 @@ The owner: "highlights should be able to do the same thing then.. add to note". 
 
 - With a colour and no mark there is no pen. A colour the app doesn't know (removed later, or newer than this version) is kept and drawn in gold.
 - The version before this one (#326) shows such a strip as a quote with the verse and the words, and saves it unharmed (`clipping-older-colour.test.ts`).
+
+## Links to verses, and a verse's text in the note (owner, 2026-12-27)
+
+- **Words linked to a verse or a chapter.** Select words within one line: "Link to verse" stands at them (mouse and keys, `reader/link-pill.tsx`), and the toolbar's verse button says the same (the only way on a phone, whose own menu stands at the words). The words stay as they are, bold and italic too; "Remove link" makes them words again. Saved as `[words](bible:JHN.3.16 "written")`, the format scanned notes already had.
+- **"Show text in note"** in a verse's preview, not for a whole chapter: the text stands under the line, in the translation being read, at most 30 verses. Saved as `shown` last in the link's title (`"shown"`, `"written shown"`, `"mark:… shown"`); the Bible's words are never saved. Text written after it goes under it.

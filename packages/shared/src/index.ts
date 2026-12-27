@@ -104,6 +104,8 @@ export {
   scriptureLinkMarkdown,
   WRITTEN_TITLE,
   isWrittenTitle,
+  isShownTitle,
+  shownTitle,
   parseMarkTitle,
   formatMarkTitle,
   refEndChapter,

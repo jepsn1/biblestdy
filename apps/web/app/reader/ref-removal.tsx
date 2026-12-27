@@ -29,8 +29,9 @@ function $again(node: ScriptureRefNode | ClippingNode): () => LexicalNode {
     const clipping = node.getClipping();
     return () => $createClippingNode(clipping);
   }
-  const [href, text, mark, written] = [node.getHref(), node.getTextContent(), node.getMark(), node.isWritten()];
-  return () => $createScriptureRefNode(href, text, mark, written);
+  const [href, text, mark, written] = [node.getHref(), node.getTextContent(), node.getMark(), node.isWritten()] as const;
+  const [shown, format] = [node.isShown(), node.getFormat()];
+  return () => $createScriptureRefNode(href, text, mark, written, shown, format);
 }
 
 /** Every chip in a state, by href, with where its first one sits. */

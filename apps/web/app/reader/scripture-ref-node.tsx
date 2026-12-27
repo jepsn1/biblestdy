@@ -7,7 +7,7 @@ import {
   realmPlugin,
   type NodeRef,
 } from "@mdxeditor/editor";
-import { formatMarkTitle, isWrittenTitle, parseMarkTitle, parseScriptureHref, WRITTEN_TITLE, type MarkLink, type ScriptureRef } from "@biblestdy/shared";
+import { formatMarkTitle, isShownTitle, isWrittenTitle, parseMarkTitle, parseScriptureHref, shownTitle, WRITTEN_TITLE, type MarkLink, type ScriptureRef } from "@biblestdy/shared";
 import {
   $createNodeSelection,
   $createRangeSelection,
@@ -22,17 +22,22 @@ import {
   $isTextNode,
   $setSelection,
   DecoratorNode,
+  IS_BOLD,
+  IS_ITALIC,
   type BaseSelection,
   type DOMExportOutput,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
+  type PointType,
+  type RangeSelection,
   type SerializedLexicalNode,
   type Spread,
 } from "lexical";
 import type { ReactNode } from "react";
 import { ScriptureChip } from "./scripture-chip";
 import { ScriptureRefKeys } from "./ref-keys";
+import { LinkPill } from "./link-pill";
 import { RefBridge } from "./ref-bridge";
 import { RefRemovalNotice } from "./ref-removal";
 import { RefTypeahead } from "./ref-typeahead";
@@ -50,42 +55,58 @@ import { PaperTextBridge } from "./paper-bridge";
  * anything that doesn't know titles (an older tab, a saved body) still
  * reads the verse; it only drops the tag.
  *
- * Copied from paper: the title "written", `[v. 5](bible:LEV.14.5 "written")`
- * — the chip shows the words as they stand on the page, not a label of ours.
+ * The writer's own words: the title "written", `[v. 5](bible:LEV.14.5 "written")`
+ * — copied from paper, or words in the note linked to a verse. They stay as they
+ * are, bold and italic too, not a label of ours.
+ *
+ * With its text in the note (`shown`): "shown" ends the title.
  */
 
-/** v1 had no mark; v2 adds it (null = a plain reference); v3 adds `written`. */
+/** v1 had no mark; v2 adds it (null = a plain reference); v3 adds `written`;
+ * then `shown` and `format` (absent = not, none). */
 export type SerializedScriptureRefNode = Spread<
-  { href: string; text: string; mark?: MarkLink | null; written?: boolean },
+  { href: string; text: string; mark?: MarkLink | null; written?: boolean; shown?: boolean; format?: number },
   SerializedLexicalNode
 >;
+
+/** In the order the editor nests them. */
+const FORMATS = [
+  [IS_ITALIC, "emphasis"],
+  [IS_BOLD, "strong"],
+] as const;
+const KEPT = IS_BOLD | IS_ITALIC;
 
 export class ScriptureRefNode extends DecoratorNode<ReactNode> {
   __href: string;
   __text: string;
   __mark: MarkLink | null;
   __written: boolean;
+  __shown: boolean;
+  /** Bold and italic, as a text's (Lexical's bits). */
+  __format: number;
 
   static getType(): string {
     return "scripture-ref";
   }
 
   static clone(node: ScriptureRefNode): ScriptureRefNode {
-    return new ScriptureRefNode(node.__href, node.__text, node.__mark, node.__written, node.__key);
+    return new ScriptureRefNode(node.__href, node.__text, node.__mark, node.__written, node.__shown, node.__format, node.__key);
   }
 
   static importJSON(json: SerializedScriptureRefNode): ScriptureRefNode {
     // A v1 node (no mark), or a mark that isn't one: a plain reference
     const mark = json.mark ? parseMarkTitle(formatMarkTitle(json.mark)) : null;
-    return $createScriptureRefNode(json.href, json.text, mark, json.written === true);
+    return $createScriptureRefNode(json.href, json.text, mark, json.written === true, json.shown === true, json.format);
   }
 
-  constructor(href = "", text = "", mark: MarkLink | null = null, written = false, key?: NodeKey) {
+  constructor(href = "", text = "", mark: MarkLink | null = null, written = false, shown = false, format = 0, key?: NodeKey) {
     super(key);
     this.__href = href;
     this.__text = text;
     this.__mark = mark;
     this.__written = written;
+    this.__shown = shown;
+    this.__format = format & KEPT;
   }
 
   exportJSON(): SerializedScriptureRefNode {
@@ -97,6 +118,8 @@ export class ScriptureRefNode extends DecoratorNode<ReactNode> {
       text: this.__text,
       mark: this.__mark,
       written: this.__written,
+      shown: this.__shown,
+      format: this.__format,
     };
   }
 
@@ -144,20 +167,41 @@ export class ScriptureRefNode extends DecoratorNode<ReactNode> {
     return this.getLatest().__mark;
   }
 
-  /** Its text is shown as written (copied from paper). */
+  /** Its text is the writer's own (from paper, or words linked to it). */
   isWritten(): boolean {
     return this.getLatest().__written;
   }
 
+  /** The verse's text stands under it. */
+  isShown(): boolean {
+    return this.getLatest().__shown;
+  }
+  setShown(shown: boolean): void {
+    this.getWritable().__shown = shown;
+  }
+
+  getFormat(): number {
+    return this.getLatest().__format;
+  }
+
   decorate(editor: LexicalEditor): ReactNode {
     return (
-      <ScriptureChip editor={editor} nodeKey={this.__key} href={this.__href} text={this.__text} mark={this.__mark} written={this.__written} />
+      <ScriptureChip
+        editor={editor}
+        nodeKey={this.__key}
+        href={this.__href}
+        text={this.__text}
+        mark={this.__mark}
+        written={this.__written}
+        shown={this.__shown}
+        format={this.__format}
+      />
     );
   }
 }
 
-export function $createScriptureRefNode(href: string, text: string, mark: MarkLink | null = null, written = false): ScriptureRefNode {
-  return new ScriptureRefNode(href, text, mark, written);
+export function $createScriptureRefNode(href: string, text: string, mark: MarkLink | null = null, written = false, shown = false, format = 0): ScriptureRefNode {
+  return new ScriptureRefNode(href, text, mark, written, shown, format);
 }
 
 export function $isScriptureRefNode(node: LexicalNode | null | undefined): node is ScriptureRefNode {
@@ -179,25 +223,30 @@ function textOf(node: MdNode): string {
  * link stays an ordinary link (as before). */
 export const MdastScriptureRefVisitor: ImportVisitor = {
   testNode: (node) => node.type === "link" && parseScriptureHref((node as MdNode).url ?? "") !== null,
-  visitNode({ mdastNode, lexicalParent }) {
+  visitNode({ mdastNode, lexicalParent, actions }) {
     const link = mdastNode as MdNode;
     if ($isElementNode(lexicalParent))
-      lexicalParent.append($createScriptureRefNode(link.url ?? "", textOf(link), parseMarkTitle(link.title), isWrittenTitle(link.title)));
+      lexicalParent.append(
+        $createScriptureRefNode(link.url ?? "", textOf(link), parseMarkTitle(link.title), isWrittenTitle(link.title), isShownTitle(link.title), actions.getParentFormatting()),
+      );
   },
   priority: 100,
 };
 
 /** Chip → `[text](href)`, as it came in; a tagged one `[text](href "mark:…")`,
- * one from paper `[text](href "written")`. */
+ * the writer's own words `[text](href "written")`; bold and italic around it. */
 export const LexicalScriptureRefVisitor: ExportVisitor = {
   testLexicalNode: $isScriptureRefNode,
   visitLexicalNode({ lexicalNode, mdastParent, actions }) {
     const chip = lexicalNode as ScriptureRefNode;
     const mark = chip.getMark();
-    actions.appendToParent(mdastParent, {
+    const title = mark ? formatMarkTitle(mark) : chip.isWritten() ? WRITTEN_TITLE : null;
+    let parent = mdastParent;
+    for (const [bit, type] of FORMATS) if (chip.getFormat() & bit) parent = actions.appendToParent(parent, { type, children: [] } as never) as typeof parent;
+    actions.appendToParent(parent, {
       type: "link",
       url: chip.getHref(),
-      title: mark ? formatMarkTitle(mark) : chip.isWritten() ? WRITTEN_TITLE : null,
+      title: chip.isShown() ? shownTitle(title) : title,
       children: [{ type: "text", value: chip.getTextContent() }],
     } as never);
   },
@@ -213,7 +262,7 @@ export const scriptureRefPlugin = realmPlugin({
       [addLexicalNode$]: ScriptureRefNode,
       [addImportVisitor$]: MdastScriptureRefVisitor,
       [addExportVisitor$]: LexicalScriptureRefVisitor,
-      [addComposerChild$]: [ScriptureRefKeys, RefTypeahead, RefRemovalNotice, RefBridge, PaperTextBridge],
+      [addComposerChild$]: [ScriptureRefKeys, LinkPill, RefTypeahead, RefRemovalNotice, RefBridge, PaperTextBridge],
     });
   },
 });
@@ -250,6 +299,55 @@ export function $insertScriptureRef(href: string, text: string, mark: MarkLink |
     chip.selectNext(0, 0);
   }
   return chip;
+}
+
+/** The line, list point or cell a place is in. */
+function $lineOf({ key }: PointType): LexicalNode | null {
+  let node = $getNodeByKey(key);
+  while (node && (!$isElementNode(node) || node.isInline())) node = node.getParent();
+  return node;
+}
+
+/** Selected words that can be linked to a verse: within one line. A line
+ * selected whole (three clicks) ends at the start of the next: that is the
+ * line. null: nothing to link. */
+export function $wordsToLink(selection: BaseSelection | null): { words: string; sel: RangeSelection } | null {
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return null;
+  const sel = selection.clone();
+  const [from, to] = sel.isBackward() ? [sel.focus, sel.anchor] : [sel.anchor, sel.focus];
+  const line = $lineOf(from);
+  if (!$isElementNode(line)) return null;
+  if (to.offset === 0 && !line.is($lineOf(to))) {
+    const last = line.getLastDescendant();
+    if ($isTextNode(last)) to.set(last.getKey(), last.getTextContentSize(), "text");
+    else to.set(line.getKey(), line.getChildrenSize(), "element");
+  }
+  const words = sel.getTextContent();
+  return line.is($lineOf(to)) && words.trim() && !words.includes("\n") ? { words: words.trim(), sel } : null;
+}
+
+/** Links the selected words to a verse or a chapter: they stay as they are.
+ * Call inside editor.update. */
+export function $linkWords(href: string): void {
+  const found = $wordsToLink($getSelection());
+  if (!found) return;
+  const { sel, words } = found;
+  const all = sel.getTextContent();
+  // Not of a text it only touches the edge of
+  const [from, to] = sel.isBackward() ? [sel.focus, sel.anchor] : [sel.anchor, sel.focus];
+  const touched = (n: LexicalNode) => (from.key === n.getKey() && from.offset === n.getTextContentSize()) || (to.key === n.getKey() && to.offset === 0);
+  const format = sel.getNodes().filter($isTextNode).reduce((f, n) => (touched(n) ? f : f & n.getFormat()), KEPT);
+  const chip = $createScriptureRefNode(href, words, null, true, false, format);
+  const space = (s: string) => (s ? [$createTextNode(s).setFormat(format)] : []);
+  $setSelection(sel);
+  sel.insertNodes([...space(/^\s*/.exec(all)![0]), chip, ...space(/\s*$/.exec(all)![0])]);
+  chip.selectNext(0, 0);
+}
+
+/** The words, no longer a link. */
+export function $unlinkWords(chip: ScriptureRefNode): void {
+  const text = $createTextNode(chip.getTextContent()).setFormat(chip.getFormat());
+  chip.replace(text);
 }
 
 /** The editor's selection, kept while focus is elsewhere (a toolbar tap —

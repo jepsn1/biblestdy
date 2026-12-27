@@ -7,6 +7,7 @@ import { bookLocale, useBookName } from "~/lib/book-name";
 import { referenceLabel } from "~/lib/reference-label";
 import { cn } from "~/lib/utils";
 import type { PageMark } from "../notes/page-marks";
+import "../locales/note-links";
 import { MarkRow } from "./mark-row";
 import { bookFill, insertable, verseSuggestions, type VerseSuggestion } from "./verse-suggest";
 
@@ -19,12 +20,15 @@ import { bookFill, insertable, verseSuggestions, type VerseSuggestion } from "./
  * verse-button). Web and desktop keep the dialog (verse-picker).
  */
 export function VerseRow({
+  linking = false,
   inputRef,
   marks,
   describe,
   onPick,
   onCancel,
 }: {
+  /** For words selected in the note: "Link", not "Insert". */
+  linking?: boolean;
   inputRef: Ref<HTMLInputElement>;
   marks: readonly PageMark[];
   describe: (m: PageMark) => string;
@@ -118,7 +122,7 @@ export function VerseRow({
       >
         <label className="verse-field">
           <Search aria-hidden className="size-[18px] shrink-0 text-muted-foreground" />
-          <span className="sr-only">{t("note.insertVerseLabel")}</span>
+          <span className="sr-only">{linking ? t("noteLinks.field") : t("noteLinks.insertField")}</span>
           <input
             ref={inputRef}
             type="text"
@@ -158,7 +162,7 @@ export function VerseRow({
           />
         </label>
         <button type="submit" className="verse-insert" aria-disabled={!target || undefined}>
-          {t("note.insert")}
+          {linking ? t("noteLinks.link") : t("note.insert")}
         </button>
         <button type="button" className="verse-cancel" data-no-tick="" onClick={onCancel}>
           {t("note.dockCancel")}
