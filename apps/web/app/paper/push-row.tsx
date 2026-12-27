@@ -5,7 +5,7 @@ import { isNativeShell } from "~/lib/api-base";
 import { bookLocale } from "~/lib/book-name";
 import type { PushState } from "~/lib/phone-push";
 import { usePaperStatus } from "./open-paper";
-import { pushAnswered } from "./phone-push";
+import "../locales/phone-push";
 
 /** Settings, the iPhone app only: whether notifications are on, and the way to
  * turn them on. Always there, also when the app is too old for them. */
@@ -45,7 +45,6 @@ export function PushRow() {
     const push = await import("~/lib/phone-push");
     try {
       await push.turnOnPush(bookLocale(i18n.language));
-      pushAnswered();
     } catch (e) {
       console.error("[push]", e);
       setFailed(true);

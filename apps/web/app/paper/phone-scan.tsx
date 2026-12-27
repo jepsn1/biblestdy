@@ -13,7 +13,6 @@ import { cn, focusRing } from "~/lib/utils";
 import { PaperDrawing } from "../notes/paper-drawing";
 import { useHideTabBar } from "../tabs/bar-state";
 import { usePaperStatus } from "./open-paper";
-import { TurnOnPush } from "./phone-push";
 import type { PhoneScan, PhoneScanSnapshot } from "./phone-scan-state";
 import { Ask, NOTICE, PagePhoto, PageSheet, useProblemLine } from "./sheet-parts";
 import { forgetPhoto } from "./use-photo";
@@ -150,16 +149,14 @@ function Foot({ children }: { children: ReactNode }) {
 function Start({ scan }: { scan: PhoneScan }) {
   const { t } = useTranslation();
   const { sheet } = scan.getState();
-  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <>
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto flex min-h-full max-w-[34rem] flex-col gap-6 pt-2">
           <div className="flex flex-col gap-1 px-[20px]">
-            <Title ref={heading}>{t("phoneScan.title")}</Title>
+            <Title>{t("phoneScan.title")}</Title>
             <p className="text-reading text-pretty text-muted-foreground">{t("phoneScan.goes", { max: PAPER_MAX_PAGES })}</p>
           </div>
-          <TurnOnPush card className="mx-[20px]" onAnswered={() => heading.current?.focus({ preventScroll: true })} />
           {/* What is to be scanned, cut off by the foot. Without room for it
               (large text): none, it is pushed out */}
           <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 overflow-hidden">
@@ -297,14 +294,12 @@ function Pages({ scan, state }: { scan: PhoneScan; state: PhoneScanSnapshot }) {
 
 function Sent({ state, onClose }: { state: PhoneScanSnapshot; onClose: () => void }) {
   const { t } = useTranslation();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const focusHeading = () => heading.current?.focus({ preventScroll: true });
   const { pages, shown } = state.sheet;
   const page = pages.find((p) => p.id === shown) ?? pages[0];
   return (
     <>
       <Body>
-        <Title ref={heading}>{t("phoneScan.sent")}</Title>
+        <Title>{t("phoneScan.sent")}</Title>
         {page && (
           <div aria-hidden className="relative my-6 min-h-[160px] flex-1">
             <div className="absolute inset-0 m-auto max-h-[22rem]">
@@ -318,8 +313,6 @@ function Sent({ state, onClose }: { state: PhoneScanSnapshot; onClose: () => voi
             </div>
           </div>
         )}
-        {/* The question about notifications; nothing when it needn't be asked */}
-        <TurnOnPush className="pb-2" onAnswered={focusHeading} />
       </Body>
       <Foot>
         <Button variant="paper" size="xl" onClick={onClose}>
