@@ -13,6 +13,22 @@ const logger = new Logger('Apple');
 const part = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 
+/** A JWT signed with one of our .p8 keys (ES256), as Apple wants them. */
+export function appleJwt(
+  key: Pick<AppleConfig, 'keyId' | 'privateKey'>,
+  claims: object,
+): string {
+  const body = [
+    part({ alg: 'ES256', kid: key.keyId, typ: 'JWT' }),
+    part(claims),
+  ].join('.');
+  const signature = sign('sha256', Buffer.from(body), {
+    key: key.privateKey,
+    dsaEncoding: 'ieee-p1363',
+  }).toString('base64url');
+  return `${body}.${signature}`;
+}
+
 /** Made when it is needed and good for five minutes: nothing to store, and
  * nothing that expires after six months. */
 export function appleClientSecret(
@@ -21,21 +37,13 @@ export function appleClientSecret(
   now = Date.now(),
 ): string {
   const iat = Math.floor(now / 1000);
-  const body = [
-    part({ alg: 'ES256', kid: config.keyId, typ: 'JWT' }),
-    part({
-      iss: config.teamId,
-      iat,
-      exp: iat + 300,
-      aud: APPLE,
-      sub: clientId,
-    }),
-  ].join('.');
-  const signature = sign('sha256', Buffer.from(body), {
-    key: config.privateKey,
-    dsaEncoding: 'ieee-p1363',
-  }).toString('base64url');
-  return `${body}.${signature}`;
+  return appleJwt(config, {
+    iss: config.teamId,
+    iat,
+    exp: iat + 300,
+    aud: APPLE,
+    sub: clientId,
+  });
 }
 
 function post(
