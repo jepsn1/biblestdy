@@ -3,7 +3,9 @@ import { formatReference, parseReference } from './reference.js'
 import {
   formatMarkTitle,
   formatScriptureHref,
+  isShownTitle,
   isWrittenTitle,
+  shownTitle,
   parseMarkTitle,
   parseScriptureHref,
   refTouchesChapter,
@@ -209,5 +211,18 @@ describe('links shown as written', () => {
     expect(marked.written).toBeUndefined()
     expect(isWrittenTitle('Written')).toBe(false)
     expect(isWrittenTitle(null)).toBe(false)
+  })
+})
+
+describe('a verse shown in the note', () => {
+  it('ends the title, whatever else it says', () => {
+    const mark = 'mark:hl:0b7c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d'
+    expect([null, 'written', mark].map(shownTitle)).toEqual(['shown', 'written shown', `${mark} shown`])
+    expect(isShownTitle('shown')).toBe(true)
+    expect(isShownTitle('unshown')).toBe(false)
+    expect(isShownTitle(null)).toBe(false)
+    expect(isWrittenTitle('written shown')).toBe(true)
+    expect(isWrittenTitle('shown')).toBe(false)
+    expect(refsInMarkdown(`[a](bible:JHN.3.16 "${mark} shown")`)[0].mark?.kind).toBe('highlight')
   })
 })

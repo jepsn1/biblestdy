@@ -1,11 +1,14 @@
 import * as MDX from "@mdxeditor/editor";
-import { linkPlugin, markdown$, Realm, rootEditor$ } from "@mdxeditor/editor";
-import { $getRoot, $isParagraphNode, type EditorState, type LexicalEditor } from "lexical";
+import { headingsPlugin, linkPlugin, listsPlugin, markdown$, Realm, rootEditor$ } from "@mdxeditor/editor";
+import { $createRangeSelection, $getRoot, $getSelection, $isParagraphNode, $setSelection, type EditorState, type LexicalEditor } from "lexical";
 import { describe, expect, it } from "vitest";
 import {
   $insertScriptureRef,
   $isScriptureRefNode,
+  $linkWords,
   $restoreSelection,
+  $unlinkWords,
+  $wordsToLink,
   saveSelection,
   scriptureRefPlugin,
 } from "./scripture-ref-node";
@@ -33,6 +36,8 @@ function editorWith(markdown: string) {
     }),
     scriptureRefPlugin(),
     linkPlugin(),
+    headingsPlugin(),
+    listsPlugin(),
   ];
   for (const p of plugins) p.init?.(realm);
   for (const p of plugins) p.postInit?.(realm);
@@ -181,6 +186,89 @@ describe("a chip copied from paper", () => {
     const json = JSON.stringify(editor.getEditorState().toJSON());
     expect(written(editor.parseEditorState(json))[0]).toEqual(["v. 5", true]);
     expect(written(editor.parseEditorState(json.replaceAll(',"written":true', "").replaceAll('"version":3', '"version":2')))[0]).toEqual(["v. 5", false]);
+  });
+});
+
+describe("words linked to a verse", () => {
+  /** `from`…`to`, each "text node, offset"; backwards too. */
+  async function link(body: string, from: [number, number], to: [number, number], href = "bible:JHN.3.16") {
+    const note = editorWith(body);
+    await settle();
+    let can: string | undefined;
+    note.editor.update(() => {
+      const all = $getRoot().getAllTextNodes();
+      const sel = $createRangeSelection();
+      sel.anchor.set(all[from[0]].getKey(), from[1], "text");
+      sel.focus.set(all[to[0]].getKey(), to[1], "text");
+      $setSelection(sel);
+      can = $wordsToLink($getSelection())?.words;
+      $linkWords(href);
+    });
+    await settle();
+    return { ...note, can, body: note.markdown().trim() };
+  }
+
+  it("the words stay, in the middle of a line and dragged backwards", async () => {
+    expect((await link("God loved us first", [0, 4], [0, 12])).body).toBe('God [loved us](bible:JHN.3.16 "written") first');
+    expect((await link("God loved us first", [0, 12], [0, 4])).body).toBe('God [loved us](bible:JHN.3.16 "written") first');
+  });
+  it("a space taken along stays outside; a chapter works; in a list and a heading", async () => {
+    expect((await link("God loved us first", [0, 4], [0, 13], "bible:PSA.23")).body).toBe('God [loved us](bible:PSA.23 "written") first');
+    expect((await link("* one\n* two", [1, 0], [1, 3])).body).toBe('* one\n* [two](bible:JHN.3.16 "written")');
+    expect((await link("# On love", [0, 0], [0, 7])).body).toBe('# [On love](bible:JHN.3.16 "written")');
+  });
+  it("bold words stay bold, also beside bold ones, and open so again", async () => {
+    const all = await link("**God loved us** first", [0, 0], [0, 12]);
+    expect(all.body).toBe('**[God loved us](bible:JHN.3.16 "written")** first');
+    const again = editorWith(all.body);
+    await settle();
+    expect(again.markdown().trim()).toBe(all.body);
+    expect((await link("**God loved us** first", [0, 4], [0, 9])).body).toBe('**God [loved](bible:JHN.3.16 "written") us** first');
+  });
+  it("from the edge of the text before, to the edge of the one after", async () => {
+    expect((await link("A **bold thought** on love", [0, 2], [2, 0])).body).toBe('A **[bold thought](bible:JHN.3.16 "written")** on love');
+  });
+  it("a line taken whole ends at the next one's start; two lines can't be linked", async () => {
+    expect(await link("One line\n\nTwo", [0, 0], [1, 0])).toMatchObject({ can: "One line", body: '[One line](bible:JHN.3.16 "written")\n\nTwo' });
+    expect(await link("One line\n\nTwo", [0, 0], [1, 2])).toMatchObject({ can: undefined, body: "One line\n\nTwo" });
+  });
+  it("unlinked, they are words again", async () => {
+    const { editor, markdown } = await link("**God loved us** first", [0, 0], [0, 12]);
+    editor.update(() => {
+      const [p] = $getRoot().getChildren();
+      if ($isParagraphNode(p)) p.getChildren().filter($isScriptureRefNode).forEach($unlinkWords);
+    });
+    await settle();
+    expect(markdown().trim()).toBe("**God loved us** first");
+  });
+});
+
+describe("a verse whose text stands in the note", () => {
+  const id = "0b7c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d";
+  it("is kept in the title, beside what else it says; never the text", async () => {
+    const body = `[Joh 3,16](bible:JHN.3.16 "shown") [v. 5](bible:LEV.14.5 "written shown") [Joh 3,3](bible:JHN.3.3 "mark:hl:${id} shown")`;
+    const { editor, markdown } = editorWith(body);
+    await settle();
+    expect(markdown().trim()).toBe(body);
+    const json = JSON.stringify(editor.getEditorState().toJSON());
+    expect(json.match(/"shown":true/g)).toHaveLength(3);
+    const again = editor.parseEditorState(json);
+    expect(JSON.stringify(again.toJSON())).toBe(json);
+  });
+  it("on and off", async () => {
+    const { editor, markdown } = editorWith("[Joh 3,16](bible:JHN.3.16)");
+    await settle();
+    const set = (shown: boolean) =>
+      editor.update(() => {
+        const [p] = $getRoot().getChildren();
+        if ($isParagraphNode(p)) p.getChildren().filter($isScriptureRefNode).forEach((n) => n.setShown(shown));
+      });
+    set(true);
+    await settle();
+    expect(markdown().trim()).toBe('[Joh 3,16](bible:JHN.3.16 "shown")');
+    set(false);
+    await settle();
+    expect(markdown().trim()).toBe("[Joh 3,16](bible:JHN.3.16)");
   });
 });
 

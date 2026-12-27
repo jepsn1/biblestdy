@@ -1,7 +1,7 @@
 import { formatScriptureHref, parseScriptureHref, resolveInChapter, type Chapter, type MarkLink, type ScriptureRef, type Translation } from "@biblestdy/shared";
 import { localRef } from "@biblestdy/shared/versification";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { $getNodeByKey, $getSelection, $isNodeSelection, SKIP_DOM_SELECTION_TAG, type BaseSelection, type LexicalEditor, type NodeKey } from "lexical";
+import { $getNodeByKey, $getSelection, $isNodeSelection, IS_BOLD, IS_ITALIC, SKIP_DOM_SELECTION_TAG, type BaseSelection, type LexicalEditor, type NodeKey } from "lexical";
 import { ArrowRight, X } from "lucide-react";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,9 @@ import { focusEditor } from "./lexical-util";
 import { ScriptureRefContext, type EditorKit } from "./ref-context";
 import { chipOpensOnClick, touchStayed, touchTapOpens } from "./chip-click";
 import { hoverRef, spotParam, useRefHover, useRefSpot } from "./spotlight";
-import { $isScriptureRefNode, $restoreSelection, saveSelection } from "./scripture-ref-node";
+import { $isScriptureRefNode, $restoreSelection, $unlinkWords, saveSelection } from "./scripture-ref-node";
+import "../locales/note-links";
+import { ShownVerse } from "./shown-verse";
 import { MarkGlyph } from "./mark-row";
 import { useMarkStateWords, useRefMarkState, type RefMarkState } from "./ref-mark";
 
@@ -55,8 +57,12 @@ const translationsQuery = {
  * when it can't follow (erased, another translation), said in its name and
  * the preview.
  *
- * Copied from paper (`written`): it shows the words as they stand on the
- * page; the full reference is in its name and its preview.
+ * The writer's own words (`written`: from paper, or linked by hand): they stay
+ * as they are, underlined as a link; the full reference is in its name and its
+ * preview.
+ *
+ * `shown`: the verse's text stands in the note, under the words; a plain
+ * reference is then the line under the text (shown-verse).
  */
 export function ScriptureChip({
   editor,
@@ -65,6 +71,8 @@ export function ScriptureChip({
   text,
   mark = null,
   written = false,
+  shown = false,
+  format = 0,
 }: {
   editor: LexicalEditor;
   nodeKey: NodeKey;
@@ -72,6 +80,9 @@ export function ScriptureChip({
   text: string;
   mark?: MarkLink | null;
   written?: boolean;
+  shown?: boolean;
+  /** Bold and italic of its own words. */
+  format?: number;
 }) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
@@ -84,7 +95,7 @@ export function ScriptureChip({
   const [open, setOpen] = useState(false);
   /** Phones (#283): the preview's drawer stays mounted after `open` turns
    * false until it has slid away (onClosed), as every drawer does. */
-  const [shown, setShown] = useState(false);
+  const [mounted, setMounted] = useState(false);
   /** What closing the drawer leaves to do once it's gone (Remove: the
    * chip leaves the text after the drawer, which lives in it). */
   const afterClose = useRef<(() => void) | null>(null);
@@ -152,7 +163,7 @@ export function ScriptureChip({
       hideKeyboard();
     }
     setOpen(true);
-    setShown(true);
+    setMounted(true);
   };
   /** Alt+Enter: "Show in Bible" without the preview — where the reading
    * translation has it (its numbers, #163), as the preview's button does. */
@@ -216,14 +227,14 @@ export function ScriptureChip({
    * phone's keyboard comes back (it wouldn't after the slide). */
   function close(restore: boolean) {
     setOpen(false);
-    if (!mobile) setShown(false);
+    if (!mobile) setMounted(false);
     // Phones: only back into a note that was being written in
     if (!restore || (mobile && !writing.current)) return;
     focusEditor(editor, () => $restoreSelection(saved.current));
   }
   /** The drawer has slid away (or the chip is leaving the text). */
   function closed() {
-    setShown(false);
+    setMounted(false);
     const then = afterClose.current;
     afterClose.current = null;
     then?.();
@@ -245,83 +256,90 @@ export function ScriptureChip({
     );
   }
 
+  /** What a press on it does: on the words, and on the verse shown. */
+  const press = {
+    onPointerDown: (e: React.PointerEvent) => {
+      pointer.current = e.pointerType;
+      // Before the tap moves focus into the text
+      writingAtPress.current = !!editor.getRootElement()?.contains(document.activeElement);
+    },
+    // A finger opens at the lift (#281, chip-click: the press may move
+    // the chip from under it); no click follows, so the note isn't
+    // focused — no keyboard for a note only being read, the caret
+    // where it was for one being written
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      touchedAt.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, t: e.timeStamp, sinceScroll: e.timeStamp - lastScrollAt } : null;
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const from = touchedAt.current;
+      touchedAt.current = null;
+      const t = e.changedTouches[0];
+      // Every finger's lift: no click after it opens (Jonas F1)
+      liftAt.current = e.timeStamp;
+      if (!t || !from) return;
+      const to = { x: t.clientX, y: t.clientY };
+      // Stayed put (a tap, a long press): no focus, caret or click
+      if (touchStayed(from, to)) e.preventDefault();
+      if (touchTapOpens({ from, to, ms: e.timeStamp - from.t, sinceScroll: from.sinceScroll })) openPreview(true);
+    },
+    onTouchCancel: () => {
+      touchedAt.current = null;
+    },
+    onPointerEnter: () => canonical && hoverRef({ from: "note", keys: [canonical] }),
+    onPointerLeave: () => !selected && hoverRef(null),
+    onMouseDown: (e: React.MouseEvent) => {
+      if (pointer.current !== "mouse" || e.button !== 0) return;
+      // No caret inside the label; the click decides (below)
+      e.preventDefault();
+      pressedAt.current = { x: e.clientX, y: e.clientY };
+    },
+    // On click, not press: the press would count as outside the
+    // preview that it opens
+    onClick: (e: React.MouseEvent) => {
+      // A finger's lift decided already (above)
+      if (e.timeStamp - liftAt.current < 800) return;
+      // VoiceOver / a keyboard's activation: a bare click (detail 0,
+      // no press before it) opens it, the caret left alone (Jonas F2)
+      if (e.detail === 0) {
+        openPreview();
+        return;
+      }
+      const mouse = pointer.current === "mouse";
+      const from = pressedAt.current;
+      pressedAt.current = null;
+      if (!chipOpensOnClick({ mouse, button: e.button, from, to: { x: e.clientX, y: e.clientY } })) return;
+      if (mouse) caretAfter();
+      openPreview(true);
+    },
+  };
+
+  const textShown = shown && ref?.verse !== undefined;
+  const inline = written || !textShown;
+
   return (
     <>
       {/* Keys reach a chip through the editor (ref-keys: Backspace selects,
           Enter opens) — it is text in a textbox, never a tab stop */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      {inline && (
       <span
         ref={chipRef}
         title={t("note.refChipTitle", { ref: full, alt: kit.modKey() === "⌘" ? "⌥" : "Alt+" })}
         data-selected={selected || open ? "true" : undefined}
         data-hover={outlined || undefined}
         data-spot={spotlit || undefined}
-        onPointerDown={(e) => {
-          pointer.current = e.pointerType;
-          // Before the tap moves focus into the text
-          writingAtPress.current = !!editor.getRootElement()?.contains(document.activeElement);
-        }}
-        // A finger opens at the lift (#281, chip-click: the press may move
-        // the chip from under it); no click follows, so the note isn't
-        // focused — no keyboard for a note only being read, the caret
-        // where it was for one being written
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          touchedAt.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, t: e.timeStamp, sinceScroll: e.timeStamp - lastScrollAt } : null;
-        }}
-        onTouchEnd={(e) => {
-          const from = touchedAt.current;
-          touchedAt.current = null;
-          const t = e.changedTouches[0];
-          // Every finger's lift: no click after it opens (Jonas F1)
-          liftAt.current = e.timeStamp;
-          if (!t || !from) return;
-          const to = { x: t.clientX, y: t.clientY };
-          // Stayed put (a tap, a long press): no focus, caret or click
-          if (touchStayed(from, to)) e.preventDefault();
-          if (touchTapOpens({ from, to, ms: e.timeStamp - from.t, sinceScroll: from.sinceScroll })) openPreview(true);
-        }}
-        onTouchCancel={() => {
-          touchedAt.current = null;
-        }}
-        onPointerEnter={() => canonical && hoverRef({ from: "note", keys: [canonical] })}
-        onPointerLeave={() => !selected && hoverRef(null)}
-        onMouseDown={(e) => {
-          if (pointer.current !== "mouse" || e.button !== 0) return;
-          // No caret inside the label; the click decides (below)
-          e.preventDefault();
-          pressedAt.current = { x: e.clientX, y: e.clientY };
-        }}
-        // On click, not press: the press would count as outside the
-        // preview that it opens
-        onClick={(e) => {
-          // A finger's lift decided already (above)
-          if (e.timeStamp - liftAt.current < 800) return;
-          // VoiceOver / a keyboard's activation: a bare click (detail 0,
-          // no press before it) opens it, the caret left alone (Jonas F2)
-          if (e.detail === 0) {
-            openPreview();
-            return;
-          }
-          const mouse = pointer.current === "mouse";
-          const from = pressedAt.current;
-          pressedAt.current = null;
-          if (!chipOpensOnClick({ mouse, button: e.button, from, to: { x: e.clientX, y: e.clientY } })) return;
-          if (mouse) caretAfter();
-          openPreview(true);
-        }}
+        {...press}
         className={cn(
           // select-none: the browser never puts the caret inside the label
           // (a click below the text would, and typing there is lost).
-          // Mads (#160): sans 500 at 0.875em (12px floor); #213: the note's
-          // ink — --note-ink-text on its wash (4.5:1 in
-          // both themes); lines never spread or break
-          "cursor-pointer rounded-sm px-[0.3em] select-none font-sans text-[max(14px,0.875em)] leading-[inherit] font-medium text-(--note-ink-text) not-italic",
-          // Our label never breaks, nor does "v. 5"; words from paper may run
-          // to any length
-          written && label.length > 16 ? "box-decoration-clone" : "whitespace-nowrap",
-          // A soft fill, no outline (UI direction, 2026-12-25)
-          "bg-(--link-wash) hover:bg-(--link-wash-strong) forced-colors:border",
+          "cursor-pointer rounded-sm select-none leading-[inherit] text-(--note-ink-text)",
+          written
+            ? // The writer's own words, linked: in their text's own letters
+              cn("box-decoration-clone underline decoration-[0.07em] underline-offset-[0.18em] hover:bg-(--link-wash)", format & IS_BOLD && "font-semibold", format & IS_ITALIC && "italic")
+            : // Mads (#160): sans 500 at 0.875em (12px floor); #213: the note's
+              // ink — --note-ink-text on its wash (4.5:1 in both themes); never
+              // breaks. A soft fill, no outline (UI direction, 2026-12-25)
+              "bg-(--link-wash) px-[0.3em] font-sans text-[max(14px,0.875em)] font-medium whitespace-nowrap not-italic hover:bg-(--link-wash-strong) forced-colors:border",
           // Spotlit in the Bible: the strong wash, as on the page
           "data-spot:bg-(--link-wash-strong)",
           // Its link hovered on the page: outlined (a shape, not a colour)
@@ -345,7 +363,20 @@ export function ScriptureChip({
           {stateWords ? t("note.refChipMark", { ref: full, state: stateWords }) : t("note.refChipName", { ref: full })}
         </span>
       </span>
-      {(mobile ? shown : open) && ref && (
+      )}
+      {textShown && (
+        <span
+          ref={inline ? undefined : chipRef}
+          data-selected={selected || open ? "true" : undefined}
+          data-hover={outlined || undefined}
+          data-spot={spotlit || undefined}
+          {...press}
+          className="verse-shown"
+        >
+          <ShownVerse scripture={ref} />
+        </span>
+      )}
+      {(mobile ? mounted : open) && ref && (
         <RefPreview
           open={open}
           onClosed={closed}
@@ -354,6 +385,23 @@ export function ScriptureChip({
           written={written}
           markState={markState}
           onClose={close}
+          textShown={textShown}
+          onShow={
+            // A chapter is too much to stand in a note
+            ref.verse === undefined
+              ? undefined
+              : () => {
+                  const focused = !mobile || writing.current;
+                  close(true);
+                  editor.update(
+                    () => {
+                      const node = $getNodeByKey(nodeKey);
+                      if ($isScriptureRefNode(node)) node.setShown(!shown);
+                    },
+                    focused ? undefined : { tag: SKIP_DOM_SELECTION_TAG },
+                  );
+                }
+          }
           onRemove={() => {
             setOpen(false);
             const focused = !mobile || writing.current;
@@ -361,6 +409,7 @@ export function ScriptureChip({
               editor.update(() => {
                 const node = $getNodeByKey(nodeKey);
                 if (!$isScriptureRefNode(node)) return;
+                if (written) return $unlinkWords(node);
                 if (!focused) node.selectPrevious();
                 node.remove();
                 // Phones, a note only being read: no focus, so no keyboard
@@ -407,6 +456,8 @@ function RefPreview({
   scripture,
   written,
   markState,
+  textShown,
+  onShow,
   onClose,
   onRemove,
 }: {
@@ -416,10 +467,14 @@ function RefPreview({
   onClosed: () => void;
   anchor: React.RefObject<HTMLSpanElement | null>;
   scripture: ScriptureRef;
-  /** Copied from paper: named by the reading translation's own numbers. */
+  /** The writer's own words: named by the reading translation's own numbers. */
   written: boolean;
   /** Tagged with a mark (#216): its state, said when it can't follow. */
   markState: RefMarkState | null;
+  /** The verse's text stands in the note already: not said twice here. */
+  textShown: boolean;
+  /** Puts it there, or takes it away; absent for a whole chapter. */
+  onShow?: () => void;
   onClose: (restore: boolean) => void;
   onRemove: () => void;
 }) {
@@ -506,6 +561,8 @@ function RefPreview({
   ) : !resolved ? (
     <p className="text-control text-muted-foreground">{t("note.refLoading")}</p>
   ) : null;
+  const showLabel = textShown ? t("noteLinks.hide") : t("noteLinks.show");
+  const removeLabel = written ? t("noteLinks.unlink") : t("note.removeRef");
   const read = () => {
     onClose(false);
     // Where this translation has it (BPH Mal 3,20, not Mal 4,2)
@@ -517,7 +574,7 @@ function RefPreview({
     onRead?.(scripture, scripture, elsewhere.id);
   };
 
-  if (mobile) return <RefDrawer {...{ open, onClosed, kit, title, ariaLabel: spoken, closeName: named, markState, status, verseText, readRef, onClose, onRemove }} read={notHere ? (elsewhere ? readElsewhere : null) : read} readLabel={notHere && elsewhere ? t("note.readIn", { abbr: elsewhere.abbreviation }) : t("note.readHere")} />;
+  if (mobile) return <RefDrawer {...{ open, onClosed, kit, title, ariaLabel: spoken, closeName: named, markState, status, verseText: textShown ? null : verseText, readRef, showLabel, onShow, removeLabel, onClose, onRemove }} read={notHere ? (elsewhere ? readElsewhere : null) : read} readLabel={notHere && elsewhere ? t("note.readIn", { abbr: elsewhere.abbreviation }) : t("note.readHere")} />;
 
   return (
     <Popover open onOpenChange={(o, details) => !o && onClose(details.reason !== "outside-press")}>
@@ -532,7 +589,7 @@ function RefPreview({
       >
         <p className="font-serif text-reading font-semibold">{title}</p>
         {markState && <MarkStateLine state={markState} />}
-        {status ?? (
+        {textShown ? null : status ?? (
           <p
             className="overflow-hidden font-serif text-phone leading-[1.6] text-foreground"
             style={{
@@ -550,8 +607,13 @@ function RefPreview({
               <ArrowRight aria-hidden />
             </Button>
           )}
+          {onShow && (
+            <Button variant="soft" size="compact" onClick={onShow}>
+              {showLabel}
+            </Button>
+          )}
           <Button variant="ghost" size="compact" className="text-muted-foreground" onClick={onRemove}>
-            {t("note.removeRef")}
+            {removeLabel}
           </Button>
         </div>
       </PopoverContent>
@@ -581,6 +643,9 @@ function RefDrawer({
   readRef,
   read,
   readLabel,
+  showLabel,
+  onShow,
+  removeLabel,
   onClose,
   onRemove,
 }: {
@@ -599,6 +664,9 @@ function RefDrawer({
   /** null: nowhere to read it (not in this translation, nor in WEB). */
   read: (() => void) | null;
   readLabel: string;
+  showLabel: string;
+  onShow?: () => void;
+  removeLabel: string;
   onClose: (restore: boolean) => void;
   onRemove: () => void;
 }) {
@@ -636,7 +704,7 @@ function RefDrawer({
             <MarkStateLine state={markState} />
           </div>
         )}
-        {status ? (
+        {!verseText ? null : status ? (
           <div className="shrink-0 px-[20px] py-2">{status}</div>
         ) : (
           <ScrollArea className="min-h-0" viewportClassName="max-h-[min(45dvh,20rem)] overscroll-contain">
@@ -650,8 +718,13 @@ function RefDrawer({
               <ArrowRight aria-hidden />
             </Button>
           )}
+          {onShow && (
+            <Button variant="soft" size="touch" onClick={onShow}>
+              {showLabel}
+            </Button>
+          )}
           <Button variant="ghost" size="touch" className="text-muted-foreground" onClick={onRemove}>
-            {t("note.removeRef")}
+            {removeLabel}
           </Button>
         </div>
       </DrawerContent>

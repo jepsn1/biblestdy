@@ -1841,6 +1841,79 @@
   }
 }
 
+/* A verse's text in a note (reader/shown-verse): a quotation, not a thing. A thin
+   line in the note's ink, the text a step quieter than the writer's own */
+.verse-shown {
+  display: block;
+  margin-block: 6px 10px;
+  padding: 1px 0 1px 16px;
+  box-shadow: inset 2px 0 0 color-mix(in oklch, var(--note-ink), transparent 62%);
+  font-size: var(--text-reading);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.6;
+  color: color-mix(in oklch, var(--foreground), var(--muted-foreground) 45%);
+  overflow-wrap: break-word;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  & sup {
+    margin-right: 0.25em;
+    font: 500 0.62em/1 var(--font-sans);
+    vertical-align: 0.45em;
+    color: var(--muted-foreground);
+  }
+  &:is([data-hover], [data-spot]) {
+    box-shadow: inset 2px 0 0 var(--note-ink);
+  }
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: inset 2px 0 0 var(--note-ink);
+    }
+  }
+  &[data-selected] {
+    border-radius: 4px;
+    box-shadow:
+      inset 2px 0 0 var(--note-ink),
+      0 0 0 1px var(--background),
+      0 0 0 3px var(--ring);
+  }
+  @media (forced-colors: active) {
+    border-left: 2px solid;
+  }
+}
+/* Last in its paragraph the browser keeps a line after it, where the caret
+   stands: that line is the space under it */
+:is(p, li, h1, h2, h3, h4):has(> [data-scripture-ref] + br:last-child):has(> [data-scripture-ref]:nth-last-child(2) > .verse-shown) {
+  margin-bottom: 0;
+  & > [data-scripture-ref]:nth-last-child(2) > .verse-shown {
+    margin-bottom: -8px;
+  }
+}
+.verse-shown-from {
+  display: block;
+  margin-top: 2px;
+  font: 500 var(--text-meta) / 1.5 var(--font-sans);
+  color: var(--note-ink-text);
+}
+/* "Link to verse" at the words selected in a note (reader/link-pill) */
+.link-pill {
+  position: absolute;
+  z-index: 5;
+  padding: 4px;
+  border-radius: var(--radius-field);
+  background-color: var(--surface-float);
+  box-shadow: var(--depth-float);
+  animation: note-pill-in 120ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
+
 /* An annotation or a highlight in a note, torn out of the Bible page (reader/clipping-view):
    the paper is drawn, so its edge and shadow follow the tear */
 .clipping {

@@ -95,11 +95,22 @@ export interface MarkLink {
 }
 
 const MARK_TITLE = /^mark:(hl|pen):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+
+/**
+ * The verse's text stands in the note under the link: `shown` last in its title,
+ * alone or after what else it says ("written shown"). Never the text itself
+ * (docs/LICENSING.md): it is fetched when it is shown.
+ */
+const SHOWN = /(?:^|\s)shown$/
+const unshown = (title: string) => title.trim().replace(SHOWN, '')
+export const isShownTitle = (title: string | null | undefined): boolean => SHOWN.test(title?.trim() ?? '')
+export const shownTitle = (title: string | null): string => (title ? `${title} shown` : 'shown')
+
 const KIND_TAG: Record<MarkLinkKind, string> = { highlight: 'hl', annotation: 'pen' }
 
 /** The mark a link's title names; null for no title or any other title. */
 export function parseMarkTitle(title: string | null | undefined): MarkLink | null {
-  const m = title ? MARK_TITLE.exec(title.trim()) : null
+  const m = title ? MARK_TITLE.exec(unshown(title)) : null
   if (!m) return null
   return { kind: m[1].toLowerCase() === 'hl' ? 'highlight' : 'annotation', id: m[2].toLowerCase() }
 }
@@ -118,7 +129,7 @@ export const WRITTEN_TITLE = 'written'
 
 /** Whether a link's title says its text is to be shown as written. */
 export function isWrittenTitle(title: string | null | undefined): boolean {
-  return title?.trim() === WRITTEN_TITLE
+  return !!title && unshown(title) === WRITTEN_TITLE
 }
 
 /** A reference a body cites, with the mark it was tagged with, if any. */

@@ -8,6 +8,7 @@ import { bookLocale } from "~/lib/book-name";
 import { cn } from "~/lib/utils";
 import { VerseField } from "../notes/add-reference";
 import { filterMarks, type PageMark } from "../notes/page-marks";
+import "../locales/note-links";
 import { MarkRow } from "./mark-row";
 
 export type VersePickerProps = {
@@ -16,6 +17,8 @@ export type VersePickerProps = {
   /** Closed: with the reference picked, or none (Esc, ×, outside). */
   /** `mark`: a page mark picked (#216) — the chip is tagged with it. */
   onClose: (ref?: ScriptureRef, mark?: MarkLink) => void;
+  /** Selected words to link to it; absent: the verse goes in the text. */
+  words?: string;
   /** The open chapter's marks (#191), listed under the field. */
   marks?: PageMark[];
   /** A mark's kind in words. */
@@ -28,7 +31,7 @@ export type VersePickerProps = {
  * (note-panel loads it when idle), so neither the reader's first paint nor
  * the editor chunk carries Base UI's dialog and drawer.
  */
-export function VersePicker({ open, mobile, onClose, marks = [], describe = () => "" }: VersePickerProps) {
+export function VersePicker({ open, mobile, onClose, words, marks = [], describe = () => "" }: VersePickerProps) {
   const { t, i18n } = useTranslation();
   const locale = bookLocale(i18n.language);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -84,19 +87,21 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
         close(ref);
         return null;
       }}
-      label={t("note.insertVerseLabel")}
-      placeholder={t("note.insertVersePlaceholder")}
-      previewKey="note.insertPreview"
-      submitLabel={t("note.insert")}
+      label={words ? t("noteLinks.field") : t("noteLinks.insertField")}
+      placeholder={t("noteLinks.placeholder")}
+      previewKey={words ? "noteLinks.preview" : "noteLinks.insertPreview"}
+      submitLabel={words ? t("noteLinks.link") : t("note.insert")}
     />
   );
+  const title = words ? t("noteLinks.title") : t("note.insertVerseTitle");
+  const help = words ? t("noteLinks.help", { words: words.length > 60 ? `${words.slice(0, 57).trimEnd()}…` : words }) : t("noteLinks.insertHelp");
   // Focus goes back to the note by the editor's own hand (verse-button)
   return mobile ? (
     <Drawer open={open} onOpenChange={(o) => !o && close()}>
       <DrawerContent showCloseButton className="px-[20px] pb-4" initialFocus={inputRef} finalFocus={false}>
         <DrawerHeader className="mb-6 px-0">
-          <DrawerTitle className="pr-[40px]">{t("note.insertVerseTitle")}</DrawerTitle>
-          <DrawerDescription>{t("note.insertVerseDescription")}</DrawerDescription>
+          <DrawerTitle className="pr-[40px]">{title}</DrawerTitle>
+          <DrawerDescription>{help}</DrawerDescription>
         </DrawerHeader>
         <div className="flex min-h-0 flex-col gap-6">
           {field}
@@ -108,8 +113,8 @@ export function VersePicker({ open, mobile, onClose, marks = [], describe = () =
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent initialFocus={inputRef} finalFocus={false}>
         <DialogHeader>
-          <DialogTitle>{t("note.insertVerseTitle")}</DialogTitle>
-          <DialogDescription>{t("note.insertVerseDescription")}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         {field}
         {onPage}

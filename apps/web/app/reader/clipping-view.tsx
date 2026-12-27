@@ -28,7 +28,7 @@ if (typeof document !== "undefined") document.addEventListener("scroll", (e) => 
 const translationsQuery = { queryKey: ["translations"], queryFn: () => api<Translation[]>("/api/translations"), staleTime: Infinity };
 
 /** Whether it is on screen, or within `margin` of it. Once true it stays so. */
-function useSeen(ref: React.RefObject<HTMLElement | null>, margin: string): boolean {
+export function useSeen(ref: React.RefObject<HTMLElement | null>, margin: string): boolean {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (seen || !ref.current) return;
