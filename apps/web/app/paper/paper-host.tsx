@@ -30,6 +30,7 @@ import {
 import { paperApi, problemOf } from "./paper-api";
 import { PaperSheet } from "./paper-sheet";
 import { paperSession, sendHeldPages, type PaperSession } from "./paper-session";
+import { PhonePush } from "./phone-push";
 import { prepareImage, type PreparedImage } from "./prepare-image";
 import { finishedBetween } from "./sheet-state";
 
@@ -42,7 +43,12 @@ type Sheet = { request: PaperRequest; session: PaperSession };
  * finish in the background. Mounted once, at the app root, for one user. */
 export function PaperHost() {
   const user = useSignedInUser();
-  return user ? <Host userId={user} /> : null;
+  return user ? (
+    <>
+      <Host userId={user} />
+      <PhonePush />
+    </>
+  ) : null;
 }
 
 function Host({ userId }: { userId: string }) {
