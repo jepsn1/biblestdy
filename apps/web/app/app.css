@@ -2516,6 +2516,43 @@ main[data-kb] {
     animation: none;
   }
 }
+/* A blank note opened to be scanned into: the wait is what the page is about.
+   Clear of the title and the first lines, where writing can begin all the same */
+[data-note-pill]:has(.note-wait) {
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 16px;
+  /* Little room (large text): this goes first, its buttons never */
+  &::before {
+    content: "";
+    flex: 0 1 184px;
+  }
+}
+.note-wait {
+  display: flex;
+  width: 100%;
+  max-width: 24rem;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-block: auto;
+  padding: 28px 24px 20px;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-raised);
+  box-shadow: var(--depth-float);
+  text-align: center;
+  pointer-events: auto;
+  animation: note-pill-in 180ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  @media (forced-colors: active) {
+    border: 1px solid;
+  }
+}
 @keyframes note-pill-in {
   from {
     opacity: 0;

@@ -34,6 +34,8 @@ The feature is **done** only when the notification works on his iPhone (slice 6)
 | Page failed | the existing `trouble` text for its cause | same | see below |
 | Couldn't ask | No connection. Try again. | Ingen forbindelse. Prøv igen. | Try again |
 
+**A blank note** (from Notes, the palette, the new-note choice): the row is a card in the middle of the page instead, "Scan with your phone", with what to do. A small row at the foot of an empty note read as "it just opened writing" (owner, 2026-12-27). From the first letter typed it is the row again.
+
 **Page failed:**
 - `unreadable`, `too_long`, `not_notes`: "Scan again" / "Scan igen" (asks the phone again).
 - `refused`: no "Scan again"; its text already says to write it yourself.
