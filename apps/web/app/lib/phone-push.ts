@@ -72,6 +72,14 @@ export function declinePush(now = Date.now()): void {
   }
 }
 
+/** How it stands on this phone, for Settings. `old`: the installed app was built
+ * without it. Null: not an iPhone app. */
+export type PushState = "old" | "prompt" | "granted" | "denied";
+export async function pushState(): Promise<PushState | null> {
+  if (Capacitor.getPlatform() !== "ios") return null;
+  return hasPush() ? (await plugin.checkPermissions()).receive : "old";
+}
+
 /** "Turn on": Apple's question, and after a yes this phone's number. */
 export async function turnOnPush(locale: BookLocale): Promise<void> {
   if (!hasPush()) return;
