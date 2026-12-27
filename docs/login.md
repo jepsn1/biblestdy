@@ -82,6 +82,8 @@ handle /.well-known/assetlinks.json {
 
 ### The session
 
+A sign-in lasts 90 days from the last visit (owner, 2026-12-27; `STAY_SIGNED_IN_S`), on every device. Signing out ends it at once.
+
 As today: a successful sign-in answers with `set-auth-token` to shell origins; the page keeps it in the Keychain/Keystore and sends it as `Authorization: Bearer`. The same for every new route.
 
 ## 4. Keys (env)

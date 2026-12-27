@@ -217,6 +217,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.stubGlobal('fetch', realFetch));
 
+describe('staying signed in', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const daysLeft = (row: Row) =>
+    Math.round((+new Date(row.expiresAt as Date) - Date.now()) / DAY);
+
+  it('90 days from the last visit; a sign-in from before that joins at its next', async () => {
+    const t = make();
+    const { cookie, headers } = await t.byCode('stay@example.com');
+    expect(headers.getSetCookie().join()).toContain(`Max-Age=${90 * 86_400}`);
+    expect(daysLeft(t.tables.session[0])).toBe(90);
+    t.tables.session[0].expiresAt = new Date(Date.now() + 3 * DAY);
+    expect(await t.signedIn({ cookie })).toBe(true);
+    expect(daysLeft(t.tables.session[0])).toBe(90);
+  });
+});
+
 describe('password', () => {
   it('is created together with a right code, and then opens the account', async () => {
     const t = make();
