@@ -150,7 +150,7 @@ Only for deleting and for an error in a form. Logging out isn't deleting: a `sof
 | Topic chip / verse chip | `text-phone` / `text-control`, `font-medium` | 16/24, 14/20 | foreground |
 
 - Sizes come only from the tokens; lint rejects anything else. `text-phone` is 16px everywhere, not only on phones. `text-list` (13) and `text-meta` (12) are for dense chrome and licence lines, not for pages.
-- Weights: 400 to read, 500 for names and buttons, 600 only beside weaker text. No 700. No `tracking-*` or `leading-*`.
+- Weights: 400 to read, 500 for names and buttons, 600 only beside weaker text. No 700, except inside a note (owner, 2026-12-27): its title and headings are 700 and bold words 600, so a bold line under a heading never outranks it; a heading has 20–28 above and at most 8 below. No `tracking-*` or `leading-*`.
 - Muted is `text-muted-foreground`. Never fade text with opacity (lint).
 - No capitals. Small headings are the 14/600 `label`.
 - Counts and dates: `tabular-nums`.
