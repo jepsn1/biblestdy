@@ -64,7 +64,7 @@ export function useNewNote(r: ReaderActions, show?: (id: string) => void) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const { create } = useNoteActions();
-  const startPaper = useStartPaper();
+  const startPaper = useStartPaper(show);
   const offered = usePaperOffered() === true;
   const [choosing, setChoosing] = useState(false);
   const creating = useRef(false);

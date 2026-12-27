@@ -97,9 +97,18 @@ export function closeTheNote(id?: string) {
   dropUntouched(before.id);
 }
 
+/** A phone was asked for a page for it, by this tab (paper/asked.ts). */
+function waits(id: string): boolean {
+  try {
+    return !!sessionStorage.getItem("paper.asked")?.includes(id);
+  } catch {
+    return false;
+  }
+}
+
 /** A note begun here and never written in: gone without a word. */
 export function dropUntouched(id: string) {
-  if (!freshNotes.has(id)) return;
+  if (!freshNotes.has(id) || waits(id)) return;
   const note = readDraft(id) ?? queryClient.getQueryData<Note[]>(ALL_NOTES)?.find((n) => n.id === id);
   if (note && isUntouched({ id, title: note.title, body: note.body })) void discardNote(queryClient, id, note.body);
 }

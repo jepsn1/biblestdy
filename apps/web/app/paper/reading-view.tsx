@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { cn } from "~/lib/utils";
+import { hasHandCamera } from "./camera";
 import { PageSheet, ProblemNote, SheetTitle } from "./sheet-parts";
-import { canSkip, readingNow, type SheetPage, type SheetState } from "./sheet-state";
+import { canSkip, readingNow, TROUBLE, type SheetPage, type SheetState } from "./sheet-state";
 
 /** When "a little longer" is said: most pages are done by then. */
 const SLOW_MS = 15_000;
@@ -62,18 +63,6 @@ export function ReadingView({
     </div>
   );
 }
-
-const TROUBLE = {
-  unreadable: "unreadable",
-  blank: "unreadable",
-  too_long: "too_long",
-  refused: "refused",
-  not_notes: "not_notes",
-  service: "service",
-  interrupted: "service",
-  unavailable: "wait",
-  budget: "wait",
-} as const;
 
 /** Some pages couldn't be read: what is wrong with each, and the ways on. */
 export function TroubleView({
@@ -168,7 +157,7 @@ function Retakes({ main, code, canTake, busy, onRetake, onRetry }: { main: boole
     <>
       {photo && (
         <Button variant={main ? "paper" : "soft"} size="touch" disabled={busy} onClick={onRetake}>
-          {t("paper.tray.retake")}
+          {t(hasHandCamera() ? "paper.tray.retake" : "paper.tray.choose")}
         </Button>
       )}
       {again && (

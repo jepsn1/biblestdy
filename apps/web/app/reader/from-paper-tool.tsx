@@ -15,6 +15,8 @@ export function FromPaperTool() {
     <button
       type="button"
       title={t("noteEditor.scan")}
+      // The caret stays where it is: you write on while the phone scans
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onFromPaper}
       className="note-tool row-answers"
     >

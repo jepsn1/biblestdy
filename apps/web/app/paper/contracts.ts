@@ -68,10 +68,13 @@ export interface NotePaperProps {
   /** The person is asked which of two texts to go on with: nothing goes into
    * either until they have said. */
   undecided: boolean;
+  /** At the foot of the note, over its text: where what the phone is doing is
+   * said. */
+  pillAt: HTMLElement | null;
   /** A check's question is on screen: the text it asks about needs room. */
   onAsking(asking: boolean): void;
 }
 
 /** `ComparePane` fills its parent, which the editor sizes: a pane beside the
  * text on desktop, about 45% of the height above it on a phone. */
-export type ComparePaneProps = Omit<NotePaperProps, "onAsking" | "tight" | "undecided">;
+export type ComparePaneProps = Omit<NotePaperProps, "onAsking" | "pillAt" | "tight" | "undecided">;

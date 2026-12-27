@@ -2477,17 +2477,49 @@ main[data-kb] {
 /* The page: what is stuck to its top is never scrolled over (note-panel-body.tsx);
    its end stands clear of the tabs, or of the screen's edge */
 .note-page > [data-slot="scroll-area-viewport"] {
-  scroll-padding: calc(var(--caps-over, 0px) + var(--note-over, 0px)) 0 16px;
+  scroll-padding: calc(var(--caps-over, 0px) + var(--note-over, 0px)) 0 calc(16px + var(--note-pill, 0px));
 }
 .note-rest {
-  min-height: 24px;
+  min-height: calc(24px + var(--note-pill-space, 0px));
   [data-notes-editor] & {
-    min-height: calc(24px + max(var(--bar-bottom), var(--corner-bottom)));
+    min-height: calc(24px + max(var(--bar-bottom), var(--corner-bottom)) + var(--note-pill-space, 0px));
   }
   @media (width >= 48rem) {
     [data-note-sheet] & {
-      min-height: 64px;
+      min-height: calc(64px + var(--note-pill-space, 0px));
     }
+  }
+}
+/* What the phone is doing for this note (paper/phone-pill.tsx): one row that
+   floats at its foot, as wide as its words, over whatever part is in sight */
+[data-note-pill] {
+  position: absolute;
+  z-index: 10;
+  inset: auto 0 16px;
+  display: flex;
+  justify-content: center;
+  padding-inline: 16px;
+  pointer-events: none;
+  @media (width < 40rem) {
+    [data-notes-editor] & {
+      bottom: calc(var(--bar-bottom) + 8px);
+    }
+  }
+}
+.note-pill {
+  max-width: 100%;
+  padding-left: 16px;
+  box-shadow: var(--depth-float);
+  pointer-events: auto;
+  animation: note-pill-in 180ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes note-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 .note-edge {
@@ -3099,7 +3131,7 @@ main[data-kb] {
   /* An open note's page runs on under the tabs; its scrollbar ends there */
   [data-notes-editor] .note-page {
     & > [data-slot="scroll-area-viewport"] {
-      scroll-padding-bottom: calc(var(--bar-bottom) + 16px);
+      scroll-padding-bottom: calc(var(--bar-bottom) + 16px + var(--note-pill, 0px));
     }
     & > [data-slot="scroll-area-scrollbar"] {
       height: calc(100% - var(--bar-bottom) - var(--caps-over, 0px));
