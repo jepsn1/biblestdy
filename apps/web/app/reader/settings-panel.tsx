@@ -114,7 +114,7 @@ function saveSize(size: Parameters<typeof saveTextSize>[0]) {
 
 /** Taking back the yes to reading paper pages: one press, as easy as giving it
  * was. Only there once given; the yes itself is asked for where a page is
- * photographed, with its full wording. Still there when no reader is on. */
+ * scanned, with its full wording. Still there when no reader is on. */
 function PaperConsentRow({ from }: { from?: BackTo }) {
   const { t } = useTranslation();
   const qc = useQueryClient();

@@ -8,12 +8,9 @@ import "./paper-drawing.css";
  * as `[--w:…]`.
  */
 export function PaperDrawing({
-  onAccent = false,
   onPick,
   className,
 }: {
-  /** On the filled button. */
-  onAccent?: boolean;
   /** A click on it does what the button beside it does; that one is for
    * keyboards and screen readers. */
   onPick?: () => void;
@@ -23,7 +20,6 @@ export function PaperDrawing({
   return (
     <span
       aria-hidden
-      data-on-accent={onAccent || undefined}
       data-stir={onPick && ""}
       onClick={onPick}
       className={cn("paper-sheets relative block", onPick ? "pointer-events-auto cursor-pointer" : "pointer-events-none", className)}

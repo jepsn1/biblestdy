@@ -105,13 +105,13 @@ export function BookNotesPanel({ translationId, translations, book, chapter, onO
         {nothing ? (
           <div className="flex flex-col gap-3 pt-2">
             <p className="pb-2 font-serif text-reading text-pretty">
-              {t(offered ? "notesPanel.emptyBookPaper" : "notesHome.bookEmpty", { book: nameOf(book) })}
+              {t("notesHome.bookEmpty", { book: nameOf(book) })}
             </p>
-            <PaperSlab variant="button" place={about} className="w-full" />
-            <Button variant={offered === false ? "paper" : "soft"} size="xl" className="w-full" onClick={() => void write()}>
+            <Button variant="paper" size="xl" className="w-full" onClick={() => void write()}>
               <PenLine aria-hidden />
               {t("notesHome.write")}
             </Button>
+            <PaperSlab variant="button" place={about} className="w-full" />
           </div>
         ) : (
           <div className="flex flex-col items-start gap-5">

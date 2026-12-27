@@ -4,7 +4,7 @@ import { formatScriptureHref, sameAbout, scriptureLinkMarkdown, scriptureLinks }
 import { isNativeShell } from "~/lib/api-base";
 import { cn } from "~/lib/utils";
 import type { MDXEditorMethods } from "@mdxeditor/editor";
-import { Camera, Ellipsis, Library, Maximize2, Tag, Trash2 } from "lucide-react";
+import { ScanText, Ellipsis, Library, Maximize2, Tag, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -51,7 +51,7 @@ import { NoteTourHost } from "../notes/tour-host";
 import { underBook } from "../notes/under-book";
 import type { ComparePaneProps, NotePaperProps } from "../paper/contracts";
 import { usePaperOffered, usePaperStatus } from "../paper/open-paper";
-import { usePhotograph } from "../paper/photograph";
+import { useScan } from "../paper/scan";
 import { usePaperCompare } from "../paper/use-paper-compare";
 import type { PaperTextHandle } from "./paper-bridge";
 import { MARKER } from "./note-markers";
@@ -737,7 +737,7 @@ export function NotePanelBody({
   const [writing, setWriting] = useState(false);
   const stops = useRef(0);
   useEffect(() => () => window.clearTimeout(stops.current), []);
-  // Short in rem (large text, #196; a desktop too): "From paper" is in the
+  // Short in rem (large text, #196; a desktop too): "Scan paper note" is in the
   // menu only, the photo's row is short words, the desktop's tools one row
   const roomy = useViewportFits(roomyFits, true, "height");
   const tight = !roomy;
@@ -813,8 +813,8 @@ export function NotePanelBody({
       setLook(false);
     };
   }, [fresh, note.id]);
-  const photograph = usePhotograph();
-  const fromPaper = useCallback(() => photograph({ target: "insert", noteId: note.id }), [photograph, note.id]);
+  const scan = useScan();
+  const fromPaper = useCallback(() => scan({ target: "insert", noteId: note.id }), [scan, note.id]);
   const [paperText, setPaperText] = useState<PaperTextHandle | null>(null);
   const bridge = usePaperBridge(paperText, !!editorError && !editorLive, {
     title: () => latest.current.title,
@@ -935,8 +935,8 @@ export function NotePanelBody({
             <DropdownMenuContent align="end" finalFocus={() => leads.current !== "topic"}>
               {(mobile || besidePhoto || tight) && paperOffered && extras && (
                 <DropdownMenuItem onClick={fromPaper}>
-                  <Camera aria-hidden />
-                  {t("notesHome.fromPaper")}
+                  <ScanText aria-hidden />
+                  {t("notesHome.slab")}
                 </DropdownMenuItem>
               )}
               {extras && (

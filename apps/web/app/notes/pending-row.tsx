@@ -72,7 +72,7 @@ export function PendingReadings({
   return (
     <section aria-labelledby={id}>
       <h2 id={id} className="sr-only">
-        {t("notesHome.fromPaper")}
+        {t("notesHome.scanned")}
       </h2>
       <Card as="ul">
         {finished.map((noteId) => (

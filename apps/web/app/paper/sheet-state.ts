@@ -154,7 +154,7 @@ export function toRead(s: Pick<SheetState, "pages">): number {
   return s.pages.filter((p) => p.state !== "read" && p.state !== "skipped").length;
 }
 
-/** Pages to ask about when the sheet closes: photographed, not read. */
+/** Pages to ask about when the sheet closes: scanned, not read. */
 export function hasUnread(s: Pick<SheetState, "status" | "pages">): boolean {
   return s.pages.length > 0 && (s.status === "collecting" || s.status === "attention");
 }

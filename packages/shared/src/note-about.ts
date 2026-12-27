@@ -3,7 +3,7 @@ import type { Scheme } from './versification.js'
 
 /**
  * The book a note was put under, besides those it cites (note-place). `null` =
- * none. A chapter is only ever stored from a photographed page's own heading,
+ * none. A chapter is only ever stored from a scanned page's own heading,
  * or from before December 2026; nobody is asked for one.
  *
  * `scheme` says whose chapter numbering `chapter` uses, so Danish Joel 3 or

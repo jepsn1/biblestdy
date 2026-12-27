@@ -8,8 +8,9 @@ From a first test of Sonnet 5.5 on three of the owner's real pages (low and medi
 - **A4. Metadata.** iPhone photos carry GPS: stripping on the client AND the server is a must-pass test.
 - **A5. No personal test data.** The owner's photos and their text never enter the repo, fixtures, screenshots or logs. Fixtures are invented.
 
-- **A7. The camera first (owner, 2026-12-26).** On a phone or tablet every "Photograph a page" opens the camera in the tap itself, web and app; the sheet comes once there is a photo. Closing the camera leaves you where you were, and removing the last page closes the sheet. No "Choose photos" there. Asked for the yes first: "Yes" opens the camera. Computers: the same with the file picker. The big card is for Notes with no notes yet; after that a normal button. Replaces decision 3, "returns to the sheet" and the two equal buttons below. Code: `paper/photograph.ts`.
-- **A6. No camera plugin (replaces section 10's plugin; approved by the owner 2026-12-25).** The app uses the web photo input. Build 1.1.0 (#285) adds only the iOS permission text, so the native fingerprint is unchanged and older builds keep their OTA updates. `canPhotograph()` is true in the app only from installed version 1.1 (`lib/shell-version.ts`, told by the updater at launch).
+- **A15. "Scan paper note", and writing first (owner, 2026-12-27; wins over every wording and order below).** The way in is called "Scan paper note" / "Scan papirnote" everywhere, "Scan" where there is little room, with the `ScanText` icon. The interface never says "photograph", "take a photo" or "from paper"; a note made so is marked "Scanned" / "Scannet", and its picture is "your scan" / "din scanning". Privacy and the consent text say "photo", because that is what is sent. "Write a note" stands first and is the filled button; scanning stands second and is `raised`.
+- **A7. The camera first (owner, 2026-12-26).** On a phone or tablet every "Scan paper note" opens the camera in the tap itself, web and app; the sheet comes once there is a photo. Closing the camera leaves you where you were, and removing the last page closes the sheet. No "Choose photos" there. Asked for the yes first: "Yes" opens the camera. Computers: the same with the file picker. The big card is for Notes with no notes yet; after that a normal button. Replaces decision 3, "returns to the sheet" and the two equal buttons below. Code: `paper/scan.ts`.
+- **A6. No camera plugin (replaces section 10's plugin; approved by the owner 2026-12-25).** The app uses the web photo input. Build 1.1.0 (#285) adds only the iOS permission text, so the native fingerprint is unchanged and older builds keep their OTA updates. `canScan()` is true in the app only from installed version 1.1 (`lib/shell-version.ts`, told by the updater at launch).
 - **A7. Measured on one real Danish page (2026-12-25, 8 reads per variant):** about 1.5 wrong words of 64, 3–4 s, $0.015. A prompt that asked for real words, and medium effort, were not better, so the prompt and low effort stay.
 - **A8. The text is the note (2026-12-25; replaces what sections 5.4 and 6 D/E say of the rows round the text).** On a phone at rest at least 55% of the screen's height is the note's text; with the photo open, photo and text have at least 80% together (`paper-flow.mjs`, flow `room`, measures both).
   - One row for paper: one thumbnail with the number of pages, "Se siden", "Tjek 3 steder". What was left out is said there on the visit the page came in, until OK; later beside the questions.
@@ -528,7 +529,7 @@ Reserve $0.18 per **attempt** under a lock and settle from real usage. If usage 
 ## 10. Mobile shell (R3)
 
 - `@capacitor/camera` pinned to one exact 8.x version that has `takePhoto` and `chooseFromGallery` (8.2.10 does; 8.0.0 does not; do not take 9.x), in `apps/mobile` and `apps/web`, imported lazily. Results go through the same preparation as web files.
-- `canPhotograph()` = web, or shell with `Capacitor.isPluginAvailable('Camera')`. **Every** image input, drop and paste path is gated on it: on today's iOS builds an image input can offer the camera, and without `NSCameraUsageDescription` iOS terminates the app.
+- `canScan()` = web, or shell with `Capacitor.isPluginAvailable('Camera')`. **Every** image input, drop and paste path is gated on it: on today's iOS builds an image input can offer the camera, and without `NSCameraUsageDescription` iOS terminates the app.
 - Info.plist strings, English base plus `da.lproj/InfoPlist.strings`. Camera: "Take a photo of your paper notes to turn them into a note." / "Tag et billede af dine noter på papir, så de bliver til en note." Provide the two photo-library strings as well. No Android `CAMERA` permission.
 - `hideKeyboard()` before the camera; one `lightTap()` on arrival.
 - New `lib/ota-hold.ts`: `holdUpdates(): () => void`, `updatesHeld()`. `ota-native.ts` skips applying while held. Held from opening the camera until uploads are confirmed.
@@ -596,7 +597,7 @@ export type PaperRequest =
   | { target: 'new'; place?: NoteAbout; files?: File[]; camera?: boolean }
   | { target: 'insert'; noteId: string; files?: File[]; camera?: boolean }
 export function openPaper(r: PaperRequest): void
-export function canPhotograph(): boolean
+export function canScan(): boolean
 export function usePaperStatus(): PaperStatus | undefined   // no request without a session
 export function useOpenReadings(): PaperReading[]
 ```

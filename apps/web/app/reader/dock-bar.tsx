@@ -13,7 +13,7 @@ import {
   useTranslation as useEditorTranslation,
 } from "@mdxeditor/editor";
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, COMMAND_PRIORITY_CRITICAL, REDO_COMMAND, UNDO_COMMAND } from "lexical";
-import { Bold, Camera, CaseSensitive, Italic, List, ListChecks, ListOrdered, Redo2, Underline, Undo2, type LucideIcon } from "lucide-react";
+import { Bold, ScanText, CaseSensitive, Italic, List, ListChecks, ListOrdered, Redo2, Underline, Undo2, type LucideIcon } from "lucide-react";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,7 @@ import { VerseButton } from "./verse-button";
  * by the #277 panel). Like Apple Notes' bar: only actions on the bar, the
  * toggles grouped in a format panel —
  *
- *   [Aa] [Verse] [Camera]  ·······  [↶ ↷] [⌄]
+ *   [Aa] [Verse] [Scan]    ·······  [↶ ↷] [⌄]
  *
  * Aa opens the panel over the bar (it pushes the text up, Jonas F6): Text
  * style `[B | I | U]` (several at once) and Lists `[• | 1. | ☑]` (one at a
@@ -86,8 +86,8 @@ export function DockBar({ label }: { label: string }) {
       {onFromPaper && (
         <Platter>
           <DockButton
-            icon={Camera}
-            label={t("noteEditor.photograph")}
+            icon={ScanText}
+            label={t("noteEditor.scan")}
             onClick={() => {
               setFormatOpen(false);
               // The keyboard never covers the sheet

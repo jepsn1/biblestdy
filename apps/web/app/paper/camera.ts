@@ -1,6 +1,6 @@
 import { holdUpdates } from "~/lib/ota-hold";
 import { isImage } from "../notes/image-files";
-import { canPhotograph } from "./open-paper";
+import { canScan } from "./open-paper";
 
 /** Ends the choosing under way, with none. */
 let giveUp: (() => void) | null = null;
@@ -18,7 +18,7 @@ export function stopChoosing(): void {
  * updates are held until then.
  */
 export function choosePhotos({ several = true } = {}): Promise<File[]> {
-  if (!canPhotograph()) return Promise.resolve([]);
+  if (!canScan()) return Promise.resolve([]);
   stopChoosing();
   const release = holdUpdates();
   return new Promise((resolve) => {
@@ -44,7 +44,7 @@ export function choosePhotos({ several = true } = {}): Promise<File[]> {
 
 /** The pictures in a drop or a paste; [] where photos can't be used. */
 export function imageFiles(data: Pick<DataTransfer, "files"> | null): File[] {
-  if (!data || !canPhotograph()) return [];
+  if (!data || !canScan()) return [];
   return [...data.files].filter(isImage);
 }
 

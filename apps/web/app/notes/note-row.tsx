@@ -74,7 +74,7 @@ export const rowOpens =
 /** Full ink where the wash under it is strong. */
 const quietInk = (current?: boolean) => cn("answers", current ? "text-foreground" : "text-muted-foreground group-has-[>:is(a,button):active]/row:text-foreground");
 
-/** "Nov 12 · Romans · From paper". */
+/** "Nov 12 · Romans · Scanned". */
 export function RowDetails({ list, current, details }: { list: boolean; current?: boolean; details: ReactNode[] }) {
   return (
     <p
@@ -115,7 +115,7 @@ export function NoteRow({ note, variant, current, localizer, within, bookLabel, 
     list && fromPaper && (
       <span className="inline-flex items-center gap-1.5">
         <FileText aria-hidden className="size-4" />
-        {t("notesHome.fromPaper")}
+        {t("notesHome.scanned")}
       </span>
     ),
     ...(writtenIn ?? []).map((abbr) => <span key={abbr}>{t("notesHome.writtenIn", { abbr })}</span>),
