@@ -12,6 +12,9 @@ import { AUTH_IP_ADDRESS, AUTH_RATE_LIMIT } from './rate-limit';
 import { shellBearer } from './shell-bearer';
 import type { SignInConfig } from './sign-in-config';
 
+/** How long a sign-in lasts without a visit. */
+export const STAY_SIGNED_IN_S = 90 * 24 * 60 * 60;
+
 /** Better Auth routes we don't use. Each would be a second, laxer way to do
  * what account-rules.ts does, or would tell who has an account. */
 export const DISABLED_PATHS = [
@@ -81,6 +84,8 @@ export function authOptions({
         },
       },
     },
+    // Counted from the last visit, renewed once a day (owner, 2026-12-27)
+    session: { expiresIn: STAY_SIGNED_IN_S },
     emailAndPassword: {
       enabled: true,
       // A password comes with an e-mail code (account-rules.ts), never before
