@@ -221,8 +221,10 @@ export function NoteEditor({
       translation={translation}
       // relative: the `@` menu's place outside a note panel (ref-typeahead)
       className={dark ? "relative dark-theme" : "relative"}
+      // Headings are the heaviest and stand nearer to what is under them; bold
+      // words are a step lighter, so they don't outrank the heading above
       // A readable line (42rem) beside a photo on a wide screen; the area stays all its width
-      contentEditableClassName="font-serif text-reading leading-relaxed [&>*]:max-w-[42rem] [&_a]:underline [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-medium [&_h2]:mb-1.5 [&_h2]:text-lead [&_h2]:font-medium [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-bold [&_h4]:font-medium [&_hr]:my-3 [&_hr]:border-hair [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
+      contentEditableClassName="font-serif text-reading leading-relaxed [&>*]:max-w-[42rem] [&_a]:underline [&_blockquote]:italic [&_h1]:mb-2 [&_h1]:text-title [&_h1]:font-bold [&_h1:not(:first-child)]:mt-7 [&_h2]:mb-1.5 [&_h2]:text-lead [&_h2]:font-bold [&_h2:not(:first-child)]:mt-6 [&_h3]:mb-1 [&_h3]:text-reading [&_h3]:font-bold [&_h3:not(:first-child)]:mt-5 [&_h4]:font-bold [&_h4:not(:first-child)]:mt-4 [&_:is(p,li,blockquote,td,th)_strong]:font-semibold! [&_hr]:my-3 [&_hr]:border-hair [&_li]:mb-0.5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5"
       plugins={[
         ...notePlugins(),
         toolbarPlugin({

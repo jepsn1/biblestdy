@@ -74,7 +74,7 @@ export function TitleField({
       aria-label={t("note.titleLabel")}
       className={cn(
         // Its lines are lower than g and p reach: room under the last one
-        "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-medium break-words placeholder:text-muted-foreground",
+        "block w-full resize-none bg-transparent pb-[0.15em] font-serif font-bold break-words placeholder:text-muted-foreground",
         "max-h-[calc(3lh+0.15em)]",
         lines === 2 && "not-focus:max-h-[calc(2lh+0.15em)]",
         className,
