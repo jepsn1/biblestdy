@@ -6,7 +6,7 @@ export class InMemoryPushStore implements PushStore {
   devices: PushDevice[] = [];
 
   save(device: PushDevice): Promise<void> {
-    this.keep(
+    void this.keep(
       (d) => d.token !== device.token && d.sessionId !== device.sessionId,
     );
     this.devices.push(device);

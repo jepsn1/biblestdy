@@ -8,6 +8,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { PAPER_SUMMARIES } from '../notes/paper-summaries';
+import { PushModule } from '../push/push.module';
 import {
   SCRIPTURE_PROVIDER,
   type ScriptureProvider,
@@ -22,7 +23,7 @@ import { PaperController, PaperUploadGuard } from './paper.controller';
 import { PaperService } from './paper.service';
 import type { PaperStore } from './paper.store';
 import { PAPER_READER, selectReader, type PaperReader } from './reader';
-import { noNotifier, SCAN_NOTIFIER, type ScanNotifier } from './scan-notifier';
+import { SCAN_NOTIFIER, type ScanNotifier } from './scan-notifier';
 import { PaperWorker } from './worker';
 
 const PAPER_STORE = Symbol('PAPER_STORE');
@@ -60,7 +61,7 @@ class PaperWorkerLife implements OnModuleInit, OnModuleDestroy {
  * every note says what paper it has (PAPER_SUMMARIES). */
 @Global()
 @Module({
-  imports: [ScriptureModule],
+  imports: [PushModule, ScriptureModule],
   controllers: [PaperController],
   providers: [
     PaperUploadGuard,
@@ -80,7 +81,6 @@ class PaperWorkerLife implements OnModuleInit, OnModuleDestroy {
           log,
         ),
     },
-    { provide: SCAN_NOTIFIER, useValue: noNotifier },
     {
       provide: PaperFinisher,
       inject: [PAPER_STORE, SCRIPTURE_PROVIDER],
