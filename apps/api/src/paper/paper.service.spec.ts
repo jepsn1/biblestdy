@@ -11,7 +11,7 @@ import { PaperFinisher } from './finisher';
 import { RESERVE_MICROS, UNFINISHED_MS, type PaperLimits } from './limits';
 import { CONSENT_VERSION, PaperService } from './paper.service';
 import type { PaperStore } from './paper.store';
-import type { ScanToNotify } from './scan-notifier';
+import type { ScanNotifier } from './scan-notifier';
 import type { PageResult } from './prompt';
 import type { PageToRead, PaperReader, ReadOutcome } from './reader';
 import {
@@ -117,7 +117,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       read,
     };
     const limits = { ...LIMITS, ...o.limits };
-    const notify = vi.fn((_: ScanToNotify) => Promise.resolve(1));
+    const notify = vi.fn<ScanNotifier['notify']>(() => Promise.resolve(1));
     /** Another API process on the same database. */
     const process = (withReader: PaperReader | null = reader) => {
       const finisher = new PaperFinisher(
@@ -1156,9 +1156,12 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       await t.worker.idle();
       const { reading } = await t.service.request(t.user, q.id);
       expect(reading).toMatchObject({ status: 'ready', asked: true });
-      expect(reading?.result?.markdown).toContain('bible:JHN.3.16');
 
       await t.service.applied(t.user, q.id);
+      // Its chapter comes from the note's: offered, not taken for granted
+      expect((await t.service.details(t.user, t.noteId)).checks).toMatchObject([
+        { kind: 'verse', suggestion: { href: 'bible:JHN.3.16' } },
+      ]);
       await expect(t.service.request(t.user, q.id)).rejects.toEqual(gone);
       await expect(t.ask(session, { id: q.id })).rejects.toEqual(
         refused('busy'),
