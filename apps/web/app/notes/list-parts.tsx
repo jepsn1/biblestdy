@@ -1,11 +1,11 @@
 import type { NoteAbout } from "@biblestdy/shared";
-import { Camera, PenLine, Plus } from "lucide-react";
+import { PenLine, Plus, ScanText } from "lucide-react";
 import { useState, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { isNativeShell } from "~/lib/api-base";
 import { cn } from "~/lib/utils";
-import { canPhotograph, usePaperOffered, usePaperStatus } from "../paper/open-paper";
+import { canScan, usePaperOffered, usePaperStatus } from "../paper/open-paper";
 import "../locales/notes-home";
 import { useTabMessage } from "../tabs/bar-state";
 import type { ListLayout } from "./list-context";
@@ -17,10 +17,10 @@ import { useStartPaper } from "./use-start-paper";
 const coarsePointer = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 /**
- * The two ways to a new note, about `place`. On the index the photo one is
- * the slab (on a desktop the band pages are dropped on); on a book's page
- * both are buttons; beside an open note both are small. Where pages can't be
- * read there is one door, and it is the filled one.
+ * The two ways to a new note, about `place`: writing first and filled,
+ * scanning second and quieter (owner, 2026-12-27). With no notes yet the scan
+ * is a card (on a desktop the band pages are dropped on); on a book's page
+ * both are buttons; beside an open note both are small.
  */
 export function Doors({
   ref,
@@ -49,7 +49,7 @@ export function Doors({
 
   const write = (
     <Button
-      variant={offered === false ? "paper" : "raised"}
+      variant="paper"
       size={layout === "pane" ? "touch" : "xl"}
       data-tour="notes-new"
       className={cn(!wide && "w-full", layout === "pane" && "flex-1")}
@@ -66,34 +66,34 @@ export function Doors({
       <div className="flex flex-col items-start gap-3">
         {write}
         {/* An app from before the camera (it would be shut down for asking) */}
-        {reads && isNativeShell() && !canPhotograph() && <p className="text-phone text-pretty text-muted-foreground">{t("notesHome.elsewhere")}</p>}
+        {reads && isNativeShell() && !canScan() && <p className="text-phone text-pretty text-muted-foreground">{t("notesHome.elsewhere")}</p>}
       </div>
     );
   else if (layout === "pane")
     doors = (
       <div className="flex flex-wrap gap-2">
+        {write}
         {offered && (
-          <Button variant="paper" size="touch" data-tour="notes-paper" className="flex-1" onClick={() => start(place)}>
-            <Camera aria-hidden />
-            {t("notesHome.fromPaper")}
+          <Button variant="raised" size="touch" data-tour="notes-paper" className="flex-1" onClick={() => start(place)}>
+            <ScanText aria-hidden />
+            {t("notesHome.scanShort")}
           </Button>
         )}
-        {write}
       </div>
     );
   else if (page === "book" || (!empty && !(wide && !coarse && offered)))
     doors = (
       <div className={cn("flex gap-3", wide ? "flex-wrap" : "flex-col")}>
-        <PaperSlab variant="button" place={place} className={wide ? "w-auto min-w-[16rem]" : undefined} />
         {write}
+        <PaperSlab variant="button" place={place} className={wide ? "w-auto" : undefined} />
       </div>
     );
   else if (wide && !coarse && offered) doors = <PaperBand place={place} over={over} large={empty} onWrite={onWrite} />;
   else
     doors = (
       <div className="flex flex-col gap-3">
-        <PaperSlab variant="empty" place={place} />
         {write}
+        <PaperSlab variant="empty" place={place} />
       </div>
     );
   return <div ref={ref}>{doors}</div>;
@@ -145,16 +145,16 @@ export function DoorBar({ shown, place, onWrite }: { shown: boolean; place?: Not
       {/* The largest text on the smallest phones: the words, not the icons */}
       <div className="@container">
         <div className="flex min-h-[56px] items-center gap-3 @max-[10rem]:gap-[8px] @max-[10rem]:[&_button]:px-[6px] @max-[10rem]:[&_svg]:hidden">
-          {offered && (
-            <Button variant="paper" size="touch" className="flex-1" onClick={() => start(place)}>
-              <Camera aria-hidden />
-              {t("notesHome.fromPaper")}
-            </Button>
-          )}
-          <Button variant={offered ? "raised" : "paper"} size="touch" className="flex-1" onClick={onWrite}>
+          <Button variant="paper" size="touch" className="flex-1" onClick={onWrite}>
             <PenLine aria-hidden />
             {t("notesHome.writeShort")}
           </Button>
+          {offered && (
+            <Button variant="raised" size="touch" className="flex-1" onClick={() => start(place)}>
+              <ScanText aria-hidden />
+              {t("notesHome.scanShort")}
+            </Button>
+          )}
         </div>
       </div>
     </div>

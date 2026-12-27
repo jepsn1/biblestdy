@@ -127,14 +127,13 @@ export function Topics({ tags }: { tags: readonly Tag[] }) {
 /** No notes yet: what this page is for, above the doors. */
 export function EmptyWords({ grand }: { grand: boolean }) {
   const { t } = useTranslation();
-  const paper = usePaperOffered() !== false;
   return (
     <div className="flex flex-col gap-2">
       <h2 className={cn("font-serif font-medium text-balance", grand ? "text-display" : "text-title")}>
-        {t(paper ? "notesHome.emptyTitle" : "notesHome.emptyWriteTitle")}
+        {t("notesHome.emptyWriteTitle")}
       </h2>
       <p className="max-w-[36rem] font-serif text-reading text-pretty text-muted-foreground">
-        {t(paper ? "notesHome.emptyBody" : "notesHome.emptyWriteBody")}
+        {t("notesHome.emptyWriteBody")}
       </p>
     </div>
   );

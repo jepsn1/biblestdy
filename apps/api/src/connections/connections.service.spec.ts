@@ -172,7 +172,7 @@ describe('ConnectionsService passes on About and photos', () => {
   it('each note says what it is about and which photos it has', async () => {
     const store = new InMemoryNoteStore();
     const notes = new NotesService(store);
-    const photographed = await notes.create('u1', {
+    const scannedNote = await notes.create('u1', {
       ...jhn3,
       about: { book: 'JHN' },
     });
@@ -186,7 +186,7 @@ describe('ConnectionsService passes on About and photos', () => {
       new InMemoryTagStore(),
       undefined,
       {
-        forNotes: () => Promise.resolve(new Map([[photographed.id, paper]])),
+        forNotes: () => Promise.resolve(new Map([[scannedNote.id, paper]])),
       },
     );
     const { notesHere } = await connections.forChapter('u1', 'WEB', 'JHN', 3);

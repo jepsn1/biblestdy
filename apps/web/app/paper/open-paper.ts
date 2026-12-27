@@ -11,7 +11,7 @@ import { useSignedInUser } from "~/lib/signed-in";
  * chunk, at the app root: lazy-paper-host). Root reaches this module, which is
  * also evaluated at build (SPA prerender): `@biblestdy/shared` as types only.
  */
-/** `replaces`: the note these pages were in, photographed again. */
+/** `replaces`: the note these pages were in, scanned again. */
 export type PaperRequest =
   | { target: "new"; place?: NoteAbout; files?: File[]; replaces?: string }
   | { target: "insert"; noteId: string; files?: File[] };
@@ -85,7 +85,7 @@ export function usePaperRequest(): PaperRequest | null {
 /** Photos can be taken or chosen here: the web, or an app build with the
  * camera permission text. Without it iOS ends the app when an image input
  * offers the camera, so every image input, drop and paste asks this first. */
-export function canPhotograph(): boolean {
+export function canScan(): boolean {
   return !isNativeShell() || shellHasCamera();
 }
 
@@ -140,7 +140,7 @@ export function usePaperStatus(): PaperStatus | undefined {
 /** Whether to show the ways in to paper; undefined = not known yet. */
 export function usePaperOffered(): boolean | undefined {
   const status = usePaperStatus();
-  const possible = useSyncExternalStore(onShellVersion, canPhotograph, () => true);
+  const possible = useSyncExternalStore(onShellVersion, canScan, () => true);
   if (!possible) return false;
   return status?.available;
 }

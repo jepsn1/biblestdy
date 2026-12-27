@@ -15,7 +15,7 @@ import { PAPER_CONSENT_WORDING } from "../locales/paper";
 import "../locales/notes-home";
 import { choosePhotos, imageFiles } from "./camera";
 import { Consent } from "./consent";
-import { canPhotograph, PAPER_STATUS_KEY, usePaperStatus, type PaperRequest } from "./open-paper";
+import { canScan, PAPER_STATUS_KEY, usePaperStatus, type PaperRequest } from "./open-paper";
 import { PageTray } from "./page-tray";
 import { giveConsent } from "./paper-api";
 import type { PaperSession } from "./paper-session";
@@ -96,7 +96,7 @@ export function PaperSheet({
   const agreed = useRef(false);
   const taken = useRef<PaperRequest | null>(null);
   /** An installed app from before the camera: its pages came from the web. */
-  const canTake = useSyncExternalStore(onShellVersion, canPhotograph, () => true);
+  const canTake = useSyncExternalStore(onShellVersion, canScan, () => true);
 
   // An app update reloads the page: not under someone looking at their photo
   useEffect(() => (open ? holdUpdates() : undefined), [open]);

@@ -9,7 +9,7 @@
 //
 // Cleans up what it made and nothing else: the notes and readings whose ids its own pages sent, and
 // the consent if it gave it. Deleted notes stay 30 days in Recently deleted, as for anyone.
-// The pages it photographs are drawn here, with invented words. Never point it at real photos.
+// The pages it scans are drawn here, with invented words. Never point it at real photos.
 import { chromium } from "playwright";
 import fs from "node:fs";
 
@@ -118,7 +118,7 @@ const sheet = (p) => p.locator("[data-paper-sheet]");
 /** The way in on Notes: the button itself on a phone, one in the band on desktop. */
 const slab = (p) => p.locator('button[data-tour="notes-paper"], [data-tour="notes-paper"] button:not([data-tour])').first();
 /** …and in a note. */
-const fromPaper = (p) => button(p.locator('[data-tour="note-editor"]'), "From paper");
+const fromPaper = (p) => button(p.locator('[data-tour="note-editor"]'), "Scan paper note");
 const editor = (p) => p.locator('[data-tour="note-editor"] [contenteditable="true"]').first();
 const button = (where, name) => where.getByRole("button", { name }).first();
 
@@ -156,7 +156,7 @@ const answerWith = (p, fixture) => p.evaluate((f) => localStorage.setItem("paper
 /** The photos so far are with the server, each with the answer it is to get. */
 const sent = async (p) => {
   await p.waitForTimeout(300);
-  await until(async () => !(await sheet(p).getByText("Saving the photo…").count()), "the photos are sent");
+  await until(async () => !(await sheet(p).getByText("Saving the page…").count()), "the photos are sent");
 };
 /** The focus is on `where` (or in it). */
 const focused = (where, what) => until(() => where.evaluate((el) => el.contains(document.activeElement)).catch(() => false), `the focus is on ${what}`);
@@ -429,7 +429,8 @@ const flows = {
       const now = await noteOf(id);
       return now.paper?.photos.length && now;
     }, "the page is saved, with its photo");
-    must(saved.body.startsWith("Written here.\n\nWritten elsewhere.\n\n"), "the other device's words are gone");
+    // The caret was left after the first line here (note-place): the page goes in there
+    must(saved.body.startsWith("Written here.\n\n") && saved.body.includes("\n\nWritten elsewhere."), "the other device's words are gone");
     await ctx.close();
   },
 
@@ -510,7 +511,7 @@ const flows = {
     await call("DELETE", `/notes/${id}`);
     made.notes.delete(id);
     const again = await home(ctx);
-    const row = again.locator("li", { hasText: "1 photo on this device isn't sent yet" });
+    const row = again.locator("li", { hasText: "1 page on this device isn't sent yet" });
     await row.waitFor();
     await button(row, "Continue").click();
     await button(sheet(again), "Read 1 page").waitFor();
@@ -587,7 +588,7 @@ const flows = {
     await sheet(p).getByText("Page turned").waitFor({ state: "attached" });
     await button(sheet(p), "Read 2 pages").tap();
     await sheet(p).getByText(/Page 1 has too much text/).waitFor({ timeout: 20_000 });
-    await choosePages(p, PAGES[0], button(sheet(p), "Retake"));
+    await choosePages(p, PAGES[0], button(sheet(p), "Scan again"));
     await sent(p);
     await answerWith(p, "unreadable");
     await choosePages(p, PAGES[1], button(sheet(p), "The other half"));
@@ -615,7 +616,7 @@ const flows = {
     const first = await openId(p);
     await p.getByText(/hard to read/).waitFor();
     await answerWith(p, "no-verses");
-    await choosePages(p, PAGES[0], button(p, "Take it again"));
+    await choosePages(p, PAGES[0], button(p, "Scan it again"));
     await button(sheet(p), "Read 1 page").click();
     await p.waitForURL((url) => url.pathname.startsWith("/notes/") && !url.pathname.endsWith(first), { timeout: 20_000 });
     must(await noteOf(first), "the first note is gone by itself");
@@ -644,7 +645,7 @@ const flows = {
     await sheet(p).getByText(/Other pages are waiting/).waitFor();
     await button(sheet(p), "Save, and see the others").click();
     await sheet(p).waitFor({ state: "detached" });
-    const held = p.locator("li", { hasText: "1 photo on this device isn't sent yet" });
+    const held = p.locator("li", { hasText: "1 page on this device isn't sent yet" });
     await held.waitFor();
     const waiting = p.locator("li", { hasText: "1 page saved for later" });
     await button(waiting, "Continue").click();
@@ -705,7 +706,7 @@ const flows = {
     const p = await home(ctx);
     await choosePages(p, PAGES[0], slab(p));
     await button(sheet(p), "Read 1 page").click();
-    await sheet(p).getByText(/Photo 1 doesn’t look like a page of notes/).waitFor({ timeout: 15_000 });
+    await sheet(p).getByText(/Scan 1 doesn’t look like a page of notes/).waitFor({ timeout: 15_000 });
     if (await button(sheet(p), "Try again").count()) throw new Error("a photo that is gone is offered again");
     await closeAndDelete(p);
     await ctx.close();
@@ -719,7 +720,7 @@ const flows = {
     await button(sheet(p), "Read 1 page").waitFor();
     await ctx.setOffline(true);
     await choosePages(p, PAGES[1], button(sheet(p), "Next page"));
-    await sheet(p).getByText(/No connection\. Your photos are still here\./).waitFor();
+    await sheet(p).getByText(/No connection\. Your pages are still here\./).waitFor();
     await ctx.setOffline(false);
     // Sent by itself once there is a connection: nothing to press
     await until(async () => !(await sheet(p).getByText(/No connection/).count()), "the notice goes");

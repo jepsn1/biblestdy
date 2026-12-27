@@ -1,5 +1,5 @@
 import { PAPER_MAX_PAGES } from "@biblestdy/shared";
-import { Camera, ImagePlus, Plus, RotateCw, Trash2 } from "lucide-react";
+import { ScanText, ImagePlus, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { modKey } from "~/components/hint";
@@ -48,7 +48,7 @@ function Empty({ state, pagesLeft, canTake, onPick, onRetry, onWrite, onOthers }
           {canTake && <Ways hand={hand} onPick={onPick} />}
           <ProblemNote className="-mb-6 has-[p]:mb-0" problem={state.problem} pagesLeft={pagesLeft} onRetry={onRetry} onWrite={onWrite} onOthers={onOthers} />
         </div>
-        {/* What is to be photographed, cut off by the sheet's foot: in the room
+        {/* What is to be scanned, cut off by the sheet's foot: in the room
             the words leave on a phone (less than 150px: none, it is pushed
             out), beside them in the dialog */}
         <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 overflow-hidden md:absolute md:inset-0">
@@ -64,7 +64,7 @@ function Ways({ hand, onPick }: { hand: boolean; onPick: PageTrayProps["onPick"]
   return (
     <>
         <Button variant="paper" size="xl" className="w-full md:w-[13rem]" onClick={onPick}>
-          {hand ? <Camera aria-hidden className="size-5" /> : <ImagePlus aria-hidden className="size-5" />}
+          {hand ? <ScanText aria-hidden className="size-5" /> : <ImagePlus aria-hidden className="size-5" />}
           {t(hand ? "paper.tray.take" : "paper.tray.choose")}
         </Button>
         {!hand && <p className="text-phone text-pretty text-muted-foreground md:max-w-[17rem]">{t("paper.tray.drop", { keys: `${modKey()}V` })}</p>}
@@ -93,14 +93,14 @@ function Pages({ state, pagesLeft, canTake, halved, onPick, onRetake, onTurn, on
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-4 md:self-start">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2">
+            <div className="flex flex-wrap gap-2 [&>*]:flex-auto">
               <Button variant="soft" size="touch" className="px-2 whitespace-nowrap" aria-disabled={working} onClick={() => !working && onTurn(page.id)}>
                 <RotateCw aria-hidden />
                 {t("paper.tray.turn")}
               </Button>
               {canTake && (
                 <Button variant="soft" size="touch" className="px-2 whitespace-nowrap" aria-disabled={working} onClick={() => !working && onRetake(page.id)}>
-                  <Camera aria-hidden />
+                  <ScanText aria-hidden />
                   {t("paper.tray.retake")}
                 </Button>
               )}

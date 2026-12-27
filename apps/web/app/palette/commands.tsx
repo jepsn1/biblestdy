@@ -14,7 +14,7 @@ import { saveTextSize, useTextSize } from "~/lib/text-size";
 import { setThemePref, THEME_PREFS, useThemePref } from "~/lib/theme";
 // Its Compare rows' words (shared with the Compare chunk, #167)
 import "../locales/compare";
-// "New note", "From paper" (shared with the Notes page and the notes panel)
+// "New note", "Scan paper note" (shared with the Notes page and the notes panel)
 import "../locales/notes-home";
 import { NewNoteChoice } from "../notes/new-note-choice";
 import { showToursAgain } from "../notes/tour-replay";
@@ -58,7 +58,7 @@ export const both = (key: string, opts?: Record<string, unknown>) => [
   i18n.t(key, { ...opts, lng: "da" }),
 ];
 
-/** "New note" and "From paper", about the chapter being read. `show`: opens the
+/** "New note" and "Scan paper note", about the chapter being read. `show`: opens the
  * new note (default: beside the text of the page it is on). */
 export function useNewNote(r: ReaderActions, show?: (id: string) => void) {
   const navigate = useNavigate();
@@ -169,6 +169,7 @@ export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof us
       id: "new-note",
       label: t("notesHome.newNote"),
       keywords: [...both("notesHome.newNote"), ...both("palette.notesWord"), "write skriv"],
+      common: true,
       opensDialog: true,
       run: newNote.start,
     },
@@ -176,9 +177,8 @@ export function useCommands(r: ReaderActions, newNote: Pick<ReturnType<typeof us
       ? [
           {
             id: "paper",
-            label: t("notesHome.fromPaper"),
-            keywords: [...both("notesHome.fromPaper"), ...both("notesHome.newNote"), "photo camera foto billede kamera scan"],
-            common: true,
+            label: t("notesHome.slab"),
+            keywords: [...both("notesHome.slab"), ...both("notesHome.newNote"), "photo camera foto billede kamera"],
             opensDialog: true,
             run: newNote.paper,
           },

@@ -300,7 +300,7 @@ export const scriptureUpstreamCall = pgTable(
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 /**
- * Paper notes: 1–6 photographed pages read into one note. target 'new' makes
+ * Paper notes: 1–6 scanned pages read into one note. target 'new' makes
  * a note with the reading's own id; 'insert' waits at 'ready' until the
  * client has saved the text. A note's photos are its 'done' readings' pages.
  */

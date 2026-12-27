@@ -54,7 +54,7 @@ const en = {
     more: "Read more",
     stop: "Stop",
     stopping: "Stopping…",
-    stopped: "Stopped. We'll ask again the next time you photograph a page.",
+    stopped: "Stopped. We'll ask again the next time you scan a page.",
     failed: "Couldn't stop it just now. Your pages can still be read.",
   },
 };
@@ -101,7 +101,7 @@ const da: typeof en = {
     more: "Læs mere",
     stop: "Stop",
     stopping: "Stopper…",
-    stopped: "Stoppet. Vi spørger igen, næste gang du tager billede af en side.",
+    stopped: "Stoppet. Vi spørger igen, næste gang du scanner en side.",
     failed: "Det kunne ikke stoppes lige nu. Dine sider kan stadig læses.",
   },
 };

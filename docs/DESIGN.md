@@ -157,7 +157,7 @@ Only for deleting and for an error in a form. Logging out isn't deleting: a `sof
 
 ### What the eye meets
 
-1. **Where am I**: one `h1`, the largest text on the page. (On a phone's Notes home the filled slab outweighs it. That is for a section's main job only.)
+1. **Where am I**: one `h1`, the largest text on the page. 
 2. **What can I do**: one filled button.
 3. **What is here**: names in full ink, all around them muted.
 
@@ -284,8 +284,8 @@ In running text: the text's own colour, `underline underline-offset-4`. A quiet 
 ### Lead card
 
 At most one per screen, for the job the screen exists for.
-- **Desktop, `PaperBand`:** `bg-door shadow-rest rounded-card`, at least 216 high, left inset 40 (24 when narrow), serif title 24, two `xl` buttons. With a file over it: `bg-over shadow-lift ring-2 ring-paper-accent`. Never dashed.
-- **Phone, `PaperSlab`:** the card *is* the button: `paper`, `rounded-card`, at least 136 high (180 on a wide touch screen), padding 20, icon 28, words in sans 20/600 and 16.
+- **Desktop, `PaperBand`:** `bg-door shadow-rest rounded-card`, at least 216 high, left inset 40 (24 when narrow), serif title 24, two `xl` buttons: "Write a note" filled and first, "Scan paper note" `raised` and second (owner, 2026-12-27: writing is what people mostly come for). With a file over it: `bg-over shadow-lift ring-2 ring-paper-accent`. Never dashed.
+- **Phone, `PaperSlab`:** only with no notes yet, under the filled "Write a note"; the card *is* the button: `raised`, `rounded-card`, at least 136 high (180 on a wide touch screen), padding 20, icon 28, words in sans 20/600 and 16.
 
 ### Clipping: `reader/clipping-view.tsx`
 
@@ -455,7 +455,7 @@ Build with two utilities in `app.css`: `surface-float` (fill, text, edge, shadow
 
 **An annotation in a list** (`notes/margin-row.tsx`, a passage's page only): its own text, Literata italic in the pen's ink, up to three lines; under it date, verse, and the translation if another. No title, no preview, no verse button: the whole row opens it (`notes/margin-item.tsx`): the margin sheet on a phone, the editor in the row on a desktop, where the verse is a link to the Bible. The list keeps its order while you are on the page. Its editor, here and in the reader: a click beside it saves; only Cancel and Esc throw away.
 
-**The open note.** One 42rem column for title, tools, text, verses and topics; only an open photo widens it. `--note-edge` is what stands on both sides of it. A flat sheet on `bg-background` that scrolls as one page, title included. The note is first class, its verses second (owner, 2026-12-26): under the text, 40 below its last line, stands one quiet line, "Verses in this note · 4" with an arrow, closed, and "Insert verse" at its right; no card, no heading. With no verses only "Insert verse". Open, the verses are read whole, without a surface of their own; over 10 rows it shows 8 and "Show all 12". It starts open only when a verse is attached to the note but not in its text; that row has "Put in the text". Topic chips follow only when the note has topics, with "+ Add topic" last. The rest is in ⋯: From paper, Add a topic, "Put under a book…" (or "Under Romans · Change"), Open in Notes, Delete. A note never asks which book it is about. A tap in the empty page puts the caret at the end of the text. What stays put: the tools (desktop: they stick under the header; phone: on the keyboard), an open question, notices. Questions about the note (delete, checks, notices) are raised cards in that column. In a check the likely answer is the filled button. The link form is our own (`reader/link-dialog.tsx`), a float at the words.
+**The open note.** One 42rem column for title, tools, text, verses and topics; only an open photo widens it. `--note-edge` is what stands on both sides of it. A flat sheet on `bg-background` that scrolls as one page, title included. The note is first class, its verses second (owner, 2026-12-26): under the text, 40 below its last line, stands one quiet line, "Verses in this note · 4" with an arrow, closed, and "Insert verse" at its right; no card, no heading. With no verses only "Insert verse". Open, the verses are read whole, without a surface of their own; over 10 rows it shows 8 and "Show all 12". It starts open only when a verse is attached to the note but not in its text; that row has "Put in the text". Topic chips follow only when the note has topics, with "+ Add topic" last. The rest is in ⋯: Scan paper note, Add a topic, "Put under a book…" (or "Under Romans · Change"), Open in Notes, Delete. A note never asks which book it is about. A tap in the empty page puts the caret at the end of the text. What stays put: the tools (desktop: they stick under the header; phone: on the keyboard), an open question, notices. Questions about the note (delete, checks, notices) are raised cards in that column. In a check the likely answer is the filled button. The link form is our own (`reader/link-dialog.tsx`), a float at the words.
 
 **A photo** lies on `bg-pane` with 16 around it (24 beside a note on desktop), `rounded-chip shadow-rest`. One to be judged before it is read lies on `bg-track`, in the dialog.
 

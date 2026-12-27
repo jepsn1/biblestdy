@@ -1,5 +1,5 @@
 import type { NoteAbout } from "@biblestdy/shared";
-import { Camera, PenLine } from "lucide-react";
+import { PenLine, ScanText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { modKey } from "~/components/hint";
 import { Button } from "~/components/ui/button";
@@ -24,7 +24,7 @@ const SIZE: Record<PaperSlabProps["variant"], string> = {
   button: "min-h-[56px]",
 };
 
-/** "Photograph a page": opens the paper sheet. A skeleton of the same size
+/** "Scan paper note": opens the paper sheet. A skeleton of the same size
  * while it isn't known whether paper is offered; nothing where it isn't. */
 export function PaperSlab({ place, variant, className }: PaperSlabProps) {
   const { t } = useTranslation();
@@ -35,15 +35,15 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
 
   if (variant === "button")
     return (
-      <Button variant="paper" size="xl" data-tour="notes-paper" className={cn("w-full", className)} onClick={() => start(place)}>
-        <Camera aria-hidden />
+      <Button variant="raised" size="xl" data-tour="notes-paper" className={cn("w-full", className)} onClick={() => start(place)}>
+        <ScanText aria-hidden />
         {t("notesHome.slab")}
       </Button>
     );
 
   return (
     <Button
-      variant="paper"
+      variant="raised"
       size="door"
       data-tour="notes-paper"
       className={cn(
@@ -55,7 +55,7 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       )}
       onClick={() => start(place)}
     >
-      <Camera aria-hidden className="size-7" />
+      <ScanText aria-hidden className="size-7" />
       <span className="relative z-10 flex max-w-full min-w-0 flex-col break-words hyphens-auto">
         <span className="text-lead font-semibold">{t("notesHome.slab")}</span>
         <span className="text-phone font-normal">{t("notesHome.slabSub")}</span>
@@ -63,7 +63,6 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
       {/* The page, slid in from below, as wide as the words leave room for.
           Large text needs all of it */}
       <PaperDrawing
-        onAccent
         className="absolute top-[8.5rem] left-1/2 -translate-x-1/2 [--w:min(15rem,64cqw)] @max-[14rem]:hidden"
       />
     </Button>
@@ -72,8 +71,8 @@ export function PaperSlab({ place, variant, className }: PaperSlabProps) {
 
 /**
  * The same way in on a desktop: a band that says pages can be dropped (they
- * can be, anywhere on the page: use-image-drop), with the photo and the
- * writing button in it. `large` = no notes yet.
+ * can be, anywhere on the page: use-image-drop), with the writing and the
+ * scanning button in it. `large` = no notes yet.
  */
 export function PaperBand({
   place,
@@ -112,13 +111,13 @@ export function PaperBand({
           <p className={cn("text-phone", over ? "text-foreground" : "text-muted-foreground")}>{t("notesHome.dropBody", { keys: `${modKey()}V` })}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="paper" size="xl" data-stir="" data-choose="" onClick={() => start(place)}>
-            <Camera aria-hidden />
-            {t("notesHome.choosePhoto")}
-          </Button>
-          <Button variant="raised" size="xl" data-tour="notes-new" onClick={onWrite}>
+          <Button variant="paper" size="xl" data-tour="notes-new" onClick={onWrite}>
             <PenLine aria-hidden />
             {t("notesHome.write")}
+          </Button>
+          <Button variant="raised" size="xl" data-stir="" data-choose="" onClick={() => start(place)}>
+            <ScanText aria-hidden />
+            {t("notesHome.slab")}
           </Button>
         </div>
       </div>

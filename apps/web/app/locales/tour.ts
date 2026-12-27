@@ -12,7 +12,7 @@ const en = {
     refs: "The verses in the note gather here. Open the line to read them.",
   },
   notes: {
-    paper: "Got notes on paper? Photograph a page, and it becomes a note you can search and edit.",
+    paper: "Got notes on paper? Scan a page, and it becomes a note you can search and edit.",
     new: "Write a note here. Or select words in the Bible to start one right there.",
     books: "Your notes stand under the books of the Bible. Select a book to see them.",
     verses: "The verses in a note. Select one to read it in the Bible.",
@@ -37,7 +37,7 @@ const da: typeof en = {
     refs: "Her samles notens vers. Åbn linjen for at læse dem.",
   },
   notes: {
-    paper: "Har du noter på papir? Tag et billede af en side, så bliver den til en note, du kan søge i og rette.",
+    paper: "Har du noter på papir? Scan en side, så bliver den til en note, du kan søge i og rette.",
     new: "Skriv en note her. Eller markér ord i Bibelen for at lave en note lige der.",
     books: "Dine noter står under Bibelens bøger. Tryk på en bog for at se dem.",
     verses: "Bibelversene i noten. Tryk på et vers for at læse det i Bibelen.",

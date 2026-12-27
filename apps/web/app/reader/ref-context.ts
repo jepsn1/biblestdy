@@ -71,7 +71,7 @@ export type RefContextValue = {
   onPaperText?: (text: PaperTextHandle | null) => void;
   /** The editor's markdown as the note's body (opened-body.ts). */
   bodyOf?: (markdown: string) => string;
-  /** Photographs a page into this note; absent where that isn't possible. */
+  /** Scans a page into this note; absent where that isn't possible. */
   onFromPaper?: () => void;
 };
 

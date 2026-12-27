@@ -38,8 +38,8 @@ const en = {
   howNoteBody:
     "A full note for what needs more room: a sermon, a question, a study. It sits next to the text, not somewhere else.",
   paperTitle: "Notes on paper?",
-  paperBody: "Take a photo of a page you wrote by hand, and it becomes a note, word for word. You can search it and correct it, and the photo stays with it.",
-  paperReader: "Claude, from Anthropic in the US, reads your handwriting. We ask you before the first photo.",
+  paperBody: "Scan a page you wrote by hand, and it becomes a note, word for word. You can search it and correct it, and the scan stays with it.",
+  paperReader: "Claude, from Anthropic in the US, reads your handwriting. We ask you before the first scan.",
   paperMore: "How we look after your photos",
   growEyebrow: "Study that stays",
   growTitle: "Nothing you learn gets lost",
@@ -106,7 +106,7 @@ const en = {
     },
     private: {
       q: "Who can see my notes?",
-      a: "Only you. We store your email and what you write yourself, tied to your account so it follows you between devices. Other users can’t see it, and we never sell your data. If you photograph a page, the photo is sent to Anthropic in the US, where Claude reads it. We ask you first.",
+      a: "Only you. We store your email and what you write yourself, tied to your account so it follows you between devices. Other users can’t see it, and we never sell your data. If you scan a page, the image is sent to Anthropic in the US, where Claude reads it. We ask you first.",
     },
     phone: {
       q: "Does it work on my phone or iPad?",
@@ -181,8 +181,8 @@ const da: typeof en = {
   howNoteBody:
     "En hel note til det der kræver mere plads: en prædiken, et spørgsmål, et studie. Den ligger ved siden af teksten, ikke et andet sted.",
   paperTitle: "Har du noter på papir?",
-  paperBody: "Tag et billede af en side du har skrevet i hånden, så bliver den til en note, ord for ord. Du kan søge i den og rette den, og billedet bliver ved noten.",
-  paperReader: "Claude fra Anthropic i USA læser din håndskrift. Vi spørger dig før det første billede.",
+  paperBody: "Scan en side du har skrevet i hånden, så bliver den til en note, ord for ord. Du kan søge i den og rette den, og scanningen bliver ved noten.",
+  paperReader: "Claude fra Anthropic i USA læser din håndskrift. Vi spørger dig før den første scanning.",
   paperMore: "Sådan passer vi på dine billeder",
   growEyebrow: "Det du lærer, bliver hos dig",
   growTitle: "Intet du lærer, går tabt",
@@ -249,7 +249,7 @@ const da: typeof en = {
     },
     private: {
       q: "Hvem kan se mine noter?",
-      a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Andre brugere kan ikke se det, og vi sælger aldrig dine data. Tager du et billede af en side, sendes billedet til Anthropic i USA, hvor Claude læser det. Vi spørger dig først.",
+      a: "Kun dig. Vi gemmer din e-mail og det du selv skriver, knyttet til din konto så det følger dig mellem enheder. Andre brugere kan ikke se det, og vi sælger aldrig dine data. Scanner du en side, sendes billedet til Anthropic i USA, hvor Claude læser det. Vi spørger dig først.",
     },
     phone: {
       q: "Virker det på min telefon eller iPad?",

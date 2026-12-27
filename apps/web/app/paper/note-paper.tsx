@@ -16,7 +16,7 @@ import { asksThePhoto, firstOpen, hardToRead, remarksPlace } from "./checks";
 import type { NotePaperProps } from "./contracts";
 import { detailsKey } from "./note-cache";
 import { resumePaper, useOpenReadings, usePaperOffered } from "./open-paper";
-import { usePhotograph } from "./photograph";
+import { useScan } from "./scan";
 import { noteDetails } from "./paper-api";
 import { PhotoViewer } from "./photo-viewer";
 import { Ask } from "./sheet-parts";
@@ -31,7 +31,7 @@ const NO_PHOTOS: NonNullable<Note["paper"]>["photos"] = [];
  * a page on its way into it. Renders nothing for a note without paper. */
 export function NotePaper({ note, bridge, mobile, tight = false, compare, undecided, onAsking }: NotePaperProps) {
   const { t } = useTranslation();
-  const photograph = usePhotograph();
+  const scan = useScan();
   const photos = note.paper?.photos ?? NO_PHOTOS;
   const readings = useOpenReadings();
   const offered = usePaperOffered() === true;
@@ -215,7 +215,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
         <Strip text={t("paper.hard")}>
           {/* A note of its own: this one, and what was written in it, stays
               until the person says otherwise there */}
-          <Button variant="soft" size="touch" onClick={() => photograph({ target: "new", replaces: note.id, ...(note.about && { place: note.about }) })}>
+          <Button variant="soft" size="touch" onClick={() => scan({ target: "new", replaces: note.id, ...(note.about && { place: note.about }) })}>
             {t("paper.takeAgain")}
           </Button>
           <Button

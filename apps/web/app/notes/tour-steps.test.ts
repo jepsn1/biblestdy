@@ -12,12 +12,12 @@ describe("the tours' steps", () => {
     expect(note.map((s) => s.id)).toEqual(["body", "verse", "refs"]);
   });
 
-  it("Notes: search → paper → write → books or verses, never more than 4 on screen", () => {
-    expect(notes.map((s) => s.id)).toEqual(["search", "paper", "new", "books", "verses"]);
+  it("Notes: search → write → scan → books or verses, never more than 4 on screen", () => {
+    expect(notes.map((s) => s.id)).toEqual(["search", "new", "paper", "books", "verses"]);
     // Many notes: the index of books, no rows
     expect(nextPlace(notes, 0, 0, on("paper", "new", "books", "search"))).toEqual({ index: 0, n: 1, total: 4 });
     // Beside an open note, no reader: it starts at writing
-    expect(nextPlace(notes, 0, 0, on("new", "verses"))).toEqual({ index: 2, n: 1, total: 2 });
+    expect(nextPlace(notes, 0, 0, on("new", "verses"))).toEqual({ index: 1, n: 1, total: 2 });
   });
 
   it("every step's words exist in both languages", () => {
@@ -40,7 +40,7 @@ describe("nextPlace", () => {
 
   it("a target off screen is skipped, and the count says so", () => {
     // No notes yet, and no reader: only a way to write
-    expect(nextPlace(notes, 0, 0, on("new"))).toEqual({ index: 2, n: 1, total: 1 });
+    expect(nextPlace(notes, 0, 0, on("new"))).toEqual({ index: 1, n: 1, total: 1 });
     // The editor's still loading: no Insert verse button
     expect(nextPlace(note, 0, 0, on("body", "refs"))).toEqual({ index: 0, n: 1, total: 2 });
     expect(nextPlace(note, 1, 1, on("body", "refs"))).toEqual({ index: 2, n: 2, total: 2 });

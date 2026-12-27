@@ -1,5 +1,5 @@
 import type { NoteAbout } from "@biblestdy/shared";
-import { Camera, PenLine } from "lucide-react";
+import { ScanText, PenLine } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Drawer, DrawerContent, DrawerTitle } from "~/components/lazy-drawer";
@@ -19,7 +19,7 @@ export interface NewNoteChoiceProps {
   onWrite: () => void;
 }
 
-/** From paper, or write? A drawer on phones, a dialog on desktop. Only where
+/** Write, or scan a paper note? A drawer on phones, a dialog on desktop. Only where
  * paper is offered (usePaperOffered); elsewhere callers go straight to
  * writing. */
 export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteChoiceProps) {
@@ -37,22 +37,22 @@ export function NewNoteChoice({ open, onOpenChange, about, onWrite }: NewNoteCho
         size="door"
         onClick={() => {
           onOpenChange(false);
-          start(about);
+          onWrite();
         }}
       >
-        <Camera aria-hidden />
-        <Door title={t("notesHome.fromPaper")}>{t("notesHome.slab")}</Door>
+        <PenLine aria-hidden />
+        <Door title={t("notesHome.write")} />
       </Button>
       <Button
         variant="soft"
         size="door"
         onClick={() => {
           onOpenChange(false);
-          onWrite();
+          start(about);
         }}
       >
-        <PenLine aria-hidden />
-        <Door title={t("notesHome.write")} />
+        <ScanText aria-hidden />
+        <Door title={t("notesHome.slab")}>{t("notesHome.slabSub")}</Door>
       </Button>
     </div>
   );

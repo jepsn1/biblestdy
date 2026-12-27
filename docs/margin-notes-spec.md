@@ -243,7 +243,7 @@ love   hope
 - It starts open if a verse was attached earlier but isn't in the text; that row offers "Put in the text / Sæt ind i teksten". No verses: only the button.
 - **Insert verse / Indsæt vers** replaces "+ Verse", here and in the writing tools.
 - **Topics** show only when the note has some; a tap filters Notes. Otherwise ⋯ has "Add a topic / Tilføj et emne".
-- **⋯:** From paper · Add a topic · Put under a book… / Læg under en bog… (or "Under Romans · Change" / "Under Romerbrevet · Skift") · Open in Notes · Delete.
+- **⋯:** Scan paper note · Add a topic · Put under a book… / Læg under en bog… (or "Under Romans · Change" / "Under Romerbrevet · Skift") · Open in Notes · Delete.
 - The book picker has books and "No book / Uden bog". No chapters. Picking the same book again keeps a stored chapter.
 
 **Where it stands:** under every book it cites and the book it was put under. "Mentioned in other notes" goes. Nothing at all: "No book / Uden bog". Stored chapters still count for the order and on that chapter's page.

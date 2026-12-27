@@ -118,7 +118,7 @@ export function NoteEditor({
   noteRefs?: readonly NoteRef[];
   /** Paper's hands in the text while it is open; keep it stable. */
   onPaperText?: (text: PaperTextHandle | null) => void;
-  /** Photographs a page into the note; absent where that isn't possible. */
+  /** Scans a page into the note; absent where that isn't possible. */
   onFromPaper?: () => void;
 }) {
   const { i18n } = useTranslation();

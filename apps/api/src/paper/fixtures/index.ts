@@ -127,7 +127,7 @@ Sl 23,4: <u>med mig</u>, ikke "for mig"`,
   left_out: ['printed_text', 'crossed_out', 'drawing'],
 });
 
-/** Mostly guesses: better photographed again. */
+/** Mostly guesses: better scanned again. */
 const hard = page({
   legibility: 'partial',
   heading: 'Aften',
