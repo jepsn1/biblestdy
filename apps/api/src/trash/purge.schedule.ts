@@ -6,12 +6,13 @@ import {
 } from '@nestjs/common';
 import { describeError } from '../http/describe-error';
 import { DrizzlePaperStore } from '../paper/drizzle.store';
+import { DrizzlePushStore } from '../push/push.store';
 import { purgeDeleted, purgePaper } from './purge';
 
 const EVERY_MS = 15 * 60_000;
 
-/** Purges expired soft-deleted rows (#64) and abandoned paper readings at
- * startup and every 15 min. */
+/** Purges expired soft-deleted rows (#64), abandoned paper readings and phones
+ * whose sign-in ended, at startup and every 15 min. */
 @Injectable()
 export class TrashPurgeSchedule implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Trash');
@@ -37,6 +38,11 @@ export class TrashPurgeSchedule implements OnModuleInit, OnModuleDestroy {
       await purgePaper(new DrizzlePaperStore());
     } catch (err) {
       this.logger.error(`paper purge failed: ${describeError(err)}`);
+    }
+    try {
+      await new DrizzlePushStore().purge(new Date());
+    } catch (err) {
+      this.logger.error(`push purge failed: ${describeError(err)}`);
     }
   }
 }

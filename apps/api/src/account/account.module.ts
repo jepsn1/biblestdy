@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DrizzleNoteStore } from '../notes/notes.store';
 import { DrizzlePaperStore } from '../paper/drizzle.store';
+import { DrizzlePushStore } from '../push/push.store';
 import { DrizzleTagStore } from '../tags/tags.store';
 import { AccountController } from './account.controller';
 import { AccountService } from './account.service';
@@ -18,6 +19,7 @@ import { cutAppleTie } from './apple-tie';
           new DrizzleNoteStore(),
           new DrizzleTagStore(),
           new DrizzlePaperStore(),
+          new DrizzlePushStore(),
           cutAppleTie,
         ),
     },

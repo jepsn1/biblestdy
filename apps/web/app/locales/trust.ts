@@ -12,9 +12,9 @@ import i18n from "~/lib/i18n";
  */
 const en = {
   storeBody:
-    "Your email address, how you sign in (see below), and the study you create: notes, photos of your paper notes, highlights, annotations and topics, each tied to your account so it follows you across devices. While you are signed in, your name and email address are also kept on your device, so the app can open when our server is busy. Signing out removes them.",
+    "Your email address, how you sign in (see below), and the study you create: notes, photos of your paper notes, highlights, annotations and topics, each tied to your account so it follows you across devices. While you are signed in, your name and email address are also kept on your device, so the app can open when our server is busy. Signing out removes them. If you turn on notifications in the iPhone app, we also keep a device number from Apple, until you sign out there or that sign-in expires.",
   trackBody:
-    "No tracking, no analytics, no advertising, no cookies beyond those that sign you in and keep you signed in. Your data is never sold. Three things are passed on: your email address to Resend, which delivers our sign-in emails; photos of paper notes you ask us to read; and anonymous reading counts. The last two are explained below.",
+    "No tracking, no analytics, no advertising, no cookies beyond those that sign you in and keep you signed in. Your data is never sold. Four things are passed on: your email address to Resend, which delivers our sign-in emails; if you turn on notifications in the iPhone app, a device number, a fixed text and a random request number to Apple, which delivers them; photos of paper notes you ask us to read; and anonymous reading counts. The last two are explained below.",
   paper: {
     title: "Photos of your paper notes",
     lead: "When you ask us to read a page, the photo is sent to Claude, a service from Anthropic in the USA, which reads your handwriting.",
@@ -61,9 +61,9 @@ const en = {
 
 const da: typeof en = {
   storeBody:
-    "Din e-mailadresse, hvordan du logger ind (se herunder), og det studie du skaber: noter, billeder af dine noter på papir, fremhævninger, annoteringer og emner, knyttet til din konto så det følger dig på tværs af enheder. Mens du er logget ind, ligger dit navn og din e-mailadresse også på din enhed, så appen kan åbne, når vores server har travlt. Når du logger ud, fjernes de.",
+    "Din e-mailadresse, hvordan du logger ind (se herunder), og det studie du skaber: noter, billeder af dine noter på papir, fremhævninger, annoteringer og emner, knyttet til din konto så det følger dig på tværs af enheder. Mens du er logget ind, ligger dit navn og din e-mailadresse også på din enhed, så appen kan åbne, når vores server har travlt. Når du logger ud, fjernes de. Slår du notifikationer til i iPhone-appen, gemmer vi også et enhedsnummer fra Apple, til du logger ud dér, eller det login udløber.",
   trackBody:
-    "Ingen sporing, ingen analyse, ingen reklamer, ingen cookies ud over dem der logger dig ind og holder dig logget ind. Dine data sælges aldrig. Tre ting sendes videre: din e-mailadresse til Resend, som leverer vores login-mails, billeder af papirnoter du beder os læse, og anonyme læsetal. De to sidste er forklaret herunder.",
+    "Ingen sporing, ingen analyse, ingen reklamer, ingen cookies ud over dem der logger dig ind og holder dig logget ind. Dine data sælges aldrig. Fire ting sendes videre: din e-mailadresse til Resend, som leverer vores login-mails; hvis du slår notifikationer til i iPhone-appen, et enhedsnummer, en fast tekst og et tilfældigt nummer for forespørgslen til Apple, som leverer dem; billeder af papirnoter du beder os læse; og anonyme læsetal. De to sidste er forklaret herunder.",
   paper: {
     title: "Billeder af dine noter på papir",
     lead: "Når du beder os læse en side, sendes billedet til Claude, en tjeneste fra Anthropic i USA, som læser din håndskrift.",

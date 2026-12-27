@@ -1,7 +1,7 @@
 import { PAPER_MAX_PAGES } from "@biblestdy/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, RotateCw, ScanText, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
@@ -11,6 +11,7 @@ import { cn, focusRing } from "~/lib/utils";
 import { PaperDrawing } from "../notes/paper-drawing";
 import { useHideTabBar } from "../tabs/bar-state";
 import { usePaperStatus } from "./open-paper";
+import { TurnOnPush } from "./phone-push";
 import type { PhoneScan, PhoneScanSnapshot } from "./phone-scan-state";
 import { TROUBLE } from "./reading-view";
 import { Ask, NOTICE, PagePhoto, PageSheet, useProblemLine } from "./sheet-parts";
@@ -119,9 +120,9 @@ export function PhoneScanView({
 /** A page the reader wouldn't take: nothing to scan again. */
 const onlyClose = ({ failed }: PhoneScanSnapshot) => failed?.errorCode === "refused";
 
-function Title({ children }: { children: ReactNode }) {
+function Title({ children, ref }: { children: ReactNode; ref?: Ref<HTMLHeadingElement> }) {
   return (
-    <DialogTitle tabIndex={-1} data-sheet-title="" className="outline-none">
+    <DialogTitle ref={ref} tabIndex={-1} data-sheet-title="" className="outline-none">
       {children}
     </DialogTitle>
   );
@@ -282,12 +283,14 @@ function Pages({ scan, state }: { scan: PhoneScan; state: PhoneScanSnapshot }) {
 
 function Sent({ state, onClose }: { state: PhoneScanSnapshot; onClose: () => void }) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = () => heading.current?.focus({ preventScroll: true });
   const { pages, shown } = state.sheet;
   const page = pages.find((p) => p.id === shown) ?? pages[0];
   return (
     <>
       <Body>
-        <Title>{t("phoneScan.sent")}</Title>
+        <Title ref={heading}>{t("phoneScan.sent")}</Title>
         {page && (
           <div aria-hidden className="relative my-6 min-h-[160px] flex-1">
             <div className="absolute inset-0 m-auto max-h-[22rem]">
@@ -303,8 +306,8 @@ function Sent({ state, onClose }: { state: PhoneScanSnapshot; onClose: () => voi
         )}
       </Body>
       <Foot>
-        {/* SLOT (slice 5, phone-push): "Get a notification when your computer
-            needs a page? · Turn on · Not now" stands here, over Done */}
+        {/* The question about notifications; nothing when it needn't be asked */}
+        <TurnOnPush className="pb-3" onAnswered={focusHeading} />
         <Button variant="paper" size="xl" onClick={onClose}>
           {t("phoneScan.done")}
         </Button>

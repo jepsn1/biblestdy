@@ -3,6 +3,7 @@ import type { Anchor } from '@biblestdy/shared';
 import { InMemoryNoteStore } from '../notes/in-memory-store';
 import { NotesService } from '../notes/notes.service';
 import { InMemoryPaperStore } from '../paper/in-memory-store';
+import { InMemoryPushStore } from '../push/in-memory-store';
 import { InMemoryTagStore } from '../tags/in-memory-store';
 import { TagsService } from '../tags/tags.service';
 import { AccountService } from './account.service';
@@ -24,14 +25,22 @@ function make() {
   const tagStore = new InMemoryTagStore();
   const accountStore = new InMemoryAccountStore();
   const paperStore = new InMemoryPaperStore();
+  const pushStore = new InMemoryPushStore();
   return {
     paperStore,
+    pushStore,
     noteStore,
     tagStore,
     accountStore,
     notes: new NotesService(noteStore),
     tags: new TagsService(tagStore, noteStore),
-    account: new AccountService(accountStore, noteStore, tagStore, paperStore),
+    account: new AccountService(
+      accountStore,
+      noteStore,
+      tagStore,
+      paperStore,
+      pushStore,
+    ),
   };
 }
 
@@ -215,6 +224,7 @@ describe('AccountService (cascade account deletion, issue #17)', () => {
       ctx.noteStore,
       ctx.tagStore,
       ctx.paperStore,
+      ctx.pushStore,
       (id) => {
         cut.push([id, ctx.accountStore.hasUser(id)]);
         return Promise.resolve();
@@ -223,6 +233,21 @@ describe('AccountService (cascade account deletion, issue #17)', () => {
     await account.deleteAccount('ghost');
     await account.deleteAccount('u1');
     expect(cut).toEqual([['u1', true]]);
+  });
+
+  it("forgets the user's phones, not another's", async () => {
+    const ctx = make();
+    await seedUser(ctx, 'u1');
+    for (const userId of ['u1', 'u2'])
+      await ctx.pushStore.save({
+        sessionId: `phone-${userId}`,
+        userId,
+        token: userId,
+        locale: 'da',
+      });
+
+    await ctx.account.deleteAccount('u1');
+    expect(ctx.pushStore.devices.map((d) => d.userId)).toEqual(['u2']);
   });
 
   it('second delete and unknown user return false without touching anything', async () => {
