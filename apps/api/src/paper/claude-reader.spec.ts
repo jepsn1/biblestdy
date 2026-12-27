@@ -122,11 +122,19 @@ describe('ClaudeReader', () => {
 
   it('asks for what the owner of the pages wants kept or left alone', () => {
     // Amendment A3
-    expect(PAPER_PROMPT).toMatch(/facing page/i);
+    expect(PAPER_PROMPT).toMatch(/two pages\. Copy both/i);
     expect(PAPER_PROMPT).toMatch(/shadow/i);
     expect(PAPER_PROMPT).toMatch(/underlin/i);
     expect(PAPER_PROMPT).toMatch(/misspell/i);
     expect(PAPER_PROMPT).toContain('⟦?⟧');
+  });
+
+  it('keeps its remarks about the photo out of the note', async () => {
+    const layout = 'Two pages, side by side.';
+    const t = make(() => reply(JSON.stringify({ layout, ...PAGE })));
+    expect(await t.read()).toEqual({ ok: true, page: PAGE, usage: USAGE });
+    const init = t.fetch.mock.calls[0][1];
+    expect(init.body as string).toContain('"layout"');
   });
 
   it('drops null characters, which the database cannot hold', async () => {
