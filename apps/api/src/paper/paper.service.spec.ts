@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NoteAbout, PaperReading } from '@biblestdy/shared';
+import {
+  SCAN_REQUEST_MS,
+  type NoteAbout,
+  type PaperReading,
+} from '@biblestdy/shared';
 import { purgePaper } from '../trash/purge';
 import { PaperFinisher } from './finisher';
 import { RESERVE_MICROS, UNFINISHED_MS, type PaperLimits } from './limits';
 import { CONSENT_VERSION, PaperService } from './paper.service';
 import type { PaperStore } from './paper.store';
+import type { ScanNotifier } from './scan-notifier';
 import type { PageResult } from './prompt';
 import type { PageToRead, PaperReader, ReadOutcome } from './reader';
 import {
@@ -112,6 +117,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       read,
     };
     const limits = { ...LIMITS, ...o.limits };
+    const notify = vi.fn<ScanNotifier['notify']>(() => Promise.resolve(1));
     /** Another API process on the same database. */
     const process = (withReader: PaperReader | null = reader) => {
       const finisher = new PaperFinisher(
@@ -136,6 +142,7 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
         worker,
         finisher,
         limits,
+        notifier: { enabled: true, notify },
         now,
         log: quiet,
       });
@@ -176,6 +183,37 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       await service.start(user, id);
       return { id, pages: ids };
     };
+    const noteId = randomUUID();
+    /** A computer's sign-in and a note open on it. */
+    const desk = async (about?: NoteAbout) => {
+      const session = randomUUID();
+      await h.addSession(session, user);
+      await h.addNote(noteId, user, false, about);
+      return session;
+    };
+    const ask = (
+      session: string,
+      more: { id?: string; noteId?: string } = {},
+    ) => {
+      clock.now += 1;
+      return service.ask(user, session, {
+        id: randomUUID(),
+        noteId,
+        translationId: 'WEB',
+        locale: 'da',
+        ...more,
+      });
+    };
+    /** The phone opens the reading: what it says beside the id is ignored. */
+    const answer = (id: string, who = user) =>
+      service.create(who, {
+        id,
+        target: 'insert',
+        noteId: randomUUID(),
+        translationId: 'KJV',
+        locale: 'en',
+        asked: true,
+      });
     const states = (r: PaperReading) => r.pages.map((p) => p.state);
     return {
       ...h,
@@ -192,6 +230,11 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
       add,
       started,
       states,
+      notify,
+      noteId,
+      desk,
+      ask,
+      answer,
     };
   }
 
@@ -1049,6 +1092,326 @@ describe.each(suites)('paper readings (%s)', (_, setUp) => {
     expect(await t.usage()).toHaveLength(1);
     await purgePaper(t.store, t.clock.now + 91 * 86_400_000);
     expect(await t.usage()).toEqual([]);
+  });
+
+  describe('a request to the phone', () => {
+    const gone = expect.objectContaining({ status: 404 }) as unknown;
+
+    it('goes from the click to the text in the note', async () => {
+      const t = await make({
+        answers: [
+          () =>
+            text('v. 16', {
+              references: [{ written: 'v. 16', reading: 'JHN 3:16' }],
+            }),
+        ],
+      });
+      const place: NoteAbout = { book: 'JHN', chapter: 3, scheme: 'eng' };
+      const session = await t.desk(place);
+      const q = await t.ask(session);
+      expect(q).toEqual({
+        id: q.id,
+        noteId: t.noteId,
+        translationId: 'WEB',
+        locale: 'da',
+        askedAt: new Date(t.clock.now).toISOString(),
+        expiresAt: new Date(t.clock.now + SCAN_REQUEST_MS).toISOString(),
+        phoneOpen: false,
+        notified: 1,
+        reading: null,
+      });
+      expect(t.notify).toHaveBeenCalledExactlyOnceWith({
+        id: q.id,
+        userId: t.user,
+        sessionId: session,
+        expiresAt: new Date(q.expiresAt),
+      });
+      expect(await t.service.waiting(t.user)).toEqual([q]);
+
+      // The computer's note, translation and language, and the note's book
+      expect(await t.answer(q.id)).toMatchObject({
+        id: q.id,
+        target: 'insert',
+        noteId: t.noteId,
+        place,
+        asked: true,
+        status: 'collecting',
+      });
+      await t.store.view(t.user, async (paper) => {
+        expect(await paper.reading(q.id)).toMatchObject({
+          translationId: 'WEB',
+          locale: 'da',
+        });
+      });
+      await t.add(q.id, 0);
+      expect(await t.service.waiting(t.user)).toMatchObject([
+        { id: q.id, reading: { pages: [{ state: 'uploaded' }] } },
+      ]);
+      await t.service.start(t.user, q.id);
+      // Sent: nothing for a phone to answer, but the computer follows it
+      expect(await t.service.waiting(t.user)).toEqual([]);
+      await expect(t.ask(session, { id: q.id })).rejects.toEqual(
+        refused('busy'),
+      );
+      await t.worker.idle();
+      const { reading } = await t.service.request(t.user, q.id);
+      expect(reading).toMatchObject({ status: 'ready', asked: true });
+
+      await t.service.applied(t.user, q.id);
+      // Its chapter comes from the note's: offered, not taken for granted
+      expect((await t.service.details(t.user, t.noteId)).checks).toMatchObject([
+        { kind: 'verse', suggestion: { href: 'bible:JHN.3.16' } },
+      ]);
+      await expect(t.service.request(t.user, q.id)).rejects.toEqual(gone);
+      await expect(t.ask(session, { id: q.id })).rejects.toEqual(
+        refused('busy'),
+      );
+    });
+
+    it('asked twice is one request, asked again', async () => {
+      const t = await make();
+      const first = await t.ask(await t.desk());
+      t.clock.now += 60_000;
+      const elsewhere = randomUUID();
+      await t.addSession(elsewhere, t.user);
+      t.notify.mockResolvedValueOnce(0);
+      const again = await t.ask(elsewhere, { id: first.id });
+      expect(Date.parse(again.askedAt)).toBe(t.clock.now);
+      expect(Date.parse(again.expiresAt)).toBe(t.clock.now + SCAN_REQUEST_MS);
+      expect(again.notified).toBe(0);
+      expect(t.notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: first.id, sessionId: elsewhere }),
+      );
+      expect(await t.service.waiting(t.user)).toEqual([again]);
+    });
+
+    it('goes on without a notification', async () => {
+      const t = await make();
+      const session = await t.desk();
+      t.notify.mockRejectedValueOnce(new Error('no answer'));
+      expect((await t.ask(session)).notified).toBe(0);
+      expect(await t.service.waiting(t.user)).toHaveLength(1);
+    });
+
+    it('gives way to a newer one, unless a phone is at work on it', async () => {
+      const t = await make();
+      const session = await t.desk();
+      const ids = async () =>
+        (await t.service.waiting(t.user)).map((q) => q.id);
+      const unused = await t.ask(session);
+      const open = await t.ask(session);
+      expect(await ids()).toEqual([open.id]);
+      await expect(t.service.request(t.user, unused.id)).rejects.toEqual(gone);
+
+      await t.service.phone(t.user, open.id, 'open');
+      const begun = await t.ask(session);
+      expect(await ids()).toEqual([begun.id, open.id]);
+      await t.answer(begun.id);
+      await t.service.phone(t.user, open.id, 'closed');
+      const last = await t.ask(session);
+      expect(await ids()).toEqual([last.id, begun.id]);
+    });
+
+    it('knows whether the phone has it open', async () => {
+      const t = await make();
+      const { id } = await t.ask(await t.desk());
+      const phone = (state: 'open' | 'camera' | 'closed') =>
+        t.service.phone(t.user, id, state);
+      const open = async () => (await t.service.request(t.user, id)).phoneOpen;
+      expect((await phone('open')).phoneOpen).toBe(true);
+      t.clock.now += 29_000;
+      expect(await open()).toBe(true);
+      t.clock.now += 1000;
+      expect(await open()).toBe(false);
+      await phone('camera');
+      t.clock.now += 299_000;
+      expect(await open()).toBe(true);
+      expect((await phone('closed')).phoneOpen).toBe(false);
+    });
+
+    it('does not run out in the hands of someone scanning', async () => {
+      const t = await make();
+      const q = await t.ask(await t.desk());
+      expect((await t.service.phone(t.user, q.id, 'camera')).expiresAt).toBe(
+        q.expiresAt,
+      );
+      t.clock.now += SCAN_REQUEST_MS - 1000;
+      await t.service.phone(t.user, q.id, 'camera');
+      t.clock.now += 299_000;
+      expect(await t.service.waiting(t.user)).toHaveLength(1);
+      t.clock.now += 1000;
+      expect(await t.service.waiting(t.user)).toEqual([]);
+      await expect(t.service.phone(t.user, q.id, 'open')).rejects.toEqual(gone);
+      // The computer can still look
+      expect((await t.service.request(t.user, q.id)).id).toBe(q.id);
+    });
+
+    it('waits on from each page, also when the phone comes back late', async () => {
+      const t = await make();
+      const q = await t.ask(await t.desk());
+      t.clock.now += SCAN_REQUEST_MS + 60_000;
+      await t.answer(q.id);
+      expect(await t.service.waiting(t.user)).toEqual([]);
+      await t.add(q.id, 0);
+      const [live] = await t.service.waiting(t.user);
+      expect(Date.parse(live.expiresAt)).toBe(t.clock.now + SCAN_REQUEST_MS);
+    });
+
+    it('ends when cancelled: its pages go and their reading stops', async () => {
+      const t = await make({ answers: [hang] });
+      const session = await t.desk();
+      const unused = await t.ask(session);
+      await t.service.cancel(t.user, unused.id);
+      await expect(t.answer(unused.id)).rejects.toEqual(gone);
+      await expect(t.service.cancel(t.user, unused.id)).rejects.toEqual(gone);
+
+      const { id } = await t.ask(session);
+      await t.answer(id);
+      const page = await t.add(id, 0);
+      await t.service.start(t.user, id);
+      await vi.waitFor(() => expect(t.read).toHaveBeenCalled());
+      await t.service.cancel(t.user, id);
+      await t.worker.idle();
+      expect(await t.usage()).toMatchObject([{ outcome: 'aborted' }]);
+      await expect(t.service.photo(t.user, page)).rejects.toEqual(gone);
+      await expect(t.service.request(t.user, id)).rejects.toEqual(gone);
+    });
+
+    it('goes on when the phone throws its pages away', async () => {
+      const t = await make();
+      const { id } = await t.ask(await t.desk());
+      await t.answer(id);
+      await t.add(id, 0);
+      await t.service.discard(t.user, id);
+      expect(await t.service.waiting(t.user)).toMatchObject([
+        { id, reading: null },
+      ]);
+      expect((await t.answer(id)).pages).toEqual([]);
+    });
+
+    it('comes back for a page that must be scanned again', async () => {
+      const t = await make({ answers: [() => failure('unreadable')] });
+      const session = await t.desk();
+      const { id } = await t.ask(session);
+      await t.answer(id);
+      const page = await t.add(id, 0);
+      await t.service.start(t.user, id);
+      await t.worker.idle();
+      expect(await t.service.waiting(t.user)).toMatchObject([
+        { id, reading: { status: 'attention' } },
+      ]);
+      await t.ask(session, { id });
+      await t.add(id, 0, page);
+      await t.service.start(t.user, id);
+      await t.worker.idle();
+      expect((await t.service.request(t.user, id)).reading?.status).toBe(
+        'ready',
+      );
+    });
+
+    it('ends with the sign-in on the computer, and its text stays', async () => {
+      const t = await make();
+      const session = await t.desk();
+      const { id } = await t.ask(session);
+      await t.answer(id);
+      await t.add(id, 0);
+      await t.signOut(session);
+      expect(await t.service.waiting(t.user)).toEqual([]);
+      await expect(t.service.request(t.user, id)).rejects.toEqual(gone);
+      expect(await t.service.list(t.user)).toHaveLength(1);
+      // Discarding it still works the computer's way
+      await t.service.cancel(t.user, id);
+      expect(await t.service.list(t.user)).toEqual([]);
+    });
+
+    it('is refused where a scan would be', async () => {
+      const t = await make({ limits: { pagesPerDay: 1, openReadings: 2 } });
+      const session = await t.desk();
+      const deleted = randomUUID();
+      await t.addNote(deleted, t.user, true);
+      await expect(t.ask(session, { noteId: deleted })).rejects.toEqual(gone);
+
+      // Unused ones are no unfinished readings; nor is its own counted
+      for (let i = 0; i < 4; i++) await t.ask(session);
+      const q = await t.ask(session);
+      await t.answer(q.id);
+      const other = await t.open();
+      await t.ask(session, { id: q.id });
+      await expect(t.ask(session)).rejects.toEqual(refused('busy'));
+      // An id that is another reading's
+      await expect(t.ask(session, { id: other.id })).rejects.toEqual(gone);
+
+      await t.add(q.id, 0);
+      await t.service.start(t.user, q.id);
+      await t.worker.idle();
+      await t.service.applied(t.user, q.id);
+      await expect(t.ask(session)).rejects.toMatchObject({
+        reason: 'user',
+        retryAfterSeconds: expect.any(Number) as number,
+      });
+      expect(t.notify).toHaveBeenCalledTimes(6);
+
+      await expect(
+        t.process(null).service.ask(t.user, session, {
+          id: randomUUID(),
+          noteId: t.noteId,
+          translationId: 'WEB',
+          locale: 'da',
+        }),
+      ).rejects.toEqual(refused('unavailable'));
+    });
+
+    it('ends when consent is withdrawn', async () => {
+      const t = await make();
+      const session = await t.desk();
+      const { id } = await t.ask(session);
+      await t.service.withdrawConsent(t.user);
+      expect(await t.service.waiting(t.user)).toEqual([]);
+      await expect(t.ask(session, { id })).rejects.toEqual(
+        refused('consent_required'),
+      );
+    });
+
+    it("is not found by anyone else, or for someone else's note", async () => {
+      const t = await make();
+      await t.service.consent(t.other, CONSENT_VERSION);
+      const { id } = await t.ask(await t.desk());
+      const session = randomUUID();
+      const theirs = randomUUID();
+      await t.addSession(session, t.other);
+      await t.addNote(theirs, t.other);
+      const s = t.service;
+      const data = { translationId: 'WEB', locale: 'da' as const };
+      const tries = [
+        () => s.request(t.other, id),
+        () => s.phone(t.other, id, 'open'),
+        () => s.cancel(t.other, id),
+        () => t.answer(id, t.other),
+        () => s.ask(t.other, session, { ...data, id, noteId: theirs }),
+        () =>
+          s.ask(t.other, session, {
+            ...data,
+            id: randomUUID(),
+            noteId: t.noteId,
+          }),
+      ];
+      for (const attempt of tries)
+        await expect(attempt()).rejects.toEqual(gone);
+      expect(await s.waiting(t.other)).toEqual([]);
+      expect(await s.waiting(t.user)).toHaveLength(1);
+      await t.store.deleteAllFor(t.user);
+      await expect(s.request(t.user, id)).rejects.toEqual(gone);
+    });
+
+    it('is deleted a day after it ran out', async () => {
+      const t = await make();
+      const { id, expiresAt } = await t.ask(await t.desk());
+      const day = Date.parse(expiresAt) + 86_400_000;
+      await purgePaper(t.store, day);
+      expect((await t.service.request(t.user, id)).id).toBe(id);
+      await purgePaper(t.store, day + 1);
+      await expect(t.service.request(t.user, id)).rejects.toEqual(gone);
+    });
   });
 
   it('fails the page that makes a note too long', async () => {

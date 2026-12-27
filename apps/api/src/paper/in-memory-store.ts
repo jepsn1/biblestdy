@@ -10,6 +10,7 @@ import {
   type PaperStore,
   type ReaderKind,
   type ReadingRow,
+  type RequestRow,
   type Spent,
   type UserPaper,
 } from './paper.store';
@@ -53,14 +54,24 @@ export class InMemoryPaperStore implements PaperStore {
   readonly notes = new Map<string, PaperNote>();
   readonly usage: Usage[] = [];
   private readings: ReadingRow[] = [];
+  private asks: RequestRow[] = [];
   private stored: Page[] = [];
   private consents = new Map<string, number>();
   private last: Promise<unknown> = Promise.resolve();
 
   /** Test seam: a note of a user's. */
-  addNote(id: string, userId: string, deleted = false) {
-    const row = { id, userId, title: '', body: '', about: null, deleted };
-    this.notes.set(id, row);
+  addNote(
+    id: string,
+    userId: string,
+    deleted = false,
+    about: NoteAbout | null = null,
+  ) {
+    this.notes.set(id, { id, userId, title: '', body: '', about, deleted });
+  }
+
+  /** Test seam: what the database does when a sign-in ends. */
+  signOut(sessionId: string) {
+    this.asks = this.asks.filter((r) => r.sessionId !== sessionId);
   }
 
   forUser<T>(userId: string, fn: (paper: UserPaper) => Promise<T>): Promise<T> {
@@ -88,6 +99,8 @@ export class InMemoryPaperStore implements PaperStore {
   private paperOf(userId: string): UserPaper {
     const mine = (id: string) =>
       this.readings.find((r) => r.id === id && r.userId === userId);
+    const ask = (id: string) =>
+      this.asks.find((r) => r.id === id && r.userId === userId);
     const page = (id: string) =>
       this.stored.find((p) => p.id === id && p.userId === userId);
     const done = <T>(value: T) => Promise.resolve(value);
@@ -118,6 +131,7 @@ export class InMemoryPaperStore implements PaperStore {
       insertReading: (row, at) => {
         if (this.readings.some((r) => r.id === row.id)) return done(false);
         this.readings.push({
+          asked: false,
           ...row,
           userId,
           status: 'collecting',
@@ -138,6 +152,31 @@ export class InMemoryPaperStore implements PaperStore {
       },
       deleteReading: (id) => {
         this.dropReadings((r) => r.id === id && r.userId === userId);
+        return done(undefined);
+      },
+      request: (id) => {
+        const row = ask(id);
+        return done(row ? { ...row } : null);
+      },
+      requests: () =>
+        done(
+          this.asks
+            .filter((r) => r.userId === userId)
+            .map((r) => ({ ...r }))
+            .sort((a, b) => b.askedAt.getTime() - a.askedAt.getTime()),
+        ),
+      insertRequest: (row) => {
+        if (this.asks.some((r) => r.id === row.id)) return done(false);
+        this.asks.push({ ...row, userId, phoneUntil: null, notified: 0 });
+        return done(true);
+      },
+      updateRequest: (id, patch) => {
+        Object.assign(ask(id) ?? {}, patch);
+        return done(undefined);
+      },
+      deleteRequest: (id) => {
+        const row = ask(id);
+        this.asks = this.asks.filter((r) => r !== row);
         return done(undefined);
       },
       page: (id) => done(page(id) ?? null),
@@ -209,6 +248,10 @@ export class InMemoryPaperStore implements PaperStore {
         const n = this.notes.get(noteId);
         if (n?.userId !== userId) return done(null);
         return done(n.deleted ? 'deleted' : 'live');
+      },
+      noteAbout: (noteId) => {
+        const n = this.notes.get(noteId);
+        return done(n?.userId === userId ? n.about : null);
       },
       insertNote: (n) => {
         if (!this.notes.has(n.id)) this.notes.set(n.id, { ...n, userId });
@@ -361,7 +404,8 @@ export class InMemoryPaperStore implements PaperStore {
     return Promise.resolve(out);
   }
 
-  purge(before: { readings: Date; usage: Date }) {
+  purge(before: { readings: Date; usage: Date; requests: Date }) {
+    this.asks = this.asks.filter((r) => r.expiresAt >= before.requests);
     this.dropReadings(
       (r) => r.status !== 'done' && r.updatedAt < before.readings,
     );
@@ -371,6 +415,7 @@ export class InMemoryPaperStore implements PaperStore {
   }
 
   deleteAllFor(userId: string) {
+    this.asks = this.asks.filter((r) => r.userId !== userId);
     this.dropReadings((r) => r.userId === userId);
     this.consents.delete(userId);
     for (const u of this.usage) if (u.userId === userId) u.userId = null;

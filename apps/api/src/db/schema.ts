@@ -329,6 +329,8 @@ export const paperReading = pgTable(
     leftOut: jsonb('left_out').$type<PaperLeftOut[]>().notNull().default([]),
     linked: integer('linked').notNull().default(0),
     renumbered: boolean('renumbered').notNull().default(false),
+    /** Its pages come from a phone a computer asked (paper_request). */
+    asked: boolean('asked').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -340,6 +342,37 @@ export const paperReading = pgTable(
     index('paper_reading_user_status_idx').on(t.userId, t.status),
     index('paper_reading_note_id_idx').on(t.noteId),
   ],
+);
+
+/**
+ * A computer asks the user's phone for pages for a note. The reading with the
+ * same id is made with the first page, so an unused one is no reading.
+ */
+export const paperRequest = pgTable(
+  'paper_request',
+  {
+    /** Made by the client. */
+    id: uuid('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** The asking computer: signing out there ends it. */
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => session.id, { onDelete: 'cascade' }),
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => note.id, { onDelete: 'cascade' }),
+    translationId: text('translation_id').notNull(),
+    locale: text('locale').$type<BookLocale>().notNull(),
+    /** The phone has its scan view open until then, unless it says so again. */
+    phoneUntil: timestamp('phone_until', { withTimezone: true }),
+    /** Devices the notification was accepted for. */
+    notified: integer('notified').notNull().default(0),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('paper_request_user_idx').on(t.userId, t.askedAt)],
 );
 
 /** One photo and its place in the job queue. Never select `data` in lists. */

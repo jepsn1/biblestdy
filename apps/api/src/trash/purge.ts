@@ -1,7 +1,7 @@
 import { and, eq, lt, notExists } from 'drizzle-orm';
 import { TRASH_MS } from '@biblestdy/shared';
 import { db } from '../db';
-import { UNFINISHED_MS, USAGE_MS } from '../paper/limits';
+import { ENDED_REQUEST_MS, UNFINISHED_MS, USAGE_MS } from '../paper/limits';
 import type { PaperStore } from '../paper/paper.store';
 import {
   annotation,
@@ -43,7 +43,8 @@ export async function purgeDeleted(now = Date.now()): Promise<void> {
 }
 
 /** Paper readings nobody finished go after a week, photos included; rows about
- * what reading cost after 90 days. */
+ * what reading cost after 90 days; requests to a phone a day after they ran
+ * out. */
 export function purgePaper(
   store: Pick<PaperStore, 'purge'>,
   now = Date.now(),
@@ -51,5 +52,6 @@ export function purgePaper(
   return store.purge({
     readings: new Date(now - UNFINISHED_MS),
     usage: new Date(now - USAGE_MS),
+    requests: new Date(now - ENDED_REQUEST_MS),
   });
 }

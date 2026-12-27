@@ -5,23 +5,39 @@ import {
   PAPER_THUMB_EDGE,
   PAPER_THUMB_MAX_BYTES,
   paperSizeFits,
+  SCAN_REQUEST_MS,
   type NewPaperReading,
+  type NewScanRequest,
   type PaperDetails,
   type PaperReading,
   type PaperStatus,
+  type PhoneScanState,
+  type ScanRequest,
 } from '@biblestdy/shared';
+import { describeError } from '../http/describe-error';
 import { msUntilCopenhagenMidnight } from '../reading-quota/policy';
 import type { PaperFinisher } from './finisher';
 import { cleanJpeg } from './jpeg';
 import { dayStart, UNFINISHED_MS, type PaperLimits } from './limits';
-import type { PageRow, PaperStore, ReadingRow, UserPaper } from './paper.store';
+import type {
+  PageRow,
+  PaperStore,
+  ReadingRow,
+  RequestRow,
+  UserPaper,
+} from './paper.store';
 import type { PaperReader } from './reader';
 import { PaperRefused } from './refusal';
+import { noNotifier, type ScanNotifier } from './scan-notifier';
 import { budgetAt, type PaperWorker } from './worker';
 
 /** The consent wording asked for now: raise it when that text changes in a
  * way people must agree to again. */
 export const CONSENT_VERSION = 1;
+
+/** How long the phone's view counts as open after it last said so: it repeats
+ * `open` every 10 s, but its timers may stop behind the camera. */
+const PHONE_MS = { open: 30_000, camera: 5 * 60_000 };
 
 interface Logger {
   warn(message: string): void;
@@ -34,6 +50,8 @@ export interface PaperServiceDeps {
   worker: Pick<PaperWorker, 'kick' | 'abort'>;
   finisher: PaperFinisher;
   limits: PaperLimits;
+  /** Left out: no phone is notified. */
+  notifier?: ScanNotifier;
   now?: () => number;
   log: Logger;
 }
@@ -50,6 +68,10 @@ export class PaperService {
     return this.deps.store;
   }
 
+  private get notifier() {
+    return this.deps.notifier ?? noNotifier;
+  }
+
   private now() {
     return this.deps.now?.() ?? Date.now();
   }
@@ -64,6 +86,7 @@ export class PaperService {
       consentVersion: CONSENT_VERSION,
       consented: (await paper.consent()) === CONSENT_VERSION,
       pagesLeft: await this.pagesLeft(paper),
+      notifies: this.notifier.enabled,
     }));
   }
 
@@ -77,7 +100,8 @@ export class PaperService {
   }
 
   /** Nothing more is sent: running calls stop and waiting pages go back to
-   * being just uploaded. Saved photos stay. */
+   * being just uploaded. Saved photos stay. A phone is no longer asked for
+   * pages it couldn't send. */
   async withdrawConsent(userId: string): Promise<PaperStatus> {
     const stopped = await this.store.forUser(userId, async (paper) => {
       await paper.setConsent(null, new Date(this.now()));
@@ -88,6 +112,9 @@ export class PaperService {
         await this.touch(paper, r.id, { status: 'collecting' });
       }
       await paper.setPages(ids, 'uploaded');
+      for (const q of await paper.requests()) {
+        if (!(await paper.reading(q.id))) await paper.deleteRequest(q.id);
+      }
       return ids;
     });
     this.deps.worker.abort(stopped);
@@ -103,12 +130,13 @@ export class PaperService {
   // ---- readings ------------------------------------------------------------
 
   /** Repeating it returns the reading that is there. */
-  async create(userId: string, data: NewPaperReading): Promise<PaperReading> {
-    const noteId = data.target === 'insert' ? (data.noteId ?? null) : null;
+  create(userId: string, given: NewPaperReading): Promise<PaperReading> {
     return this.store.forUser(userId, async (paper) => {
-      const existing = await paper.reading(data.id);
+      const existing = await paper.reading(given.id);
       if (existing) return this.wire(paper, existing);
       const reader = await this.ready(paper);
+      const data = given.asked ? await this.asAsked(paper, given.id) : given;
+      const noteId = data.target === 'insert' ? (data.noteId ?? null) : null;
       if (
         data.target === 'insert' &&
         (!noteId || (await paper.noteState(noteId)) !== 'live')
@@ -128,12 +156,36 @@ export class PaperService {
           place: data.place ?? null,
           translationId: data.translationId,
           locale: data.locale,
+          asked: data.asked ?? false,
         },
         new Date(this.now()),
       );
       if (!made) throw new NotFoundException();
       return this.reload(paper, data.id);
     });
+  }
+
+  /** The reading a request is for, as the computer asked for it. One that ran
+   * out still counts: a phone that was offline can finish. */
+  private async asAsked(
+    paper: UserPaper,
+    id: string,
+  ): Promise<NewPaperReading> {
+    const { noteId, translationId, locale } = await this.foundRequest(
+      paper,
+      id,
+    );
+    // Without it, "v. 16" on the page has no chapter
+    const place = (await paper.noteAbout(noteId)) ?? undefined;
+    return {
+      id,
+      target: 'insert',
+      noteId,
+      place,
+      translationId,
+      locale,
+      asked: true,
+    };
   }
 
   list(userId: string): Promise<PaperReading[]> {
@@ -150,7 +202,8 @@ export class PaperService {
     return this.store.view(userId, (paper) => this.reload(paper, id));
   }
 
-  /** Cancels or discards one, photos included. A saved note's stays. */
+  /** Cancels or discards one, photos included. A saved note's stays, and so
+   * does the request it answers: the computer goes on waiting. */
   async discard(userId: string, id: string): Promise<void> {
     const pages = await this.store.forUser(userId, async (paper) => {
       const r = await this.found(paper, id);
@@ -175,8 +228,162 @@ export class PaperService {
         result: null,
       });
       await paper.forgetResults(id);
+      await paper.deleteRequest(id);
       return this.reload(paper, id);
     });
+  }
+
+  // ---- pages from the phone, for the computer --------------------------------
+
+  /** A computer asks the user's phone for pages for this note. The same id
+   * asks again; otherwise the newest wins, except over a phone at work. */
+  async ask(
+    userId: string,
+    sessionId: string,
+    data: NewScanRequest,
+  ): Promise<ScanRequest> {
+    const { id } = data;
+    const asked = await this.store.forUser(userId, async (paper) => {
+      await this.ready(paper);
+      const old = await paper.request(id);
+      const noteId = old?.noteId ?? data.noteId;
+      if ((await paper.noteState(noteId)) !== 'live') {
+        throw new NotFoundException();
+      }
+      const reading = await paper.reading(id);
+      if (reading && (!reading.asked || reading.noteId !== noteId)) {
+        throw new NotFoundException();
+      }
+      if (reading && !isOpen(reading)) throw new PaperRefused('busy');
+      const others = (await paper.openReadings()).filter((r) => r.id !== id);
+      if (others.length >= this.deps.limits.openReadings) {
+        throw new PaperRefused('busy');
+      }
+      if ((await this.pagesLeft(paper)) === 0) throw this.dayUsed();
+
+      const now = this.now();
+      const row = {
+        sessionId,
+        translationId: data.translationId,
+        locale: data.locale,
+        askedAt: new Date(now),
+        expiresAt: new Date(now + SCAN_REQUEST_MS),
+      };
+      if (old) await paper.updateRequest(id, { ...row, notified: 0 });
+      else if (!(await paper.insertRequest({ id, noteId, ...row }))) {
+        throw new NotFoundException();
+      }
+      for (const q of await paper.requests()) {
+        if (q.id === id || this.phoneOpen(q)) continue;
+        if (!(await paper.reading(q.id))) await paper.deleteRequest(q.id);
+      }
+      return { id, userId, sessionId, expiresAt: row.expiresAt };
+    });
+    // Saved first: the phone may look at once. And outside the lock, which
+    // Apple's answer would hold
+    const notified = await this.notifier.notify(asked).catch((err) => {
+      this.deps.log.warn(`no phone was notified: ${describeError(err)}`);
+      return 0;
+    });
+    return this.store.forUser(userId, async (paper) => {
+      if (notified > 0) await paper.updateRequest(id, { notified });
+      return this.wireRequest(paper, await this.foundRequest(paper, id));
+    });
+  }
+
+  /** The requests a phone can answer now, newest first. */
+  waiting(userId: string): Promise<ScanRequest[]> {
+    return this.store.view(userId, async (paper) => {
+      const out: ScanRequest[] = [];
+      for (const q of await paper.requests()) {
+        if (await this.isLive(paper, q)) {
+          out.push(await this.wireRequest(paper, q));
+        }
+      }
+      return out;
+    });
+  }
+
+  /** One request, also after it ended: the computer follows its reading. */
+  request(userId: string, id: string): Promise<ScanRequest> {
+    return this.store.view(userId, async (paper) =>
+      this.wireRequest(paper, await this.foundRequest(paper, id)),
+    );
+  }
+
+  /** The phone says what its view is doing. Not found = it is over. */
+  phone(
+    userId: string,
+    id: string,
+    state: PhoneScanState,
+  ): Promise<ScanRequest> {
+    return this.store.forUser(userId, async (paper) => {
+      const q = await this.foundRequest(paper, id);
+      if (!(await this.isLive(paper, q))) throw new NotFoundException();
+      const phoneUntil =
+        state === 'closed' ? null : new Date(this.now() + PHONE_MS[state]);
+      await paper.updateRequest(id, {
+        phoneUntil,
+        // It doesn't run out in the hands of someone scanning
+        ...(phoneUntil &&
+          phoneUntil > q.expiresAt && { expiresAt: phoneUntil }),
+      });
+      return this.wireRequest(paper, await this.foundRequest(paper, id));
+    });
+  }
+
+  /** The computer no longer waits: the pages go, too. Also for a reading whose
+   * request is gone already. */
+  async cancel(userId: string, id: string): Promise<void> {
+    const pages = await this.store.forUser(userId, async (paper) => {
+      const reading = await paper.reading(id);
+      const unfinished = reading?.asked && reading.status !== 'done';
+      if (!unfinished) await this.foundRequest(paper, id);
+      const ids = unfinished ? (await paper.pages([id])).map(idOf) : [];
+      if (unfinished) await paper.deleteReading(id);
+      await paper.deleteRequest(id);
+      return ids;
+    });
+    this.deps.worker.abort(pages);
+  }
+
+  private async foundRequest(
+    paper: UserPaper,
+    id: string,
+  ): Promise<RequestRow> {
+    const q = await paper.request(id);
+    if (!q) throw new NotFoundException();
+    return q;
+  }
+
+  private phoneOpen(q: RequestRow): boolean {
+    return q.phoneUntil !== null && this.now() < q.phoneUntil.getTime();
+  }
+
+  /** Whether the phone can still send pages for it. */
+  private async isLive(paper: UserPaper, q: RequestRow): Promise<boolean> {
+    if (this.now() >= q.expiresAt.getTime()) return false;
+    if ((await paper.noteState(q.noteId)) !== 'live') return false;
+    const reading = await paper.reading(q.id);
+    return !reading || isOpen(reading);
+  }
+
+  private async wireRequest(
+    paper: UserPaper,
+    q: RequestRow,
+  ): Promise<ScanRequest> {
+    const reading = await paper.reading(q.id);
+    return {
+      id: q.id,
+      noteId: q.noteId,
+      translationId: q.translationId,
+      locale: q.locale,
+      askedAt: q.askedAt.toISOString(),
+      expiresAt: q.expiresAt.toISOString(),
+      phoneOpen: this.phoneOpen(q),
+      notified: q.notified,
+      reading: reading && (await this.wire(paper, reading)),
+    };
   }
 
   // ---- pages -----------------------------------------------------------------
@@ -234,6 +441,11 @@ export class PaperService {
       );
       if (!put) throw new NotFoundException();
       await this.touch(paper, readingId);
+      if (r.asked) {
+        await paper.updateRequest(readingId, {
+          expiresAt: new Date(this.now() + SCAN_REQUEST_MS),
+        });
+      }
       return this.reload(paper, readingId);
     });
   }
@@ -372,10 +584,7 @@ export class PaperService {
         throw new PaperRefused('unavailable');
       }
       if (chosen.length > (await this.pagesLeft(paper))) {
-        throw new PaperRefused(
-          'user',
-          Math.ceil(msUntilCopenhagenMidnight(this.now()) / 1000),
-        );
+        throw this.dayUsed();
       }
       if (chosen.length > 0 && !room) {
         this.deps.log.warn('budget reached: a reading was not started');
@@ -478,6 +687,14 @@ export class PaperService {
     return Math.max(0, this.deps.limits.pagesPerDay - taken);
   }
 
+  /** The day's pages are used, until midnight. */
+  private dayUsed(): PaperRefused {
+    return new PaperRefused(
+      'user',
+      Math.ceil(msUntilCopenhagenMidnight(this.now()) / 1000),
+    );
+  }
+
   private async found(paper: UserPaper, id: string): Promise<ReadingRow> {
     const r = await paper.reading(id);
     if (!r) throw new NotFoundException();
@@ -526,6 +743,7 @@ export class PaperService {
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       expiresAt: new Date(r.updatedAt.getTime() + UNFINISHED_MS).toISOString(),
+      asked: r.asked,
     };
   }
 }

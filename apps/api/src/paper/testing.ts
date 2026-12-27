@@ -8,7 +8,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, vi } from 'vitest';
 import type { NoteAbout } from '@biblestdy/shared';
 import { schema } from '../db';
-import { aboutOf } from '../notes/about';
+import { aboutColumns, aboutOf } from '../notes/about';
 import { DrizzlePaperStore } from './drizzle.store';
 import { InMemoryPaperStore } from './in-memory-store';
 import type { PaperStore } from './paper.store';
@@ -48,7 +48,14 @@ export function segment(marker: number, body: Buffer | string): Buffer {
 export interface StoreHarness {
   store: PaperStore;
   addUser(id: string): Promise<void>;
-  addNote(id: string, userId: string, deleted?: boolean): Promise<void>;
+  addNote(
+    id: string,
+    userId: string,
+    deleted?: boolean,
+    about?: NoteAbout,
+  ): Promise<void>;
+  addSession(id: string, userId: string): Promise<void>;
+  signOut(sessionId: string): Promise<void>;
   note(id: string): Promise<{
     userId: string;
     title: string;
@@ -73,8 +80,10 @@ export function inMemory(): StoreHarness {
   return {
     store,
     addUser: () => Promise.resolve(),
-    addNote: (id, userId, deleted) =>
-      Promise.resolve(store.addNote(id, userId, deleted)),
+    addNote: (id, userId, deleted, about) =>
+      Promise.resolve(store.addNote(id, userId, deleted, about)),
+    addSession: () => Promise.resolve(),
+    signOut: (id) => Promise.resolve(store.signOut(id)),
     note: (id) => Promise.resolve(store.notes.get(id) ?? null),
     usage: () =>
       Promise.resolve(
@@ -105,12 +114,16 @@ export function postgres(): () => Promise<StoreHarness> {
   const db = drizzle(pool, { schema });
   beforeAll(async () => {
     await admin.query(`CREATE SCHEMA ${name}`);
-    for (const table of ['"user"', 'note', 'note_ref']) {
+    for (const table of ['"user"', 'session', 'note', 'note_ref']) {
       await pool.query(
         `CREATE TABLE ${table} (LIKE public.${table} INCLUDING ALL)`,
       );
     }
-    for (const file of ['2026-12-26-paper', '2026-12-27-paper-thumb']) {
+    for (const file of [
+      '2026-12-26-paper',
+      '2026-12-27-paper-thumb',
+      '2026-12-29-paper-request',
+    ]) {
       const sql = await readFile(
         join(__dirname, `../../migrations/${file}.sql`),
         'utf8',
@@ -124,18 +137,30 @@ export function postgres(): () => Promise<StoreHarness> {
     await admin.query(`DROP SCHEMA ${name} CASCADE`);
     await admin.end();
   });
-  const { user, note, paperUsage } = schema;
+  const { user, session, note, paperUsage } = schema;
   return async () => {
-    await pool.query('TRUNCATE "user", note, note_ref, paper_usage CASCADE');
+    await pool.query(
+      'TRUNCATE "user", session, note, note_ref, paper_usage CASCADE',
+    );
     return {
       store: new DrizzlePaperStore(db),
       addUser: async (id) => {
         await db.insert(user).values({ id, name: 't', email: `${id}@x.test` });
       },
-      addNote: async (id, userId, deleted) => {
-        await db
-          .insert(note)
-          .values({ id, userId, ...(deleted && { deletedAt: new Date() }) });
+      addNote: async (id, userId, deleted, about) => {
+        await db.insert(note).values({
+          id,
+          userId,
+          ...(deleted && { deletedAt: new Date() }),
+          ...aboutColumns(about ?? null),
+        });
+      },
+      addSession: async (id, userId) => {
+        const expiresAt = new Date(Date.now() + 86_400_000);
+        await db.insert(session).values({ id, userId, token: id, expiresAt });
+      },
+      signOut: async (id) => {
+        await db.delete(session).where(eq(session.id, id));
       },
       note: async (id) => {
         const [row] = await db.select().from(note).where(eq(note.id, id));
