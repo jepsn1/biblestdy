@@ -15,6 +15,7 @@ import {
   Req,
   Res,
   StreamableFile,
+  UnauthorizedException,
   UploadedFiles,
   UseFilters,
   UseGuards,
@@ -30,10 +31,18 @@ import {
   type PaperDetails,
   type PaperReading,
   type PaperStatus,
+  type ScanRequest,
 } from '@biblestdy/shared';
 import type { Response } from 'express';
 import { SessionGuard, type AuthedRequest } from '../auth/session.guard';
-import { CheckDto, ConsentDto, NewReadingDto, PageDto } from './paper.dto';
+import {
+  CheckDto,
+  ConsentDto,
+  NewReadingDto,
+  NewRequestDto,
+  PageDto,
+  PhoneStateDto,
+} from './paper.dto';
 import { PaperService } from './paper.service';
 import { PaperRefused } from './refusal';
 
@@ -195,6 +204,47 @@ export class PaperController {
   @HttpCode(200)
   applied(@Req() req: AuthedRequest, @Id() id: string): Promise<PaperReading> {
     return this.paper.applied(req.user.id, id);
+  }
+
+  /** A computer asks the user's phone for pages. The same id asks again. */
+  @Post('requests')
+  ask(
+    @Req() req: AuthedRequest,
+    @Body() dto: NewRequestDto,
+  ): Promise<ScanRequest> {
+    const { id, sessionId } = req.user;
+    if (!sessionId) throw new UnauthorizedException();
+    return this.paper.ask(id, sessionId, dto);
+  }
+
+  /** Those a phone can answer now, newest first. */
+  @Get('requests')
+  waiting(@Req() req: AuthedRequest): Promise<ScanRequest[]> {
+    return this.paper.waiting(req.user.id);
+  }
+
+  /** Answers for one that ran out, too. */
+  @Get('requests/:id')
+  request(@Req() req: AuthedRequest, @Id() id: string): Promise<ScanRequest> {
+    return this.paper.request(req.user.id, id);
+  }
+
+  @Put('requests/:id/phone')
+  phone(
+    @Req() req: AuthedRequest,
+    @Id() id: string,
+    @Body() dto: PhoneStateDto,
+  ): Promise<ScanRequest> {
+    return this.paper.phone(req.user.id, id, dto.state);
+  }
+
+  @Delete('requests/:id')
+  async cancel(
+    @Req() req: AuthedRequest,
+    @Id() id: string,
+  ): Promise<{ ok: true }> {
+    await this.paper.cancel(req.user.id, id);
+    return { ok: true };
   }
 
   @Get('notes/:noteId')

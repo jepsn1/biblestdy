@@ -1,4 +1,10 @@
-import type { BookLocale, NoteAbout, PaperTarget } from '@biblestdy/shared';
+import type {
+  BookLocale,
+  NewScanRequest,
+  NoteAbout,
+  PaperTarget,
+  PhoneScanState,
+} from '@biblestdy/shared';
 import { Type } from 'class-transformer';
 import {
   Equals,
@@ -41,6 +47,31 @@ export class NewReadingDto {
 
   @IsIn(['da', 'en'])
   locale!: BookLocale;
+
+  /** For the request with this id, whose note, translation and locale win. */
+  @IsOptional()
+  @Equals(true)
+  asked?: true;
+}
+
+export class NewRequestDto implements NewScanRequest {
+  @IsUUID()
+  id!: string;
+
+  @IsUUID()
+  noteId!: string;
+
+  @IsString()
+  @MaxLength(100)
+  translationId!: string;
+
+  @IsIn(['da', 'en'])
+  locale!: BookLocale;
+}
+
+export class PhoneStateDto {
+  @IsIn(['open', 'camera', 'closed'])
+  state!: PhoneScanState;
 }
 
 /** The text fields beside the `photo` file. */

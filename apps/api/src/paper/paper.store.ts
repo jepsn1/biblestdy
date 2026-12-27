@@ -30,9 +30,30 @@ export interface ReadingRow {
   leftOut: PaperLeftOut[];
   linked: number;
   renumbered: boolean;
+  /** Its pages come from a phone a computer asked. */
+  asked: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** A computer's ask for pages; its reading, once there is one, has its id. */
+export interface RequestRow {
+  id: string;
+  userId: string;
+  /** The asking computer's sign-in: the request ends with it. */
+  sessionId: string;
+  noteId: string;
+  translationId: string;
+  locale: BookLocale;
+  /** The phone's view is open until then, unless it says so again. */
+  phoneUntil: Date | null;
+  /** Devices the notification was accepted for. */
+  notified: number;
+  askedAt: Date;
+  expiresAt: Date;
+}
+
+export type NewRequest = Omit<RequestRow, 'userId' | 'phoneUntil' | 'notified'>;
 
 /** A page without its bytes. */
 export interface PageRow {
@@ -56,7 +77,7 @@ export type NewReading = Pick<
   | 'place'
   | 'translationId'
   | 'locale'
->;
+> & { asked?: boolean };
 
 export interface NewPage {
   id: string;
@@ -95,6 +116,18 @@ export interface UserPaper {
   /** Its pages go too. */
   deleteReading(id: string): Promise<void>;
 
+  request(id: string): Promise<RequestRow | null>;
+  /** Newest first, ended ones included. */
+  requests(): Promise<RequestRow[]>;
+  /** False when the id is taken, by anyone. */
+  insertRequest(row: NewRequest): Promise<boolean>;
+  updateRequest(
+    id: string,
+    patch: Partial<Omit<RequestRow, 'id' | 'userId' | 'noteId'>>,
+  ): Promise<void>;
+  /** Its reading stays. */
+  deleteRequest(id: string): Promise<void>;
+
   page(id: string): Promise<PageRow | null>;
   /** Of these readings, in page order. */
   pages(readingIds: string[]): Promise<PageRow[]>;
@@ -126,6 +159,8 @@ export interface UserPaper {
 
   /** null = not this user's, or gone. */
   noteState(noteId: string): Promise<'live' | 'deleted' | null>;
+  /** The book, or chapter, it was put under. */
+  noteAbout(noteId: string): Promise<NoteAbout | null>;
   /** Saves the note with its links; one that has the id is left alone. */
   insertNote(note: {
     id: string;
@@ -213,8 +248,9 @@ export interface PaperStore {
 
   /** By note id: notes with photos or checks. */
   forNotes(noteIds: string[]): Promise<Map<string, NotePaperSummary>>;
-  /** Deletes unfinished readings untouched since, and older usage rows. */
-  purge(before: { readings: Date; usage: Date }): Promise<void>;
+  /** Deletes unfinished readings untouched since, older usage rows, and
+   * requests that ran out before. */
+  purge(before: { readings: Date; usage: Date; requests: Date }): Promise<void>;
   /** Everything a user has here. Spending stays, without a name. */
   deleteAllFor(userId: string): Promise<void>;
 }

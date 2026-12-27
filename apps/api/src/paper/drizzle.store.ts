@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   exists,
   gte,
@@ -10,15 +11,21 @@ import {
   notExists,
   sql,
 } from 'drizzle-orm';
-import type { NotePaperSummary, PaperCheck } from '@biblestdy/shared';
+import type {
+  NoteAbout,
+  NotePaperSummary,
+  PaperCheck,
+} from '@biblestdy/shared';
 import { db as appDb } from '../db';
 import {
   note,
   paperConsent,
   paperPage,
   paperReading,
+  paperRequest,
   paperUsage,
 } from '../db/schema';
+import { aboutOf } from '../notes/about';
 import { insertNoteRows } from '../notes/notes.store';
 import { COUNTED_OUTCOMES } from './limits';
 import {
@@ -27,11 +34,13 @@ import {
   type ClaimedPage,
   type NewPage,
   type NewReading,
+  type NewRequest,
   type PageOutcome,
   type PageRow,
   type PaperStore,
   type ReaderKind,
   type ReadingRow,
+  type RequestRow,
   type Spent,
   type UserPaper,
 } from './paper.store';
@@ -269,7 +278,11 @@ export class DrizzlePaperStore implements PaperStore {
     return out;
   }
 
-  async purge(before: { readings: Date; usage: Date }): Promise<void> {
+  async purge(before: {
+    readings: Date;
+    usage: Date;
+    requests: Date;
+  }): Promise<void> {
     await this.db
       .delete(paperReading)
       .where(
@@ -279,11 +292,15 @@ export class DrizzlePaperStore implements PaperStore {
         ),
       );
     await this.db.delete(paperUsage).where(lt(paperUsage.at, before.usage));
+    await this.db
+      .delete(paperRequest)
+      .where(lt(paperRequest.expiresAt, before.requests));
   }
 
   async deleteAllFor(userId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await lock(tx, `paper:user:${userId}`);
+      await tx.delete(paperRequest).where(eq(paperRequest.userId, userId));
       await tx.delete(paperReading).where(eq(paperReading.userId, userId));
       await tx.delete(paperConsent).where(eq(paperConsent.userId, userId));
       await tx
@@ -439,6 +456,46 @@ class DrizzleUserPaper implements UserPaper {
 
   async deleteReading(id: string): Promise<void> {
     await this.tx.delete(paperReading).where(this.mine(id));
+  }
+
+  private myRequest(id: string) {
+    return and(eq(paperRequest.id, id), eq(paperRequest.userId, this.userId));
+  }
+
+  async request(id: string): Promise<RequestRow | null> {
+    const [row] = await this.tx
+      .select()
+      .from(paperRequest)
+      .where(this.myRequest(id));
+    return row ?? null;
+  }
+
+  requests(): Promise<RequestRow[]> {
+    return this.tx
+      .select()
+      .from(paperRequest)
+      .where(eq(paperRequest.userId, this.userId))
+      .orderBy(desc(paperRequest.askedAt), desc(paperRequest.id));
+  }
+
+  async insertRequest(row: NewRequest): Promise<boolean> {
+    const rows = await this.tx
+      .insert(paperRequest)
+      .values({ ...row, userId: this.userId })
+      .onConflictDoNothing({ target: paperRequest.id })
+      .returning({ id: paperRequest.id });
+    return rows.length > 0;
+  }
+
+  async updateRequest(
+    id: string,
+    patch: Parameters<UserPaper['updateRequest']>[1],
+  ): Promise<void> {
+    await this.tx.update(paperRequest).set(patch).where(this.myRequest(id));
+  }
+
+  async deleteRequest(id: string): Promise<void> {
+    await this.tx.delete(paperRequest).where(this.myRequest(id));
   }
 
   async page(id: string): Promise<PageRow | null> {
@@ -602,6 +659,18 @@ class DrizzleUserPaper implements UserPaper {
       .where(and(eq(note.id, noteId), eq(note.userId, this.userId)));
     if (!row) return null;
     return row.deletedAt ? 'deleted' : 'live';
+  }
+
+  async noteAbout(noteId: string): Promise<NoteAbout | null> {
+    const [row] = await this.tx
+      .select({
+        aboutBook: note.aboutBook,
+        aboutChapter: note.aboutChapter,
+        aboutScheme: note.aboutScheme,
+      })
+      .from(note)
+      .where(and(eq(note.id, noteId), eq(note.userId, this.userId)));
+    return row ? aboutOf(row) : null;
   }
 
   async insertNote(row: Parameters<UserPaper['insertNote']>[0]): Promise<void> {
