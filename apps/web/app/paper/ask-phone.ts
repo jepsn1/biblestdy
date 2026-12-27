@@ -19,6 +19,13 @@ const setList = (change: (list: PaperReading[]) => PaperReading[]) => {
   queryClient.setQueriesData<PaperReading[]>({ queryKey: PAPER_READINGS_KEY }, (list) => list && change(list));
 };
 
+/** Made to be scanned into, and on its way to the screen: the server's "no" can
+ * be quicker, and it is said there. */
+let opening: string | null = null;
+const OPENS_MS = 5000;
+/** Blank and closed: it only stayed for the page. */
+const ended = (noteId: string) => void (opening !== noteId && peekOpenNote()?.id !== noteId && !liveNote(noteId) && dropUntouched(noteId));
+
 export const asks = phoneAsks({
   api: {
     ask: async (to) => {
@@ -39,8 +46,7 @@ export const asks = phoneAsks({
     drop: (id) => setList((list) => list.filter((r) => r.id !== id)),
     refetch: () => void queryClient.invalidateQueries({ queryKey: PAPER_READINGS_KEY }),
   },
-  // Blank and closed: it only stayed for the page
-  ended: (noteId) => void (peekOpenNote()?.id !== noteId && !liveNote(noteId) && dropUntouched(noteId)),
+  ended,
   consent: (noteId, go) => {
     queryClient.setQueriesData({ queryKey: PAPER_STATUS_KEY }, (s: object | undefined) => s && { ...s, consented: false });
     askConsent({ target: "insert", noteId }, go);
@@ -70,6 +76,11 @@ export async function askPhone(
   // (It says itself when it can't)
   const note = await create(request.place ? { about: request.place } : {}).finally(() => (making = false));
   if (!note) return;
+  opening = note.id;
+  window.setTimeout(() => {
+    if (opening === note.id) opening = null;
+    ended(note.id); // (not while it waits)
+  }, OPENS_MS);
   // Before it is opened: a blank note that waits stays
   void asks.ask({ noteId: note.id, place: null, ...(request.replaces && { replaces: request.replaces }) });
   if (show) return show(note.id);

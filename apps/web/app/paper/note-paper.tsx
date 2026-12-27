@@ -202,7 +202,7 @@ export function NotePaper({ note, bridge, mobile, tight = false, compare, undeci
 
       {pending && <PendingPage reading={pending} />}
       {insert.offered && <InsertOffer failed={insert.offered.failed} ready={bridge !== null} onInsert={insert.insert} onDiscard={insert.discard} />}
-      {pillAt && phone && <PhonePill at={pillAt} ask={phone.ask} pill={phone.pill} />}
+      {pillAt && phone && <PhonePill at={pillAt} ask={phone.ask} pill={phone.pill} blank={!note.title?.trim() && !note.body.trim()} />}
       {pillAt && !phone && insert.inserted?.phone && <AddedPill at={pillAt} undo={insert.inserted.undo} onUndo={insert.undo} onClose={insert.dismiss} />}
       {insert.inserted && !insert.inserted.phone && (
         <Strip text={t("paper.note.inserted")}>
