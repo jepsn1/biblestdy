@@ -150,14 +150,16 @@ function Foot({ children }: { children: ReactNode }) {
 function Start({ scan }: { scan: PhoneScan }) {
   const { t } = useTranslation();
   const { sheet } = scan.getState();
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <>
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto flex min-h-full max-w-[34rem] flex-col gap-6 pt-2">
           <div className="flex flex-col gap-1 px-[20px]">
-            <Title>{t("phoneScan.title")}</Title>
+            <Title ref={heading}>{t("phoneScan.title")}</Title>
             <p className="text-reading text-pretty text-muted-foreground">{t("phoneScan.goes", { max: PAPER_MAX_PAGES })}</p>
           </div>
+          <TurnOnPush card className="mx-[20px]" onAnswered={() => heading.current?.focus({ preventScroll: true })} />
           {/* What is to be scanned, cut off by the foot. Without room for it
               (large text): none, it is pushed out */}
           <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 overflow-hidden">

@@ -138,7 +138,8 @@ request.
    "Notifications are off" is gone.
 4. Actions → **iOS**: `signing: none` first, then `appstore`, `upload: true`,
    `version: 1.3.0`; install it from TestFlight.
-5. Open the app, tap **Turn on**, allow. Then click Scan paper note on the
+5. Open the app, tap **Turn on** (on the scan view, or Settings →
+   Notifications, which also says when the installed app is too old), allow. Then click Scan paper note on the
    computer.
 
 Try on the iPhone: a tap with the app closed, in the background and open; a

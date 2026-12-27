@@ -2,17 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const shell = vi.hoisted(() => ({
   installed: true,
+  platform: "ios",
   heard: {} as Record<string, (told: { request?: unknown }) => void>,
   plugin: { checkPermissions: vi.fn(), requestPermissions: vi.fn(), register: vi.fn(), addListener: vi.fn() },
   api: vi.fn(),
 }));
 vi.mock("@capacitor/core", () => ({
   registerPlugin: () => shell.plugin,
-  Capacitor: { isPluginAvailable: () => shell.installed },
+  Capacitor: { isPluginAvailable: () => shell.installed, getPlatform: () => shell.platform },
 }));
 vi.mock("./query", () => ({ api: shell.api }));
 
-import { declinePush, listenToPush, mayAskForPush, registerPhone, turnOnPush } from "./phone-push";
+import { declinePush, listenToPush, mayAskForPush, pushState, registerPhone, turnOnPush } from "./phone-push";
 
 const ID = "0b7c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d";
 const DAY = 24 * 60 * 60_000;
@@ -42,6 +43,16 @@ describe("notifications in the phone app", () => {
     expect(await mayAskForPush()).toBe(false);
     await turnOnPush("da");
     for (const f of [...Object.values(shell.plugin), shell.api]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it("says how it stands, also in an app built without it", async () => {
+    allow("denied");
+    expect(await pushState()).toBe("denied");
+    shell.installed = false;
+    expect(await pushState()).toBe("old");
+    shell.platform = "android";
+    expect(await pushState()).toBeNull();
+    shell.platform = "ios";
   });
 
   it("gives the server this phone's number only when allowed", async () => {

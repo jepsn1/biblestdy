@@ -45,6 +45,7 @@ import { useTabPhone } from "../tabs/bar-state";
 import { forgetTabs } from "../tabs/use-tab-spot";
 import { clearHeldPages } from "../paper/held-pages";
 import { PAPER_READINGS_KEY, PAPER_STATUS_KEY, usePaperStatus } from "../paper/open-paper";
+import { PushRow } from "../paper/push-row";
 import "../locales/trust";
 
 /*
@@ -386,6 +387,7 @@ export function SettingsContent({
             </SettingRow>
 
             <PaperConsentRow from={from} />
+            <PushRow />
 
             {/* Every note, all in one place (was the sidebar's "Notes" link) —
                 never just "Notes": that's the panel for this chapter */}

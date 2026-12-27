@@ -28,6 +28,9 @@ const subscribe = (l: () => void) => {
 };
 const useAsking = () => useSyncExternalStore(subscribe, () => asking, () => false);
 
+/** Answered in Settings: not asked again here. */
+export const pushAnswered = () => setAsking(false);
+
 function answer(yes: boolean) {
   setAsking(false);
   void load()
@@ -124,9 +127,11 @@ export function PhonePush() {
   return null;
 }
 
-/** The same question under "Sent to your computer"; nothing once it is
+/** The same question where a computer's request is seen: on the view it opens,
+ * and under "Sent to your computer" (the line at start gives way to "Your
+ * computer is waiting", and was never seen by who needed it); nothing once it is
  * answered or needn't be asked. `onAnswered`: put the focus somewhere. */
-export function TurnOnPush({ className, onAnswered }: { className?: string; onAnswered?: () => void }) {
+export function TurnOnPush({ className, card = false, onAnswered }: { className?: string; /** On a surface of its own. */ card?: boolean; onAnswered?: () => void }) {
   const { t } = useTranslation();
   if (!useAsking()) return null;
   const say = (yes: boolean) => {
@@ -134,9 +139,9 @@ export function TurnOnPush({ className, onAnswered }: { className?: string; onAn
     onAnswered?.();
   };
   return (
-    <div className={cn("flex flex-col items-center gap-[12px] text-center", className)}>
-      <p className="max-w-[36rem] text-phone text-balance text-muted-foreground">{t("phonePush.ask")}</p>
-      <div className="flex flex-wrap justify-center gap-[12px]">
+    <div className={cn("flex flex-col gap-[12px]", card ? "surface-card rounded-card p-[16px]" : "items-center text-center", className)}>
+      <p className={cn("max-w-[36rem] text-phone text-balance", !card && "text-muted-foreground")}>{t("phonePush.ask")}</p>
+      <div className={cn("flex flex-wrap gap-[12px]", !card && "justify-center")}>
         <Button type="button" variant="soft" size="touch" onClick={() => say(true)}>
           {t("phonePush.on")}
         </Button>
