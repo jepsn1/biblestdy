@@ -40,7 +40,8 @@ export function PendingReadings({
   const readings = useOpenReadings();
   const finished = useFinished(readings, notes, currentId);
   const rows = readings.flatMap((reading) => {
-    const state = pendingState(reading);
+    // Asked from a phone for the open note: said there
+    const state = reading.asked && reading.noteId === currentId ? null : pendingState(reading);
     return state ? [{ reading, state }] : [];
   });
   const [busy, setBusy] = useState(false);

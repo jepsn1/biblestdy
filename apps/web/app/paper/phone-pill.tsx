@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { announce } from "~/lib/announce";
 import "../locales/ask-phone";
+import { cn } from "~/lib/utils";
 import { caretLine, clearArea } from "../reader/note-scroll";
 import { asks, goOnWithout, readAgain } from "./ask-phone";
 import type { PaperProblem } from "./paper-api";
@@ -68,7 +69,7 @@ export function PhonePill({ at, ask, pill }: { at: HTMLElement; ask: PhoneAsk; p
     }
     case "failed":
       return (
-        <Floating at={at} text={t(pill.trouble === "wait" ? "askPhone.wait" : `paper.trouble.${pill.trouble}`, { n: pill.n })}>
+        <Floating at={at} text={t(pill.trouble === "wait" ? "askPhone.wait" : `paper.trouble.${pill.trouble}`, { n: pill.n })} long>
           {pill.again === "scan" && again(t("paper.tray.retake"), askAgain)}
           {pill.again === "retry" && again(t("paper.trouble.retry"), () => void readAgain(ask.id, pill.pageId))}
           {pill.skip ? (
@@ -100,8 +101,9 @@ export function AddedPill({ at, undo, onUndo, onClose }: { at: HTMLElement; undo
   );
 }
 
-/** `quiet`: somebody else reads it out. */
-function Floating({ at, text, quiet = false, children }: { at: HTMLElement; text: string; quiet?: boolean; children: ReactNode }) {
+/** `quiet`: somebody else reads it out. `long`: with little room, the buttons go
+ * under the words. */
+function Floating({ at, text, quiet = false, long = false, children }: { at: HTMLElement; text: string; quiet?: boolean; long?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   useRoom(at, box);
@@ -115,8 +117,8 @@ function Floating({ at, text, quiet = false, children }: { at: HTMLElement; text
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div ref={box} role="group" aria-label={t("paper.title")} data-phone-pill="" className="note-strip note-pill" onMouseDown={(e) => e.preventDefault()}>
       <Smartphone aria-hidden className="size-[1.125rem] shrink-0 text-paper-accent" />
-      <p className="min-w-0 flex-1 basis-28 text-phone font-medium text-pretty text-foreground">{text}</p>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <p className={cn("min-w-0 flex-1 text-phone font-medium text-pretty text-foreground", long ? "basis-64 py-1" : "basis-28")}>{text}</p>
+      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
     </div>,
     at,
   );

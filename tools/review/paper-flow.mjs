@@ -1,6 +1,6 @@
 // Walks the main flows of photos of paper notes (docs/paper-notes-spec.md §13) in a real browser,
 // against the SAMPLE reader only: it stops if the API would send pages to the real one.
-// Takes about two minutes and reads about 24 pages of the user's 30 a day.
+// Takes about two and a half minutes and reads about 27 pages of the user's 30 a day.
 // Usage (from a dir with `npm i playwright`), signed in by seed.sh:
 //   BASE=http://localhost:5173 COOKIES=cookies.txt node tools/review/paper-flow.mjs
 // The API must run with PAPER_READER=fake (unset is fake too, outside production).
@@ -32,7 +32,7 @@ const must = (cond, msg) => {
 };
 
 /** What this run made, by the ids its own pages sent. */
-const made = { notes: new Set(), readings: new Set() };
+const made = { notes: new Set(), readings: new Set(), requests: new Map() };
 /** Requests that would change a note (the "opened, not saved" flow). */
 let noteWrites = [];
 
@@ -57,6 +57,7 @@ async function contextFor({ viewport = DESKTOP, signedIn = true, fixture = "levi
   ctx.on("request", (r) => {
     const path = new URL(r.url()).pathname;
     if (r.method() === "POST" && path === "/api/paper/readings") made.readings.add(r.postDataJSON().id);
+    if (r.method() === "POST" && path === "/api/paper/requests") made.requests.set(r.postDataJSON().noteId, r.postDataJSON().id);
     if (r.method() !== "GET" && /^\/api\/notes(\/|$)/.test(path)) noteWrites.push(`${r.method()} ${path}`);
   });
   ctx.on("response", async (r) => {
@@ -134,6 +135,28 @@ async function openNote(ctx, id) {
   await editor(p).waitFor({ timeout: 20_000 });
   return p;
 }
+/** On a computer pages come by themselves only when they are dropped (or pasted): into the open note, else a new one. */
+async function givePages(p, files) {
+  await p.evaluate((pages) => {
+    const data = new DataTransfer();
+    for (const base64 of pages) data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "page.jpg", { type: "image/jpeg" }));
+    for (const type of ["dragover", "drop"]) document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+  }, [files].flat().map((f) => f.buffer.toString("base64")));
+}
+/** What the computer says of the phone, at the foot of the note. */
+const pill = (p) => p.locator("[data-phone-pill]");
+/** The request a computer made for this note. */
+const askedFor = (noteId) => until(() => made.requests.get(noteId), "the phone is asked");
+/** The phone, played with plain requests: it opens its view, sends a page and has it read. */
+async function phoneSends(id, { fixture = "no-verses", read = true } = {}) {
+  const { noteId } = await call("GET", `/paper/requests/${id}`);
+  made.readings.add(id);
+  await call("PUT", `/paper/requests/${id}/phone`, { state: "camera" });
+  await call("POST", "/paper/readings", { id, target: "insert", noteId, translationId: "WEB", locale: "en", asked: true });
+  const page = await admin.request.put(`${BASE}/api/paper/readings/${id}/pages/${crypto.randomUUID()}`, { headers: { Origin: ORIGIN }, multipart: { position: "0", fixture, photo: PAGES[0] } });
+  must(page.ok(), `the phone's page -> ${page.status()}`);
+  if (read) await call("POST", `/paper/readings/${id}/start`);
+}
 /** Presses `press`; the browser asks for files. */
 async function choosePages(p, files, press) {
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), press.click()]);
@@ -192,7 +215,7 @@ const flows = {
   async note() {
     const ctx = await contextFor({ fixture: "two-pages" });
     const p = await home(ctx);
-    await choosePages(p, PAGES, slab(p));
+    await givePages(p, PAGES);
     await button(sheet(p), "Read 2 pages").click();
     const id = await openId(p);
     await editor(p).waitFor();
@@ -224,7 +247,7 @@ const flows = {
     const p = await openNote(ctx, id);
     const add = async () => {
       await editor(p).getByText("The first lines.").click();
-      await choosePages(p, PAGES[0], fromPaper(p));
+      await givePages(p, PAGES[0]);
       await button(sheet(p), "Read and add").click();
       await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
@@ -253,7 +276,7 @@ const flows = {
     const id = await openId(p);
     const title = p.locator("[data-note-title]");
     const add = async () => {
-      await choosePages(p, PAGES[0], fromPaper(p));
+      await givePages(p, PAGES[0]);
       await button(sheet(p), "Read and add").click();
       await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     };
@@ -398,7 +421,7 @@ const flows = {
     const p = await openNote(ctx, id);
     const save = `**/api/notes/${id}`;
     await ctx.route(save, (r) => (r.request().method() === "PATCH" ? r.abort() : r.fallback()));
-    await choosePages(p, PAGES[0], fromPaper(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read and add").click();
     await p.locator("[data-note-paper]").getByText("The page is added").waitFor({ timeout: 20_000 });
     const text = (await editor(p).innerText()).trim();
@@ -417,7 +440,7 @@ const flows = {
     const { id } = await newNote("Paper flow: elsewhere", "Written here.");
     const ctx = await contextFor({ fixture: "no-verses" });
     const p = await openNote(ctx, id);
-    await choosePages(p, PAGES[0], fromPaper(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read and add").click();
     await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
     await p.close();
@@ -473,7 +496,7 @@ const flows = {
     const { id, updatedAt } = await newNote("Paper flow: undecided", "Written here.");
     const ctx = await contextFor({ fixture: "no-verses" });
     const p = await openNote(ctx, id);
-    await choosePages(p, PAGES[0], fromPaper(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read and add").click();
     await until(async () => (await call("GET", "/paper/readings")).some((r) => r.noteId === id && r.status !== "collecting"), "the page is being read");
     await p.close();
@@ -504,7 +527,7 @@ const flows = {
     const ctx = await contextFor();
     const p = await openNote(ctx, id);
     await ctx.route("**/api/paper/readings**", (r) => (r.request().method() === "GET" ? r.fallback() : r.abort()));
-    await choosePages(p, PAGES[0], fromPaper(p));
+    await givePages(p, PAGES[0]);
     await sheet(p).getByText(/No connection/).waitFor();
     await p.close();
     await ctx.unroute("**/api/paper/readings**");
@@ -527,7 +550,7 @@ const flows = {
   async leave() {
     const ctx = await contextFor({ fixture: "slow" });
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read 1 page").click();
     await button(sheet(p), "Carry on meanwhile").click();
     await p.getByText("Reading your page…").first().waitFor();
@@ -606,19 +629,22 @@ const flows = {
     await ctx.close();
   },
 
-  /** A page hard to read, taken again, is a note of its own: the first one stays, words and all, until it is
-   * deleted there, and that can be undone. */
+  /** A page hard to read, scanned again with the phone, is a note of its own: the first one stays, words and all,
+   * and is offered for deleting only once the new page is in. That can be undone. */
   async again() {
     const ctx = await contextFor({ fixture: "hard" });
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read 1 page").click();
     const first = await openId(p);
     await p.getByText(/hard to read/).waitFor();
-    await answerWith(p, "no-verses");
-    await choosePages(p, PAGES[0], button(p, "Scan it again"));
-    await button(sheet(p), "Read 1 page").click();
+    await button(p, "Scan it again").click();
     await p.waitForURL((url) => url.pathname.startsWith("/notes/") && !url.pathname.endsWith(first), { timeout: 20_000 });
+    await pill(p).waitFor();
+    await p.waitForTimeout(500);
+    must(!(await button(p, "Delete the first").count()), "the first may go before there is another");
+    await phoneSends(await askedFor(new URL(p.url()).pathname.split("/")[2]));
+    await pill(p).getByText("The page is added").waitFor({ timeout: 20_000 });
     must(await noteOf(first), "the first note is gone by itself");
     await button(p, "Delete the first").click();
     await until(async () => !(await noteOf(first)), "the first note is deleted");
@@ -641,7 +667,7 @@ const flows = {
     }
     const ctx = await contextFor();
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await sheet(p).getByText(/Other pages are waiting/).waitFor();
     await button(sheet(p), "Save, and see the others").click();
     await sheet(p).waitFor({ state: "detached" });
@@ -681,7 +707,7 @@ const flows = {
         must(!spills.length, `${viewport.width}: runs out of its button: ${spills}`);
       };
       await whole();
-      await choosePages(p, PAGES[0], slab(p));
+      await (viewport === PHONE ? choosePages(p, PAGES[0], slab(p)) : givePages(p, PAGES[0]));
       await button(sheet(p), "Read 1 page").waitFor();
       await whole();
       await closeAndDelete(p);
@@ -693,7 +719,7 @@ const flows = {
   async unreadable() {
     const ctx = await contextFor({ fixture: "unreadable" });
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read 1 page").click();
     await sheet(p).getByText(/couldn’t read page 1/).waitFor({ timeout: 15_000 });
     await closeAndDelete(p);
@@ -704,7 +730,7 @@ const flows = {
   async notnotes() {
     const ctx = await contextFor({ fixture: "not-notes" });
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read 1 page").click();
     await sheet(p).getByText(/Scan 1 doesn’t look like a page of notes/).waitFor({ timeout: 15_000 });
     if (await button(sheet(p), "Try again").count()) throw new Error("a photo that is gone is offered again");
@@ -716,7 +742,7 @@ const flows = {
   async offline() {
     const ctx = await contextFor({ fixture: "no-verses" });
     const p = await home(ctx);
-    await choosePages(p, PAGES[0], slab(p));
+    await givePages(p, PAGES[0]);
     await button(sheet(p), "Read 1 page").waitFor();
     await ctx.setOffline(true);
     await choosePages(p, PAGES[1], button(sheet(p), "Next page"));
@@ -777,6 +803,100 @@ const flows = {
     await ctx.close();
   },
 
+  /** Two windows: the computer asks, the phone scans, and the page goes in where the caret was while its writer
+   * writes on elsewhere: the caret, the line and every letter stay, it is there once, and Undo takes only it. */
+  async fromPhone() {
+    const lines = Array.from({ length: 30 }, (_, i) => `Paragraph ${i + 1}. The lamp in the hall, and who fills it when evening comes.`);
+    const { id } = await newNote("Paper flow: from the phone", lines.join("\n\n"));
+    const ctx = await contextFor();
+    const p = await openNote(ctx, id);
+    const choosers = [];
+    p.on("filechooser", () => choosers.push(1));
+    await p.waitForTimeout(800); // it opens with the caret at its end
+    const caretAfter = async (words) => {
+      await editor(p).getByText(words).click();
+      await p.keyboard.press("End");
+      await p.waitForTimeout(200);
+    };
+    const caret = () =>
+      p.evaluate(() => {
+        const at = getSelection().getRangeAt(0);
+        return { top: at.getClientRects()[0]?.top, text: at.startContainer.textContent.slice(0, 13) };
+      });
+    await caretAfter("Paragraph 12.");
+    const before = await caret();
+    // (A press where it is: Playwright would scroll the page for a stuck button)
+    const box = await fromPaper(p).boundingBox();
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await pill(p).getByText(/your phone/).waitFor();
+    must(!choosers.length, "a computer asked for a file");
+    must((await caret()).top === before.top && (await caret()).text === before.text, "the caret left");
+    // A second window of the same browser, with the note open too
+    const other = await openNote(ctx, id);
+    await p.bringToFront();
+    await caretAfter("Paragraph 14.");
+    const typed = [];
+    const tops = [];
+    let writing = true;
+    const writes = (async () => {
+      while (writing) {
+        const letter = "abcdefghij"[typed.length % 10];
+        await p.keyboard.type(letter);
+        typed.push(letter);
+        tops.push((await caret()).top);
+        await p.waitForTimeout(120);
+        if (typed.length > 60) writing = false; // one line's worth
+      }
+    })();
+    await phoneSends(await askedFor(id));
+    await writes;
+    await pill(p).getByText("The page is added").waitFor({ timeout: 20_000 });
+    must(Math.max(...tops.map((top, i) => (i ? Math.abs(top - tops[i - 1]) : 0))) < 40, "the line jumped while writing");
+    must((await editor(p).innerText()).includes(typed.join("")), "letters were lost");
+    const saved = await until(async () => {
+      const now = await noteOf(id);
+      return now.paper?.photos.length && now;
+    }, "the page is saved, with its photo");
+    const [, between] = saved.body.match(/Paragraph 12\.[^\n]*\n\n([^]+)\n\nParagraph 13\./) ?? [];
+    must(between, "the page isn't after the paragraph it was asked from");
+    await other.waitForTimeout(1500);
+    must((await noteOf(id)).body.split(between).length === 2, "it is there twice");
+    await button(pill(p), "Undo").click();
+    await until(async () => {
+      const { body } = await noteOf(id);
+      return !body.includes(between) && body.includes(typed.join(""));
+    }, "Undo takes the page, and only it");
+    // Asked and thought better of
+    made.requests.delete(id);
+    await fromPaper(p).click();
+    const second = await askedFor(id);
+    await button(pill(p), "Cancel").click();
+    await pill(p).waitFor({ state: "detached" });
+    await until(async () => (await admin.request.get(`${BASE}/api/paper/requests/${second}`)).status() === 404, "the phone isn't asked any more");
+    await ctx.close();
+  },
+
+  /** A computer without a note open: a blank one opens to write in, and stays while the phone is asked. */
+  async meanwhile() {
+    const ctx = await contextFor();
+    const p = await home(ctx);
+    await slab(p).click();
+    const id = await openId(p);
+    await pill(p).waitFor();
+    const request = await askedFor(id);
+    await p.goto(`${BASE}/notes`);
+    await p.waitForTimeout(800);
+    must(await noteOf(id), "the note it was asked for is gone");
+    await phoneSends(request, { fixture: "unreadable" });
+    const again = await openNote(ctx, id);
+    await again.close();
+    await p.goto(`${BASE}/notes/${id}`);
+    await pill(p).getByText(/couldn’t read page 1/).waitFor({ timeout: 20_000 });
+    await button(pill(p), "Cancel").click();
+    await pill(p).waitFor({ state: "detached" });
+    await ctx.close();
+  },
+
   /** A phone: the big button leads, nothing runs off the side, and it takes a page to a note. */
   async phone() {
     const ctx = await contextFor({ viewport: PHONE });
@@ -794,6 +914,8 @@ const flows = {
 
 /** Deletes this run's unfinished readings: one being read keeps the next waiting. */
 async function dropReadings() {
+  for (const id of made.requests.values()) await admin.request.delete(`${BASE}/api/paper/requests/${id}`, { headers: { Origin: ORIGIN } });
+  made.requests.clear();
   for (const { id } of await call("GET", "/paper/readings")) if (made.readings.has(id)) await call("DELETE", `/paper/readings/${id}`);
 }
 
@@ -803,7 +925,7 @@ const began = Date.now();
 try {
   const status = await call("GET", "/paper/status");
   must(status.available && status.sample, `not the sample reader (${JSON.stringify(status)}): start the API with PAPER_READER=fake`);
-  must(ONLY || status.pagesLeft >= 25, `${status.pagesLeft} pages left today, about 24 are read: use another test user`);
+  must(ONLY || status.pagesLeft >= 28, `${status.pagesLeft} pages left today, about 27 are read: use another test user`);
   const before = (await notes()).map((n) => n.id);
   if (!status.consented) {
     // Asked for once, the way anyone meets it: before any photo can be chosen
@@ -811,9 +933,11 @@ try {
     const ctx = await contextFor();
     const p = await home(ctx);
     await slab(p).click();
-    // The yes opens the camera or the files itself; closed again, so is the sheet
-    await changeMind(p, button(sheet(p), "Yes, read my pages"));
+    // Then the phone is asked, and a note is there to write in meanwhile
+    await button(sheet(p), "Yes, read my pages").click();
+    await pill(p).waitFor({ timeout: 10_000 });
     await sheet(p).waitFor({ state: "detached" });
+    await button(pill(p), "Cancel").click();
     must((await call("GET", "/paper/status")).consented, "the yes was not kept");
     console.log("PASS consent");
     await ctx.close();
