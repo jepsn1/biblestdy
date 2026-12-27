@@ -3,7 +3,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { errorCode } from '../http/describe-error';
 import { wholeCharacters } from './clean';
 import { RESERVE_MICROS } from './limits';
-import { PAPER_PROMPT, pageResultSchema } from './prompt';
+import { PAPER_PROMPT, pageReplySchema, pageResultSchema } from './prompt';
 import {
   outcomeOf,
   type PageToRead,
@@ -21,7 +21,7 @@ const UNBILLED: Usage = { tokensIn: 0, tokensOut: 0 };
 
 /** Without the helper's `parse`: the SDK would run it on cut-off JSON and
  * throw before the stop reason can be looked at. */
-const { type, schema } = zodOutputFormat(pageResultSchema);
+const { type, schema } = zodOutputFormat(pageReplySchema);
 
 interface Logger {
   warn(message: string): void;
