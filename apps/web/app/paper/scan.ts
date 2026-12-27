@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { notifyError } from "~/lib/notify";
 import { useNoteActions } from "../reader/use-notes";
-import { markPlace } from "./asked";
+import type { MarkedPlace } from "./contracts";
 import { choosePhotos, hasHandCamera } from "./camera";
 import { canScan, openPaper, usePaperStatus, type PaperRequest } from "./open-paper";
 
@@ -15,6 +14,15 @@ export function askConsent(request: PaperRequest, go: () => void) {
   const asked = { ...request };
   afterYes.set(asked, go);
   openPaper(asked);
+}
+
+/** The open note's editor, asked in the click itself: where the text will go. */
+const markers = new Map<string, () => MarkedPlace | null>();
+export function marksPlaces(noteId: string, mark: () => MarkedPlace | null): () => void {
+  markers.set(noteId, mark);
+  return () => {
+    if (markers.get(noteId) === mark) markers.delete(noteId);
+  };
 }
 
 /**
@@ -30,28 +38,16 @@ export function useScan(show?: (noteId: string) => void): (request: PaperRequest
   const { create } = useNoteActions();
   const navigate = useNavigate();
 
-  async function askThePhone(request: PaperRequest) {
-    // Where they stand now, not once the code is here
-    const place = request.target === "insert" ? markPlace(request.noteId) : null;
-    const { asks } = await import("./ask-phone");
-    if (request.target === "insert") return asks.ask({ noteId: request.noteId, place });
-    const note = await create(request.place ? { about: request.place } : {});
-    if (!note) return;
-    const wish = { noteId: note.id, place: null, ...(request.replaces && { replaces: request.replaces }) };
-    void asks.ask(wish); // before it is opened: a blank note that waits stays
-    if (show) return show(note.id);
-    const { pathname, search } = window.location;
-    if (pathname.startsWith("/read")) {
-      const params = new URLSearchParams(search);
-      params.set("note", note.id);
-      void navigate({ pathname, search: `?${params}` }, { replace: true, state: (window.history.state as { usr?: unknown } | null)?.usr });
-    } else void navigate(`/notes/${note.id}${pathname.startsWith("/notes") ? search : ""}`);
+  /** Where they stand now, not once the code is here. */
+  function askThePhone(request: PaperRequest) {
+    const place = request.target === "insert" ? (markers.get(request.noteId)?.() ?? null) : null;
+    void import("./ask-phone").then((m) => m.askPhone(request, place, { create, navigate, show }));
   }
 
   const start = (request: PaperRequest) => {
     if (request.files || !canScan()) return openPaper(request);
     if (!hasHandCamera()) {
-      const go = () => void askThePhone(request).catch((e: unknown) => void notifyError(e));
+      const go = () => askThePhone(request);
       return consented ? go() : askConsent(request, go);
     }
     if (!consented) return openPaper(request);

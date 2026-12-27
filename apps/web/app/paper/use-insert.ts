@@ -5,13 +5,14 @@ import { lightTap } from "~/lib/native-touch";
 import { draftDecision, readDraft } from "~/lib/note-drafts";
 import { insertExpected, takesPlaceOf } from "./arrivals";
 import { asks } from "./ask-phone";
-import { askedById, askedFor, claimOf, marksPlaces, patchAsked } from "./asked";
+import { askedById, askedFor, claimOf, patchAsked } from "./asked";
 import type { MarkedPlace, PaperBridge } from "./contracts";
 import { holdsPage, insertion } from "./insert-text";
 import { landPage, leftToAsker, tabLock, watchTyping, type Landing } from "./land-page";
 import { checkDone, detailsKey } from "./note-cache";
 import { PAPER_READINGS_KEY } from "./open-paper";
 import { finishCheck, noteDetails, paperApi, problemOf } from "./paper-api";
+import { marksPlaces } from "./scan";
 
 /** Where a page's text is on its way into the open note. */
 type Step =

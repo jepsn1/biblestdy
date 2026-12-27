@@ -51,16 +51,6 @@ export const keepAsked = (a: Asked) => keep([...list.filter((x) => x.noteId !== 
 export const patchAsked = (id: string, change: Partial<Asked>) => list.some((a) => a.id === id) && keep(list.map((a) => (a.id === id ? { ...a, ...change } : a)));
 export const dropAsked = (id: string) => keep(list.filter((a) => a.id !== id));
 
-/** The open note's editor, asked in the click itself: where the text will go. */
-const markers = new Map<string, () => MarkedPlace | null>();
-export function marksPlaces(noteId: string, mark: () => MarkedPlace | null): () => void {
-  markers.set(noteId, mark);
-  return () => {
-    if (markers.get(noteId) === mark) markers.delete(noteId);
-  };
-}
-export const markPlace = (noteId: string) => markers.get(noteId)?.() ?? null;
-
 /** Which tab is putting a page in, for the others: a tab that dies in between
  * leaves its claim, and the page is offered instead. */
 const CLAIMS = "paper.claims";
