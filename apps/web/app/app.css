@@ -2477,6 +2477,9 @@ main[data-kb] {
 /* The page: what is stuck to its top is never scrolled over (note-panel-body.tsx);
    its end stands clear of the tabs, or of the screen's edge */
 .note-page > [data-slot="scroll-area-viewport"] {
+  /* What is placed inside it (sr-only labels) scrolls with it. Without this one
+     hung below the panel, which then scrolled the whole note out of sight */
+  position: relative;
   scroll-padding: calc(var(--caps-over, 0px) + var(--note-over, 0px)) 0 calc(16px + var(--note-pill, 0px));
 }
 .note-rest {

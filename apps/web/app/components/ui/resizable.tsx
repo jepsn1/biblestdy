@@ -18,8 +18,9 @@ function ResizablePanelGroup({
   )
 }
 
-function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
-  return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />
+/** The library's panel scrolls by itself; here only a ScrollArea in it does. */
+function ResizablePanel({ style, ...props }: ResizablePrimitive.PanelProps) {
+  return <ResizablePrimitive.Panel data-slot="resizable-panel" style={{ overflow: "clip", ...style }} {...props} />
 }
 
 function ResizableHandle({
