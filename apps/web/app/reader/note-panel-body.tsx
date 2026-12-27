@@ -210,6 +210,7 @@ function FallbackEditor({
         </span>
       )}
       <textarea
+        spellCheck={false}
         ref={ref}
         value={value}
         onChange={(e) => {

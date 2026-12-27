@@ -217,6 +217,9 @@ export function NoteEditor({
         const body = asBody(value, opening);
         if (!opening) onChange(body);
       }}
+      // Names and references no dictionary knows, in two languages: more red
+      // lines than typos (owner, 2026-12-27)
+      spellCheck={false}
       placeholder={placeholder}
       translation={translation}
       // relative: the `@` menu's place outside a note panel (ref-typeahead)

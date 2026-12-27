@@ -104,6 +104,7 @@ export function MarginPanel({
           {/* Large text on a small phone: this scrolls, Cancel and Save stay */}
           <ScrollArea className="flex min-h-0 flex-col" viewportClassName="min-h-0">
             <textarea
+              spellCheck={false}
               ref={fieldRef}
               value={draft.text}
               onChange={(e) => draft.write(e.target.value)}

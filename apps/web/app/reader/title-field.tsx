@@ -52,6 +52,7 @@ export function TitleField({
   }, [ref, value, lines]);
   return (
     <textarea
+      spellCheck={false}
       ref={ref as Ref<HTMLTextAreaElement>}
       rows={1}
       value={value}
