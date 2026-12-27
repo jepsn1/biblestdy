@@ -22,6 +22,7 @@ import { PaperController, PaperUploadGuard } from './paper.controller';
 import { PaperService } from './paper.service';
 import type { PaperStore } from './paper.store';
 import { PAPER_READER, selectReader, type PaperReader } from './reader';
+import { noNotifier, SCAN_NOTIFIER, type ScanNotifier } from './scan-notifier';
 import { PaperWorker } from './worker';
 
 const PAPER_STORE = Symbol('PAPER_STORE');
@@ -79,6 +80,7 @@ class PaperWorkerLife implements OnModuleInit, OnModuleDestroy {
           log,
         ),
     },
+    { provide: SCAN_NOTIFIER, useValue: noNotifier },
     {
       provide: PaperFinisher,
       inject: [PAPER_STORE, SCRIPTURE_PROVIDER],
@@ -103,6 +105,7 @@ class PaperWorkerLife implements OnModuleInit, OnModuleDestroy {
         PaperWorker,
         PaperFinisher,
         PAPER_LIMITS,
+        SCAN_NOTIFIER,
       ],
       useFactory: (
         store: PaperStore,
@@ -110,7 +113,17 @@ class PaperWorkerLife implements OnModuleInit, OnModuleDestroy {
         worker: PaperWorker,
         finisher: PaperFinisher,
         limits: PaperLimits,
-      ) => new PaperService({ store, reader, worker, finisher, limits, log }),
+        notifier: ScanNotifier,
+      ) =>
+        new PaperService({
+          store,
+          reader,
+          worker,
+          finisher,
+          limits,
+          notifier,
+          log,
+        }),
     },
   ],
   exports: [PAPER_SUMMARIES],
