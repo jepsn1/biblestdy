@@ -115,8 +115,8 @@ export function PhonePush() {
     const id = postNotice("page", {
       kind: "info",
       message: t("phonePush.ask"),
-      lead: { label: t("phonePush.on"), run: () => answer(true) },
-      action: { label: t("phonePush.notNow"), run: () => answer(false) },
+      action: { label: t("phonePush.on"), run: () => answer(true) },
+      onClose: () => answer(false), // its × is "Not now"
     });
     return () => dismissNotice(id);
   }, [ask, t]);

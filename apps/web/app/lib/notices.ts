@@ -28,6 +28,8 @@ export interface Notice {
   action?: { label: string; run: () => unknown };
   /** Where it leads ("Open"), before the action. */
   lead?: { label: string; run: () => unknown };
+  /** Closed with its ×. */
+  onClose?: () => void;
   /** Undo/info time out (paused while hovered/focused); errors stay. */
   ms?: number;
   /** Same-kind removals merge: the group, how many, the plural message. */

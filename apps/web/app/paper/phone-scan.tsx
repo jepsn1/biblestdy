@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { lightTap } from "~/lib/native-touch";
+import { scrollWithin } from "~/lib/scroll-within";
 import { cn, focusRing } from "~/lib/utils";
 import { PaperDrawing } from "../notes/paper-drawing";
 import { useHideTabBar } from "../tabs/bar-state";
@@ -132,7 +133,7 @@ function Title({ children, ref }: { children: ReactNode; ref?: Ref<HTMLHeadingEl
 function Body({ children }: { children: ReactNode }) {
   return (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="mx-auto flex min-h-full max-w-[34rem] flex-col px-[20px] pt-2 pb-3">{children}</div>
+      <div className="@container mx-auto flex min-h-full max-w-[34rem] flex-col px-[20px] pt-2 pb-3">{children}</div>
     </ScrollArea>
   );
 }
@@ -141,7 +142,7 @@ function Body({ children }: { children: ReactNode }) {
 function Foot({ children }: { children: ReactNode }) {
   return (
     <div className="edge-below relative z-10 shrink-0 pt-3 pb-[max(1.25rem,var(--corner-bottom))]">
-      <div className="mx-auto flex max-w-[34rem] flex-col gap-3 px-[20px]">{children}</div>
+      <div className="@container mx-auto flex max-w-[34rem] flex-col gap-3 px-[20px]">{children}</div>
     </div>
   );
 }
@@ -185,14 +186,30 @@ function Pages({ scan, state }: { scan: PhoneScan; state: PhoneScanSnapshot }) {
   const total = pages.length;
   const sending = state.view === "sending";
   const working = page.upload === "preparing";
+  // At large text the tools are scrolled to: a new page is what to look at
+  const picture = useRef<HTMLDivElement>(null);
+  const shown = useRef(page.id);
+  useEffect(() => {
+    if (shown.current === page.id) return;
+    shown.current = page.id;
+    scrollWithin(picture.current, "nearest");
+  }, [page.id]);
   const [removing, setRemoving] = useState(false);
-  const tool = "min-w-0 flex-auto px-2";
+  const tool = "min-w-0 flex-auto px-2 @max-[20rem]:[&_svg]:hidden";
+  /** At large text it is among the tools: two at the foot leave no page to see. */
+  const next = (className: string, variant: "raised" | "soft", size: "xl" | "touch") =>
+    total < PAPER_MAX_PAGES && (
+      <Button variant={variant} size={size} className={className} aria-disabled={sending} onClick={() => !sending && scan.scan()}>
+        <Plus aria-hidden />
+        {t(halved ? "paper.tray.half" : "paper.tray.next")}
+      </Button>
+    );
   return (
     <>
       <Body>
         <div className="flex flex-1 flex-col gap-4">
           <Title>{t("paper.tray.check")}</Title>
-          <div className="relative min-h-[max(200px,30dvh)] flex-1">
+          <div ref={picture} className="relative min-h-[max(200px,30dvh)] flex-1">
             <div key={page.id} className="paper-laid absolute inset-0">
               <PageSheet page={page} alt={t("paper.note.photo", { n: at + 1, total })}>
                 {sending && <span aria-hidden className="paper-band" />}
@@ -220,6 +237,7 @@ function Pages({ scan, state }: { scan: PhoneScan; state: PhoneScanSnapshot }) {
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
+            {next(cn(tool, "@min-[14rem]:hidden"), "soft", "touch")}
             <Button
               variant="soft"
               size="touch"
@@ -247,18 +265,12 @@ function Pages({ scan, state }: { scan: PhoneScan; state: PhoneScanSnapshot }) {
       </Body>
       <Foot>
         <Problem scan={scan} problem={sending ? null : sheet.problem} />
-        {/* Send at the thumb's side, Next page before it; at large text Send
-            stands on top */}
-        <div className="flex flex-row-reverse flex-wrap gap-3">
-          <Button variant="paper" size="xl" className="min-w-[8rem] flex-[1_1_0] px-3" aria-disabled={sending} onClick={() => !sending && void scan.send()}>
+        {/* Send at the thumb's side, Next page before it */}
+        <div className="flex flex-row-reverse gap-3">
+          <Button variant="paper" size="xl" className="flex-[1_1_0] px-3" aria-disabled={sending} onClick={() => !sending && void scan.send()}>
             {sending ? t("phoneScan.sending") : t("phoneScan.send", { count: Math.max(1, count) })}
           </Button>
-          {total < PAPER_MAX_PAGES && !sending && (
-            <Button variant="raised" size="xl" className="min-w-[8rem] flex-[1_1_0] px-3" onClick={scan.scan}>
-              <Plus aria-hidden />
-              {t(halved ? "paper.tray.half" : "paper.tray.next")}
-            </Button>
-          )}
+          {!sending && next("flex-[1_1_0] px-3 @max-[14rem]:hidden @max-[20rem]:[&_svg]:hidden", "raised", "xl")}
         </div>
       </Foot>
       <Ask
@@ -304,10 +316,10 @@ function Sent({ state, onClose }: { state: PhoneScanSnapshot; onClose: () => voi
             </div>
           </div>
         )}
+        {/* The question about notifications; nothing when it needn't be asked */}
+        <TurnOnPush className="pb-2" onAnswered={focusHeading} />
       </Body>
       <Foot>
-        {/* The question about notifications; nothing when it needn't be asked */}
-        <TurnOnPush className="pb-3" onAnswered={focusHeading} />
         <Button variant="paper" size="xl" onClick={onClose}>
           {t("phoneScan.done")}
         </Button>
@@ -353,7 +365,7 @@ function Retake({ scan, state, onClose }: { scan: PhoneScan; state: PhoneScanSna
             {t(sheet.busy ? "phoneScan.sending" : "paper.trouble.retry")}
           </Button>
         ) : (
-          <Button variant="paper" size="xl" onClick={() => scan.retake(page.id)}>
+          <Button variant="paper" size="xl" className="@max-[14rem]:[&_svg]:hidden" onClick={() => scan.retake(page.id)}>
             <ScanText aria-hidden />
             {t("paper.tray.retake")}
           </Button>

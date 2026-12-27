@@ -157,7 +157,10 @@ export function NoticeLine({
             <button
               type="button"
               aria-label={t("notice.close")}
-              onClick={() => gone(notice.id)}
+              onClick={() => {
+                gone(notice.id);
+                notice.onClose?.();
+              }}
               className={cn(
                 "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:size-11",
                 focusRing,
