@@ -1,13 +1,11 @@
 import i18n from "~/lib/i18n";
 
 /**
- * The question about notifications on the phone, en + da. Ships with the lazy
- * paper host (bundle budget). Importing this module adds the words to i18next.
+ * Notifications in the settings of the iPhone app, en + da. Ships with them
+ * (bundle budget). Importing this module adds the words to i18next.
  */
 const en = {
-  ask: "Get a notification when your computer needs a page?",
   on: "Turn on",
-  notNow: "Not now",
   setting: {
     label: "Notifications",
     hint: "When your computer needs a page.",
@@ -19,9 +17,7 @@ const en = {
 };
 
 const da: typeof en = {
-  ask: "Få en notifikation, når din computer mangler en side?",
   on: "Slå til",
-  notNow: "Ikke nu",
   setting: {
     label: "Notifikationer",
     hint: "Når din computer mangler en side.",

@@ -97,11 +97,7 @@ Done is optional: leaving the app clears D. While D is open it follows the readi
 
 **Not signed in on the phone:** sign in once; the request is then found. No QR code (section 10).
 
-**Turning notifications on** (app 1.3.0). Conditions: plugin present, iOS permission undecided, `notifies` true, consented to scanning, no "Not now" in the last 30 days. Never tied to "first scan". Shown at app start as a page notice, and in D:
-> Get a notification when your computer needs a page? / Få en notifikation, når din computer mangler en side?
-> [ Turn on / Slå til ] · Not now / Ikke nu
-
-Only "Turn on" triggers Apple's one-time question. Denied in iOS: never asked again.
+**Turning notifications on** (app 1.3.0). iOS asks by itself the first time the app is opened signed in (owner, 2026-12-27); no question of our own before it. Conditions: plugin present, iOS permission undecided, `notifies` true. After that: Settings → Notes → Notifications (`paper/push-row.tsx`) says how it stands. Denied in iOS: never asked again.
 
 ## 5. Failures
 
@@ -260,7 +256,7 @@ CREATE INDEX IF NOT EXISTS push_device_user_idx ON push_device (user_id);
 2. Keys → + → Apple Push Notifications service, Production → download the `.p8` (possible only once). Not the sign-in key.
 3. Put the key id and the one-line key in the server's root `.env`; redeploy.
 4. Approve the signed iOS run for 1.3.0; install it from TestFlight.
-5. Open the app, tap **Turn on**, allow. Then click Scan paper note on the computer.
+5. Open the app and allow notifications when iOS asks. Then click Scan paper note on the computer.
 
 ## 9. Slices
 

@@ -49,35 +49,20 @@ export async function registerPhone(locale: BookLocale): Promise<boolean> {
   return true;
 }
 
-const NOT_NOW = "push.notNow";
-const NOT_NOW_MS = 30 * 24 * 60 * 60_000;
-
-/** Whether to ask about notifications: iOS hasn't, and nobody said "Not now"
- * here in the last 30 days. */
-export async function mayAskForPush(now = Date.now()): Promise<boolean> {
-  if (!hasPush()) return false;
-  try {
-    if (now - Number(localStorage.getItem(NOT_NOW) ?? 0) < NOT_NOW_MS) return false;
-  } catch {
-    // storage blocked: ask
-  }
-  return (await plugin.checkPermissions()).receive === "prompt";
-}
-
-export function declinePush(now = Date.now()): void {
-  try {
-    localStorage.setItem(NOT_NOW, String(now));
-  } catch {
-    // asked again next time
-  }
-}
-
 /** How it stands on this phone, for Settings. `old`: the installed app was built
  * without it. Null: not an iPhone app. */
 export type PushState = "old" | "prompt" | "granted" | "denied";
 export async function pushState(): Promise<PushState | null> {
   if (Capacitor.getPlatform() !== "ios") return null;
   return hasPush() ? (await plugin.checkPermissions()).receive : "old";
+}
+
+/** At each start: asks where iOS hasn't yet, and tells the server the number
+ * where it is allowed. False = not allowed. */
+export async function askOnce(locale: BookLocale): Promise<boolean> {
+  if (!hasPush()) return false;
+  if ((await plugin.checkPermissions()).receive === "prompt") await plugin.requestPermissions();
+  return registerPhone(locale);
 }
 
 /** "Turn on": Apple's question, and after a yes this phone's number. */

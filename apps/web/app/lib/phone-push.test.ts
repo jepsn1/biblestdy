@@ -13,10 +13,9 @@ vi.mock("@capacitor/core", () => ({
 }));
 vi.mock("./query", () => ({ api: shell.api }));
 
-import { declinePush, listenToPush, mayAskForPush, pushState, registerPhone, turnOnPush } from "./phone-push";
+import { askOnce, listenToPush, pushState, registerPhone, turnOnPush } from "./phone-push";
 
 const ID = "0b7c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d";
-const DAY = 24 * 60 * 60_000;
 const allow = (receive: string) => shell.plugin.checkPermissions.mockResolvedValue({ receive });
 
 beforeEach(() => {
@@ -28,11 +27,6 @@ beforeEach(() => {
     shell.heard[event] = l;
     return Promise.resolve({ remove: () => Promise.resolve(void delete shell.heard[event]) });
   });
-  const kept = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => void kept.set(k, v),
-  });
 });
 
 describe("notifications in the phone app", () => {
@@ -40,7 +34,7 @@ describe("notifications in the phone app", () => {
     shell.installed = false;
     listenToPush({ tap: vi.fn(), arrived: vi.fn() })();
     expect(await registerPhone("da")).toBe(false);
-    expect(await mayAskForPush()).toBe(false);
+    expect(await askOnce("da")).toBe(false);
     await turnOnPush("da");
     for (const f of [...Object.values(shell.plugin), shell.api]) expect(f).not.toHaveBeenCalled();
   });
@@ -66,14 +60,14 @@ describe("notifications in the phone app", () => {
     expect(shell.api).toHaveBeenCalledWith("/api/push/device", { method: "PUT", body: '{"token":"a1b2","locale":"da"}' });
   });
 
-  it("asks while iOS hasn't, and not for 30 days after a no", async () => {
-    allow("prompt");
-    expect(await mayAskForPush(100 * DAY)).toBe(true);
-    declinePush(100 * DAY);
-    expect(await mayAskForPush(129 * DAY)).toBe(false);
-    expect(await mayAskForPush(130 * DAY)).toBe(true);
+  it("asks by itself once: while iOS hasn't, never after an answer", async () => {
+    shell.plugin.checkPermissions.mockResolvedValueOnce({ receive: "prompt" }).mockResolvedValue({ receive: "granted" });
+    expect(await askOnce("da")).toBe(true);
+    expect(await askOnce("da")).toBe(true);
     allow("denied");
-    expect(await mayAskForPush(130 * DAY)).toBe(false);
+    expect(await askOnce("da")).toBe(false);
+    expect(shell.plugin.requestPermissions).toHaveBeenCalledOnce();
+    expect(shell.api).toHaveBeenCalledTimes(2);
   });
 
   it("turning on registers after a yes to Apple, and not after a no", async () => {
