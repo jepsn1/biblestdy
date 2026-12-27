@@ -413,6 +413,28 @@ export const paperPage = pgTable(
   ],
 );
 
+/**
+ * A phone that may be notified: one per sign-in, gone when that ends. The
+ * token is Apple's number for the app on that phone.
+ */
+export const pushDevice = pgTable(
+  'push_device',
+  {
+    sessionId: text('session_id')
+      .primaryKey()
+      .references(() => session.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    token: text('token').notNull().unique(),
+    locale: text('locale').$type<BookLocale>().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('push_device_user_idx').on(t.userId)],
+);
+
 /** Who agreed to have their pages read, and to which wording. */
 export const paperConsent = pgTable('paper_consent', {
   userId: text('user_id')

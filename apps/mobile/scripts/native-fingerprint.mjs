@@ -5,7 +5,9 @@
 // of every runtime dependency of apps/mobile (Capacitor itself and each
 // plugin, at its installed version), capacitor.config.ts (comments and
 // whitespace aside) and the OTA public key it embeds — the native build's
-// whole contract with the web code. Our own plugin (packages/native-sign-in)
+// contract with the web code. NOT covered: what is in the iOS app target
+// itself (ios/App/App, e.g. PhonePush.swift), on purpose: web code must ask
+// Capacitor.isPluginAvailable first. Our own plugin (packages/native-sign-in)
 // has no release to go by, so its native source counts instead.
 //
 // The web build compiles it in (vite.config.ts) and writes it into

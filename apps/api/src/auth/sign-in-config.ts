@@ -50,21 +50,20 @@ export interface SignInOptions {
 type Env = Record<string, string | undefined>;
 
 const PRODUCT_DOMAIN = 'wellwornbible.com';
-const BUNDLE_ID = 'com.biblestdy.app';
+export const BUNDLE_ID = 'com.biblestdy.app';
 
 const logger = new Logger('SignIn');
-const read = (env: Env, name: string) => env[name]?.trim() || null;
+export const read = (env: Env, name: string) => env[name]?.trim() || null;
 
-/** The .p8's text, its line breaks as they are or written \n; null when it
- * isn't a key (the server still starts, without Apple). */
-function pem(raw: string | null): string | null {
-  if (!raw) return null;
+/** The .p8's text, its line breaks as they are or written \n; null, and
+ * `problem` in the log, when it isn't a key: the server still starts. */
+export function pem(raw: string, problem: string): string | null {
   const text = raw.replace(/^["']|["']$/g, '').replaceAll('\\n', '\n');
   try {
     createPrivateKey(text);
     return text;
   } catch {
-    logger.error('APPLE_PRIVATE_KEY is not a readable key: Apple is off');
+    logger.error(problem);
     return null;
   }
 }
@@ -86,7 +85,10 @@ function apple(env: Env): AppleConfig | null {
   // The key also for the app alone: deleting an account must be able to
   // revoke its tie with Apple
   if (!teamId || !keyId || !raw) return null;
-  const privateKey = pem(raw);
+  const privateKey = pem(
+    raw,
+    'APPLE_PRIVATE_KEY is not a readable key: Apple is off',
+  );
   if (!privateKey) return null;
   return {
     webClientId: read(env, 'APPLE_CLIENT_ID'),

@@ -289,6 +289,7 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
     retryPage: (pageId) => ask(() => api.retryPage(id, pageId).then(refresh).then(() => undefined)).then(() => undefined),
     skipPage: (pageId) => ask(() => api.skipPage(id, pageId).then(refresh).then(() => undefined)).then(() => undefined),
     sync: (reading) => {
+      created ??= Promise.resolve(); // it is there: what is removed here goes there too
       if (!over && !state.busy) dispatch({ type: "server", reading });
     },
     discard: () =>
@@ -334,21 +335,22 @@ export function paperSession(deps: SessionDeps, from: SessionStart): PaperSessio
 }
 
 /** Sends what an earlier visit couldn't (the app was ended, no network).
- * `skip`: a reading the open sheet is sending itself. Stays quiet: whatever
+ * `skip`: a reading an open view is sending itself. Stays quiet: whatever
  * fails is still held, and one reading's trouble is not the next one's.
  * True = something was sent. */
 export async function sendHeldPages(
   { api, held, userId }: Pick<SessionDeps, "api" | "held" | "userId">,
-  skip: string | null = null,
+  skip: (readingId: string) => boolean = () => false,
 ): Promise<boolean> {
   let sent = false;
   try {
     const readings = Map.groupBy(await held.of(userId), (p) => p.reading.id);
     for (const [id, pages] of readings) {
-      if (id === skip) continue;
+      if (skip(id)) continue;
       try {
         await api.create(pages[0]!.reading);
         for (const p of pages) {
+          if (skip(id)) break; // opened meanwhile: a page may be scanned again there
           await api.putPage(id, p.id, { jpeg: new Blob([p.jpeg], { type: "image/jpeg" }), position: p.position });
           await held.release(p.id);
           sent = true;
@@ -357,6 +359,8 @@ export async function sendHeldPages(
         const problem = problemOf(e);
         console.warn("[paper] still held", problem);
         if (problem === "offline") break;
+        // For a computer that no longer waits: nobody is left to ask about them
+        if (problem === "gone" && pages[0]!.reading.asked) await held.releaseReading(id);
         // It has them, and only its answer was lost: read since, say
         if (problem === "busy") {
           const there = await api.reading(id).then((r) => new Set(r.pages.map((p) => p.id)), () => new Set<string>());

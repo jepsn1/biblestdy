@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isNativeShell } from "~/lib/api-base";
 import { lazyModule, useLazyModule, whenIdle } from "~/lib/lazy-module";
 import { postNotice } from "~/lib/notices";
 import { useSignedInUser } from "~/lib/signed-in";
@@ -23,7 +24,8 @@ function Host() {
   const request = usePaperRequest();
   const available = usePaperStatus()?.available === true;
   const [idle, setIdle] = useState(false);
-  useEffect(() => (available ? whenIdle(() => setIdle(true)) : undefined), [available]);
+  // Soon in the app: its files are on the device, and a computer may be waiting
+  useEffect(() => (available ? whenIdle(() => setIdle(true), isNativeShell() ? 300 : undefined) : undefined), [available]);
   const { value: mod, error, retry } = useLazyModule(host, idle || !!request);
 
   // Asked for and the download failed: say so (a deploy may have renamed the
